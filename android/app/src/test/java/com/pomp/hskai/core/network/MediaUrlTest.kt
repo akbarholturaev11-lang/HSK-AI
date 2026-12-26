@@ -66,4 +66,12 @@ class MediaUrlTest {
         assertNull(MediaUrl.resolve("/uploads/a.jpg", "http://pomp.example"))
         assertNull(MediaUrl.resolve("/uploads/a.jpg", ""))
     }
+
+    @Test
+    fun `a film of Lenta comes only from its own host`() {
+        val film = "https://media.hskai.app/stories/a/1-0123456789ab.mp4"
+        assertEquals(film, MediaUrl.story(film))
+        listOf(null, "", "http://media.hskai.app/a.mp4", "https://media.hskai.app.example/a.mp4",
+            "https://example.com/a.mp4", "https://user@example.com/media.hskai.app/a.mp4").forEach { assertNull(it, MediaUrl.story(it)) }
+    }
 }

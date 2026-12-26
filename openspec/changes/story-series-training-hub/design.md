@@ -63,6 +63,13 @@ The word and the line open the same sheet with the same parts: ready questions, 
 
 The small question inside a word's answer is graded on the device and sent nowhere. Only the check at the end of a part counts, so there is one way for an answer to reach spaced repetition.
 
+### 4a. Under a finger (owner, 2026-12-26)
+
+- **The page turns like a feed of short films.** The part on the screen moves with the finger, and the next series comes right behind it: its picture and the shape of its text. A pull of 16 % of the screen or a throw turns it, less brings it back. There is no "Another video" button in the settings; it stays at the end of a part and beside a failure, for those who do not swipe.
+- **An answer does not wait.** The start of a part brings the place of the right answer with the check, so the client colours it at once. The answer goes behind and is repeated until it has arrived; the start of the next part goes after it, because the server opens a part only behind a finished one. An answer that was still on its way when the page was closed is lost, and the part is simply asked again.
+- **The keyboard is measured on the page itself.** An iPhone moves the page up behind the keyboard; Telegram makes the page lower, and `innerHeight` hears of that later. So only the box of the screen and the seen part of the page count.
+- **Nothing changes colour while it loads.** What needs no data is there from the first frame, and an empty place has the shape of what comes.
+
 ### 5. Server
 
 One router factory for the three surfaces (the `course_friends.py` pattern):
@@ -70,7 +77,7 @@ One router factory for the three surfaces (the `course_friends.py` pattern):
 | Request | Does |
 |---|---|
 | Feed | Up to 40 series by name, the full layer of the next 2 parts, what is left today; a series and a part can be asked for by name |
-| Start | Checks the order and the limit of a new part, writes the row, gives the check |
+| Start | Checks the order and the limit of a new part, writes the row, gives the check with the place of its right answer |
 | Finish | First answer of the check and the looked-up words, once; safe to repeat |
 | Words | The saved words, with a description of those the dictionary does not have; sets or clears one |
 | Ask | A typed question (section 4) |

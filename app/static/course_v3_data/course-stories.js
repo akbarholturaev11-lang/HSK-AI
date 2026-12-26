@@ -1,9 +1,9 @@
 /* Lenta: a serial cartoon with its text, for the Telegram Mini App and the learner PWA.
  *
  * course-v3.html loads it only on the first visit of the tab, and only when the
- * course map says there is a series. The server decides what comes next, what is
- * open today and whether an answer is right; this file plays one part, explains
- * its words from data that came with it, and sends the end of the part once.
+ * course map says there is a series. The server decides what is open today and
+ * what an answer changes; this file plays one part, explains its words from data
+ * that came with it, says at once whether an answer is right and sends it behind.
  * The look is the approved mock in docs/learning-retention/story-series/prototype.
  */
 (function (root) {
@@ -15,6 +15,8 @@
   /* The video: without a byte for so long, it has failed; standing for so long, or twice, its light copy goes on. The next part
      is loaded when this many seconds are ready ahead; at this many bytes a millisecond the full copies come back. */
   var NO_DATA_MS = 10000, STANDS_MS = 2500, ENOUGH_AHEAD = 12, FAST = 150;
+  /* An answer that did not arrive is sent again after this time. A page turns after this share of the screen, or when it is thrown. */
+  var RESEND_MS = 8000, TURNS_AT = 0.16, TURN_MS = 240;
   var ICON = {
     back: '<path d="M15 5l-7 7 7 7" stroke-width="2.6"/>',
     dots: '<g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></g>',
@@ -23,10 +25,14 @@
     spark: '<path d="M11 4c.6 5 2 6.4 7 7c-5 .6-6.4 2-7 7c-.6-5-2-6.4-7-7c5-.6 6.4-2 7-7zM19 3v4M17 5h4"/>',
     sound: '<path d="M15 8a5 5 0 0 1 0 8M17.7 5a9 9 0 0 1 0 14M6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5A.8.8 0 0 1 11 5v14a.8.8 0 0 1-1.5.5z"/>',
     x: '<path d="M18 6L6 18M6 6l12 12"/>',
-    send: '<path d="M12 19V5M5 12l7-7 7 7"/>',
+    send: '<path d="M3 20.5V14.2L14 12 3 9.8V3.5L22.5 12z" fill="currentColor" stroke="none"/>',
     star: '<path d="M12 17.8l-6.2 3.2 1.2-6.9-5-4.9 6.9-1L12 2l3.1 6.2 6.9 1-5 4.9 1.2 6.9z"/>'
   };
   var HILLS = '<svg class="le-hills" viewBox="0 0 390 340" preserveAspectRatio="xMidYMax slice" aria-hidden="true"><circle cx="286" cy="150" r="42" fill="#d8593f"/><path d="M0 220Q40 120 78 190Q112 96 150 200Q190 150 226 214Q270 128 312 206Q350 150 390 210V340H0Z" fill="#3a2a3c"/><path d="M0 262Q70 196 140 250Q220 206 290 256Q340 226 390 250V340H0Z" fill="#241a28"/><g fill="#1a121c"><path d="M300 262h44v78h-44zM290 262l32-22 32 22zM296 236l26-18 26 18zM304 236h36v10h-36zM302 212l20-15 20 15zM308 212h28v8h-28zM320 186h4v14h-4z"/><path d="M0 300Q90 262 190 292T390 286V340H0Z"/></g><g fill="#ffb45e"><circle cx="312" cy="280" r="2.6"/><circle cx="332" cy="280" r="2.6"/><circle cx="322" cy="252" r="2.2"/></g></svg>';
+  /* The text before it comes: lines of the same shape. */
+  var BONES = [[52, 30, 34, 60], [34, 62, 38], [60, 34, 52]].map(function (line) {
+    return '<div class="le-bone">' + line.map(function (wide) { return '<i style="--wide:' + wide + '"></i>'; }).join("") + "<b></b></div>";
+  }).join("");
 
   var el = null;              // the elements of the screen, once it is drawn
   var drawnFor = "";          // the account and the language it is drawn for
@@ -39,6 +45,8 @@
   var places = {};            // where a part was left
   var sheet = "", resume = false, returnTo = null, word = "", talk = 0;
   var frame = 0, overTimer = 0, slowTimer = 0, lightTimer = 0, waitTimer = 0, touchedAt = 0, here = false;
+  var unsent = [], sending = null, resend = 0; // answers on their way to the server
+  var pull = null, turning = false;            // the finger that turns the page
   var spare = null, held = ""; // the next part, whole on the device; the address of the one that plays from there
   var look = read();
 
@@ -99,14 +107,17 @@
   function toggle(key, label) {
     return '<button type="button" class="le-sw" role="switch" data-look="' + key + '" aria-checked="' + !!look[key] + '">' + esc(label) + "<i></i></button>";
   }
+  function ask_bar() {
+    return '<div class="le-ask"><button type="button"><i class="le-orb" aria-hidden="true"></i><span>' + esc(say("stories.ask")) + "</span>" + svg("spark") + "</button></div>";
+  }
   function build(box) {
     box.innerHTML = '<div class="le" lang="' + (root.LANG === "tj" ? "tg" : root.LANG) + '"><h1 class="le-name">' + esc(say("nav.stories")) + '</h1><div class="le-main">'
-      + '<div class="le-pic"><video playsinline webkit-playsinline preload="auto" tabindex="-1"></video><img class="le-next" alt="" hidden><i class="le-spin" aria-hidden="true"></i>'
+      + '<div class="le-pic"><video playsinline webkit-playsinline preload="auto" tabindex="-1"></video><i class="le-spin" aria-hidden="true"></i>'
       + '<div class="le-over">' + button("le-back", "back", common("action.back")) + button("le-dots", "dots", say("voicePage.settings"))
       + '<button type="button" class="le-pp" aria-label="' + esc(say("stories.play")) + '"><span class="le-a">' + svg("play") + '</span><span class="le-b">' + svg("stop") + "</span></button></div>"
       + '<div class="le-bar" aria-hidden="true"><i></i></div></div>'
       + '<div class="le-low">' + HILLS + '<div class="le-text"></div><div class="le-end" role="group" tabindex="-1" hidden></div></div>'
-      + '<div class="le-ask"><button type="button"><i class="le-orb" aria-hidden="true"></i><span>' + esc(say("stories.ask")) + "</span>" + svg("spark") + "</button></div></div>"
+      + ask_bar() + '</div><div class="le-come" aria-hidden="true" inert hidden></div>'
       + '<div class="le-dim"></div>'
       + '<section class="le-sheet le-word" role="dialog" aria-modal="true" aria-labelledby="le-zh" tabindex="-1"><div class="le-h"><b class="le-zh" id="le-zh" lang="zh"></b><span class="le-g"><b class="le-py"></b><span class="le-st"></span></span>'
       + button("le-ib le-keep", "star", say("stories.save"), ' aria-pressed="false"') + '</div><div class="le-m"><p></p>' + button("le-ib le-say", "sound", say("listen")) + "</div>" + ask(say("stories.ask")) + "</section>"
@@ -115,13 +126,15 @@
       + '<section class="le-sheet le-set" role="dialog" aria-modal="true" aria-labelledby="le-title" tabindex="-1"><div class="le-h"><h2 id="le-title"></h2>' + button("le-ib le-x", "x", common("action.close")) + "</div>"
       + toggle("pinyin", say("stories.pinyin")) + toggle("gloss", say("stories.gloss")) + toggle("tr", say("stories.translation"))
       + '<div class="le-sw"><span id="le-speed">' + esc(say("stories.speed")) + '</span><span class="le-pick" role="group" aria-labelledby="le-speed"><button type="button" data-slow="1">0.75×</button><button type="button" data-slow="">1×</button></span></div>'
-      + '<div class="le-sw"><span id="le-parts">' + esc(say("stories.part")) + '</span><span class="le-pick le-parts" role="group" aria-labelledby="le-parts"></span></div>'
-      + '<button type="button" class="le-other">' + esc(say("stories.other")) + '</button><p class="le-credit"></p></section></div>';
+      + '<div class="le-sw"><span id="le-parts">' + esc(say("stories.part")) + '</span><span class="le-pick"><button type="button" class="le-all" aria-pressed="true"></button>'
+      + '<button type="button" class="le-all le-more" aria-expanded="false" aria-label="' + esc(say("stories.part")) + '">…</button></span></div>'
+      + '<div class="le-pick le-parts" role="group" aria-labelledby="le-parts" hidden></div><p class="le-credit"></p></section></div>';
     var q = function (selector) { return box.querySelector(selector); };
-    el = { le: q(".le"), main: q(".le-main"), pic: q(".le-pic"), video: q("video"), next: q(".le-next"), over: q(".le-over"), bar: q(".le-bar i"),
+    el = { le: q(".le"), main: q(".le-main"), pic: q(".le-pic"), video: q("video"), come: q(".le-come"), over: q(".le-over"), bar: q(".le-bar i"),
       text: q(".le-text"), end: q(".le-end"), dim: q(".le-dim"), word: q(".le-word"), ai: q(".le-ai"), set: q(".le-set") };
     wire(q);
     show_look();
+    if (typeof ResizeObserver === "function") new ResizeObserver(keyboard).observe(el.le);
   }
   function show_look() {
     el.le.classList.toggle("le-nopin", !look.pinyin);
@@ -143,6 +156,7 @@
     answer.saved.forEach(function (one) { saved[one] = true; });
     answer.new.forEach(function (one) { marks[one] = "new"; });
     answer.due.forEach(function (one) { marks[one] = "due"; });
+    unsent.forEach(function (one) { behind(one.body); });
     left = answer.limit.remaining;
     var host = answer.series.length ? new URL(answer.series[0].poster, root.location.href).origin : look.host;
     if (host !== look.host) { look.host = host; keep(); }
@@ -186,7 +200,7 @@
     shape(card);
     el.le.classList.add("le-loading");
     el.text.setAttribute("aria-busy", "true");
-    el.text.innerHTML = '<span class="le-wait" role="status">' + esc(common("state.loading")) + "</span>" + '<i class="le-bone"></i><i class="le-bone"></i><i class="le-bone"></i>';
+    el.text.innerHTML = '<span class="le-wait" role="status">' + esc(common("state.loading")) + "</span>" + BONES;
     return turn;
   }
   function empty() {
@@ -361,11 +375,41 @@
       })
       .catch(function () { if (spare === box) spare = null; }); // it plays from the host then
   }
+  /* Sends the answers, one after another. Without a connection they wait here and are sent again. */
+  function deliver() {
+    var one = unsent[0];
+    if (!one || sending) return sending || Promise.resolve();
+    clearTimeout(resend);
+    sending = post("finish", one.body).catch(function (error) {
+      if (!one.told) report("save_unconfirmed", error);
+      one.told = true;
+      if (!(error.status >= 400 && error.status < 500 && error.status !== 429)) throw error; // otherwise it was refused for good
+    }).then(function () {
+      sending = null;
+      if (unsent[0] === one) unsent.shift();
+      return deliver();
+    }, function (error) {
+      sending = null;
+      if (unsent[0] === one) resend = setTimeout(send_again, RESEND_MS);
+      throw error;
+    });
+    return sending;
+  }
+  function send_again() { deliver().catch(function () {}); }
+  /* The part is behind: known here before the server has heard of it. */
+  function behind(body) {
+    var card = cards[body.series];
+    if (!card) return null;
+    card.next = card.parts[card.parts.indexOf(body.part) + 1] || null;
+    if (card.done.indexOf(body.part) < 0) card.done.push(body.part);
+    return card.next;
+  }
   /* Tells the server that the part has started, once. Its answer brings the question of the end. */
   function begin() {
     var part = cur;
     if (!part.begun) {
-      part.begun = post("start", { series: part.layer.series, part: part.layer.part }).then(function (answer) {
+      // The end of the part before comes first.
+      part.begun = deliver().then(function () { return post("start", { series: part.layer.series, part: part.layer.part }); }).then(function (answer) {
         part.check = answer.check;
         if (!part.layer.video) { part.layer.video = answer.video; part.layer.light = answer.light; }
         if (answer.remaining !== null) left = answer.remaining;
@@ -463,25 +507,17 @@
     box.onclick = function (event) {
       var chosen = event.target.closest("[data-n]");
       if (!chosen || box.classList.contains("busy")) return;
+      var right = Number(chosen.dataset.n) === check.right, body = { series: part.layer.series, part: part.layer.part, answer: Number(chosen.dataset.n), lookups: part.lookups };
       box.classList.add("busy");
-      chosen.classList.add("chosen");
-      post("finish", { series: part.layer.series, part: part.layer.part, answer: Number(chosen.dataset.n), lookups: part.lookups }).then(function (answer) {
-        part.card.next = answer.next;
-        if (part.card.done.indexOf(part.layer.part) < 0) part.card.done.push(part.layer.part);
-        if (part !== cur) return;
-        chosen.classList.add(answer.correct ? "ok" : "no");
-        box.children[answer.right].classList.add("ok");
-        root.haptic(answer.correct ? "ok" : "no");
-        if (answer.correct) root.momentCue("set");
-        // The right answer stays long enough to be read after a mistake.
-        setTimeout(function () { if (part === cur && el) more(answer.next); }, answer.correct ? 800 : 2000);
-      }).catch(function (error) {
-        if (part !== cur) return;
-        box.classList.remove("busy");
-        chosen.classList.remove("chosen");
-        report("save_unconfirmed", error);
-        root.toast(say("stories.answerFailed"), 2400);
-      });
+      chosen.classList.add(right ? "ok" : "no");
+      box.children[check.right].classList.add("ok");
+      root.haptic(right ? "ok" : "no");
+      if (right) root.momentCue("set");
+      var next = behind(body);
+      unsent.push({ body: body });
+      send_again();
+      // The right answer stays long enough to be read after a mistake.
+      setTimeout(function () { if (part === cur && el) more(next); }, right ? 800 : 2000);
     };
   }
   function more(next) {
@@ -516,17 +552,78 @@
     }).filter(Boolean)[0] || null;
   }
   function beside(step) { return cards[order[(order.indexOf(chosen) + step + order.length) % order.length]]; }
-  function other(step) {
-    if (order.length < 2) return;
+
+  /* ---------- up and down turn the page to another series, under the finger, as in a feed of short films ---------- */
+  function shift(by, slowly) {
+    el.main.style.transition = el.come.style.transition = slowly ? "transform " + TURN_MS + "ms ease-out" : "none";
+    el.main.style.transform = "translateY(" + by + "px)";
+    el.come.style.transform = "translateY(calc(" + el.side * 100 + "% + " + by + "px))";
+  }
+  /* The page that comes: its picture and an empty text. */
+  function coming(step) {
     var card = beside(step);
-    if (!calm()) {
-      el.next.src = card.poster;
-      el.next.hidden = false;
-      el.next.className = "le-next";
-      void el.next.offsetWidth;
-      el.next.className = "le-next " + (step > 0 ? "up" : "down");
+    if (!el.come.hidden && el.side === step) return;
+    el.side = step;
+    el.come.style.setProperty("--r", card.ratio);
+    el.come.innerHTML = '<div class="le-pic"><img alt="" src="' + esc(card.poster) + '"></div><div class="le-low">' + HILLS + '<div class="le-text">' + BONES + "</div></div>" + ask_bar();
+    el.come.hidden = false;
+  }
+  function still() {
+    turning = false;
+    el.come.hidden = true;
+    el.come.innerHTML = "";
+    el.main.style.transition = el.main.style.transform = "";
+  }
+  function other(step) {
+    if (order.length < 2 || turning) return;
+    var card = beside(step), mine = el;
+    if (calm()) { open(card.series, 0, true); return; }
+    turning = true;
+    if (el.come.hidden || el.side !== step) { coming(step); shift(0); void el.main.offsetWidth; }
+    shift(-step * el.le.offsetHeight, true);
+    setTimeout(function () {
+      if (el !== mine) return;
+      if (here) open(card.series, 0, true);
+      el.main.style.transition = "none";
+      el.main.style.transform = "";
+      setTimeout(function () { if (el === mine) still(); }, 80); // the page under it is drawn by then
+    }, TURN_MS);
+  }
+  function grab(event) {
+    var one = event.touches[0], in_end = !el.end.hidden && el.end.contains(event.target);
+    pull = event.touches.length === 1 && !turning && !sheet && order.length > 1
+      ? { x: one.clientX, y: one.clientY, by: 0, speed: 0, at: Date.now(), box: in_end ? el.end : el.text.contains(event.target) ? el.text : null } : null;
+  }
+  function drag(event) {
+    if (!pull) return;
+    if (event.touches.length > 1) { let_go(); return; }
+    var one = event.touches[0], x = one.clientX - pull.x, y = one.clientY - pull.y, box = pull.box, now = Date.now();
+    if (!pull.live) {
+      if (Math.abs(x) < 8 && Math.abs(y) < 8) return;
+      // Sideways goes back (NavBack). A text that can still move this way moves itself.
+      if (Math.abs(y) <= Math.abs(x) || box && (y < 0 ? box.scrollHeight - box.clientHeight - box.scrollTop > 1 : box.scrollTop > 0)) { pull = null; return; }
+      pull.live = true;
+      pull.y = one.clientY;
+      y = 0;
     }
-    open(card.series, 0, true);
+    if (event.cancelable) event.preventDefault();
+    pull.speed = (y - pull.by) / Math.max(1, now - pull.at);
+    pull.by = y; pull.at = now;
+    if (calm() || !y) return;
+    coming(y < 0 ? 1 : -1);
+    shift(y);
+  }
+  function let_go() {
+    var one = pull, far = one ? Math.abs(one.by) : 0;
+    pull = null;
+    if (!one || !one.live) return;
+    var thrown = far > 24 && Date.now() - one.at < 100 && one.speed * one.by > 0 && Math.abs(one.speed) > 0.5;
+    if (thrown || far > el.le.offsetHeight * TURNS_AT) { other(one.by < 0 ? 1 : -1); return; }
+    if (el.come.hidden) return;
+    turning = true;
+    shift(0, true);
+    var mine = el;
+    setTimeout(function () { if (el === mine) still(); }, TURN_MS);
   }
 
   /* ---------- the buttons over the picture ---------- */
@@ -752,22 +849,33 @@
   }
 
   /* ---------- settings ---------- */
+  /* A long series would fill the sheet: its parts wait behind the dots. */
+  function all_parts(open) {
+    var rest = el.set.querySelector(".le-parts"), dots = el.set.querySelector(".le-more");
+    rest.hidden = !open;
+    dots.setAttribute("aria-expanded", String(open));
+    dots.previousSibling.hidden = open;
+    dots.parentNode.parentNode.classList.toggle("open", open);
+  }
   function settings() {
     var card = cards[chosen];
     if (!card) return;
+    var now = cur ? cur.layer.part : card.next || card.parts[0];
     el.set.querySelector("h2").textContent = card.title;
-    el.set.querySelector(".le-other").hidden = order.length < 2;
+    el.set.querySelector(".le-all").textContent = now;
+    el.set.querySelector(".le-more").hidden = card.parts.length < 2;
     el.set.querySelector(".le-credit").textContent = card.credit ? say("stories.source", { name: card.credit }) : "";
     el.set.querySelector(".le-parts").innerHTML = card.parts.map(function (n) {
-      var may = card.done.indexOf(n) >= 0 || n === card.next || cur && cur.layer.part === n;
-      return '<button type="button" data-part="' + n + '" aria-pressed="' + !!(cur && cur.layer.part === n) + '"' + (may ? "" : " disabled") + ">" + n + "</button>";
+      var may = card.done.indexOf(n) >= 0 || n === card.next || n === now;
+      return '<button type="button" data-part="' + n + '" aria-pressed="' + (n === now) + '"' + (may ? "" : " disabled") + ">" + n + "</button>";
     }).join("");
+    all_parts(false);
     lay("set");
   }
 
   /* ---------- one place for every touch ---------- */
   function wire(q) {
-    var video = el.video, press = null, dragged = false, mouse = false, wheeled = 0;
+    var video = el.video, press = null, dragged = false, mouse = false, wheeled = 0, stood = 0;
     video.addEventListener("playing", rolling);
     video.addEventListener("loadedmetadata", function () { if (cur && cur.at && cur.at < cur.layer.seconds - 0.5) video.currentTime = cur.at; });
     video.addEventListener("progress", function () {
@@ -786,9 +894,12 @@
     q(".le-ask button").onclick = function () { if (cur) ask_line(); };
     el.dim.onclick = function () { close(); };
     [el.ai, el.set].forEach(function (one) { one.querySelector(".le-x").onclick = function () { close(); }; });
-    el.next.addEventListener("animationend", function () { el.next.hidden = true; });
 
-    /* One finger: sideways goes back (NavBack), up and down on the picture changes the series. */
+    el.main.addEventListener("touchstart", grab, { passive: true });
+    el.main.addEventListener("touchmove", drag, { passive: false });
+    el.main.addEventListener("touchend", let_go);
+    el.main.addEventListener("touchcancel", let_go);
+    /* A mouse pulls the picture. */
     el.pic.addEventListener("pointerdown", function (event) { press = { x: event.clientX, y: event.clientY }; dragged = false; mouse = event.pointerType === "mouse"; });
     el.pic.addEventListener("pointermove", function (event) {
       if (press && Math.hypot(event.clientX - press.x, event.clientY - press.y) > 10) dragged = true;
@@ -798,7 +909,7 @@
       if (!press) return;
       var x = event.clientX - press.x, y = event.clientY - press.y;
       press = null;
-      if (Math.abs(y) > 45 && Math.abs(y) > Math.abs(x)) other(y < 0 ? 1 : -1);
+      if (mouse && Math.abs(y) > 45 && Math.abs(y) > Math.abs(x)) other(y < 0 ? 1 : -1);
     });
     el.pic.addEventListener("pointercancel", function () { press = null; });
     el.pic.addEventListener("click", function (event) {
@@ -826,7 +937,8 @@
     q(".le-keep").onclick = keep_word;
     ["word", "ai"].forEach(function (name) {
       el[name].querySelector("form").onsubmit = function (event) { typed(name, event); };
-      el[name].querySelector("input").onfocus = function () { lift(name); };
+      el[name].querySelector("input").onfocus = function () { stood = root.scrollY; lift(name); [60, 300, 700].forEach(function (ms) { setTimeout(keyboard, ms); }); };
+      el[name].querySelector("input").onblur = function () { root.scrollTo(0, stood); setTimeout(keyboard, 60); setTimeout(keyboard, 400); };
     });
     ["word", "ai", "set"].forEach(handle);
 
@@ -836,7 +948,7 @@
       if (one.dataset.look) { look[one.dataset.look] = look[one.dataset.look] ? 0 : 1; keep(); show_look(); }
       else if ("slow" in one.dataset) { look.slow = one.dataset.slow ? 1 : 0; keep(); show_look(); }
       else if (one.dataset.part) { close(true); delete places[key(chosen, one.dataset.part)]; open(chosen, Number(one.dataset.part), true); }
-      else if (one.classList.contains("le-other")) { close(true); other(1); }
+      else if (one.classList.contains("le-all") && !el.set.querySelector(".le-more").hidden) all_parts(el.set.querySelector(".le-parts").hidden);
     });
   }
   doc.addEventListener("visibilitychange", function () { if (here && el && doc.hidden) { resume = false; quiet(); over(true); } });
@@ -849,20 +961,27 @@
     else return;
     event.preventDefault();
   });
-  root.addEventListener("online", function () { var again = here && el && el.end.querySelector(".le-retry"); if (again) again.click(); });
-  /* The phone's keyboard covers the bottom of a fixed screen on iPhone. */
-  if (root.visualViewport) ["resize", "scroll"].forEach(function (name) {
-    root.visualViewport.addEventListener(name, function () {
-      if (!here || !el) return;
-      var view = root.visualViewport;
-      el.le.style.setProperty("--kb", Math.max(0, Math.round(root.innerHeight - view.height - view.offsetTop)) + "px");
-    });
-  });
+  root.addEventListener("online", function () { send_again(); var again = here && el && el.end.querySelector(".le-retry"); if (again) again.click(); });
+  /* The phone's keyboard. An iPhone moves the page up behind it; Telegram makes the page lower, and innerHeight hears of
+     that later than the page. So only two things are measured: where this screen stands and which part of it is seen. */
+  var tallest = 0, widest = 0;
+  function keyboard() {
+    var view = root.visualViewport;
+    if (!here || !el || !view) return;
+    var box = el.le.getBoundingClientRect(), up = Math.max(0, Math.round(view.offsetTop - box.top)), low = Math.max(0, Math.round(box.bottom - view.offsetTop - view.height));
+    if (box.width !== widest) { widest = box.width; tallest = 0; }
+    tallest = Math.max(tallest, box.height);
+    el.le.style.setProperty("--up", up + "px");
+    el.le.style.setProperty("--kb", low + "px");
+    doc.documentElement.classList.toggle("le-kb", up + low + tallest - box.height > 120);
+  }
+  if (root.visualViewport) ["resize", "scroll"].forEach(function (name) { root.visualViewport.addEventListener(name, keyboard); });
 
   /* ---------- in and out of the tab ---------- */
   function around(on) {
     here = on;
     doc.documentElement.classList.toggle("le-open", on);
+    if (!on) doc.documentElement.classList.remove("le-kb");
     doc.getElementById("nav").inert = on; // under this screen
     root.courseStrip();
   }
@@ -876,6 +995,8 @@
     if (!same) {
       if (el) quiet();
       drawnFor = who;
+      clearTimeout(resend);
+      unsent = []; pull = null; turning = false;
       cards = {}; order = []; layers = {}; marks = {}; saved = {}; places = {}; cur = null; chosen = sheet = ""; left = null;
       drop();
       meet();

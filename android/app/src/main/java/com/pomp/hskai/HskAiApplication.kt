@@ -21,12 +21,14 @@ import com.pomp.hskai.core.storage.SecureCredentialStore
 import com.pomp.hskai.core.auth.CredentialManagerGoogleIdTokenProvider
 import com.pomp.hskai.data.api.AndroidAuthApi
 import com.pomp.hskai.data.api.AccountDeletionApi
+import com.pomp.hskai.data.api.AndroidStoriesApi
 import com.pomp.hskai.data.api.NativeOAuthApi
 import com.pomp.hskai.data.api.AndroidCourseApi
 import com.pomp.hskai.data.api.AndroidFeatureApi
 import com.pomp.hskai.data.api.AndroidFoundationApi
 import com.pomp.hskai.data.api.AndroidOnboardingApi
 import com.pomp.hskai.data.api.AndroidGuestOnboardingApi
+import com.pomp.hskai.data.repository.StoriesRepository
 import com.pomp.hskai.feature.onboarding.GuestLiDraftStore
 import com.pomp.hskai.data.api.AndroidStudyPreferencesApi
 import com.pomp.hskai.data.api.AndroidStreakMonthApi
@@ -51,6 +53,7 @@ import com.pomp.hskai.data.repository.OnboardingRepository
 import com.pomp.hskai.data.repository.StudyPreferencesRepository
 import com.pomp.hskai.data.repository.StreakMonthRepository
 import com.pomp.hskai.data.repository.YearReviewRepository
+import com.pomp.hskai.feature.stories.StoryMedia
 import java.io.File
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.flow.first
@@ -317,6 +320,18 @@ class HskAiApplication : Application() {
     private val studyPreferencesApi: AndroidStudyPreferencesApi by lazy {
         retrofit.create(AndroidStudyPreferencesApi::class.java)
     }
+
+    val storiesRepository: StoriesRepository by lazy {
+        StoriesRepository(
+            api = retrofit.create(AndroidStoriesApi::class.java),
+            channel = BuildConfig.DISTRIBUTION_CHANNEL,
+            accessToken = authRepository::accessToken,
+            onSessionExpired = authRepository::invalidateSession,
+        )
+    }
+
+    /** Lenta's films on the device; one place of them for the whole process. */
+    val storyMedia: StoryMedia by lazy { StoryMedia(this) }
 
     val yearReviewRepository: YearReviewRepository by lazy {
         YearReviewRepository(

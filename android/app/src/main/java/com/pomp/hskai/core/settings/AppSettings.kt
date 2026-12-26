@@ -292,6 +292,13 @@ class AppSettings(context: Context) : LessonResumeStore {
         appContext.settingsDataStore.edit { it.remove(SUBSCRIPTION_DISPLAY_CURRENCY_KEY) }
     }
 
+    /** What Lenta shows over and under its picture, as JSON; the web keeps `hsk_v3_lenta` the same way. */
+    val storyLook: Flow<String?> = appContext.settingsDataStore.data.map { it[STORY_LOOK_KEY] }
+
+    suspend fun setStoryLook(value: String) {
+        appContext.settingsDataStore.edit { it[STORY_LOOK_KEY] = value }
+    }
+
     suspend fun setVoiceV8Pinyin(value: Boolean) {
         appContext.settingsDataStore.edit { it[VOICE_V8_PINYIN_KEY] = value }
     }
@@ -479,6 +486,7 @@ class AppSettings(context: Context) : LessonResumeStore {
         val DAILY_GOAL_KEY = intPreferencesKey("daily_goal_xp")
         val LAST_STUDY_SETUP_ASKED_AT_KEY = longPreferencesKey("hsk_v3_setup_asked")
         val LAST_REMINDER_DATE_KEY = stringPreferencesKey("last_reminder_date")
+        val STORY_LOOK_KEY = stringPreferencesKey("hsk_stories_look")
         val VOICE_V8_PINYIN_KEY = booleanPreferencesKey("hsk_voice_pinyin")
         val VOICE_V8_TRANSLATION_KEY = booleanPreferencesKey("hsk_voice_translation")
         val VOICE_V8_BACKDROP_KEY = booleanPreferencesKey("hsk_voice_backdrop")

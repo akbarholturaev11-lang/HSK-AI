@@ -392,6 +392,7 @@ class StoryRules:
             first = (await self.call(uid, "start", series=FIRE, part=1))["check"]
             self.assertEqual((await self.call(uid, "start", surface="android", series=FIRE, part=1))["check"], first)
             self.assertEqual(sorted(first["options"]), ["issiq", "kecha", "xavotir"])
+            self.assertEqual((first["word"], first["options"][first["right"]]), ("热", "issiq"), "judged at once on the client")
             orders.add(tuple(first["options"]))
             await self.call(uid, "finish", series=FIRE, part=1)
             orders.add(tuple((await self.call(uid, "start", series=FIRE, part=2))["check"]["options"]))

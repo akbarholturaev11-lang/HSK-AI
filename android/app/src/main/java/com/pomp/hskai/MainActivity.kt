@@ -161,6 +161,12 @@ import com.pomp.hskai.feature.profile.AccountDeletionViewModel
 import com.pomp.hskai.feature.profile.ProfileViewModel
 import com.pomp.hskai.feature.profile.labelRes
 import com.pomp.hskai.feature.offline.OfflineBanner
+import com.pomp.hskai.feature.stories.StoriesHost
+import com.pomp.hskai.feature.training.NoStories
+import com.pomp.hskai.feature.training.TrainingHub
+import com.pomp.hskai.feature.voice.VoiceLimitOverlay
+import com.pomp.hskai.feature.voice.VoiceSessionEnds
+import com.pomp.hskai.feature.voice.canStartVoice
 import com.pomp.hskai.feature.offline.OfflineRequired
 import com.pomp.hskai.feature.offline.rememberOfflineReconnect
 import com.pomp.hskai.feature.practice.DrillMode
@@ -1049,7 +1055,20 @@ private fun AppRoot(
             var ratingChallengesOpen by rememberSaveable { mutableStateOf(false) }
             var ratingUserOpen by remember { mutableStateOf<RatingEntryDto?>(null) }
             val tabsState = rememberSaveableStateHolder()
-            var selectedTab by remember { mutableStateOf(MainTab.COURSE) }
+            // Lenta and Trenirovka: the field of the course map is their switch. A map
+            // that is being read again keeps the last answer, so the tabs do not blink.
+            var trainingKept by remember { mutableStateOf<com.pomp.hskai.domain.model.Training?>(null) }
+            LaunchedEffect(courseState.map) { courseState.map?.let { trainingKept = it.training } }
+            val training = courseState.map.let { map -> if (map != null) map.training else trainingKept }
+            var requestedTab by remember { mutableStateOf(MainTab.COURSE) }
+            val selectedTab = requestedTab.shown(training != null)
+            // Practice's tools live on the centre tab while Trenirovka is open.
+            val practiceTab = MainTab.PRACTICE.shown(training != null)
+            // Lenta has no tab bar: leaving it returns to the tab it was opened from.
+            var storiesFrom by remember { mutableStateOf(MainTab.COURSE) }
+            // The feed had nothing although the map promised a series; the next map is asked again.
+            var storiesNone by remember(courseState.map) { mutableStateOf(false) }
+            val storiesOpen = selectedTab == MainTab.STORIES && (training?.stories ?: 0) > 0 && !storiesNone && !offline
             // This flag is only valid while Profile is mounted. Do not restore it
             // if Activity recreation returns to the Course tab instead.
             var profileSettingsOpen by remember { mutableStateOf(false) }
@@ -1125,7 +1144,8 @@ private fun AppRoot(
                 if (offline) return@LaunchedEffect
                 when (selectedTab) {
                     MainTab.COURSE -> courseViewModel.refreshOnShow()
-                    MainTab.PRACTICE -> {
+                    practiceTab -> {
+                        if (practiceTab == MainTab.VOICE) voiceViewModel.ensureStatusLoaded()
                         val level = (courseState.map?.level ?: state.account.level).trim().lowercase()
                         val hsk30Locked = level.startsWith("nhsk") && courseState.map?.hsk30?.access?.allowed != true
                         if (!hsk30Locked) practiceViewModel.ensureMistakesLoaded()
@@ -1161,7 +1181,7 @@ private fun AppRoot(
                 checkoutVisible = false
                 adRequest = null
                 limitOverlayVisible = false
-                selectedTab = MainTab.COURSE
+                requestedTab = MainTab.COURSE
                 profileViewModel.load()
                 courseViewModel.consumeTrackSwitchCompletion()
             }
@@ -1190,14 +1210,18 @@ private fun AppRoot(
             val deepLinkRefreshGate = remember { DeepLinkRefreshGate() }
             val currentLevel = courseState.map?.level ?: state.account.level
             var feedbackPreviousTab by remember { mutableStateOf(selectedTab) }
+            var callWasOpen by remember { mutableStateOf(false) }
+            LaunchedEffect(voiceV8Topic) { if (voiceV8Topic != null) callWasOpen = true }
             LaunchedEffect(selectedTab) {
                 val previous = feedbackPreviousTab
                 feedbackPreviousTab = selectedTab
                 if (previous != selectedTab && !offline) when (previous) {
-                    MainTab.PRACTICE -> activityFeedback.prepare("practice", currentLevel)
+                    // Trenirovka holds both: the question is about the call when there was one.
+                    practiceTab -> activityFeedback.prepare(if (training != null && callWasOpen) "voice" else "practice", currentLevel)
                     MainTab.VOICE -> activityFeedback.prepare("voice", currentLevel)
                     else -> Unit
                 }
+                if (previous == MainTab.VOICE) callWasOpen = false
             }
             LaunchedEffect(onboardingState.completed) {
                 val activity = context.authActivity()
@@ -1280,7 +1304,7 @@ private fun AppRoot(
 
             fun openPracticeTab(entry: PracticeEntry = PracticeEntry.TAB) {
                 practiceEntry = entry
-                selectedTab = MainTab.PRACTICE
+                requestedTab = practiceTab
             }
 
             fun practiceOpened(section: PracticeSection, entry: PracticeEntry? = null) {
@@ -1290,10 +1314,30 @@ private fun AppRoot(
             }
             LaunchedEffect(selectedTab) {
                 // A request goes straight to its section, so the home was not opened.
-                if (selectedTab == MainTab.PRACTICE && practiceRequest == null && !hsk30ContentLocked()) {
+                if (selectedTab == practiceTab && practiceRequest == null && (training != null || !hsk30ContentLocked())) {
                     practiceOpened(PracticeSection.HUB, practiceEntry)
                 }
-                if (selectedTab != MainTab.PRACTICE) practiceEntry = PracticeEntry.TAB
+                if (selectedTab != practiceTab) practiceEntry = PracticeEntry.TAB
+            }
+            LaunchedEffect(storiesOpen) {
+                if (storiesOpen) practiceOpened(PracticeSection.STORIES, PracticeEntry.TAB)
+            }
+            // The call opens over the tab. A spent allowance is said before it, as on the AI Voice tab.
+            var voiceSpentOpen by remember { mutableStateOf(false) }
+            fun openVoiceCall(entry: PracticeEntry) {
+                if (offline) {
+                    android.widget.Toast.makeText(context, R.string.offline_section_title, android.widget.Toast.LENGTH_SHORT).show()
+                    return
+                }
+                requestedTab = MainTab.VOICE
+                val voice = voiceViewModel.state.value
+                if (voice.status != null && !canStartVoice(voice)) {
+                    voiceSpentOpen = true
+                    return
+                }
+                if (voice.status == null && !voice.isLoading) voiceViewModel.loadStatus()
+                if (voiceV8Topic == null) practiceOpened(PracticeSection.VOICE, entry)
+                voiceV8Topic = VoiceV8Topic.forRole(voice.selectedRole).id
             }
             LaunchedEffect(questsOpen) {
                 if (questsOpen) practiceOpened(PracticeSection.QUESTS, PracticeEntry.COURSE)
@@ -1439,7 +1483,7 @@ private fun AppRoot(
                         // The plan picks the role that fits the learner's goal;
                         // dropping it would always open the same partner.
                         task.role?.takeIf { it.isNotBlank() }?.let(voiceViewModel::selectRole)
-                        selectedTab = MainTab.VOICE
+                        if (training != null) openVoiceCall(PracticeEntry.COURSE) else requestedTab = MainTab.VOICE
                     }
                 }
             }
@@ -1452,7 +1496,7 @@ private fun AppRoot(
                     val request = requestedDestination ?: return@LaunchedEffect
                     phrasebookOpen = false
                     dictionaryOpen = false
-                    selectedTab = request.destination.toTab() ?: selectedTab
+                    requestedTab = request.destination.toTab() ?: selectedTab
                     onDestinationConsumed()
                     return@LaunchedEffect
                 }
@@ -1476,7 +1520,7 @@ private fun AppRoot(
                 phrasebookOpen = false
                 dictionaryOpen = false
                 val destinationTab = destination.toTab()
-                selectedTab = destinationTab ?: selectedTab
+                requestedTab = destinationTab ?: selectedTab
                 updateNoticeOpen = false
                 when (destination) {
                     AppDestination.Update -> {
@@ -1665,18 +1709,18 @@ private fun AppRoot(
                     onAction = { action ->
                         inboxOpen = false
                         when (action) {
-                            "course" -> selectedTab = MainTab.COURSE
-                            "rating" -> selectedTab = MainTab.RATING
+                            "course" -> requestedTab = MainTab.COURSE
+                            "rating" -> requestedTab = MainTab.RATING
                             "quests" -> {
-                                selectedTab = MainTab.COURSE
+                                requestedTab = MainTab.COURSE
                                 courseViewModel.load()
                                 questsOpen = courseState.map?.quests != null
                             }
                             "friends" -> {
                                 ratingViewModel.selectTab(RatingTab.FRIENDS)
-                                selectedTab = MainTab.RATING
+                                requestedTab = MainTab.RATING
                             }
-                            "profile" -> selectedTab = MainTab.PROFILE
+                            "profile" -> requestedTab = MainTab.PROFILE
                             "subscription", "hsk30_subscription" -> if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
                                 checkoutOrigin = if (action == "hsk30_subscription") "hsk30_content" else "profile_subscription"
                                 checkoutVisible = true
@@ -1692,7 +1736,7 @@ private fun AppRoot(
                     onGoalSaved = courseViewModel::load,
                     onStudy = {
                         streakOpen = false
-                        selectedTab = MainTab.COURSE
+                        requestedTab = MainTab.COURSE
                         studyFromStreak()
                     },
                     onBack = { streakOpen = false },
@@ -1843,11 +1887,22 @@ private fun AppRoot(
                         insights = app.dictionaryInsights,
                         readHistory = app.appSettings::dictionaryHistory,
                         writeHistory = app.appSettings::setDictionaryHistory,
+                        savedWords = app.storiesRepository,
                     ),
                 )
                 val dictionaryState by dictionaryViewModel.state.collectAsStateWithLifecycle()
                 LaunchedEffect(dictionaryViewModel, currentLevel) {
                     dictionaryViewModel.setActiveCourseLevel(currentLevel)
+                }
+                // The star comes with Lenta; without the network the last known list stays.
+                val starred = training != null
+                LaunchedEffect(dictionaryViewModel, starred, offline) {
+                    if (!offline || !starred) dictionaryViewModel.syncSaved(starred)
+                }
+                LaunchedEffect(dictionaryState.savedError) {
+                    val error = dictionaryState.savedError ?: return@LaunchedEffect
+                    android.widget.Toast.makeText(context, error.messageRes, android.widget.Toast.LENGTH_SHORT).show()
+                    dictionaryViewModel.savedErrorShown()
                 }
                 DictionaryScreen(
                     state = dictionaryState,
@@ -1879,6 +1934,8 @@ private fun AppRoot(
                         onWritingHint = dictionaryViewModel::showWritingHint,
                         onRestartWritingRound = dictionaryViewModel::restartWritingRound,
                         onWriteAgain = dictionaryViewModel::writeAgain,
+                        onToggleSavedOnly = dictionaryViewModel::toggleSavedOnly,
+                        onKeepWord = dictionaryViewModel::keepWord,
                         onWriteNextCharacter = dictionaryViewModel::writeNextCharacter,
                         onBack = { dictionaryOpen = false },
                     ),
@@ -1925,13 +1982,13 @@ private fun AppRoot(
                 // The AI Voice V8 conversation takes the whole screen, as the
                 // PWA page does: no tabs there, Back or Close leaves it.
                 val voiceV8Open = selectedTab == MainTab.VOICE && voiceV8Topic != null
-                val practiceImmersive = selectedTab == MainTab.PRACTICE && practiceState.isImmersive
+                val practiceImmersive = selectedTab == practiceTab && practiceState.isImmersive
 
                 // Kurs is the home screen: back from any other tab lands on it,
                 // and only back from Kurs leaves the app. Registered before the
                 // tabs, so a tab's own back (a call, an open list) goes first.
                 BackHandler(enabled = selectedTab != MainTab.COURSE) {
-                    selectedTab = MainTab.COURSE
+                    requestedTab = MainTab.COURSE
                 }
 
                 // NXT-001 3.4: a full-screen step (a drill, a rating profile, a
@@ -1940,26 +1997,31 @@ private fun AppRoot(
                 tabsState.SaveableStateProvider("main-tabs") { Box(Modifier.fillMaxSize()) {
                     MainScaffold(
                         selectedTab = selectedTab,
+                        training = training != null,
                         onTabSelected = {
                             when (it) {
-                                MainTab.PRACTICE -> openPracticeTab()
+                                practiceTab -> openPracticeTab()
+                                MainTab.STORIES -> {
+                                    if (selectedTab != MainTab.STORIES) storiesFrom = selectedTab
+                                    requestedTab = MainTab.STORIES
+                                }
                                 MainTab.RATING -> {
                                     // The bottom Rating button is always the league entry.
                                     // Profile Friends is the separate referral entry.
                                     ratingViewModel.selectTab(RatingTab.LEAGUE)
-                                    selectedTab = MainTab.RATING
+                                    requestedTab = MainTab.RATING
                                 }
-                                else -> selectedTab = it
+                                else -> requestedTab = it
                             }
                         },
-                        bottomBarVisible = !voiceV8Open && !practiceImmersive &&
+                        bottomBarVisible = !voiceV8Open && !practiceImmersive && !storiesOpen &&
                             !(selectedTab == MainTab.PROFILE && profileSettingsOpen),
                         topNotice = reconnect?.let { retry ->
                             { OfflineBanner(retrying = retry.retrying, onRetry = retry::retryNow) }
                         },
                         topBand = optin?.takeIf { selectedTab == MainTab.COURSE && !offline }?.band(),
                         // The shared shell's ending is coloured up to the clock, like a lesson's.
-                        underStatusBar = practiceImmersive && practiceState.isFinished && cardShell,
+                        underStatusBar = storiesOpen || practiceImmersive && practiceState.isFinished && cardShell,
                     ) { tab, contentModifier ->
                         when (tab) {
                             MainTab.COURSE -> {
@@ -2266,7 +2328,28 @@ private fun AppRoot(
                                 }
                             }
 
-                            MainTab.PRACTICE -> CompositionLocalProvider(LocalCardShell provides cardShell) { PracticeScreen(
+                            MainTab.STORIES -> if (offline) OfflineRequired(contentModifier) else if (!storiesOpen) {
+                                NoStories(onOpenTraining = { openPracticeTab() }, modifier = contentModifier)
+                            } else StoriesHost(
+                                app = app,
+                                owner = sessionOwner,
+                                language = currentLanguage,
+                                level = currentLevel,
+                                offline = offline,
+                                limit = limitGate,
+                                onBack = { requestedTab = storiesFrom },
+                                onOpenTraining = { openPracticeTab() },
+                                onNothing = { closed ->
+                                    storiesNone = true
+                                    if (closed) {
+                                        requestedTab = MainTab.COURSE
+                                        courseViewModel.load()
+                                    }
+                                },
+                                modifier = contentModifier,
+                            )
+
+                            practiceTab, MainTab.PRACTICE -> CompositionLocalProvider(LocalCardShell provides cardShell) { PracticeScreen(
                                 state = practiceState,
                                 level = currentLevel,
                                 language = currentLanguage,
@@ -2315,6 +2398,17 @@ private fun AppRoot(
                                 offline = offline,
                                 hsk30Locked = hsk30ContentLocked(),
                                 onUnlockHsk30 = ::openHsk30ContentGate,
+                                hub = training?.let { today ->
+                                    { open ->
+                                        VoiceSessionEnds(voiceState, voiceViewModel::endSession)
+                                        TrainingHub(today, onOpen = { section ->
+                                            if (section == PracticeSection.VOICE) openVoiceCall(PracticeEntry.HUB) else open(section)
+                                        })
+                                        if (voiceSpentOpen && voiceState.status != null && !canStartVoice(voiceState)) {
+                                            VoiceLimitOverlay(voiceState, limitGate) { voiceSpentOpen = false }
+                                        }
+                                    }
+                                },
                                 modifier = contentModifier,
                             ) }
 
@@ -2386,7 +2480,7 @@ private fun AppRoot(
                                 onOpenStreak = { streakOpen = true }.takeIf { courseState.map?.progress?.streakJourney != null },
                                 onOpenFriends = {
                                     ratingViewModel.selectTab(RatingTab.FRIENDS)
-                                    selectedTab = MainTab.RATING
+                                    requestedTab = MainTab.RATING
                                 },
                                 dailyXp = courseState.map?.progress?.dailyXp ?: 0,
                                 dailyGoal = dailyGoal,
@@ -2439,7 +2533,7 @@ private fun AppRoot(
                                         BuildConfig.API_ORIGIN.trimEnd('/') + "/desktop-" + "down" + "load?lang=" + currentLanguage,
                                     )
                                 },
-                                onOpenCourse = { selectedTab = MainTab.COURSE },
+                                onOpenCourse = { requestedTab = MainTab.COURSE },
                                 onUnlockHsk30 = ::openHsk30ContentGate,
                                 onStartTrial = profileViewModel::startTrial,
                                 onSwitchCourseTrack = courseViewModel::switchCourseTrack,
@@ -2647,7 +2741,7 @@ private fun AppRoot(
                 val dismissRejected: () -> Unit = {
                     hsk30PaymentRejectionVisible = false
                     openLesson = null
-                    selectedTab = MainTab.COURSE
+                    requestedTab = MainTab.COURSE
                     courseViewModel.switchCourseTrack("hsk20")
                 }
                 HskCenteredModal(
@@ -2667,7 +2761,7 @@ private fun AppRoot(
                             onClick = {
                                 hsk30PaymentRejectionVisible = false
                                 openLesson = null
-                                selectedTab = MainTab.COURSE
+                                requestedTab = MainTab.COURSE
                                 openHsk30ContentGate()
                             },
                         )

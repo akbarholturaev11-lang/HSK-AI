@@ -78,6 +78,15 @@ data class ProOfferVideoDto(
     @SerialName("duration_seconds") val durationSeconds: Int = 0,
 )
 
+/** How many series Lenta has for this learner, and what waits today in the tools of Trenirovka. */
+@Serializable
+data class TrainingDto(
+    @SerialName("stories") val stories: Int = 0,
+    @SerialName("recognition") val recognition: Int = 0,
+    @SerialName("pronunciation") val pronunciation: Int = 0,
+    @SerialName("mistakes") val mistakes: Int = 0,
+)
+
 @Serializable
 data class CourseMapDto(
     @SerialName("ok") val ok: Boolean = false,
@@ -122,6 +131,8 @@ data class CourseMapDto(
     @SerialName("learner_zone") val learnerZone: String? = null,
     /** Course friends are open for this learner; without it nothing about them is asked or shown. */
     @SerialName("friends") val friends: Boolean = false,
+    /** Lenta and Trenirovka in place of Practice and AI Voice; without it the tabs stay as they were. */
+    @SerialName("training") val training: TrainingDto? = null,
     /** The reminder asks are open for this learner; absent leaves the app as it was. */
     @SerialName("optin") val optin: CourseOptinDto? = null,
     /** Google Play only: the limit window's button opens the subscription window in the browser. */

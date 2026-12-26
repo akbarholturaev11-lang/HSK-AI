@@ -1,0 +1,963 @@
+package com.pomp.hskai.feature.stories
+
+import androidx.annotation.StringRes
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.ViewModelProvider
+import androidx.lifecycle.viewModelScope
+import com.pomp.hskai.R
+import com.pomp.hskai.core.diagnostics.DiagFailure
+import com.pomp.hskai.core.diagnostics.DiagSite
+import com.pomp.hskai.core.network.ApiError
+import com.pomp.hskai.core.network.ApiResult
+import com.pomp.hskai.core.network.MediaUrl
+import com.pomp.hskai.core.time.AppClock
+import com.pomp.hskai.core.text.ResetTime
+import com.pomp.hskai.data.api.StoriesFeedDto
+import com.pomp.hskai.data.api.StoryAskRequest
+import com.pomp.hskai.data.api.StoryCardDto
+import com.pomp.hskai.data.api.StoryCheckDto
+import com.pomp.hskai.data.api.StoryLineDto
+import com.pomp.hskai.data.api.StoryPartDto
+import com.pomp.hskai.data.repository.StoriesSource
+import java.util.UUID
+import kotlin.math.min
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.async
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asSharedFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+
+/** What Lenta needs from the phone. */
+class StoryTools(
+    val player: (StoryPlayer.Listener) -> StoryPlayer,
+    val store: StoryStore,
+    val connection: () -> StoryConnection,
+    val readLook: suspend () -> StoryLook,
+    val writeLook: suspend (StoryLook) -> Unit,
+    /** Says the words one after another. */
+    val say: suspend (List<String>) -> Unit,
+    val stopSaying: () -> Unit,
+    val report: (DiagFailure, DiagSite) -> Unit,
+    val now: () -> Long = { android.os.SystemClock.elapsedRealtime() },
+)
+
+/**
+ * Lenta: a serial film with its text, the native twin of `course-stories.js`.
+ *
+ * The server decides what comes next, what is open today and whether an answer
+ * is right. This plays one part, explains its words from data that came with
+ * it, and sends the end of the part once.
+ */
+class StoriesViewModel(
+    private val source: StoriesSource,
+    private val tools: StoryTools,
+    private val language: String,
+) : ViewModel(), StoriesActions, StoryPlayer.Listener {
+
+    /** The part on the screen and what has happened to it. */
+    private class Playing(val part: StoryPartDto, var at: Float, var light: Boolean) {
+        val key = key(part.series, part.part)
+        val lookups = mutableMapOf<String, Int>()
+        var video = part.video
+        var lightVideo = part.light
+        var begun: Deferred<ApiResult<StoryCheckDto>>? = null
+        var tried = false
+        var ahead = false
+        var stood = 0
+        var ended = false
+        var opensAt = 0L
+
+        /** The address the player has now. */
+        var url: String? = null
+    }
+
+    private val _state = MutableStateFlow(StoriesUiState())
+    val state: StateFlow<StoriesUiState> = _state.asStateFlow()
+
+    /** Seconds; apart from [state], since it changes ten times a second. */
+    private val _at = MutableStateFlow(0f)
+    val at: StateFlow<Float> = _at.asStateFlow()
+    private val _loadedTo = MutableStateFlow(0f)
+    val loadedTo: StateFlow<Float> = _loadedTo.asStateFlow()
+
+    /** Short messages, said once. */
+    private val _notices = MutableSharedFlow<Int>(extraBufferCapacity = 4, onBufferOverflow = BufferOverflow.DROP_OLDEST)
+    val notices: SharedFlow<Int> = _notices.asSharedFlow()
+
+    private val _player = MutableStateFlow<StoryPlayer?>(null)
+    val playerOnScreen: StateFlow<StoryPlayer?> = _player.asStateFlow()
+    private var player by _player::value
+
+    private val scope: CoroutineScope get() = viewModelScope
+    private val parts = mutableMapOf<String, StoryPartDto>()
+    private val places = mutableMapOf<String, Float>()
+    private var left: Int? = null
+    private var cur: Playing? = null
+
+    /** Grows with every change of the part; an older answer is dropped. */
+    private var turn = 0
+    private var here = false
+
+    /** The picture is moving now, not only wanted to. */
+    private var moving = false
+    private var level: String? = null
+
+    /** It played when a sheet was opened, and goes on when the sheet is closed. */
+    private var resume = false
+
+    /** Grows with every sheet; an answer to an older one is dropped. */
+    private var talkTurn = 0
+    private var ticking: Job? = null
+    private var waiting: Job? = null
+    private var hiding: Job? = null
+    private var bringing: Job? = null
+    private var speaking: Job? = null
+
+    /** Answers on their way to the server. */
+    private val unsent = ArrayDeque<Answer>()
+    private val delivering = Mutex()
+    private var sending: Job? = null
+
+    // ---------- in and out of the tab ----------
+
+    fun enter() {
+        if (here) return
+        here = true
+        player = tools.player(this)
+        val part = cur
+        when {
+            part == null -> scope.launch {
+                val look = tools.readLook()
+                _state.update { it.copy(look = look, empty = false, closed = false) }
+                if (here && cur == null) open(_state.value.card?.series, null)
+            }
+            part.video == null && (_state.value.panel == null || AppClock.now() > part.opensAt) -> { show(part); spent() }
+            else -> {
+                if (part.ended) part.at = 0f
+                show(part)
+                if (_state.value.panel == null) play()
+            }
+        }
+    }
+
+    /** Another level has another order of the series. */
+    fun onCourseChanged(level: String) {
+        val before = this.level
+        this.level = level
+        if (before == null || before == level || here) return
+        turn += 1
+        cur = null
+        parts.clear()
+        places.clear()
+        _state.update { StoriesUiState(look = it.look) }
+    }
+
+    fun leave() {
+        if (!here) return
+        here = false
+        closeSheet(silent = true)
+        keepPlace()
+        quiet()
+        yieldLine()
+        hiding?.cancel()
+        _state.update { it.copy(buttons = true, picture = false) }
+        player?.release()
+        player = null
+    }
+
+    /** The app is hidden: the part waits with its buttons. */
+    fun hide() {
+        if (!here) return
+        resume = false
+        quiet()
+        buttons(true)
+    }
+
+    fun online() {
+        if (unsent.isNotEmpty()) sendAnswers()
+        val panel = _state.value.panel
+        if (here && panel is StoryPanel.Trouble) again(panel)
+    }
+
+    override fun onCleared() {
+        leave()
+        tools.stopSaying()
+    }
+
+    // ---------- the feed ----------
+
+    private fun learn(answer: StoriesFeedDto) {
+        answer.parts.forEach { parts[key(it.series, it.part)] = it }
+        left = answer.limit.remaining
+        _state.update { state ->
+            val fresh = answer.series.associateBy { it.series }
+            val learned = state.copy(
+                series = state.series.map { fresh[it.series] ?: it } + answer.series.filter { new -> state.series.none { it.series == new.series } },
+                card = state.card?.let { fresh[it.series] ?: it },
+                saved = state.saved + answer.saved,
+                marks = state.marks + answer.new.associateWith { StoryMark.NEW } + answer.due.associateWith { StoryMark.DUE },
+            )
+            unsent.fold(learned) { known, one -> known.behind(one) }
+        }
+    }
+
+    /** Opens a part: at once when it is already here, otherwise behind its picture and an empty text. */
+    private fun open(series: String?, part: Int?) {
+        val card = card(series)
+        val ready = card?.let { parts[key(it.series, part ?: it.next ?: it.parts.first())] }
+        if (ready != null) {
+            put(ready)
+            play()
+            return
+        }
+        val mine = clear(card)
+        scope.launch {
+            val result = source.feed(language, series, part)
+            if (mine != turn) return@launch
+            when (result) {
+                is ApiResult.Success -> {
+                    learn(result.value)
+                    val first = result.value.parts.firstOrNull()
+                    if (first == null) {
+                        _state.update { it.copy(loading = false, empty = true) }
+                    } else {
+                        put(first)
+                        play()
+                    }
+                }
+                is ApiResult.Failure -> {
+                    if (result.error.isCode("stories_closed")) {
+                        _state.update { it.copy(closed = true) }
+                        return@launch
+                    }
+                    report(DiagFailure.LOAD_FAILED, result.error)
+                    trouble(R.string.hsk_course_stories_failed) { open(series, part) }
+                }
+            }
+        }
+    }
+
+    private fun clear(card: StoryCardDto?): Int {
+        keepPlace()
+        cur = null
+        turn += 1
+        closeSheet(silent = true)
+        quiet()
+        yieldLine()
+        player?.open(null, 0f)
+        _at.value = 0f
+        _loadedTo.value = 0f
+        _state.update { it.copy(card = card ?: it.card, part = null, loading = true, picture = false, panel = null, buttons = true) }
+        return turn
+    }
+
+    // ---------- one part ----------
+
+    private fun put(part: StoryPartDto) {
+        keepPlace()
+        turn += 1
+        closeSheet(silent = true)
+        quiet()
+        val place = places[key(part.series, part.part)] ?: 0f
+        val playing = Playing(part, place, thin())
+        cur = playing
+        _state.update {
+            it.copy(card = card(part.series), part = part, loading = false, picture = false, panel = null, line = 0, word = -1, empty = false)
+        }
+        show(playing)
+        buttons(true)
+        if (playing.video == null && here) spent()
+    }
+
+    /** Gives the player the copy that fits the connection; what is on the device already is played from there. */
+    private fun show(part: Playing) {
+        val player = player ?: return
+        val full = MediaUrl.story(part.video)
+        val light = MediaUrl.story(part.lightVideo)
+        val url = when {
+            full != null && tools.store.has(full) -> full
+            light != null && tools.store.has(light) -> light
+            else -> light.takeIf { part.light } ?: full
+        }
+        if (bringing != null && url != null) yieldLine()
+        part.url = url
+        part.ended = false
+        moving = false
+        _state.update { it.copy(picture = false) }
+        player.speed(if (_state.value.look.slow) SLOW_SPEED else 1f)
+        player.open(url, part.at)
+        follow(part.at)
+        loaded()
+    }
+
+    private fun keepPlace() {
+        val part = cur ?: return
+        if (player != null) places[part.key] = if (part.ended) 0f else part.at
+    }
+
+    private fun play() {
+        val part = cur ?: return
+        val player = player ?: return
+        if (!here || _state.value.sheet != null || part.url == null) return
+        _state.update { it.copy(panel = null) }
+        if (part.ended) {
+            part.ended = false
+            part.at = 0f
+            player.seek(0f)
+        }
+        player.play()
+        if (!moving) waitForPicture()
+    }
+
+    /** Everything stops. */
+    private fun quiet() {
+        waiting?.cancel()
+        ticking?.cancel()
+        moving = false
+        _state.update { it.copy(rolling = false, slow = false) }
+        player?.pause()
+    }
+
+    private fun waitForPicture() {
+        waiting?.cancel()
+        waiting = scope.launch {
+            val part = cur ?: return@launch
+            var seen = player?.received ?: 0L
+            var since = tools.now()
+            delay(SLOW_MILLIS)
+            _state.update { it.copy(slow = true) }
+            yieldLine()
+            part.stood += 1
+            // The second wait of a part is enough; the first one has a little longer.
+            if (part.stood > 1 && lighter()) return@launch
+            delay(STANDS_MILLIS - SLOW_MILLIS)
+            if (lighter()) return@launch
+            while (true) {
+                val received = player?.received ?: return@launch
+                if (received != seen) {
+                    seen = received
+                    since = tools.now()
+                } else if (tools.now() - since >= NO_DATA_MILLIS) {
+                    broken()
+                    return@launch
+                }
+                delay(SLOW_MILLIS)
+            }
+        }
+    }
+
+    /** The film stands still: its light copy goes on from the same second, and the next parts start with it. */
+    private fun lighter(): Boolean {
+        val part = cur ?: return false
+        val light = MediaUrl.story(part.lightVideo) ?: return false
+        if (part.light || part.url == light || part.url?.let(tools.store::has) == true || !here || _state.value.sheet != null) return false
+        part.light = true
+        look { it.copy(light = true) }
+        show(part)
+        play()
+        return true
+    }
+
+    /** Whether the line is free for the next part. */
+    private fun loaded(): Boolean {
+        val part = cur ?: return false
+        val url = part.url
+        val to = when {
+            url == null -> 0f
+            tools.store.has(url) -> part.part.seconds
+            else -> player?.loadedTo ?: 0f
+        }
+        _loadedTo.value = to
+        return to >= part.part.seconds - 0.5f || to - part.at > ENOUGH_AHEAD
+    }
+
+    private fun tick() {
+        val part = cur ?: return
+        val now = player?.at ?: return
+        part.at = now
+        follow(now)
+        val free = loaded()
+        if (now < COUNTED_AFTER) return
+        if (!part.tried) {
+            part.tried = true
+            begin(part)
+        }
+        if (!part.ahead && free) ahead(part)
+    }
+
+    private fun broken() {
+        val part = cur ?: return
+        val url = part.url ?: return
+        if (!here) return
+        quiet()
+        if (tools.store.has(url)) {
+            // The copy on the device does not play: from the host then.
+            tools.store.forget(url)
+            show(part)
+            play()
+            return
+        }
+        if (tools.connection().online) tools.report(DiagFailure.LOAD_FAILED, DiagSite.STORIES_MEDIA)
+        trouble(R.string.hsk_course_stories_video_failed) { show(part); play() }
+    }
+
+    /** This part is here, so the line is free: the text and the whole film of the next one. With data saver only the text. */
+    private fun ahead(part: Playing) {
+        part.ahead = true
+        val card = _state.value.card ?: return
+        val next = card.parts.getOrNull(card.parts.indexOf(part.part.part) + 1) ?: return
+        val mine = turn
+        bringing = scope.launch {
+            if (parts[key(card.series, next)]?.video == null) {
+                val answer = source.feed(language, card.series, part.part.part) as? ApiResult.Success ?: return@launch
+                if (mine != turn) return@launch
+                learn(answer.value)
+            }
+            val coming = parts[key(card.series, next)] ?: return@launch
+            if (coming.video == null || tools.connection().saving) return@launch
+            val url = MediaUrl.story(if (thin()) coming.light ?: coming.video else coming.video) ?: return@launch
+            val speed = tools.store.bring(url) ?: return@launch
+            if (_state.value.look.light && speed >= FAST) look { it.copy(light = false) }
+        }
+    }
+
+    /** What is still on its way ahead gives the line back, and is asked for again later. */
+    private fun yieldLine() {
+        if (bringing?.isActive == true) cur?.ahead = false
+        bringing?.cancel()
+        bringing = null
+    }
+
+    /** Tells the server that the part has started, once. Its answer brings the question of the end. */
+    private fun begin(part: Playing): Deferred<ApiResult<StoryCheckDto>> = part.begun ?: scope.async(start = CoroutineStart.LAZY) {
+        // The end of the part before comes first.
+        when (val result = deliver()?.let { ApiResult.Failure(it) } ?: source.start(language, part.part.series, part.part.part)) {
+            is ApiResult.Success -> {
+                val answer = result.value
+                if (part.video == null) {
+                    part.video = answer.video
+                    part.lightVideo = answer.light
+                    parts[part.key] = part.part.copy(video = answer.video, light = answer.light)
+                }
+                answer.remaining?.let { left = it }
+                ApiResult.Success(answer.check)
+            }
+            is ApiResult.Failure -> {
+                part.begun = null // Asked again at the end of the part, or on the next visit.
+                if (part === cur) refused(part, result.error)
+                result
+            }
+        }
+    }.also {
+        part.begun = it // Before it runs: a refusal may come at once, and clears it.
+        it.start()
+    }
+
+    private fun refused(part: Playing, error: ApiError) {
+        if (error is ApiError.LimitReached) limit(part, error)
+        else if (error.isCode("story_part_order")) {
+            parts.clear()
+            open(part.part.series, null)
+        }
+    }
+
+    /** Today's new parts are watched. The server says so itself, with what it offers. */
+    private fun spent() {
+        val part = cur ?: return
+        _state.update { it.copy(panel = StoryPanel.Wait) }
+        scope.launch {
+            val result = begin(part).await()
+            if (part !== cur) return@launch
+            if (result is ApiResult.Success) {
+                put(parts.getValue(part.key))
+                play()
+            } else if ((result as ApiResult.Failure).error.isTrouble()) {
+                trouble(R.string.hsk_course_stories_failed, ::spent)
+            }
+        }
+    }
+
+    // ---------- what the player tells ----------
+
+    override fun onPicture() = _state.update { it.copy(picture = true) }
+
+    override fun onRolling() {
+        if (!here || cur == null || _state.value.sheet != null || _state.value.panel != null) {
+            quiet()
+            return
+        }
+        waiting?.cancel()
+        moving = true
+        _state.update { it.copy(rolling = true, slow = false) }
+        buttons(false)
+        ticking?.cancel()
+        ticking = scope.launch {
+            while (true) {
+                tick()
+                delay(TICK_MILLIS)
+            }
+        }
+    }
+
+    override fun onStanding() {
+        if (!moving) return
+        moving = false
+        ticking?.cancel()
+        waitForPicture()
+    }
+
+    override fun onStopped() {
+        if (!moving) return
+        quiet()
+        buttons(true)
+    }
+
+    override fun onEnded() {
+        val part = cur ?: return
+        if (!here || part.ended) return
+        part.at = part.part.seconds
+        part.ended = true
+        _at.value = part.at
+        finished(part)
+    }
+
+    override fun onFailed() = broken()
+
+    // ---------- the text ----------
+
+    private fun follow(at: Float) {
+        val part = cur?.part ?: return
+        _at.value = at
+        val line = part.lines.indexOfLast { at >= it.at - 0.1f }.coerceAtLeast(0)
+        val word = part.lines.getOrNull(line)?.wordAt(at, part.words.keys) ?: -1
+        _state.update { if (it.line == line && it.word == word) it else it.copy(line = line, word = word) }
+    }
+
+    private fun seek(line: Int) {
+        val part = cur ?: return
+        part.at = (part.part.lines.getOrNull(line) ?: return).at + 0.02f
+        part.ended = false
+        player?.seek(part.at)
+        follow(part.at)
+    }
+
+    /** A tap on a line, beside its words. */
+    override fun playFrom(line: Int) {
+        if (cur?.url == null || _state.value.panel != null) return
+        seek(line)
+        play()
+    }
+
+    // ---------- the end of a part, the limit and trouble ----------
+
+    private fun trouble(@StringRes title: Int, again: () -> Unit) {
+        quiet()
+        buttons(true)
+        _state.update {
+            it.copy(loading = false, panel = StoryPanel.Trouble(title, !tools.connection().online, it.hasOther && it.part != null, again))
+        }
+    }
+
+    override fun again(panel: StoryPanel.Trouble) {
+        if (_state.value.panel !== panel) return
+        _state.update { it.copy(panel = null) }
+        panel.again()
+    }
+
+    private fun finished(part: Playing) {
+        quiet()
+        buttons(true)
+        _state.update { it.copy(panel = StoryPanel.Wait) }
+        scope.launch {
+            val result = begin(part).await()
+            if (part !== cur) return@launch
+            when (result) {
+                is ApiResult.Success -> _state.update { it.copy(panel = StoryPanel.Check(result.value.word, result.value.options, result.value.right)) }
+                is ApiResult.Failure -> if (result.error.isTrouble()) {
+                    trouble(R.string.hsk_course_subscription_page_network_error) { finished(part) }
+                }
+            }
+        }
+    }
+
+    override fun answer(option: Int) {
+        val part = cur ?: return
+        val check = _state.value.panel as? StoryPanel.Check ?: return
+        if (check.chosen != null) return
+        // Judged here at once; the server hears of it behind, and the learner goes on.
+        unsent += Answer(part.part.series, part.part.part, option, part.lookups.toMap())
+        _state.update { it.behind(unsent.last()).copy(panel = check.copy(chosen = option)) }
+        sendAnswers()
+        scope.launch {
+            // The right answer stays long enough to be read after a mistake.
+            delay(if (check.right == option) RIGHT_MILLIS else WRONG_MILLIS)
+            if (part === cur) _state.update { it.copy(panel = StoryPanel.More(it.card?.next, left)) }
+        }
+    }
+
+    private class Answer(val series: String, val part: Int, val option: Int, val lookups: Map<String, Int>) {
+        var told = false
+    }
+
+    /** The part is behind: known here before the server has heard of it. */
+    private fun StoriesUiState.behind(answer: Answer): StoriesUiState {
+        fun StoryCardDto.after() = if (series != answer.series) this
+            else copy(next = parts.getOrNull(parts.indexOf(answer.part) + 1), done = (done + answer.part).distinct())
+        return copy(series = series.map { it.after() }, card = card?.after())
+    }
+
+    /** Sends the answers one after another; the error that stopped it, or null when the server has them all. */
+    private suspend fun deliver(): ApiError? = delivering.withLock {
+        while (true) {
+            val one = unsent.firstOrNull() ?: break
+            val error = (source.finish(one.series, one.part, one.option, one.lookups) as? ApiResult.Failure)?.error
+            if (error != null) {
+                if (!one.told) report(DiagFailure.SAVE_UNCONFIRMED, error)
+                one.told = true
+                if (REFUSED.none { error.isCode(it) }) return error
+            }
+            unsent.remove(one)
+        }
+        null
+    }
+
+    /** Without a connection the answers wait here and are sent again. */
+    private fun sendAnswers() {
+        if (sending?.isActive == true) return
+        sending = scope.launch {
+            repeat(RESENDS) {
+                if (deliver() == null) return@launch
+                delay(RESEND_MILLIS)
+            }
+        }
+    }
+
+    /** The big button at the end of a part. */
+    override fun next() {
+        val next = (_state.value.panel as? StoryPanel.More)?.next ?: return
+        open(cur?.part?.series, next)
+    }
+
+    /** Another series: 1 the following one, -1 the one before. */
+    override fun other(step: Int) {
+        val state = _state.value
+        if (!state.hasOther) return
+        val card = state.beside(step) ?: return
+        closeSheet(silent = true)
+        open(card.series, null)
+    }
+
+    private fun limit(part: Playing, error: ApiError.LimitReached) {
+        closeSheet(silent = true)
+        quiet()
+        buttons(true)
+        part.opensAt = ResetTime.instant(error.resetAt)?.toEpochMilli() ?: 0L
+        val state = _state.value
+        val watched = (listOfNotNull(state.card) + state.series).firstOrNull { it.done.isNotEmpty() }?.let { it.series to it.done.last() }
+        _state.update { it.copy(panel = StoryPanel.Limit(error, watched)) }
+    }
+
+    /** The watched parts stay free. */
+    override fun watchAgain() {
+        val (series, part) = (_state.value.panel as? StoryPanel.Limit)?.watched ?: return
+        places.remove(key(series, part))
+        open(series, part)
+    }
+
+    /** Pro came on at the limit: the part it stopped at goes on. */
+    override fun opened() {
+        val part = cur?.part ?: return
+        parts.clear()
+        open(part.series, part.part)
+    }
+
+    // ---------- the buttons over the picture ----------
+
+    private fun buttons(shown: Boolean) {
+        hiding?.cancel()
+        _state.update { it.copy(buttons = shown) }
+        if (shown && _state.value.rolling) hiding = scope.launch {
+            delay(BUTTONS_MILLIS)
+            _state.update { it.copy(buttons = false) }
+        }
+    }
+
+    override fun touchPicture() = buttons(!_state.value.buttons)
+
+    override fun playOrStop() {
+        if (_state.value.rolling) {
+            quiet()
+            buttons(true)
+        } else {
+            play()
+        }
+    }
+
+    // ---------- sheets ----------
+
+    private fun lay(sheet: StorySheet) {
+        resume = resume || _state.value.rolling
+        quiet()
+        hiding?.cancel()
+        talkTurn += 1
+        _state.update { it.copy(sheet = sheet, buttons = false) }
+    }
+
+    override fun closeSheet() = closeSheet(silent = false)
+
+    private fun closeSheet(silent: Boolean) {
+        val going = resume
+        resume = false
+        if (_state.value.sheet == null) return
+        talkTurn += 1
+        speaking?.cancel()
+        tools.stopSaying()
+        _state.update { it.copy(sheet = null) }
+        if (!silent) if (going) play() else buttons(true)
+    }
+
+    /** The line that is said now. */
+    override fun askLine() {
+        val state = _state.value
+        val line = state.part?.lines?.getOrNull(state.line) ?: return
+        lay(StorySheet.Line(state.line, StoryTalk(ready = line.ask.filter { it.size == 2 }.map { StoryReady.Asked(it[0], it[1]) })))
+    }
+
+    override fun openWord(word: String, line: Int) {
+        val part = cur ?: return
+        val row = part.part.words[word] ?: return
+        if (_state.value.panel != null) return
+        if (line != _state.value.line) {
+            val going = _state.value.rolling
+            quiet()
+            seek(line)
+            resume = going
+        }
+        part.lookups[word] = min(MAX_LOOKUPS, (part.lookups[word] ?: 0) + 1)
+        val notes = word.any { it.toString() in part.part.chars }
+        lay(StorySheet.Word(word, StoryTalk(ready = buildList {
+            if (notes || row.example.size == 3) add(StoryReady.Remember)
+            if (notes) add(StoryReady.Explain)
+        })))
+        say()
+    }
+
+    /** A word without a recording of its own is said by its dictionary words, one after another. */
+    override fun say() {
+        val word = (_state.value.sheet as? StorySheet.Word)?.word ?: return
+        val spoken = cur?.part?.words?.get(word)?.say?.ifEmpty { null } ?: listOf(word)
+        speaking?.cancel()
+        speaking = scope.launch { tools.say(spoken) }
+    }
+
+    override fun keepWord() {
+        val word = (_state.value.sheet as? StorySheet.Word)?.word ?: return
+        val wanted = word !in _state.value.saved
+        saved(word, wanted)
+        scope.launch {
+            when (val result = source.save(word, wanted)) {
+                is ApiResult.Success ->
+                    _notices.tryEmit(if (wanted) R.string.hsk_course_stories_saved else R.string.hsk_course_stories_removed)
+                is ApiResult.Failure -> {
+                    saved(word, !wanted)
+                    val full = result.error.isCode("saved_words_full")
+                    if (!full) report(DiagFailure.SAVE_UNCONFIRMED, result.error)
+                    _notices.tryEmit(if (full) R.string.hsk_course_stories_full else R.string.hsk_course_stories_save_failed)
+                }
+            }
+        }
+    }
+
+    private fun saved(word: String, kept: Boolean) =
+        _state.update { it.copy(saved = if (kept) it.saved + word else it.saved - word) }
+
+    override fun openSettings() {
+        if (_state.value.card != null) lay(StorySheet.Settings)
+    }
+
+    override fun changeLook(change: (StoryLook) -> StoryLook) {
+        look(change)
+        player?.speed(if (_state.value.look.slow) SLOW_SPEED else 1f)
+    }
+
+    private fun look(change: (StoryLook) -> StoryLook) {
+        _state.update { it.copy(look = change(it.look)) }
+        scope.launch { runCatching { tools.writeLook(_state.value.look) } }
+    }
+
+    override fun choosePart(part: Int) {
+        val series = _state.value.card?.series ?: return
+        closeSheet(silent = true)
+        keepPlace()
+        places.remove(key(series, part))
+        cur = null
+        open(series, part)
+    }
+
+    // ---------- questions: the ready ones are data, a typed one goes to the AI ----------
+
+    private fun talk(change: (StoryTalk) -> StoryTalk) = _state.update { state ->
+        state.copy(sheet = when (val sheet = state.sheet) {
+            is StorySheet.Word -> sheet.copy(talk = change(sheet.talk))
+            is StorySheet.Line -> sheet.copy(talk = change(sheet.talk))
+            else -> sheet
+        })
+    }
+
+    override fun draft(text: String) = talk { it.copy(draft = text.take(MAX_QUESTION)) }
+
+    override fun askReady(ready: StoryReady) {
+        val word = (_state.value.sheet as? StorySheet.Word)?.word
+        talk { talk ->
+            if (ready !in talk.ready) return@talk talk
+            talk.copy(
+                ready = talk.ready - ready,
+                said = talk.said + when (ready) {
+                    is StoryReady.Asked -> listOf(StorySaid.Mine(ready.question), StorySaid.Answer(ready.answer))
+                    StoryReady.Explain -> listOf(StorySaid.MineReady(ready), StorySaid.Characters)
+                    StoryReady.Remember -> listOf(StorySaid.MineReady(ready), StorySaid.Try(tryOptions(word.orEmpty())))
+                },
+            )
+        }
+    }
+
+    private fun tryOptions(word: String): List<String> {
+        val words = cur?.part?.words.orEmpty()
+        val right = words[word]?.gloss ?: return emptyList()
+        val others = words.values.map { it.gloss }.filter { it != right }
+        if (others.isEmpty()) return emptyList()
+        val pair = listOf(right, others[word.first().code % others.size])
+        return if (word.first().code % 2 == 0) pair else pair.reversed()
+    }
+
+    override fun tryOption(option: Int) = talk { talk ->
+        talk.copy(said = talk.said.map { if (it is StorySaid.Try) it.copy(chosen = option) else it })
+    }
+
+    override fun ask() {
+        val part = cur ?: return
+        val sheet = _state.value.sheet ?: return
+        val talk = sheet.talk ?: return
+        val text = talk.draft.trim()
+        if (text.isEmpty() || talk.busy) return
+        val mine = talkTurn
+        val question = StoryAskRequest(
+            language = language, series = part.part.series, part = part.part.part, id = UUID.randomUUID().toString(),
+            line = _state.value.line, word = (sheet as? StorySheet.Word)?.word, text = text,
+        )
+        talk { it.copy(draft = "", busy = true, said = it.said + StorySaid.Mine(text) + StorySaid.Waiting) }
+        scope.launch {
+            // A part is started before a question about it. Refused, the limit has already said so.
+            val answer = if (begin(part).await() is ApiResult.Success) answered(question) { mine == talkTurn } else StorySaid.Failed
+            if (mine != talkTurn || answer == null) return@launch
+            talk {
+                it.copy(
+                    busy = false,
+                    said = it.said.map { one -> if (one == StorySaid.Waiting) answer else one },
+                    draft = if (answer == StorySaid.Failed && it.draft.isEmpty()) text else it.draft,
+                )
+            }
+        }
+    }
+
+    /** The same question is sent again until there is an answer; it is counted once. */
+    private suspend fun answered(question: StoryAskRequest, wanted: () -> Boolean): StorySaid? {
+        repeat(ASK_TRIES) {
+            if (!wanted()) return null
+            when (val result = source.ask(question)) {
+                is ApiResult.Success -> if (result.value.status != "processing") {
+                    return result.value.text?.takeIf { it.isNotBlank() }?.let(StorySaid::Answer) ?: StorySaid.Failed
+                }
+                is ApiResult.Failure -> {
+                    if (result.error is ApiError.LimitReached || (result.error as? ApiError.Server)?.code in AI_LIMITS) return StorySaid.Limit
+                    // The question before this one is still being answered.
+                    if (!result.error.isCode("assistant_busy")) {
+                        report(DiagFailure.LOAD_FAILED, result.error)
+                        return StorySaid.Failed
+                    }
+                }
+            }
+            delay(ASK_EVERY_MILLIS)
+        }
+        return StorySaid.Failed
+    }
+
+    // ---------- small helpers ----------
+
+    private fun card(series: String?) = _state.value.series.firstOrNull { it.series == series }
+
+    private fun thin() = _state.value.look.light || tools.connection().run { saving || weak }
+
+    /** A server's own failure is reported with its request; a phone without a network is not a failure. */
+    private fun report(failure: DiagFailure, error: ApiError) {
+        if (!tools.connection().online || error is ApiError.SessionExpired) return
+        if (failure == DiagFailure.SAVE_UNCONFIRMED || error != ApiError.Unknown) tools.report(failure, DiagSite.STORIES)
+    }
+
+    /** Neither the limit nor the order of the parts, which have their own way. */
+    private fun ApiError.isTrouble() = this !is ApiError.LimitReached && !isCode("story_part_order")
+
+    private fun ApiError.isCode(code: String) = this is ApiError.Server && this.code == code
+
+    class Factory(private val source: StoriesSource, private val tools: StoryTools, private val language: String) : ViewModelProvider.Factory {
+        @Suppress("UNCHECKED_CAST")
+        override fun <T : ViewModel> create(modelClass: Class<T>): T = StoriesViewModel(source, tools, language) as T
+    }
+
+    private companion object {
+        /** A part is counted by the day's limit only after this many seconds: passing by costs nothing. */
+        const val COUNTED_AFTER = 5f
+
+        /** The next part is brought when this many seconds are ready ahead. */
+        const val ENOUGH_AHEAD = 12f
+
+        /** Bytes a millisecond at which the full copies come back. */
+        const val FAST = 150L
+        const val SLOW_SPEED = 0.75f
+        const val TICK_MILLIS = 100L
+        const val SLOW_MILLIS = 500L
+        const val STANDS_MILLIS = 2_500L
+        const val NO_DATA_MILLIS = 10_000L
+        const val BUTTONS_MILLIS = 2_400L
+        const val RIGHT_MILLIS = 800L
+        const val RESEND_MILLIS = 8_000L
+        const val RESENDS = 40
+
+        /** What the server will never take, however often it is sent. */
+        val REFUSED = listOf("story_not_started", "story_not_found", "stories_closed")
+        const val WRONG_MILLIS = 2_000L
+        const val ASK_EVERY_MILLIS = 1_500L
+        const val ASK_TRIES = 60
+        const val MAX_LOOKUPS = 99
+        const val MAX_QUESTION = 500
+        val AI_LIMITS = setOf("daily_limit_reached", "subscription_required", "ai_budget_exhausted", "ai_budget_depleted",
+            "ai_budget_cooldown", "ai_cooldown")
+
+        fun key(series: String, part: Int) = "$series:$part"
+    }
+}
+
+/** The word of a line that is said at this second: a longer word takes longer, a sign takes nothing. */
+internal fun StoryLineDto.wordAt(at: Float, known: Set<String>): Int {
+    val whole = words.filter { it in known }.sumOf { it.length }
+    if (whole == 0 || at < this.at || at >= to) return -1
+    val said = (at - this.at) / (to - this.at) * whole
+    var passed = 0
+    words.forEachIndexed { index, word ->
+        if (word in known) passed += word.length
+        if (word in known && said < passed) return index
+    }
+    return -1
+}

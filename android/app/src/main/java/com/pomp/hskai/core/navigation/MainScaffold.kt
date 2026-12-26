@@ -71,6 +71,7 @@ import com.pomp.hskai.feature.update.AppUpdateBanner
 
 enum class MainTab(val labelRes: Int, val icon: ImageVector) {
     COURSE(R.string.hsk_common_navigation_course, Icons.Filled.Map),
+    STORIES(R.string.hsk_course_nav_stories, NavIcons.Reel),
     PRACTICE(R.string.hsk_common_navigation_practice, Icons.Filled.Style),
     VOICE(R.string.nav_ai, Icons.Filled.Mic),
     RATING(R.string.hsk_common_navigation_rating, Icons.Filled.EmojiEvents),
@@ -79,8 +80,18 @@ enum class MainTab(val labelRes: Int, val icon: ImageVector) {
 
     val isCentre: Boolean get() = this == VOICE
 
+    /**
+     * Where this tab leads while Trenirovka is open or closed for the account:
+     * a link, a widget and a restored screen may name a tab of the other state.
+     */
+    fun shown(training: Boolean): MainTab = when {
+        training && this == PRACTICE -> VOICE
+        !training && this == STORIES -> COURSE
+        else -> this
+    }
+
     companion object {
-        val visible: List<MainTab> get() = entries
+        fun visible(training: Boolean): List<MainTab> = entries.filter { it.shown(training) == it }
     }
 }
 
@@ -88,6 +99,7 @@ enum class MainTab(val labelRes: Int, val icon: ImageVector) {
 internal val MainTab.diagnosticFeature: DiagFeature
     get() = when (this) {
         MainTab.COURSE -> DiagFeature.LESSONS
+        MainTab.STORIES -> DiagFeature.STORY_SERIES
         MainTab.PRACTICE -> DiagFeature.PRACTICE
         MainTab.VOICE -> DiagFeature.VOICE_PRACTICE
         MainTab.RATING -> DiagFeature.LEARNING_REWARDS
@@ -143,6 +155,8 @@ val LocalMainBottomInset = compositionLocalOf { 0.dp }
 fun MainScaffold(
     selectedTab: MainTab = MainTab.COURSE,
     onTabSelected: (MainTab) -> Unit,
+    /** Lenta and Trenirovka are open for this account: they take the places of Practice and AI Voice. */
+    training: Boolean = false,
     /**
      * Calls, practice attempts and completion scenes use the whole surface.
      * Their own exit action restores the section navigation.
@@ -165,7 +179,7 @@ fun MainScaffold(
     underStatusBar: Boolean = false,
     content: @Composable (MainTab, Modifier) -> Unit,
 ) {
-    val tabs = remember { MainTab.visible }
+    val tabs = remember(training) { MainTab.visible(training) }
     // The crash record names the feature in front, never the screen's content.
     SideEffect { DiagnosticContext.feature = selectedTab.diagnosticFeature }
     val density = LocalDensity.current
@@ -237,11 +251,15 @@ fun MainScaffold(
                                 horizontalArrangement = Arrangement.SpaceEvenly,
                             ) {
                                 tabs.forEach { tab ->
+                                    val hub = training && tab == MainTab.VOICE
                                     NavItem(
                                         tab = tab,
+                                        label = stringResource(if (hub) R.string.hsk_course_nav_training else tab.labelRes),
+                                        icon = if (hub) NavIcons.Barbell else tab.icon,
                                         selected = selectedTab == tab,
                                         onClick = { onTabSelected(tab) },
-                                        modifier = Modifier.weight(1f),
+                                        // The longest name of the bar, on the narrowest phones too.
+                                        modifier = Modifier.weight(if (hub) 1.3f else 1f),
                                     )
                                 }
                             }
@@ -256,11 +274,12 @@ fun MainScaffold(
 @Composable
 private fun NavItem(
     tab: MainTab,
+    label: String,
+    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    val label = stringResource(tab.labelRes)
     // NXT-022: the chosen tab changes colour over a short tween, the same
     // 150 ms the web bottom bar uses, instead of snapping. A new tap simply
     // retargets it, and Compose runs it instantly when the system animator
@@ -325,7 +344,7 @@ private fun NavItem(
             ) {
                 Box(contentAlignment = Alignment.Center) {
                     Icon(
-                        imageVector = tab.icon,
+                        imageVector = icon,
                         contentDescription = null,
                         tint = PompColors.OnCinnabar,
                         modifier = Modifier.size(22.dp),
@@ -337,13 +356,14 @@ private fun NavItem(
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 11.sp,
                 color = PompColors.CinnabarInk,
+                letterSpacing = 0.sp,
                 maxLines = 1,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 1.dp),
             )
         } else {
             Icon(
-                imageVector = tab.icon,
+                imageVector = icon,
                 contentDescription = null,
                 tint = tint,
                 modifier = Modifier.size(21.dp),

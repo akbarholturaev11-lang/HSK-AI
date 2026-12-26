@@ -8,12 +8,22 @@ Short serial videos teach Chinese through a story a learner wants to continue: e
 
 ### Requirement: The feed opens where the learner stopped
 
-The feed SHALL open on the next unfinished part of the series the learner watches. Without one it SHALL open on a series of the learner's level and track. A swipe on the picture SHALL lead to another series, a swipe on the text SHALL only scroll the text, and the main button at the end of a part SHALL lead to the next part of the same series.
+The feed SHALL open on the next unfinished part of the series the learner watches. Without one it SHALL open on a series of the learner's level and track. A swipe up or down SHALL turn the whole page to another series and SHALL follow the finger; a text that can still scroll that way SHALL scroll instead. The main button at the end of a part SHALL lead to the next part of the same series.
 
 #### Scenario: Return on the next day
 
 - **WHEN** a learner finished part 2 yesterday and opens the tab
 - **THEN** part 3 of that series is the first thing shown
+
+#### Scenario: A swipe that was not meant
+
+- **WHEN** the learner pulls the page a little and lets it go
+- **THEN** it comes back and the part goes on
+
+#### Scenario: Opening the tab
+
+- **WHEN** the feed has not arrived yet
+- **THEN** Back, settings, the AI line and the shape of the text are there at once, on the same background as the ready page
 
 #### Scenario: No published series for the level
 
@@ -31,7 +41,7 @@ While a part plays, the client SHALL show the line in hanzi with pinyin and a tr
 
 ### Requirement: The picture stays clean and the way out is always there
 
-The series screen SHALL cover the tab bar and SHALL NOT put text over the picture. A tap on the picture SHALL show Back, stop and settings, and they SHALL leave on their own while the part plays. Back and a sideways swipe SHALL both return to the screen the learner came from.
+The series screen SHALL cover the tab bar and SHALL NOT put text over the picture. A tap on the picture SHALL show Back, stop and settings, and they SHALL leave on their own while the part plays. Back and a sideways swipe SHALL both return to the screen the learner came from. Only Back and the settings SHALL have a card behind their signs. The settings SHALL show the current part, and the other parts only after their dots are touched.
 
 #### Scenario: Leaving a part
 
@@ -40,7 +50,7 @@ The series screen SHALL cover the tab bar and SHALL NOT put text over the pictur
 
 ### Requirement: Help is ready before it is asked
 
-A word and the current line SHALL open the same help sheet: compact at first, risen when a question is asked, always with a strip of the picture on top. Ready questions SHALL be answered from checked data in the learner's language, without an AI call and without a limit. A typed question SHALL use the learner's existing AI text limit.
+A word and the current line SHALL open the same help sheet: compact at first, risen when a question is asked, always with a strip of the picture on top. Ready questions SHALL be answered from checked data in the learner's language, without an AI call and without a limit. A typed question SHALL use the learner's existing AI text limit. While a phone's keyboard is open, the head of the sheet and its field SHALL both be seen.
 
 #### Scenario: A ready question
 
@@ -59,12 +69,17 @@ A word and the current line SHALL open the same help sheet: compact at first, ri
 
 ### Requirement: Every part ends with one check
 
-A finished part SHALL show one question about its words before the way to the next part. The server SHALL grade the answer and SHALL count only the first answer. Only that answer SHALL be able to change the review schedule of a word.
+A finished part SHALL show one question about its words before the way to the next part. The answers SHALL stand one under another. The client SHALL say at once whether an answer is right, without waiting for the server, and SHALL send it behind, again until it has arrived; the start of the next part SHALL wait for it. The server SHALL grade the answer itself and SHALL count only the first one. Only that answer SHALL be able to change the review schedule of a word.
 
 #### Scenario: A lookup is not a mistake
 
 - **WHEN** a learner opens the same word five times and answers nothing
 - **THEN** its review schedule and the Mistakes section do not change
+
+#### Scenario: An answer without a connection
+
+- **WHEN** the learner answers while the server cannot be reached
+- **THEN** the right answer is shown at once, the learner goes on, and the answer is sent when the connection is back
 
 #### Scenario: The finish is sent twice
 

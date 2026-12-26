@@ -93,7 +93,8 @@ class Lenta(Course):
         _, piece = self.part(*at)
         shown = [piece.check[1], piece.check[0], piece.check[2]]
         return {"ok": True, **story_content.films(piece, MEDIA), "answered": at in self.finished, "remaining": self.left,
-                "check": {"word": piece.check[0], "options": [getattr(piece.words[one].g, body["language"]) for one in shown]}}
+                "check": {"word": piece.check[0], "options": [getattr(piece.words[one].g, body["language"]) for one in shown],
+                          "right": 1}}
 
     def finish(self, body):
         self.finished.add((body["series"], body["part"]))
@@ -199,9 +200,9 @@ class Lenta(Course):
     def answer(self, n=1):
         self.page.locator(".le-end .le-opts button").nth(n).click()
 
-    def drag(self, x0, y0, x1, y1, where=".le-pic"):
-        """One finger, as touch and pointer events of the page."""
-        self.page.evaluate("""([where, x0, y0, x1, y1]) => {
+    def drag(self, x0, y0, x1, y1, where=".le-pic", hold=False):
+        """One finger, as touch and pointer events of the page. ``hold``: slowly, and it stays down."""
+        self.page.evaluate("""async ([where, x0, y0, x1, y1, hold]) => {
             const node = document.querySelector(where), steps = 6;
             const touch = (x, y) => ({identifier: 7, target: node, clientX: x, clientY: y});
             const fire = (kind, pointer, x, y) => {
@@ -211,9 +212,20 @@ class Lenta(Course):
                     {touches: kind === 'touchend' ? [] : [touch(x, y)], changedTouches: [touch(x, y)]}));
             };
             fire('touchstart', 'pointerdown', x0, y0);
-            for (let i = 1; i <= steps; i++) fire('touchmove', 'pointermove', x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps);
-            fire('touchend', 'pointerup', x1, y1);
-        }""", [where, x0, y0, x1, y1])
+            for (let i = 1; i <= steps; i++) {
+                fire('touchmove', 'pointermove', x0 + (x1 - x0) * i / steps, y0 + (y1 - y0) * i / steps);
+                if (hold) await new Promise(done => setTimeout(done, 30));
+            }
+            window.lift = () => fire('touchend', 'pointerup', x1, y1);
+            if (!hold) lift();
+        }""", [where, x0, y0, x1, y1, hold])
+
+    def series(self, series, part=1):
+        """The page has turned and stands."""
+        self.wait(f"document.querySelector('.le video').src.endsWith('/{series}/{part}.mp4') && document.querySelector('.le-come').hidden")
+
+    def page_at(self):
+        return self.page.evaluate("[document.querySelector('.le-main').getBoundingClientRect().top, document.querySelector('.le-come').hidden]")
 
     def buttons(self):
         """The mouse over the picture, like a tap of a finger, brings Back, stop and settings."""
@@ -489,21 +501,53 @@ def test_swipes(lenta):
     page = it.enter()
     it.playing()
     it.drag(200, 250, 205, 120)  # up on the picture: the next video, its picture at once
-    page.locator(".le-ln").first.wait_for()
+    it.series(MOON)
     it.playing()
-    assert page.evaluate("document.querySelector('.le video').src").endswith(f"/{MOON}/1.mp4")
     asked = list(it.commands)
     assert asked == ["feed", "feed"]
     it.drag(200, 120, 205, 250)
+    it.series(FIRE)
     it.playing()
-    assert page.evaluate("document.querySelector('.le video').src").endswith(f"/{FIRE}/1.mp4") and it.commands == asked
+    assert it.commands == asked
+    # A text that can still scroll this way scrolls; at its start or end it turns the page like the picture.
     it.drag(200, 700, 205, 500, ".le-text")
     page.wait_for_timeout(NEVER)
-    assert page.evaluate("document.querySelector('.le video').src").endswith(f"/{FIRE}/1.mp4") and it.screen()[0] == "stories"
+    assert src(it).endswith(f"/{FIRE}/1.mp4") and it.screen()[0] == "stories" and it.page_at() == [0, True]
+    page.locator(".le-text").evaluate("one => { one.scrollTop = 0 }")
+    it.drag(200, 500, 205, 700, ".le-text")
+    it.series(MOON)
+    page.locator(".le-text").evaluate("one => { one.scrollTop = one.scrollHeight }")
+    it.drag(200, 700, 205, 500, ".le-text")
+    it.series(FIRE)
+    it.playing()
     it.drag(150, 600, 320, 610, ".le-text")  # sideways from anywhere: back to where the learner was
     it.wait("SCREEN === 'course'")
     page.wait_for_timeout(300)
     assert it.paused() and page.evaluate("getComputedStyle(document.querySelector('#s-stories')).display") == "none"
+
+
+def test_the_page_follows_the_finger(lenta):
+    it = lenta(motion="no-preference")
+    page = it.enter()
+    it.playing()
+    it.drag(200, 400, 203, 320, hold=True)
+    top, hidden = it.page_at()
+    assert -80 <= top <= -50 and not hidden, "under the finger"
+    come = page.locator(".le-come").bounding_box()
+    assert abs(come["y"] - (top + page.locator(".le-main").bounding_box()["height"])) < 1.5, "the next one right behind it"
+    assert page.locator(".le-come img").get_attribute("src").endswith(f"/{MOON}/1.webp") and not it.paused()
+    it.shot("turning")
+    it.page.wait_for_timeout(120)
+    page.evaluate("lift()")
+    it.wait("document.querySelector('.le-come').hidden")
+    assert src(it).endswith(f"/{FIRE}/1.mp4") and it.page_at() == [0, True], "a short pull changes nothing"
+    it.drag(200, 500, 203, 300, hold=True)
+    page.evaluate("lift()")
+    it.series(MOON)
+    it.playing()
+    assert it.page_at() == [0, True]
+    it.drag(200, 500, 203, 450)  # thrown
+    it.series(FIRE)
 
 
 def test_the_settings_stay_on_the_device(lenta):
@@ -515,6 +559,12 @@ def test_the_settings_stay_on_the_device(lenta):
     sheet = page.locator(".le-set")
     assert sheet.locator("h2").inner_text() == DEMO.title.uz
     assert sheet.locator(".le-credit").inner_text() == text("uz", "stories.source").replace("{name}", "HSK AI · own drawing")
+    # The parts wait behind their dots; another video is a swipe, not a button here.
+    assert sheet.locator(".le-parts").is_hidden() and sheet.locator(".le-all").first.inner_text() == "2"
+    assert text("uz", "stories.other") not in sheet.inner_text()
+    it.shot("settings-parts")
+    sheet.locator(".le-more").click()
+    assert sheet.locator(".le-more").get_attribute("aria-expanded") == "true"
     parts = sheet.locator(".le-parts button")
     assert [parts.nth(n).is_disabled() for n in range(3)] == [False, False, True]
     assert parts.nth(1).get_attribute("aria-pressed") == "true"
@@ -673,6 +723,7 @@ def test_the_next_part_is_whole_on_the_device_before_it_is_opened(lenta):
     # Its copy goes away with it: back in the first part the host is asked, and nothing is kept twice.
     it.buttons()
     page.locator(".le-dots").click()
+    page.locator(".le-more").click()
     page.locator(".le-parts [data-part='1']").click()
     it.playing()
     assert src(it) == f"{MEDIA}/{FIRE}/1.mp4"
@@ -755,19 +806,41 @@ def test_a_start_that_did_not_arrive_is_sent_again_at_the_end(lenta):
     assert it.commands == ["feed", "start", "start"] and it.started == {(FIRE, 1)}
 
 
-def test_an_answer_that_did_not_arrive_can_be_sent_again(lenta):
+def test_an_answer_does_not_wait_for_the_server(lenta):
     it = lenta()
     it.spy()
     page = it.enter()
-    it.fails["finish"] = [(502, "bad_gateway")]
     it.to_end()
-    it.answer()
-    it.wait("told.length")
-    assert it.told() == [["story_series", "save_unconfirmed", "stories", 502]]
-    assert page.locator(".le-opts.busy").count() == 0 and page.locator(".le-go").count() == 0
+    it.fails["finish"] = [None, (502, "bad_gateway")]  # no line, then a server that is down
+    marks = page.evaluate("""() => { document.querySelectorAll('.le-end .le-opts button')[0].click();
+        return [...document.querySelectorAll('.le-end .le-opts button')].map(one => one.className) }""")
+    assert marks == ["no", "ok", ""], "judged at once"
+    page.locator(".le-go").click()
+    it.playing()
+    assert page.locator(".le video").get_attribute("aria-label").endswith(" · 2") and it.answers == []
+    page.evaluate("dispatchEvent(new Event('online'))")
+    page.wait_for_timeout(200)
+    page.evaluate("dispatchEvent(new Event('online'))")
+    page.wait_for_timeout(200)
+    assert it.answers == [0] and it.finished == {(FIRE, 1)}
+    assert [one[1] for one in it.told()] == ["save_unconfirmed"], "told once"
+    # The start of the next part comes after the end of this one.
+    it.to_end()
+    page.locator(".le-big").wait_for()
+    assert it.commands.index("finish") < it.commands.index("start", 2) and it.started == {(FIRE, 1), (FIRE, 2)}
+
+
+def test_an_answer_refused_for_good_is_not_sent_again(lenta):
+    it = lenta()
+    it.spy()
+    page = it.enter()
+    it.to_end()
+    it.fails["finish"] = [(409, "story_not_started")]
     it.answer()
     page.locator(".le-go").wait_for()
-    assert it.answers == [1]
+    page.evaluate("dispatchEvent(new Event('online'))")
+    page.wait_for_timeout(NEVER)
+    assert it.commands.count("finish") == 1 and it.told() == [["story_series", "save_unconfirmed", "stories", 409]]
 
 
 # ---------------------------------------------------------------- look and access
@@ -865,6 +938,66 @@ def test_a_keyboard_and_a_screen_reader(lenta):
     it.wait("SCREEN === 'course'")
 
 
+SEEN = """([top, height]) => {  // what an iPhone tells the page while its keyboard is open
+    Object.defineProperty(visualViewport, 'offsetTop', {configurable: true, get: () => top});
+    Object.defineProperty(visualViewport, 'height', {configurable: true, get: () => height});
+    visualViewport.dispatchEvent(new Event('resize')) }"""
+
+
+def over_the_keys(it, sheet, top, bottom):
+    """All of the sheet is seen: its head, its field, and its own colour behind them."""
+    box = it.page.locator(sheet).bounding_box()
+    assert top <= box["y"] <= top + 40 and abs(box["y"] + box["height"] - bottom) < 1.5, (box, top, bottom)
+    for part in (".le-h", ".le-chips", "form"):
+        one = it.page.locator(f"{sheet} {part}").bounding_box()
+        assert one["y"] >= box["y"] and one["y"] + one["height"] <= bottom + 0.5, (part, one)
+
+
+def test_a_keyboard_of_a_phone_covers_nothing(lenta):
+    it = lenta(lang="ru", width=390)
+    page = it.enter()
+    it.playing()
+    height = page.viewport_size["height"]
+    page.locator(".le-ask button").click()
+    page.locator(".le-ai input").focus()
+    page.wait_for_timeout(100)
+    page.evaluate(SEEN, [height - 400, 400])  # the whole page has moved up behind the keyboard
+    over_the_keys(it, ".le-ai", height - 400, height)
+    it.shot("keys-moved")
+    page.evaluate(SEEN, [0, 400])  # nothing has moved: the keyboard lies over the page
+    over_the_keys(it, ".le-ai", 0, 400)
+    page.evaluate(SEEN, [0, height])
+    page.wait_for_timeout(60)
+    assert not page.evaluate("document.documentElement.classList.contains('le-kb')")
+    page.locator(".le-ai .le-x").click()
+    # Telegram makes the page itself lower.
+    page.locator(".le-ln.on [data-word]").first.click()
+    page.locator(".le-word input").focus()
+    page.set_viewport_size({"width": 390, "height": 392})
+    page.evaluate(SEEN, [0, 392])
+    page.wait_for_timeout(120)
+    over_the_keys(it, ".le-word", 0, 392)
+    it.shot("keys-lower")
+
+
+def test_what_needs_no_loading_is_there_at_once(lenta):
+    it = lenta(movie="never")
+    held = []
+    it.page.route("**/stories/feed", lambda route: held.append(route))
+    it.tab("stories")
+    page = it.page
+    page.locator(".le-bone").first.wait_for()
+    assert page.locator(".le-text .le-bone").count() == 3 and page.locator(".le-pic > .le-spin").is_hidden()
+    for one in (".le-back", ".le-dots", ".le-ask button"):
+        assert page.locator(one).is_visible(), one
+    ask, whole = page.locator(".le-ask").bounding_box(), page.locator(".le").bounding_box()
+    assert abs(ask["y"] + ask["height"] - whole["height"]) < 1, "nothing of another colour below"
+    page.locator(".le-ask button").click()
+    page.locator(".le-dots").click()
+    assert page.locator(".le-sheet.on").count() == 0
+    it.shot("bones")
+
+
 def test_movement_only_for_those_who_want_it(lenta):
     it = lenta()  # reduced motion
     page = it.enter()
@@ -873,7 +1006,9 @@ def test_movement_only_for_those_who_want_it(lenta):
     assert page.locator(".le-word").evaluate("one => getComputedStyle(one).transitionDuration") == "0s"
     page.evaluate("NavBack.goBack()")
     it.drag(200, 250, 205, 120)
-    assert page.locator(".le-next").is_hidden()
+    it.series(MOON)
+    it.drag(200, 250, 205, 120, hold=True)
+    assert it.page_at() == [0, True]
 
 
 # ---------------------------------------------------------------- the dictionary

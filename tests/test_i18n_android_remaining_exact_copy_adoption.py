@@ -56,9 +56,9 @@ LEGACY_TO_GENERATED = {
 
 # Includes six existing call sites that already used the destination resource.
 EXPECTED_GENERATED_CALLS = {
-    "hsk_common_action_back": 8,  # Includes the native Profile Inbox and Quests.
+    "hsk_common_action_back": 9,  # Includes the native Profile Inbox, Quests and Lenta.
     "hsk_course_dictionary_page_clear_history": 1,
-    "hsk_common_action_close": 24,  # Includes the widget scene's large picture and the HSK 3.0 book selector's accessible X.
+    "hsk_common_action_close": 26,  # Includes the widget scene's large picture and the HSK 3.0 book selector's accessible X.
     "hsk_course_lesson_settings_title": 2,  # Header accessibility label and native sheet title.
     "hsk_course_lesson_settings_exit": 1,  # Exit belongs at the bottom of that sheet.
     "hsk_common_action_continue": 27,  # Includes the widget's new scene, the opened quest chest, the birth year window of course friends, the in-lesson personal review feedback and offline panels (UIUX-007), the picture review (9315f7e4) and the exam and its ending in the shared card shell, with its middle card and quit prompt (2026-12-22).
@@ -80,7 +80,7 @@ EXPECTED_GENERATED_CALLS = {
     "hsk_course_android_profile_avatar_edit_note": 1,
     "hsk_course_help": 2,  # Shared limit-gate headphones use the same canonical Help label.
     "hsk_common_action_logout": 1,
-    "hsk_common_state_loading": 3,  # Includes the native Profile Inbox and Website entry.
+    "hsk_common_state_loading": 4,  # Includes the native Profile Inbox and Website entry.
     # The AI Voice V8 screen replaced the call screen that used these two.
     "hsk_course_voice_page_what_to_say": 0,
     "hsk_course_lesson_flow_retry": 13,  # Friends (stage 2) retries its list too. Native Li trial uses its existing onboarding-specific retry resource.

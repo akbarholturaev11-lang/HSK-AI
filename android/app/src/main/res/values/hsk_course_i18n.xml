@@ -899,7 +899,6 @@
     <string name="hsk_course_stories_again" formatted="false">Ko\'rganlarimni takrorlash</string>
     <string name="hsk_course_stories_ai_failed" formatted="false">AI javob bermadi. Savolni qayta yuboring.</string>
     <string name="hsk_course_stories_ai_limit" formatted="false">Bugungi AI savollari tugadi. Tayyor savollar ishlayveradi.</string>
-    <string name="hsk_course_stories_answer_failed" formatted="false">Javob yuborilmadi. Yana bosing.</string>
     <string name="hsk_course_stories_ask" formatted="false">AI\'dan so\'rang…</string>
     <string name="hsk_course_stories_due" formatted="false">takrorlash vaqti</string>
     <string name="hsk_course_stories_explain" formatted="false">Ieroglifni tushuntir</string>

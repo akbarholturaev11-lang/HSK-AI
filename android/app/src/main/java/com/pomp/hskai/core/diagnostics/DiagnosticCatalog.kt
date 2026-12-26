@@ -21,6 +21,7 @@ enum class DiagFeature(val code: String) {
     CHECKOUT_PAYMENTS(code = "checkout_payments"),
     MONITORING(code = "monitoring"),
     NOTIFICATIONS(code = "notifications"),
+    STORY_SERIES(code = "story_series"),
     FRIENDS(code = "friends"),
 }
 
@@ -30,6 +31,8 @@ enum class DiagFailure(val code: String) {
     ANR(code = "anr"),
     API_5XX(code = "api_5xx"),
     API_DECODE(code = "api_decode"),
+    LOAD_FAILED(code = "load_failed"),
+    SAVE_UNCONFIRMED(code = "save_unconfirmed"),
     LIVE_SESSION_FAILED(code = "live_session_failed"),
     QUEUE_DROPPED(code = "queue_dropped"),
 }
@@ -46,6 +49,8 @@ enum class DiagSite(val code: String) {
     SUBSCRIPTION(code = "subscription"),
     PAYMENT(code = "payment"),
     HANDOFF(code = "handoff"),
+    STORIES(code = "stories"),
+    STORIES_MEDIA(code = "stories_media"),
     FRIENDS(code = "friends"),
 
     // Process, crash buckets and self-checks
@@ -86,6 +91,7 @@ object DiagTags {
     val SUBSCRIPTION = DiagTag(DiagFeature.SUBSCRIPTION_ENTRIES, DiagSite.SUBSCRIPTION)
     val HANDOFF = DiagTag(DiagFeature.SUBSCRIPTION_ENTRIES, DiagSite.HANDOFF)
     val PAYMENT = DiagTag(DiagFeature.CHECKOUT_PAYMENTS, DiagSite.PAYMENT)
+    val STORIES = DiagTag(DiagFeature.STORY_SERIES, DiagSite.STORIES)
     val FRIENDS = DiagTag(DiagFeature.FRIENDS, DiagSite.FRIENDS)
 }
 

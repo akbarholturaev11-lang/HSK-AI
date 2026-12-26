@@ -295,6 +295,14 @@ data class CourseLessonLimit(
     val blocksNewLesson: Boolean get() = !allowed || remaining == 0
 }
 
+/** The new tabs are open: how many series Lenta has, and what waits today in the tools of Trenirovka. */
+data class Training(
+    val stories: Int = 0,
+    val recognition: Int = 0,
+    val pronunciation: Int = 0,
+    val mistakes: Int = 0,
+)
+
 data class CourseMap(
     val level: String,
     val units: List<CourseUnit>,
@@ -326,6 +334,8 @@ data class CourseMap(
     val homePresence: HomePresenceDto? = null,
     /** Course friends are open for this learner. */
     val friends: Boolean = false,
+    /** Lenta and Trenirovka are open for this learner. */
+    val training: Training? = null,
     /** The reminder asks due now; null while they are closed, and nothing about them is shown. */
     val optin: CourseOptinDto? = null,
     /** Google Play only: the limit window's button opens the subscription window in the browser. */

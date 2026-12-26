@@ -25,10 +25,12 @@ The only checklist of this change. A box means verified evidence. Stage 5 runs b
 - [x] 3.3 «Saved» in the dictionary. Verify: two devices, account change, the limit. Done 2026-12-26: the star in the header and on the word card of `hsk-lugat.html`; two surfaces of one account in `tests/test_story_series.py`, the rest in the browser.
 - [x] 3.4 Budgets of `design.md` 6. Verify: `measure_pwa_lab.py` before and after; a CI check for sizes. Done 2026-12-26: 17 KB of 25 (`tests/test_stories_web_assets.py`). Course launch, Chromium, 390 px, slow link and processor, nine cold runs each: 4.40 s before, 4.47 s after, first paint 0.53 s both; the 3 KB more are texts and the hooks of the page. The start of a video is measured on the real media host (5.2).
 
+- [x] 3.5 The owner's first look (2026-12-26): the page turns under the finger, the parts wait behind their dots, no cards behind the signs, answers one under another and judged at once, the keyboard, the skeleton. Verify: the same browser tests, a moved and a lowered page included. Done 2026-12-26 on both hosts; a real iPhone comes with 6.1.
+
 ## 4. Android, Direct and Play
 
-- [ ] 4.1 Tabs from the switch, Trenirovka, links and widgets, offline tools. Verify: JVM and Compose tests.
-- [ ] 4.2 Lenta on Media3, cache at most 64 MB, no offer in Play. Verify: tests for both flavours, a real phone on a weak network.
+- [x] 4.1 Tabs from the switch, Trenirovka, links and widgets, offline tools. Verify: JVM and Compose tests. Done 2026-12-26: `MainTabTest`, `TrainingHubTest`, `DictionarySavedWordsTest`.
+- [ ] 4.2 Lenta on Media3, cache at most 64 MB, no offer in Play. Verify: tests for both flavours, a real phone on a weak network. Written 2026-12-26: `StoriesViewModelTest`, `StoriesScreenTest`, `StoriesRepositoryTest`. Open: the phone.
 
 ## 5. Content and media (needs the owner)
 

@@ -899,7 +899,6 @@
     <string name="hsk_course_stories_again" formatted="false">Пересмотреть прошлые части</string>
     <string name="hsk_course_stories_ai_failed" formatted="false">AI не ответил. Отправьте вопрос ещё раз.</string>
     <string name="hsk_course_stories_ai_limit" formatted="false">Вопросы к AI на сегодня закончились. Готовые вопросы работают.</string>
-    <string name="hsk_course_stories_answer_failed" formatted="false">Ответ не отправлен. Нажмите ещё раз.</string>
     <string name="hsk_course_stories_ask" formatted="false">Спросите AI…</string>
     <string name="hsk_course_stories_due" formatted="false">пора повторить</string>
     <string name="hsk_course_stories_explain" formatted="false">Объясни иероглиф</string>
