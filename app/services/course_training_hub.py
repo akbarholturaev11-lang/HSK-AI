@@ -29,7 +29,7 @@ OPENED_AT = "course_stories_opened_at"
 
 async def remember_opening(session, settings_obj, *, now: datetime | None = None) -> None:
     """Keeps the day Lenta and Trenirovka opened for everybody: Admin compares the time before it with the time after.
-    Written once, at the first start with the open switch; a pause later does not move it."""
+    Written once, by the first round of the scheduler with the open switch; a pause later does not move it."""
     store = BotSettingRepository(session)
     if getattr(settings_obj, "COURSE_STORIES_ENABLED", False) is True and await store.get(OPENED_AT) is None:
         await store.set(OPENED_AT, (now or datetime.now(timezone.utc)).isoformat())

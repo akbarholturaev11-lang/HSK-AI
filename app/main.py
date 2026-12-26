@@ -557,12 +557,6 @@ async def _seed_lessons() -> None:
 
 
 async def _background_scheduler(bot: Bot) -> None:
-    try:
-        async with async_session_maker() as session:
-            await course_training_hub.remember_opening(session, settings)
-            await session.commit()
-    except Exception:
-        logger.exception("The day the new tabs opened was not kept")
     while True:
         await asyncio.sleep(60)
         try:
@@ -618,6 +612,10 @@ async def _background_scheduler(bot: Bot) -> None:
                 await BotFeedbackService(session).send_due_story_questions(bot)
             async with async_session_maker() as session:
                 await SubscriptionChurnService(session).send_due_followups(bot)
+            async with async_session_maker() as session:
+                # Once: the day Lenta and Trenirovka opened for everybody.
+                await course_training_hub.remember_opening(session, settings)
+                await session.commit()
             # Gemini yoqilgan bo'lsa "limit o'zgardi" e'lonini bir marta yuboradi.
             await announce_if_needed(bot)
         except Exception as e:
