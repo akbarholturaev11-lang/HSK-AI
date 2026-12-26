@@ -248,7 +248,9 @@ Har taskdan keyin kunlik log yaratish shart emas.
 
 Website UI navigation is **mobile-only** at widths <= 850px: brand, globe-only
 language control, and a three-line menu. Desktop inline navigation must remain
-unchanged. The canonical UZ/RU/TJ public copy is in
+unchanged; beside it (owner, 2026-12-25) the language control has no card and the
+start button opens the browser app's sign-in window
+(`/iphone-pwa?login=1&lang=…`). The canonical UZ/RU/TJ public copy is in
 `localization/public_site/content.py` and must be regenerated into
 `app/public_site/content.py` without manual divergence.
 
@@ -382,6 +384,14 @@ consumer, and writes prevention/regression notes for each bug.
 linguistic signoff.** Structural tests are not semantic approval. Keep
 original answer/grade/Pro/auth data and source SHA guards intact;
 do not merge or release with unresolved content/safety failures.
+
+## Pro taklifi markazi
+
+**Pro taklifi faqat markazdan.** Yangi Pro yoki limitli funksiya: (1) limitni `entitlements/limits_config.py` ga yoz; (2) `pro_offer.py` dagi `DOORS` ga bitta yozuv qo'sh: moment, foyda (UZ/RU/TJ), bepul yo'l, qaytish joyi, platformalar; (3) klientda faqat serverdagi `offer` javobini ko'rsat, sotuv sharti yozma; (4) eshik `PRO_OFFER_DOORS` da yopiq qoladi, ochish va momentni o'zgartirish egasining ruxsati bilan. `tests/test_pro_offer_doors.py` ro'yxatdan tashqari joyni to'xtatadi. Google Play o‘z limit ekranida qoladi: faqat server `pro_in_browser` bergan joyda (alohida kalit `play_button`) tugma brauzerdagi obuna oynasini ochadi; kunning oxirgi bepul darsidan keyingi Telegram xabari (`play_limit_note.py`, alohida kalit `play_telegram`) ilovadan tashqarida ketadi, boshqa klientlarda limit Telegram’da takrorlanmaydi. Rolik uchun bitta dars (`limit_restore.py`) ham shu markazdan chiqadi: rolikni, vaqtni va kunlik sonni faqat server tasdiqlaydi, sozlamasi admin panelda; eski reklama joylari hech narsa ochmaydi.
+
+## Lenta uchun rolik
+
+Egasi Lenta uchun video bersa, `.agents/skills/hsk-ai-lenta-clip/SKILL.md` bo‘yicha oxirigacha o‘zing qil: `scripts/story_part.py` bilan qiziq joylarini topib qismlarga bo‘l, matn va tarjimalarini tayyorla, R2 ga yukla, och va chiqar. Egasi bergan video uning o‘ziniki hisoblanadi (qaror 2026-12-26): manba, muallif yoki ruxsat so‘ralmaydi va qism shu sabab to‘xtatilmaydi. Videoni bergani uni chiqarishga ruxsatdir. Xom video ochiq repoga qo‘shilmaydi.
 
 ## Selective OpenSpec planning (opt-in by risk)
 
@@ -552,6 +562,7 @@ UI o‘zgarishini xavfiga qarab tekshir:
 
 **The only repository-level routing rule for UI/UX work:** for **every design task** (planning, auditing, adding or changing a screen, navigation, typography, spacing, components, feedback, states or visual QA), start with [`.agents/skills/hsk-ai-ui/SKILL.md`](.agents/skills/hsk-ai-ui/SKILL.md) and follow its [design reference index](.agents/skills/hsk-ai-ui/references/README.md) and task-relevant guidelines **before** proposing or implementing a visual decision. Do not maintain a second UI style/quiz-presentation rulebook in `AGENTS.md`, `AI_RULES.md`, `CLAUDE.md` or generic project context files. The existing skill, not incidental old screen styling, is the visual/UI/UX source of truth.
 
+- **Every new learner entry (button, tile, link, settings row) ships with the «Yangi» label** on all clients that get it (owner, 2026-12-23): part of the task, do not ask and do not leave it for later. How: the «Yangi» rule in the skill above.
 - Primary product scope is learner PWA + Telegram Mini App (one shared web product) and native Android. Apply shared web UI changes to both web hosts by default under the root scope rule. For Admin PWA, website or an authorized desktop change, respect actual surface constraints and separately binding contracts. **Admin PWA** additionally follows [its browser UI contract](docs/admin-pwa/BROWSER_UI_CONTRACT.md); this does not authorize a learner-screen redesign of Admin or dormant desktop work.
 - Root product, data, pedagogy, security, performance, localization, Git and CI policies remain in force; UI guidelines cannot override server-side entitlement/results, real pricing, safe authentication, actual lesson/quiz semantics, existing course data or owner-approved feature scope. A design reference or roadmap entry is not proof a feature is already shipped.
 - Keep the skill references readable and prefer targeted existing component/layout guidance. Do not add duplicate visual rules here. Use `frontend-design`, `webapp-testing` and Playwright when relevant to implementation/testing, subordinate to the HSK AI skill and the repository's technical policies.

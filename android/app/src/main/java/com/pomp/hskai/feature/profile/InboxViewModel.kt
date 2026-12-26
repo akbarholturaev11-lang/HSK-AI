@@ -5,11 +5,11 @@ import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
 import com.pomp.hskai.core.network.ApiError
 import com.pomp.hskai.core.network.ApiResult
+import com.pomp.hskai.core.time.serverInstant
 import com.pomp.hskai.data.api.AndroidInboxResponse
 import com.pomp.hskai.data.api.InboxNoticeDto
 import com.pomp.hskai.data.api.InboxPaymentDto
 import com.pomp.hskai.data.repository.FeatureRepository
-import java.time.Instant
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -25,7 +25,15 @@ data class InboxRow(
 
 /** Different source tables can have the same numeric id. No unread count is inferred. */
 internal fun inboxRows(feed: AndroidInboxResponse, externalCheckout: Boolean): List<InboxRow> {
-    val rows = feed.notifications.map { InboxRow("course-${it.id}", it.createdAt, notice = it, action = it.action) } +
+    val rows = feed.notifications.map {
+        // The stored action is "rating", which versions without Friends open.
+        val action = when {
+            it.key == "friend_request" || it.key == "friend_accepted" -> "friends"
+            it.key.startsWith("friend_quest_") || it.key.startsWith("friend_nudge") -> "quests"
+            else -> it.action
+        }
+        InboxRow("course-${it.id}", it.createdAt, notice = it, action = action)
+    } +
         feed.notices.map { InboxRow("account-${it.id}", it.createdAt, notice = it, action = it.action) }
     val payments = (feed.paymentReviews + listOfNotNull(feed.paymentAction)).distinctBy { it.paymentId }
         .filter { it.status == "approved" || it.status == "rejected" }
@@ -38,7 +46,7 @@ internal fun inboxRows(feed: AndroidInboxResponse, externalCheckout: Boolean): L
             })
         }
     return (rows.filter { externalCheckout || it.action !in setOf("subscription", "hsk30_subscription") } + payments)
-        .sortedByDescending { runCatching { Instant.parse(it.createdAt).toEpochMilli() }.getOrDefault(0) }
+        .sortedByDescending { runCatching { serverInstant(it.createdAt).toEpochMilli() }.getOrDefault(0) }
 }
 
 data class InboxUiState(

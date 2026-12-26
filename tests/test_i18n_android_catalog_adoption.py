@@ -20,8 +20,11 @@ class AndroidCanonicalCatalogTests(unittest.TestCase):
 
     def test_all_native_ui_resource_files_have_canonical_owners(self):
         expected = read_sources()
-        # ALR-30 adds the moments_story.xml bundle in UZ/RU/TJ (+3).
-        self.assertEqual(len(expected), 78)
+        # ALR-30 adds the moments_story.xml bundle in UZ/RU/TJ (+3); home presence adds
+        # home_presence.xml in UZ/RU/TJ (+3) and the endings of the shared card shell
+        # result.xml (+3) and the lesson rhythm.xml (+3, 2026-12-22), and the widget's widget_scenes.xml (+3)
+        # and the streak countdown's streak_countdown.xml (+3).
+        self.assertEqual(len(expected), 96)
         self.assertTrue({
             f"android/app/src/main/res/{locale}/play_limits.xml"
             for locale in ("values", "values-ru", "values-tg")
@@ -58,14 +61,14 @@ class AndroidCanonicalCatalogTests(unittest.TestCase):
                 ROOT / SOURCE / "direct" / folder / "checkout_parity.xml").getroot()}
             self.assertIn("Pro", native["checkout_exit_title"])
             self.assertIn("20%", native["checkout_exit_body"])
-            self.assertIn({"uz": "birinchi", "ru": "первый", "tj": "аввал"}[locale], native["checkout_exit_body"])
+            self.assertIn({"uz": "birinchi", "ru": "первый", "tj": "аввал"}[locale], native["checkout_exit_body"].lower())
             for suffix, key in (("accept", "accept"), ("decline", "decline"), ("renewal", "renewal")):
                 text = re.search(r'\b' + key + r':"([^"]*)"', block).group(1)
                 self.assertEqual(native["checkout_exit_" + suffix], text, (locale, key))
 
     def test_single_authoring_change_updates_only_its_native_file(self):
         root = self.fixture()
-        self.assertEqual(len(generate(root, check=False)), 78)
+        self.assertEqual(len(generate(root, check=False)), 96)
         self.assertEqual(generate(root, check=True), [])
         path = root / SOURCE / "main/values/strings.xml"
         original = path.read_bytes()

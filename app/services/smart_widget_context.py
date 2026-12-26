@@ -232,12 +232,20 @@ def project_widget(context, *, request, binding, valid_until, calibration=None):
                   action="continue", lesson_order=context.completed_parts + 1)
 
 
+def _same_clock(first, second, at):
+    """Tashkent, Dushanbe and a fixed UTC+5 differ only in name."""
+    return first == second or (None not in (first, second) and
+        at.astimezone(ZoneInfo(first)).utcoffset() == at.astimezone(ZoneInfo(second)).utcoffset())
+
+
 def widget_cache_reason(payload, *, now, binding, epoch, level, local_day, timezone_name,
                         minimum_revision=0, last_generated_at=None):
     """Reference adapter acceptance only. Rejection requires neutral/cleared UI.
 
     A valid envelope is still not a navigation, content or notification grant.
     The caller supplies CURRENT local bindings, never values read from payload.
+    `now` is the server's time carried on by the phone's time since boot, never
+    the phone's own clock, so a wrong clock can neither hide nor revive a view.
     """
     try:
         if not isinstance(payload, dict):
@@ -249,7 +257,8 @@ def widget_cache_reason(payload, *, now, binding, epoch, level, local_day, timez
     now = _aware_utc(now)
     if view.binding != binding or view.request_epoch != epoch:
         return "widget_session_changed"
-    if (view.level, view.local_day, view.timezone_name) != (level, local_day, timezone_name):
+    if ((view.level, view.local_day) != (level, local_day) or
+            not _same_clock(view.timezone_name, timezone_name, view.generated_at)):
         return "widget_context_changed"
     if (view.revision < minimum_revision or
             last_generated_at is not None and view.generated_at < _aware_utc(last_generated_at)):

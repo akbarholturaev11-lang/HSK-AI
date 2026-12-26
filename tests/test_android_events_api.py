@@ -13,7 +13,7 @@ from sqlalchemy.pool import StaticPool
 from app.api.android_events import create_android_events_router
 from app.db.base import Base
 from app.db.models.course_miniapp_event import CourseMiniAppEvent
-from app.services.course_miniapp_analytics_service import CourseMiniAppAnalyticsService
+from app.services.course_miniapp_analytics_service import CourseMiniAppAnalyticsService, PASSIVE_SERVER_EVENT_NAMES
 from app.services.desktop_auth_service import DesktopAuthService
 from tests.test_android_course_api import _settings, _user
 
@@ -51,6 +51,16 @@ class AndroidEventsApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(401, (await self.post("", payload)).status_code)
         self.assertEqual(403, (await self.post(await self.token("macos"), payload)).status_code)
 
+    async def test_the_countdown_card_is_counted_apart_and_is_not_activity(self):
+        token = await self.token()
+        for name in ("android_streak_countdown_shown", "android_streak_countdown_opened"):
+            payload = {"event_name": name, "event_id": str(uuid4())}
+            self.assertTrue((await self.post(token, payload)).json()["recorded"])
+            self.assertFalse((await self.post(token, payload)).json()["recorded"])
+            self.assertIn(name, PASSIVE_SERVER_EVENT_NAMES)
+            # Only the signed-in app reports them; the web events path refuses the names.
+            self.assertNotIn(name, CourseMiniAppAnalyticsService.CLIENT_EVENT_NAMES)
+
     async def test_dedupe_uses_device_and_authenticated_user(self):
         token = await self.token()
         payload = {"event_name": "android_widget_opened", "event_id": str(uuid4())}
@@ -76,7 +86,7 @@ class AndroidEventsApiTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_each_supported_event_and_revoked_token(self):
         token = await self.token()
-        for name in ("android_widget_onboarding_viewed", "android_widget_pin_requested", "android_widget_pinned", "android_widget_opened", "android_widget_daily_prompt_viewed", "android_notification_opened"):
+        for name in ("android_widget_onboarding_viewed", "android_widget_pin_requested", "android_widget_pinned", "android_widget_opened", "android_widget_daily_prompt_viewed", "android_widget_removed", "android_notification_opened"):
             response = await self.post(token, {"event_name": name, "event_id": str(uuid4())})
             self.assertEqual(200, response.status_code, response.text)
         async with self.sessions() as session:

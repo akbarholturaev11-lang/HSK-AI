@@ -27,15 +27,21 @@ from app.db.models.user import User
 from app.repositories.bot_setting_repo import BotSettingRepository
 from app.repositories.course_progress_repo import CourseProgressRepository
 from app.repositories.user_repo import UserRepository
+from app.services import course_training_hub, learner_zone
+from app.services.course_lesson_plan_service import card_shell_fields
+from app.services.course_moments import run_view
 from app.services.course_access_policy_service import CourseAccessPolicyService
+from app.services.course_friends_service import is_open as friends_open
 from app.services.course_miniapp_profile_service import CourseMiniAppProfileService
 from app.services.course_track_service import CourseTrackService
 from app.services.entitlements.lesson_access import LessonAccessService
 from app.services.entitlements.state import access_expires_at, resolve_state
 from app.services.hsk30_feature_service import Hsk30FeatureService
 from app.services.hsk30_unlock_service import Hsk30UnlockService
+from app.services import pro_offer
 from app.services.study_miniapp_service import StudyMiniAppService
 from app.services.telegram_webapp_auth import extract_verified_webapp_user_id
+from app.services.limit_restore import phone_place
 
 
 BOT_TOKEN = "12345:map-test-token"
@@ -52,7 +58,7 @@ def signed_init_data():
     return urlencode(values)
 
 
-def map_handler(session_factory):
+def map_handler(session_factory, **flags):
     # Compile the actual endpoint alone: importing app.main starts unrelated
     # bot/router configuration. Access, profile and progress services are real.
     source = Path("app/main.py").read_text(encoding="utf-8")
@@ -68,11 +74,11 @@ def map_handler(session_factory):
     moment = next(node for node in tree
                   if isinstance(node, ast.AsyncFunctionDef) and node.name == "_course_year_review_home_state")
     handler.decorator_list = []
-    snapshot = {"xp": 0, "streak": 0, "weekly_xp": 0, "league": "bronze"}
+    snapshot = {"xp": 0, "streak": 0, "weekly_xp": 0, "league": "bronze", "local_date": "2026-12-25"}
     namespace = dict(globals())
     namespace.update({
         "async_session_maker": session_factory,
-        "settings": SimpleNamespace(BOT_TOKEN=BOT_TOKEN),
+        "settings": SimpleNamespace(BOT_TOKEN=BOT_TOKEN, **flags),
         "_course_v3_user_level": lambda user: user.level,
         "_course_v3_user_lang": lambda user: user.language,
         "_course_v3_level": lambda level: level,
@@ -83,10 +89,15 @@ def map_handler(session_factory):
         "ADMIN_CONTACT_KEY": "admin_contact",
         "CourseGamificationService": lambda session: SimpleNamespace(snapshot=AsyncMock(return_value=snapshot)),
         "CourseNotificationService": lambda session: SimpleNamespace(list_for_user=AsyncMock(return_value=[])),
-        "CourseTodayService": lambda session: SimpleNamespace(payload=AsyncMock(return_value=None)),
+        "CourseQuestsService": lambda session, settings: SimpleNamespace(
+            keep_last_plan=AsyncMock(), payload=AsyncMock(return_value=None)),
+        "CourseTodayService": lambda session: SimpleNamespace(
+            payload=AsyncMock(return_value=None), practice_open=None),
         "MiniAppHintService": lambda session: SimpleNamespace(hints_for=AsyncMock(return_value=[])),
         "CourseMiniAppAnalyticsService": lambda session: SimpleNamespace(record_server_event=AsyncMock()),
         "CourseSalesExperimentService": lambda session: SimpleNamespace(resolve_offer=AsyncMock(return_value={})),
+        "card_shell_fields": card_shell_fields,
+        "run_view": run_view,
     })
     exec(compile(ast.Module(body=[moment, shared, handler], type_ignores=[]), "app/main.py", "exec"), namespace)
     return namespace["v3_course_map"]
@@ -126,6 +137,23 @@ class Hsk30MapAccessTests(unittest.IsolatedAsyncioTestCase):
             material = await LessonAccessService(session).status(user, level="nhsk1", lesson_order=1, consume=True)
         self.assertFalse(material["allowed"])
         self.assertEqual("hsk30_unlock_required", material["error"])
+
+    async def test_the_refused_and_the_open_map_say_who_has_the_new_tabs(self):
+        """Lenta and Trenirovka: the lock is on the tools, so the refused map names the tabs too."""
+        headers = {"X-Telegram-Init-Data": signed_init_data()}
+        opened = FastAPI()
+        opened.get("/api/v3/map")(map_handler(self.sessions, COURSE_STORIES_ENABLED=False, COURSE_STORIES_ALLOWLIST="1"))
+        async with AsyncClient(transport=ASGITransport(app=opened), base_url="https://map.test") as client:
+            refused = await client.get("/api/v3/map", headers=headers)
+            self.assertEqual((refused.status_code, refused.json()["training"]), (403, {}))
+            self.assertNotIn("training", (await self.client.get("/api/v3/map", headers=headers)).json())
+            async with self.sessions() as session:
+                (await session.get(User, 1)).level = "hsk1"
+                await session.commit()
+            answer = await client.get("/api/v3/map", headers=headers)
+            self.assertEqual(answer.status_code, 200, answer.text)
+            self.assertEqual(answer.json()["training"], {"stories": 0, "recognition": 0, "pronunciation": 0, "mistakes": 0})
+            self.assertNotIn("training", (await self.client.get("/api/v3/map", headers=headers)).json())
 
     async def test_expired_trial_on_locked_hsk30_map_keeps_content_denied_and_returns_notice(self):
         async with self.sessions() as session:
@@ -203,6 +231,13 @@ class Hsk30MapAccessTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("nhsk1", data["level"])
         self.assertFalse(data["user"]["is_paid"])
         self.assertNotEqual("pro", data["user"]["plan"])
+        # Course friends: both web hosts learn from this one flag, absent while closed.
+        self.assertNotIn("friends", data)
+        app = FastAPI()
+        app.get("/api/v3/map")(map_handler(self.sessions, COURSE_FRIENDS_ALLOWLIST="1"))
+        async with AsyncClient(transport=ASGITransport(app=app), base_url="https://map.test") as tester:
+            opened = await tester.get("/api/v3/map", headers={"X-Telegram-Init-Data": signed_init_data()})
+        self.assertIs(opened.json()["friends"], True)
 
         async with self.sessions() as session:
             user = await UserRepository(session).get_by_telegram_id(7100)

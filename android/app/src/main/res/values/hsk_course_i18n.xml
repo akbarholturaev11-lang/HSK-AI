@@ -137,6 +137,9 @@
     <string name="hsk_course_dictionary_page_level_filter" formatted="false">Daraja</string>
     <string name="hsk_course_dictionary_page_order" formatted="false">Tartib</string>
     <string name="hsk_course_dictionary_page_placeholder" formatted="false">Ma\'no, pinyin yoki ieroglif bo\'yicha qidiring…</string>
+    <string name="hsk_course_dictionary_page_saved" formatted="false">Saqlangan</string>
+    <string name="hsk_course_dictionary_page_saved_empty" formatted="false">Hali saqlangan so\'z yo\'q</string>
+    <string name="hsk_course_dictionary_page_saved_empty_sub" formatted="false">Lentada so\'zni bosib, yulduzchani tanlang.</string>
     <string name="hsk_course_dictionary_page_show_filters" formatted="false">Filtrlarni ko‘rsatish</string>
     <string name="hsk_course_dictionary_page_stroke_count_few" formatted="false">{count} ta chiziq</string>
     <string name="hsk_course_dictionary_page_stroke_count_many" formatted="false">{count} ta chiziq</string>
@@ -173,6 +176,11 @@
     <string name="hsk_course_download_page_feature_update" formatted="false">Avtomatik yangilanish</string>
     <string name="hsk_course_download_page_footer" formatted="false">Kurs markazda. AI yordamchi sifatida.</string>
     <string name="hsk_course_download_page_free_download" formatted="false">Bepul yuklash</string>
+    <string name="hsk_course_download_page_friend_app" formatted="false">Ilovada ochish</string>
+    <string name="hsk_course_download_page_friend_code" formatted="false">Ilovadagi kod</string>
+    <string name="hsk_course_download_page_friend_site" formatted="false">Saytda ochish</string>
+    <string name="hsk_course_download_page_friend_telegram" formatted="false">Telegramda ochish</string>
+    <string name="hsk_course_download_page_friend_title" formatted="false">HSK AI sizda bormi?</string>
     <string name="hsk_course_download_page_guide_eyebrow" formatted="false">O‘rnatish</string>
     <string name="hsk_course_download_page_guide_title" formatted="false">Uch qadamda tayyor</string>
     <string name="hsk_course_download_page_ios_download" formatted="false">HSK AI PWA’ni ochish</string>
@@ -252,6 +260,63 @@
     <string name="hsk_course_foundation_written_form" formatted="false">yozilishi</string>
     <string name="hsk_course_foundation_zero_title" formatted="false">0 dan asoslar</string>
     <string name="hsk_course_friends" formatted="false">Do\'stlar</string>
+    <string name="hsk_course_friends_accept" formatted="false">Qabul qilish</string>
+    <string name="hsk_course_friends_accept_short" formatted="false">Qabul</string>
+    <string name="hsk_course_friends_action_error" formatted="false">Bajarilmadi. Qayta urinib ko\'ring</string>
+    <string name="hsk_course_friends_add" formatted="false">Do\'st qo\'shish</string>
+    <string name="hsk_course_friends_add_short" formatted="false">Qo\'shish</string>
+    <string name="hsk_course_friends_age_hint" formatted="false">Do\'stlar uchun, boshqalarga ko\'rinmaydi</string>
+    <string name="hsk_course_friends_age_title" formatted="false">Tug\'ilgan yilingiz?</string>
+    <string name="hsk_course_friends_asked" formatted="false">So\'rov yuborildi</string>
+    <string name="hsk_course_friends_asks_you" formatted="false">Sizni do\'st qilmoqchi</string>
+    <string name="hsk_course_friends_block" formatted="false">Bloklash</string>
+    <string name="hsk_course_friends_block_ask" formatted="false">Bloklansinmi?</string>
+    <string name="hsk_course_friends_block_hint" formatted="false">Undan so\'rov ham, belashuv ham kelmaydi va u buni bilmaydi. Reyting o\'zgarmaydi.</string>
+    <string name="hsk_course_friends_blocked_list" formatted="false">Bloklanganlar</string>
+    <string name="hsk_course_friends_by_invite" formatted="false">Taklif orqali</string>
+    <string name="hsk_course_friends_cancel_request" formatted="false">So\'rovni bekor qilish</string>
+    <string name="hsk_course_friends_code" formatted="false">Kod</string>
+    <string name="hsk_course_friends_code_own" formatted="false">Bu sizning kodingiz</string>
+    <string name="hsk_course_friends_code_title" formatted="false">Do\'st kodi</string>
+    <string name="hsk_course_friends_code_unknown" formatted="false">Bunday kod yo\'q</string>
+    <string name="hsk_course_friends_copy_code" formatted="false">Kodni nusxalash</string>
+    <string name="hsk_course_friends_decline" formatted="false">Rad etish</string>
+    <string name="hsk_course_friends_empty" formatted="false">Hali do\'st yo\'q</string>
+    <string name="hsk_course_friends_empty_hint" formatted="false">Reytingdan tanlang yoki QR ko\'rsating.</string>
+    <string name="hsk_course_friends_enter_code" formatted="false">Kod kiritish</string>
+    <string name="hsk_course_friends_find" formatted="false">Topish</string>
+    <string name="hsk_course_friends_invite" formatted="false">Do\'st chaqirish</string>
+    <string name="hsk_course_friends_invite_status" formatted="false">taklif: {status}</string>
+    <string name="hsk_course_friends_invited_you" formatted="false">Sizni chaqirgan</string>
+    <string name="hsk_course_friends_is_friend" formatted="false">Do\'stingiz</string>
+    <string name="hsk_course_friends_limit_friends" formatted="false">Do\'stlar ro\'yxati to\'lgan</string>
+    <string name="hsk_course_friends_limit_requests" formatted="false">Bugunga so\'rovlar tugadi</string>
+    <string name="hsk_course_friends_link_only" formatted="false">Do\'stni kod yoki QR bilan qo\'shing</string>
+    <string name="hsk_course_friends_load_error" formatted="false">Do\'stlar yuklanmadi</string>
+    <string name="hsk_course_friends_more" formatted="false">Yana</string>
+    <string name="hsk_course_friends_no" formatted="false">Yo\'q</string>
+    <string name="hsk_course_friends_now_friends" formatted="false">{name} endi do\'stingiz</string>
+    <string name="hsk_course_friends_off_hint" formatted="false">Do\'stlar sizni ko\'rmaydi, so\'rov kelmaydi. Ro\'yxat saqlanadi.</string>
+    <string name="hsk_course_friends_off_title" formatted="false">Do\'stlar o\'chirilgan</string>
+    <string name="hsk_course_friends_open_rating" formatted="false">Reytingni ochish</string>
+    <string name="hsk_course_friends_quest_switch_hint" formatted="false">O\'chirsangiz, do\'stlar sizni vazifaga chaqira olmaydi.</string>
+    <string name="hsk_course_friends_remind_switch" formatted="false">Do\'stlardan eslatma</string>
+    <string name="hsk_course_friends_remind_switch_hint" formatted="false">Dars eslatmasi o\'zgarmaydi.</string>
+    <string name="hsk_course_friends_remove" formatted="false">Do\'stlardan o\'chirish</string>
+    <string name="hsk_course_friends_remove_ask" formatted="false">O\'chirilsinmi?</string>
+    <string name="hsk_course_friends_remove_hint" formatted="false">Unga xabar bormaydi.</string>
+    <string name="hsk_course_friends_remove_yes" formatted="false">O\'chirish</string>
+    <string name="hsk_course_friends_requests" formatted="false">So\'rovlar</string>
+    <string name="hsk_course_friends_scan_hint" formatted="false">Do\'stingiz telefon kamerasi bilan ochsin</string>
+    <string name="hsk_course_friends_sent" formatted="false">Yuborilgan</string>
+    <string name="hsk_course_friends_share" formatted="false">Ulashish</string>
+    <string name="hsk_course_friends_studied_today" formatted="false">Bugun o\'qidi</string>
+    <string name="hsk_course_friends_switch_hint" formatted="false">O\'chirsangiz, do\'stlar sizni ko\'rmaydi va so\'rov kelmaydi.</string>
+    <string name="hsk_course_friends_turn_on" formatted="false">Yoqish</string>
+    <string name="hsk_course_friends_unblock" formatted="false">Blokdan chiqarish</string>
+    <string name="hsk_course_friends_waiting" formatted="false">Javob kutilmoqda</string>
+    <string name="hsk_course_friends_waiting_show" formatted="false">Kim ekanini ko\'rish</string>
+    <string name="hsk_course_friends_week_xp" formatted="false">Hafta XP</string>
     <string name="hsk_course_goal" formatted="false">Kunlik maqsad</string>
     <string name="hsk_course_grammar" formatted="false">Grammatika</string>
     <string name="hsk_course_grammar_tutor_done" formatted="false">Tushundim</string>
@@ -466,7 +531,10 @@
     <string name="hsk_course_nav_mashq" formatted="false">Mashq</string>
     <string name="hsk_course_nav_profile" formatted="false">Profil</string>
     <string name="hsk_course_nav_rating" formatted="false">Reyting</string>
+    <string name="hsk_course_nav_stories" formatted="false">Lenta</string>
+    <string name="hsk_course_nav_training" formatted="false">Trenirovka</string>
     <string name="hsk_course_nav_voice" formatted="false">AI Voice</string>
+    <string name="hsk_course_new_label" formatted="false">Yangi</string>
     <string name="hsk_course_new_section_badge" formatted="false">YANGI</string>
     <string name="hsk_course_new_word" formatted="false">Yangi so\'z</string>
     <string name="hsk_course_next" formatted="false">Davom etish</string>
@@ -537,6 +605,31 @@
     <string name="hsk_course_onboarding_notification_payments" formatted="false">To‘lov tasdiqlansa yoki rad etilsa xabar beramiz</string>
     <string name="hsk_course_onboarding_notification_title" formatted="false">Bildirishnomalarni yoqing</string>
     <string name="hsk_course_onboarding_notification_updates" formatted="false">Yangi versiya chiqqanda bir marta xabar beramiz</string>
+    <string name="hsk_course_optin_banner" formatted="false">Pandaning eslatmalari sizga yetmayapti!</string>
+    <string name="hsk_course_optin_enable" formatted="false">Eslatmani yoqish</string>
+    <string name="hsk_course_optin_freeze_head" formatted="false">Muzlatish qolmadi!</string>
+    <string name="hsk_course_optin_freeze_text" formatted="false">Bugun kiring, seriya saqlansin.</string>
+    <string name="hsk_course_optin_freeze_title" formatted="false">Muzlatish tugasa, Panda aytib tursinmi?</string>
+    <string name="hsk_course_optin_league_head" formatted="false">5‑o‘ringa tushdingiz!</string>
+    <string name="hsk_course_optin_league_text" formatted="false">Bitta dars bilan qaytaring.</string>
+    <string name="hsk_course_optin_league_title" formatted="false">Ligada o‘rningizni yo‘qotmang</string>
+    <string name="hsk_course_optin_not_now" formatted="false">Hozir emas</string>
+    <string name="hsk_course_optin_now" formatted="false">hozir</string>
+    <string name="hsk_course_optin_on" formatted="false">Yoqish</string>
+    <string name="hsk_course_optin_sheet_never" formatted="false">Kerak emas</string>
+    <string name="hsk_course_optin_sheet_text" formatted="false">Mashqni unutmasligingiz uchun eslatib turamiz.</string>
+    <string name="hsk_course_optin_sheet_title" formatted="false">Eslatmani yoqamizmi?</string>
+    <string name="hsk_course_optin_streak_head" formatted="false">Salom, bu Panda! 👋</string>
+    <string name="hsk_course_optin_streak_text" formatted="false">Xitoychaga tayyormisiz?</string>
+    <string name="hsk_course_optin_streak_title" formatted="false">Eslatma bilan odat mustahkam bo‘ladi</string>
+    <string name="hsk_course_optin_widget_add" formatted="false">Vidjet qo‘shish</string>
+    <string name="hsk_course_optin_widget_day1" formatted="false">Seriyangiz bosh ekranda tursin!</string>
+    <string name="hsk_course_optin_widget_day2" formatted="false">Panda yordam beradi! Vidjetini qo‘shing</string>
+    <string name="hsk_course_optin_widget_day3" formatted="false">Panda bosh ekranda bo‘lsa, olov o‘chmaydi!</string>
+    <string name="hsk_course_optin_widget_later" formatted="false">Keyinroq</string>
+    <string name="hsk_course_optin_widget_new" formatted="false">Yangi</string>
+    <string name="hsk_course_optin_widget_quiet" formatted="false">Eslatma yoqmaydimi? Vidjetni sinab ko‘ring!</string>
+    <string name="hsk_course_optin_widget_start" formatted="false">Boshlash</string>
     <string name="hsk_course_part_sections_d" formatted="false">Dialog</string>
     <string name="hsk_course_part_sections_p" formatted="false">Mashq</string>
     <string name="hsk_course_part_sections_r" formatted="false">Takrorlash</string>
@@ -570,6 +663,31 @@
     <string name="hsk_course_pro_expiry_limited" formatted="false">LIMITSIZ REJIMNI YO‘QOTISH</string>
     <string name="hsk_course_pro_expiry_restore" formatted="false">PRO\'NI TIKLASH</string>
     <string name="hsk_course_pro_expiry_title" formatted="false">HSK AI Pro obunasi muddati tugadi.</string>
+    <string name="hsk_course_pro_offer_buy" formatted="false">Pro olish</string>
+    <string name="hsk_course_pro_offer_fine" formatted="false">Karta kerak emas, o\'zi tugaydi.</string>
+    <string name="hsk_course_pro_offer_free" formatted="false">Bepul</string>
+    <string name="hsk_course_pro_offer_get" formatted="false">Olish</string>
+    <string name="hsk_course_pro_offer_later" formatted="false">Bepul davom etaman</string>
+    <string name="hsk_course_pro_offer_later_tomorrow" formatted="false">Ertaga bepul davom etaman</string>
+    <string name="hsk_course_pro_offer_left" formatted="false">Bugun {count} ta bepul dars bor</string>
+    <string name="hsk_course_pro_offer_lesson" formatted="false">Ko\'proq dars</string>
+    <string name="hsk_course_pro_offer_lessons" formatted="false">Darslar</string>
+    <string name="hsk_course_pro_offer_months" formatted="false">yanvar|fevral|mart|aprel|may|iyun|iyul|avgust|sentabr|oktabr|noyabr|dekabr</string>
+    <string name="hsk_course_pro_offer_opened" formatted="false">Pro ochildi</string>
+    <string name="hsk_course_pro_offer_practice" formatted="false">Mashq</string>
+    <string name="hsk_course_pro_offer_start" formatted="false">Bepul olish</string>
+    <string name="hsk_course_pro_offer_story" formatted="false">Ko\'proq qism</string>
+    <string name="hsk_course_pro_offer_title" formatted="false">Bugungi bepul darslar tugadi</string>
+    <string name="hsk_course_pro_offer_tomorrow" formatted="false">Ertaga</string>
+    <string name="hsk_course_pro_offer_until" formatted="false">{day}-{month}gacha sizniki</string>
+    <string name="hsk_course_pro_offer_watch" formatted="false">Rolik ko\'rish: +1 dars</string>
+    <string name="hsk_course_pro_offer_watch_ad" formatted="false">Reklama</string>
+    <string name="hsk_course_pro_offer_watch_close" formatted="false">Yopish</string>
+    <string name="hsk_course_pro_offer_watch_done" formatted="false">1 ta dars qaytdi</string>
+    <string name="hsk_course_pro_offer_watch_fail" formatted="false">Rolik ochilmadi. Boshqa yo\'lni tanlang.</string>
+    <string name="hsk_course_pro_offer_watch_left" formatted="false">Yana {n} soniya</string>
+    <string name="hsk_course_pro_offer_watch_link" formatted="false">Mahsulotni ko\'rish</string>
+    <string name="hsk_course_pro_offer_watch_play" formatted="false">Davom ettirish</string>
     <string name="hsk_course_profile_answers" formatted="false">baholangan javob</string>
     <string name="hsk_course_profile_free" formatted="false">Bepul</string>
     <string name="hsk_course_profile_note" formatted="false">Faqat tekshirilgan javoblar · eski tarix to\'liq bo\'lmasligi mumkin</string>
@@ -661,6 +779,52 @@
     <string name="hsk_course_pwa_settings_section_study" formatted="false">O‘qish</string>
     <string name="hsk_course_pwa_settings_study_goal" formatted="false">O‘qish maqsadi</string>
     <string name="hsk_course_pwa_settings_study_reminders" formatted="false">Dars eslatmalari</string>
+    <string name="hsk_course_pwa_settings_study_time" formatted="false">Dars vaqti</string>
+    <string name="hsk_course_quests_badge" formatted="false">{month} nishoni!</string>
+    <string name="hsk_course_quests_days" formatted="false">{n} kun</string>
+    <string name="hsk_course_quests_double_earn" formatted="false">Bugun dars o\'ting: ertaga 2× XP</string>
+    <string name="hsk_course_quests_double_locked" formatted="false">Ertangi birinchi dars: 2× XP</string>
+    <string name="hsk_course_quests_double_ready" formatted="false">Bugungi birinchi dars: 2× XP</string>
+    <string name="hsk_course_quests_double_tomorrow" formatted="false">Ertaga birinchi dars 2× XP</string>
+    <string name="hsk_course_quests_friend_began" formatted="false">Do\'st vazifasi boshlandi!</string>
+    <string name="hsk_course_quests_friend_calls" formatted="false">{name} sizni birga o\'qishga chaqiryapti</string>
+    <string name="hsk_course_quests_friend_cancel" formatted="false">Taklifni bekor qilish</string>
+    <string name="hsk_course_quests_friend_done" formatted="false">Birga uddaladingiz!</string>
+    <string name="hsk_course_quests_friend_full" formatted="false">Maqsad to\'ldi!</string>
+    <string name="hsk_course_quests_friend_goal" formatted="false">Birga {n} XP to\'plang</string>
+    <string name="hsk_course_quests_friend_left" formatted="false">{name} hali o\'qimadi. Bitta dars yetadi.</string>
+    <string name="hsk_course_quests_friend_not_now" formatted="false">Hozir bo\'lmaydi</string>
+    <string name="hsk_course_quests_friend_offer" formatted="false">Taklif qilish</string>
+    <string name="hsk_course_quests_friend_offered" formatted="false">Taklif yuborildi</string>
+    <string name="hsk_course_quests_friend_see" formatted="false">Vazifani ko\'rish</string>
+    <string name="hsk_course_quests_friend_start" formatted="false">Do\'st bilan boshlash</string>
+    <string name="hsk_course_quests_friend_till" formatted="false">Hafta oxirigacha {n} XP</string>
+    <string name="hsk_course_quests_friend_title" formatted="false">Do\'st vazifasi</string>
+    <string name="hsk_course_quests_friend_waits" formatted="false">{name}: javob kutilmoqda</string>
+    <string name="hsk_course_quests_friend_who" formatted="false">Kim bilan?</string>
+    <string name="hsk_course_quests_friend_your_turn" formatted="false">Endi siz bitta dars o\'ting.</string>
+    <string name="hsk_course_quests_hours" formatted="false">{n} soat</string>
+    <string name="hsk_course_quests_minutes" formatted="false">{n} daqiqa</string>
+    <string name="hsk_course_quests_month_goal" formatted="false">{n} ta sandiq oching</string>
+    <string name="hsk_course_quests_months" formatted="false">Yanvar|Fevral|Mart|Aprel|May|Iyun|Iyul|Avgust|Sentabr|Oktabr|Noyabr|Dekabr</string>
+    <string name="hsk_course_quests_nudge" formatted="false">Eslatish</string>
+    <string name="hsk_course_quests_nudge_later" formatted="false">Hozir emas</string>
+    <string name="hsk_course_quests_nudge_send" formatted="false">Yuborish</string>
+    <string name="hsk_course_quests_nudge_sent" formatted="false">Eslatma yuborildi</string>
+    <string name="hsk_course_quests_nudge_title" formatted="false">Do\'stga eslatma</string>
+    <string name="hsk_course_quests_open" formatted="false">Sandiqni ochish</string>
+    <string name="hsk_course_quests_opened" formatted="false">Sandiq ochilgan</string>
+    <string name="hsk_course_quests_pace" formatted="false">har kuni {n} XP</string>
+    <string name="hsk_course_quests_panda" formatted="false">Panda</string>
+    <string name="hsk_course_quests_say_go" formatted="false">Olg\'a!</string>
+    <string name="hsk_course_quests_say_great" formatted="false">Juda zo\'r!</string>
+    <string name="hsk_course_quests_say_together" formatted="false">Birga o\'qiymiz!</string>
+    <string name="hsk_course_quests_say_waiting" formatted="false">Sizni kutyapman</string>
+    <string name="hsk_course_quests_tile" formatted="false">Vazifa</string>
+    <string name="hsk_course_quests_title" formatted="false">{month} vazifalari</string>
+    <string name="hsk_course_quests_week" formatted="false">Hafta vazifasi</string>
+    <string name="hsk_course_quests_week_goal" formatted="false">Panda bilan {n} XP to\'plang</string>
+    <string name="hsk_course_quests_yesterday" formatted="false">Kechagi sandiq</string>
     <string name="hsk_course_rank" formatted="false">o\'rin</string>
     <string name="hsk_course_rating_challenge_cooldown" formatted="false">Bellashuvni 15 daqiqada bir marta yuborish mumkin. {minutes} daqiqadan keyin urinib ko\'ring.</string>
     <string name="hsk_course_rating_challenge_not_allowed" formatted="false">Bu foydalanuvchiga chaqiruv yuborib bo\'lmaydi</string>
@@ -732,11 +896,85 @@
     <string name="hsk_course_sheet_close_label" formatted="false">Yopish</string>
     <string name="hsk_course_sheet_dialog_label" formatted="false">HSK AI oynasi</string>
     <string name="hsk_course_stage" formatted="false">bosqich</string>
+    <string name="hsk_course_stories_again" formatted="false">Ko\'rganlarimni takrorlash</string>
+    <string name="hsk_course_stories_ai_failed" formatted="false">AI javob bermadi. Savolni qayta yuboring.</string>
+    <string name="hsk_course_stories_ai_limit" formatted="false">Bugungi AI savollari tugadi. Tayyor savollar ishlayveradi.</string>
+    <string name="hsk_course_stories_answer_failed" formatted="false">Javob yuborilmadi. Yana bosing.</string>
+    <string name="hsk_course_stories_ask" formatted="false">AI\'dan so\'rang…</string>
+    <string name="hsk_course_stories_due" formatted="false">takrorlash vaqti</string>
+    <string name="hsk_course_stories_explain" formatted="false">Ieroglifni tushuntir</string>
+    <string name="hsk_course_stories_failed" formatted="false">Lenta ochilmadi</string>
+    <string name="hsk_course_stories_finished" formatted="false">Serial tugadi</string>
+    <string name="hsk_course_stories_full" formatted="false">Saqlangan so\'zlar juda ko\'p. Avval keraksizini oling.</string>
+    <string name="hsk_course_stories_gloss" formatted="false">So\'z ma\'nosi</string>
+    <string name="hsk_course_stories_known" formatted="false">tanish so\'z</string>
+    <string name="hsk_course_stories_left" formatted="false">Bugun yana {n} ta yangi qism bor</string>
+    <string name="hsk_course_stories_limit" formatted="false">Bugungi yangi qismlar tugadi</string>
+    <string name="hsk_course_stories_new" formatted="false">yangi so\'z</string>
+    <string name="hsk_course_stories_next" formatted="false">Davomini ko\'rish</string>
+    <string name="hsk_course_stories_none" formatted="false">Birinchi serial tayyorlanmoqda</string>
+    <string name="hsk_course_stories_other" formatted="false">Boshqa video</string>
+    <string name="hsk_course_stories_part" formatted="false">Qism</string>
+    <string name="hsk_course_stories_pinyin" formatted="false">Pinyin</string>
+    <string name="hsk_course_stories_play" formatted="false">Ijro yoki pauza</string>
+    <string name="hsk_course_stories_pro" formatted="false">Pro bilan hozir ko\'rish</string>
+    <string name="hsk_course_stories_remember" formatted="false">Eslab qolishga yordam ber</string>
+    <string name="hsk_course_stories_removed" formatted="false">Lug\'atdan olindi</string>
+    <string name="hsk_course_stories_save" formatted="false">Lug\'atga saqlash</string>
+    <string name="hsk_course_stories_save_failed" formatted="false">So\'z saqlanmadi. Yana bosing.</string>
+    <string name="hsk_course_stories_saved" formatted="false">Lug\'atga saqlandi</string>
+    <string name="hsk_course_stories_source" formatted="false">Manba: {name}</string>
+    <string name="hsk_course_stories_speed" formatted="false">Tezlik</string>
+    <string name="hsk_course_stories_tomorrow" formatted="false">Yangi qism ertaga ochiladi</string>
+    <string name="hsk_course_stories_translation" formatted="false">Tarjima</string>
+    <string name="hsk_course_stories_video_failed" formatted="false">Video ochilmadi</string>
+    <string name="hsk_course_stories_which" formatted="false">Bu so\'z nimani bildiradi?</string>
+    <string name="hsk_course_stories_yourself" formatted="false">Endi o\'zingiz: {word} qaysi biri?</string>
     <string name="hsk_course_streak" formatted="false">kun</string>
     <string name="hsk_course_streak_display_cont" formatted="false">Davom etish</string>
     <string name="hsk_course_streak_display_few" formatted="false">kun ketma-ket!</string>
     <string name="hsk_course_streak_display_many" formatted="false">kun ketma-ket!</string>
     <string name="hsk_course_streak_display_one" formatted="false">kun ketma-ket!</string>
+    <string name="hsk_course_streak_journey_almost" formatted="false">Oz qoldi!</string>
+    <string name="hsk_course_streak_journey_back" formatted="false">Seriya qaytdi!</string>
+    <string name="hsk_course_streak_journey_begin" formatted="false">Seriyani boshlang!</string>
+    <string name="hsk_course_streak_journey_boost" formatted="false">{n} daqiqa 2× XP!</string>
+    <string name="hsk_course_streak_journey_calendar" formatted="false">Kalendar</string>
+    <string name="hsk_course_streak_journey_card" formatted="false">{n} kunlik seriyani qaytaring!</string>
+    <string name="hsk_course_streak_journey_change" formatted="false">O\'zgartirish</string>
+    <string name="hsk_course_streak_journey_choose" formatted="false">Tanlash</string>
+    <string name="hsk_course_streak_journey_clock" formatted="false">{m} daq {s} s</string>
+    <string name="hsk_course_streak_journey_days_left" formatted="false">{n} kun qoldi</string>
+    <string name="hsk_course_streak_journey_dont" formatted="false">Taslim bo\'lmang!</string>
+    <string name="hsk_course_streak_journey_evolved" formatted="false">Olov yangilandi!</string>
+    <string name="hsk_course_streak_journey_freeze" formatted="false">Muzlatish</string>
+    <string name="hsk_course_streak_journey_goal" formatted="false">Seriya maqsadi</string>
+    <string name="hsk_course_streak_journey_keep" formatted="false">Ertaga {n} kun bo\'ladi!</string>
+    <string name="hsk_course_streak_journey_kept" formatted="false">Muzlatish saqlagan kun</string>
+    <string name="hsk_course_streak_journey_last_day" formatted="false">bugun oxirgi kun</string>
+    <string name="hsk_course_streak_journey_lessons_left" formatted="false">Yana {n} ta dars</string>
+    <string name="hsk_course_streak_journey_lost" formatted="false">kunlik seriyani qaytaring!</string>
+    <string name="hsk_course_streak_journey_more" formatted="false">Yana {n} kun, olov yangilanadi!</string>
+    <string name="hsk_course_streak_journey_next" formatted="false">Keyingi oy</string>
+    <string name="hsk_course_streak_journey_pick" formatted="false">Yangi maqsad qo\'ying!</string>
+    <string name="hsk_course_streak_journey_previous" formatted="false">Oldingi oy</string>
+    <string name="hsk_course_streak_journey_record" formatted="false">Eng uzun seriya</string>
+    <string name="hsk_course_streak_journey_returned" formatted="false">Qaytarilgan kun</string>
+    <string name="hsk_course_streak_journey_start" formatted="false">Darsni boshlash</string>
+    <string name="hsk_course_streak_journey_title" formatted="false">Seriya</string>
+    <string name="hsk_course_streak_journey_today" formatted="false">Seriyani uzaytiring!</string>
+    <string name="hsk_course_streak_journey_year" formatted="false">Roppa-rosa bir yil!</string>
+    <string name="hsk_course_study_time_auto" formatted="false">Panda o\'zi topsin</string>
+    <string name="hsk_course_study_time_by_panda" formatted="false">Panda topadi</string>
+    <string name="hsk_course_study_time_cta" formatted="false">Ertaga {time} da!</string>
+    <string name="hsk_course_study_time_evening" formatted="false">Kechqurun</string>
+    <string name="hsk_course_study_time_morning" formatted="false">Ertalab</string>
+    <string name="hsk_course_study_time_night" formatted="false">Uxlashdan oldin</string>
+    <string name="hsk_course_study_time_noon" formatted="false">Tushlikda</string>
+    <string name="hsk_course_study_time_other" formatted="false">Boshqa vaqt</string>
+    <string name="hsk_course_study_time_own" formatted="false">Boshqa vaqt…</string>
+    <string name="hsk_course_study_time_save" formatted="false">Shu vaqtda!</string>
+    <string name="hsk_course_study_time_title" formatted="false">Qachon o\'qigan qulay?</string>
     <string name="hsk_course_subscribe" formatted="false">HSK AI Pro ⭐️ olish</string>
     <string name="hsk_course_subscription_nested_benefit0_description" formatted="false">Savol va mashqlarga tez javob olasiz.</string>
     <string name="hsk_course_subscription_nested_benefit0_title" formatted="false">AI yordamchi</string>
@@ -1011,15 +1249,25 @@
     <string name="hsk_course_track_test_soon_body" formatted="false">Yangi HSK 3.0 imtihon formati tayyorlanmoqda.</string>
     <string name="hsk_course_track_test_soon_title" formatted="false">HSK 3.0 testlari</string>
     <string name="hsk_course_track_try_again" formatted="false">Qayta urinib ko\'rish</string>
+    <string name="hsk_course_training_dict" formatted="false">Lug\'at</string>
+    <string name="hsk_course_training_items_other" formatted="false">{n} ta</string>
+    <string name="hsk_course_training_pron" formatted="false">Talaffuz</string>
+    <string name="hsk_course_training_talk" formatted="false">Gaplashish</string>
+    <string name="hsk_course_training_test" formatted="false">HSK Test</string>
+    <string name="hsk_course_training_voice" formatted="false">AI bilan jonli suhbat</string>
+    <string name="hsk_course_training_words_few" formatted="false">{n} so\'z</string>
+    <string name="hsk_course_training_words_many" formatted="false">{n} so\'z</string>
+    <string name="hsk_course_training_words_one" formatted="false">{n} so\'z</string>
+    <string name="hsk_course_training_words_other" formatted="false">{n} so\'z</string>
     <string name="hsk_course_trial_active" formatted="false">HSK AI Pro faol</string>
     <string name="hsk_course_trial_body" formatted="false">Barcha asosiy imkoniyatlarni sinab ko\'rasiz. Avtomatik pul yechilmaydi.</string>
-    <string name="hsk_course_trial_cta" formatted="false">7 kun bepul sinash</string>
+    <string name="hsk_course_trial_cta" formatted="false">Bepul olish</string>
     <string name="hsk_course_trial_fail" formatted="false">Hozir ochib bo\'lmadi</string>
     <string name="hsk_course_trial_left" formatted="false">{n} kun qoldi</string>
     <string name="hsk_course_trial_left_hours" formatted="false">Bugun tugaydi · {n} soat qoldi</string>
     <string name="hsk_course_trial_left_soon" formatted="false">Bugun tugaydi · 1 soatdan kam</string>
-    <string name="hsk_course_trial_on" formatted="false">HSK AI Pro 7 kunga ochildi</string>
-    <string name="hsk_course_trial_title" formatted="false">HSK AI Pro — 7 kun bepul</string>
+    <string name="hsk_course_trial_on" formatted="false">HSK AI Pro ochildi</string>
+    <string name="hsk_course_trial_title" formatted="false">HSK AI Pro — bepul</string>
     <string name="hsk_course_trial_used" formatted="false">Sinov muddatidan foydalangansiz</string>
     <string name="hsk_course_unit" formatted="false">Bo\'lim</string>
     <string name="hsk_course_unlock_btn" formatted="false">HSK AI Pro ⭐️</string>

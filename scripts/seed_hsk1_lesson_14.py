@@ -16,7 +16,7 @@ LESSON = {
     "goal": json.dumps({
         "uz": "Tugallangan harakatlar uchun 了 yuklamasi, vaqt ko'rsatkichi sifatida 后 va ravish 都",
         "ru": "Частица 了 для завершённых действий, 后 как временной маркер и наречие 都",
-        "tj": "Зарраи 了 барои амалҳои анҷомшуда, 后 ҳамчун нишонаи вақт ва зарфи 都",
+        "tj": "Ҳиссачаи 了 барои амалҳои анҷомшуда, 后 ҳамчун нишонаи вақт ва зарфи 都",
     }, ensure_ascii=False),
     "intro_text": json.dumps({
         "uz": "O'n to'rtinchi darsda siz 了 bilan tugallangan harakatlarni, 后 bilan kelajak vaqtni ifodalashni va 都 ravishini o'rganasiz. 17 ta yangi so'z, 3 ta dialog.",
@@ -75,7 +75,7 @@ LESSON = {
         {"no": 13, "zh": "啊",    "pinyin": "a",         "pos": "part.",
          "uz": "ha, voy (undov yuklamasi)",
          "ru": "ах, да (восклицательная частица)",
-         "tj": "оҳ, ҳа (зарраи ҳайҷонӣ)"},
+         "tj": "оҳ, ҳа (ҳиссачаи ҳайҷонӣ)"},
         {"no": 14, "zh": "少",    "pinyin": "shǎo",      "pos": "adj.",
          "uz": "kam, oz",
          "ru": "мало, немного",
@@ -99,8 +99,8 @@ LESSON = {
             "block_no": 1,
             "section_label": "课文 1",
             "scene_uz": "Yotoqxonada — kecha nima qilding",
-            "scene_ru": "В комнате — что делал вчера",
-            "scene_tj": "Дар хоб — дирӯз чӣ кардӣ",
+            "scene_ru": "В общежитии — что делал вчера",
+            "scene_tj": "Дар хобгоҳ — дирӯз чӣ кардӣ",
             "dialogue": [
                 {"speaker": "A", "zh": "昨天上午你去哪儿了？",   "pinyin": "Zuótiān shàngwǔ nǐ qù nǎr le?",
                  "uz": "Kecha ertalab qayerga bordingiz?",
@@ -381,7 +381,7 @@ LESSON = {
                  "hint_ru": "Да/нет, используйте 都",
                  "hint_tj": "Ҳа/не, бо 都"},
                 {"prompt": "桌子上的东西都是谁的？",
-                 "hint_uz": "Kimin narsalari ekanligini ayting",
+                 "hint_uz": "Kimning narsalari ekanligini ayting",
                  "hint_ru": "Скажите, чьи это вещи",
                  "hint_tj": "Гӯед, ин чизҳои кӣ аст"},
             ]

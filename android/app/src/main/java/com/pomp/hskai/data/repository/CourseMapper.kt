@@ -3,6 +3,8 @@ package com.pomp.hskai.data.repository
 import com.pomp.hskai.core.i18n.AppLanguage
 import com.pomp.hskai.data.api.CourseLessonDto
 import com.pomp.hskai.data.api.CourseMapDto
+import com.pomp.hskai.data.api.CourseQuestsDto
+import com.pomp.hskai.data.api.QuestPersonDto
 import com.pomp.hskai.domain.model.CourseFoundation
 import com.pomp.hskai.domain.model.CourseHsk30
 import com.pomp.hskai.domain.model.CourseHsk30Access
@@ -13,12 +15,22 @@ import com.pomp.hskai.domain.model.CourseLessonLimit
 import com.pomp.hskai.domain.model.CourseMap
 import com.pomp.hskai.domain.model.CourseMilestone
 import com.pomp.hskai.domain.model.CourseProgress
+import com.pomp.hskai.domain.model.CourseQuests
 import com.pomp.hskai.domain.model.CourseStudySetup
 import com.pomp.hskai.domain.model.CourseToday
 import com.pomp.hskai.domain.model.CourseUnit
 import com.pomp.hskai.domain.model.CourseUser
 import com.pomp.hskai.domain.model.LessonAccess
 import com.pomp.hskai.domain.model.LessonStatus
+import com.pomp.hskai.domain.model.QuestChest
+import com.pomp.hskai.domain.model.QuestChestState
+import com.pomp.hskai.domain.model.QuestDouble
+import com.pomp.hskai.domain.model.QuestFriends
+import com.pomp.hskai.domain.model.QuestInvite
+import com.pomp.hskai.domain.model.QuestMate
+import com.pomp.hskai.domain.model.QuestMonth
+import com.pomp.hskai.domain.model.QuestPerson
+import com.pomp.hskai.domain.model.QuestWeek
 import com.pomp.hskai.domain.model.RewardChest
 import com.pomp.hskai.domain.model.TodayTask
 import com.pomp.hskai.domain.model.TodayTaskAccess
@@ -54,6 +66,7 @@ object CourseMapper {
                 league = dto.progress.league,
                 weekActivityDates = dto.progress.weekActivityDates,
                 localDate = dto.progress.localDate,
+                lastActivityDate = dto.progress.lastActivityDate,
                 weekStart = dto.progress.weekStart,
                 rewardChest = dto.progress.rewardChest?.let { chest ->
                     RewardChest(
@@ -68,6 +81,8 @@ object CourseMapper {
                 streakRepair = dto.progress.streakRepair,
                 widgetLooks = dto.progress.widgetLooks,
                 widgetSpecial = dto.progress.widgetSpecial,
+                recentDays = dto.progress.recentDays,
+                streakJourney = dto.progress.streakJourney,
             ),
             user = CourseUser(
                 name = dto.user.name,
@@ -117,6 +132,7 @@ object CourseMapper {
                     localDay = today.localDay,
                 )
             },
+            quests = dto.quests?.let(::quests),
             foundation = dto.foundation?.let { foundation ->
                 CourseFoundation(
                     id = foundation.id,
@@ -170,11 +186,58 @@ object CourseMapper {
                     remaining = limit.remaining,
                     limitText = limit.limitText?.takeIf { it.isNotBlank() },
                     resetAt = limit.resetAt?.takeIf { it.isNotBlank() },
+                    offer = limit.offer,
+                    icon = limit.icon,
+                    limit = limit.limit,
                 )
             },
             botUsername = dto.botUsername?.trim()?.removePrefix("@")?.takeIf { it.isNotBlank() },
+            cardShell = dto.cardShell == 2,
+            run = dto.run?.takeIf { dto.cardShell == 2 },
+            homePresence = dto.homePresence,
+            friends = dto.friends,
+            optin = dto.optin,
+            proInBrowser = dto.proInBrowser,
         )
     }
+
+    /** A state this build does not know stays locked: it can never be opened by mistake. */
+    fun quests(dto: CourseQuestsDto) = CourseQuests(
+        localDay = dto.localDay,
+        chest = dto.chest?.takeIf { it.day.isNotBlank() && it.chest.isNotBlank() }
+            ?.let { QuestChest(day = it.day, kind = it.chest, yesterday = it.yesterday) },
+        week = QuestWeek(
+            start = dto.week.start,
+            goal = dto.week.goal,
+            me = dto.week.me,
+            panda = dto.week.panda,
+            pace = dto.week.pace,
+            chest = when (dto.week.chest) {
+                "ready" -> QuestChestState.READY
+                "opened" -> QuestChestState.OPENED
+                else -> QuestChestState.LOCKED
+            },
+            mate = dto.week.friend?.let { QuestMate(questPerson(it), xp = it.xp, canNudge = it.canNudge) },
+            endsAt = dto.week.endsAt,
+        ),
+        month = QuestMonth(month = dto.month.month, opened = dto.month.opened, goal = dto.month.goal),
+        double = when (dto.double?.state) {
+            "earn" -> QuestDouble.EARN
+            "locked" -> QuestDouble.LOCKED
+            "ready" -> QuestDouble.READY
+            else -> null
+        },
+        friends = dto.friends?.let { friends ->
+            QuestFriends(
+                canOffer = friends.canOffer,
+                waiting = friends.waiting?.let(::questPerson),
+                invites = friends.invites.map { QuestInvite(questPerson(it), goal = it.goal) },
+            )
+        },
+    )
+
+    fun questPerson(dto: QuestPersonDto) = QuestPerson(
+        ref = dto.personRef, name = dto.name, avatarKey = dto.avatarKey, streak = dto.streak, studiedToday = dto.studiedToday)
 
     private fun CourseLessonDto.toDomain(language: AppLanguage) = CourseLesson(
         order = order,

@@ -56,13 +56,13 @@ LEGACY_TO_GENERATED = {
 
 # Includes six existing call sites that already used the destination resource.
 EXPECTED_GENERATED_CALLS = {
-    "hsk_common_action_back": 7,  # Includes the native Profile Inbox.
+    "hsk_common_action_back": 8,  # Includes the native Profile Inbox and Quests.
     "hsk_course_dictionary_page_clear_history": 1,
-    "hsk_common_action_close": 23,  # Includes the HSK 3.0 book selector's accessible X.
+    "hsk_common_action_close": 24,  # Includes the widget scene's large picture and the HSK 3.0 book selector's accessible X.
     "hsk_course_lesson_settings_title": 2,  # Header accessibility label and native sheet title.
     "hsk_course_lesson_settings_exit": 1,  # Exit belongs at the bottom of that sheet.
-    "hsk_common_action_continue": 20,  # Includes the in-lesson personal review feedback and offline panels (UIUX-007) and the picture review (9315f7e4).
-    "hsk_common_action_done": 2,
+    "hsk_common_action_continue": 27,  # Includes the widget's new scene, the opened quest chest, the birth year window of course friends, the in-lesson personal review feedback and offline panels (UIUX-007), the picture review (9315f7e4) and the exam and its ending in the shared card shell, with its middle card and quit prompt (2026-12-22).
+    "hsk_common_action_done": 4,
     "hsk_course_lang": 2,
     "hsk_common_action_finish": 1,
     "hsk_common_action_start": 2,
@@ -71,8 +71,8 @@ EXPECTED_GENERATED_CALLS = {
     "hsk_course_dictionary_page_all_versions": 1,
     "hsk_course_dictionary_fast_writer_next": 1,
     "hsk_course_dictionary_fast_writer_previous": 1,
-    "hsk_course_pronunciation_skip": 2,  # + UIUX-008 picture deck Skip
-    "hsk_common_action_exit": 1,
+    "hsk_course_pronunciation_skip": 3,  # + UIUX-008 picture deck Skip
+    "hsk_common_action_exit": 2,  # + the lesson's quit prompt in the shared card shell
     # ALR-16 parity: the streak moment week row reuses the generated day label.
     "hsk_course_streak_display_many": 2,
     "hsk_course_subscription_page_payment_approved_title": 2,  # Notification and native Inbox.
@@ -83,11 +83,11 @@ EXPECTED_GENERATED_CALLS = {
     "hsk_common_state_loading": 3,  # Includes the native Profile Inbox and Website entry.
     # The AI Voice V8 screen replaced the call screen that used these two.
     "hsk_course_voice_page_what_to_say": 0,
-    "hsk_course_lesson_flow_retry": 12,  # Native Li trial uses its existing onboarding-specific retry resource.
+    "hsk_course_lesson_flow_retry": 13,  # Friends (stage 2) retries its list too. Native Li trial uses its existing onboarding-specific retry resource.
     "hsk_common_desktopAuth_referralInvalid": 1,
     "hsk_common_desktopAuth_providerFailed": 1,
     "hsk_course_rating_weekly_top_five": 1,
-    "hsk_course_rating_referral_joined": 1,
+    "hsk_course_rating_referral_joined": 2,  # The league card and the friends invitation.
     "hsk_course_rating_weekly_heading": 1,
     "hsk_common_desktopA11y_courseNavigation": 1,
     "hsk_course_memorize_finish": 0,

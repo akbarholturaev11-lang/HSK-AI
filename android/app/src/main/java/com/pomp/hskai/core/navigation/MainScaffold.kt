@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.consumeWindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
@@ -101,7 +103,7 @@ fun AppDestination.toTab(): MainTab? = when (this) {
 
     AppDestination.Profile, AppDestination.Subscription, AppDestination.WidgetSetup,
     AppDestination.Update -> MainTab.PROFILE
-    AppDestination.Rating -> MainTab.RATING
+    AppDestination.Rating, is AppDestination.Friend -> MainTab.RATING
     AppDestination.Voice -> MainTab.VOICE
     is AppDestination.Practice -> MainTab.PRACTICE
 }
@@ -151,6 +153,16 @@ fun MainScaffold(
      * The tab is laid out below it, not under it, so nothing is covered.
      */
     topNotice: (@Composable () -> Unit)? = null,
+    /**
+     * A coloured band that is the top of the screen itself: it draws the
+     * status bar's place too, and the tab starts right under it.
+     */
+    topBand: (@Composable () -> Unit)? = null,
+    /**
+     * An ending has its own colour at the very top: it draws the status bar's
+     * place too, and leaves room for the clock itself.
+     */
+    underStatusBar: Boolean = false,
     content: @Composable (MainTab, Modifier) -> Unit,
 ) {
     val tabs = remember { MainTab.visible }
@@ -175,9 +187,20 @@ fun MainScaffold(
                 // One layout with or without the notice, so the tab underneath
                 // keeps its state (scroll, open lists) when the notice comes
                 // and goes.
-                Column(Modifier.fillMaxSize().statusBarsPadding()) {
-                    topNotice?.invoke()
-                    content(selectedTab, Modifier.fillMaxWidth().weight(1f))
+                Column(Modifier.fillMaxSize()) {
+                    topBand?.invoke()
+                    Column(
+                        Modifier.fillMaxWidth().weight(1f).then(
+                            when {
+                                topBand != null -> Modifier.consumeWindowInsets(WindowInsets.statusBars)
+                                underStatusBar && topNotice == null -> Modifier
+                                else -> Modifier.statusBarsPadding()
+                            },
+                        ),
+                    ) {
+                        topNotice?.invoke()
+                        content(selectedTab, Modifier.fillMaxWidth().weight(1f))
+                    }
                 }
             }
 

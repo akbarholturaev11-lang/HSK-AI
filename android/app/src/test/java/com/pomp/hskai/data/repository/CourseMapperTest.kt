@@ -2,13 +2,23 @@ package com.pomp.hskai.data.repository
 
 import com.pomp.hskai.data.api.CourseLessonDto
 import com.pomp.hskai.data.api.CourseMapDto
+import com.pomp.hskai.data.api.CourseQuestsDto
 import com.pomp.hskai.data.api.CourseUnitDto
 import com.pomp.hskai.data.api.CourseUserDto
 import com.pomp.hskai.data.api.LocalizedText
+import com.pomp.hskai.data.api.QuestChestDto
+import com.pomp.hskai.data.api.QuestMonthDto
+import com.pomp.hskai.data.api.QuestWeekDto
 import com.pomp.hskai.domain.model.LessonAccess
 import com.pomp.hskai.domain.model.LessonStatus
+import com.pomp.hskai.domain.model.QuestChest
+import com.pomp.hskai.domain.model.QuestChestState
+import com.pomp.hskai.domain.model.QuestMonth
+import com.pomp.hskai.domain.model.QuestWeek
+import kotlinx.serialization.json.Json
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -61,6 +71,34 @@ class CourseMapperTest {
         assertEquals(LessonAccess.NotReached, lessons[1].access)
         assertEquals(LessonAccess.HalfPreview, lessons[2].access)
         assertEquals(LessonAccess.PremiumLocked, lessons[3].access)
+    }
+
+    @Test
+    fun `the Pro offer and the browser button come only from the server`() {
+        val json = Json { ignoreUnknownKeys = true }
+        val offered = CourseMapper.toDomain(json.decodeFromString<CourseMapDto>("""{"ok":true,"pro_in_browser":true,
+            "lesson_limit":{"allowed":false,"offer":{"door":"lesson_limit","offer":"trial","practice":true,"back_to":"lesson"}}}"""))
+        assertTrue(offered.proInBrowser)
+        assertTrue(offered.lessonLimit!!.offer!!.isTrial && offered.lessonLimit!!.offer!!.practice)
+        val today = CourseMapper.toDomain(json.decodeFromString<CourseMapDto>("""{"ok":true,"lesson_limit":{"allowed":false}}"""))
+        assertFalse(today.proInBrowser)
+        assertNull(today.lessonLimit!!.offer)
+        assertFalse(today.lessonLimit!!.icon)
+        val crown = CourseMapper.toDomain(json.decodeFromString<CourseMapDto>("""{"ok":true,"lesson_limit":{"allowed":true,
+            "remaining":1,"icon":true,"offer":{"door":"lesson_icon","offer":"price","opens_at":null,"left":1}}}""")).lessonLimit!!
+        assertTrue(crown.icon && crown.offer!!.isCurrent())
+    }
+
+    /** Off is an absent field; a version this app does not know keeps the old look. */
+    @Test
+    fun `only the known card shell version changes the look of the cards`() {
+        val json = Json { ignoreUnknownKeys = true }
+        fun shellOf(raw: String) = CourseMapper.toDomain(json.decodeFromString<CourseMapDto>(raw)).cardShell
+
+        assertFalse(shellOf("""{"ok":true,"level":"hsk1"}"""))
+        assertFalse(shellOf("""{"ok":true,"level":"hsk1","card_shell":null}"""))
+        assertFalse(shellOf("""{"ok":true,"level":"hsk1","card_shell":3}"""))
+        assertTrue(shellOf("""{"ok":true,"level":"hsk1","card_shell":2}"""))
     }
 
     @Test
@@ -190,6 +228,24 @@ class CourseMapperTest {
         previewHalf = previewHalf,
         lockedPremium = lockedPremium,
     )
+
+    /** The week and the month come as the server counted them; an unknown chest state stays closed. */
+    @Test
+    fun `quests map as sent and are absent when the server sends none`() {
+        assertNull(CourseMapper.toDomain(map()).quests)
+        val quests = CourseMapper.toDomain(map().copy(quests = CourseQuestsDto(
+            localDay = "2026-12-22",
+            chest = QuestChestDto(day = "2026-12-21", chest = "all", yesterday = true),
+            week = QuestWeekDto(start = "2026-12-21", goal = 390, me = 165, panda = 100, pace = 20, chest = "ready"),
+            month = QuestMonthDto(month = "2026-12", opened = 12, goal = 20),
+        ))).quests!!
+        assertEquals(QuestChest(day = "2026-12-21", kind = "all", yesterday = true), quests.chest)
+        assertEquals(QuestWeek("2026-12-21", 390, 165, 100, 20, QuestChestState.READY), quests.week)
+        assertEquals(QuestMonth("2026-12", opened = 12, goal = 20), quests.month)
+        val unknown = CourseMapper.quests(CourseQuestsDto(chest = QuestChestDto(), week = QuestWeekDto(chest = "melted")))
+        assertNull(unknown.chest)
+        assertEquals(QuestChestState.LOCKED, unknown.week.chest)
+    }
 
     private fun map(
         vararg lessons: CourseLessonDto,

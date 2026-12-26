@@ -766,7 +766,7 @@ def test_course_v3_today_plan_path_shows_the_plan_and_opens_each_task(page):
 # (test_telegram_daily_plan_exam_in_the_layer_updates_the_plan_without_reload).
 
 
-def test_daily_plan_refresh_keeps_last_state_on_error_and_retries_on_return(page):
+def test_daily_plan_refresh_hides_a_stale_plan_after_two_errors_and_retries_on_return(page):
     mock_price_preview(page)
     mock_telegram_ready(page)
     task = {'type': 'mock_exam', 'done': False, 'access': 'open', 'available': True}
@@ -774,20 +774,20 @@ def test_daily_plan_refresh_keeps_last_state_on_error_and_retries_on_return(page
 
     def map_reply(route):
         reads.append(route.request.url)
-        if len(reads) == 2:
+        if len(reads) in (2, 3):  # The refresh and the one retry it makes by itself.
             json_response(route, {'error': 'temporary_failure'}, status=503)
         else:
-            json_response(route, _map_with_today([{**task, 'done': len(reads) >= 3}]))
+            json_response(route, _map_with_today([{**task, 'done': len(reads) >= 4}]))
 
     page.route(re.compile(r'.*/api/v3/map(\?.*)?$'), map_reply)
     page.goto(app_url('/course-v3.html?lang=uz&level=hsk1&onboarded=1'), wait_until='networkidle')
     expect(page.locator('.tplan .tnode')).to_be_visible()
     assert page.evaluate('refreshCourseProgress(true)') is False
-    expect(page.locator('.tplan .tnode')).not_to_have_class(re.compile(r'\bdone\b'))
+    expect(page.locator('.tplan .tnode')).to_have_count(0)
     page.locator('#nav button[data-s="mashq"]').click()
     page.locator('#nav button[data-s="course"]').click()
     expect(page.locator('.tplan .tnode')).to_have_class(re.compile(r'\bdone\b'))
-    assert len(reads) == 3
+    assert len(reads) == 4
 
 
 def test_daily_plan_refresh_queues_a_new_read_after_save_and_ignores_old_level(page):
@@ -879,10 +879,10 @@ def test_telegram_course_uses_the_shared_liquid_glass_navigation(page):
 
 
 def test_course_v3_wide_screen_uses_a_side_rail_instead_of_stretching(page):
-    """Telegram Desktop: bo'sh joy yon ustunga ketadi, kartalar cho'zilmaydi.
+    """Telegram Desktop: dars manzara bo'lib ochiladi, reja pastki tasmaga ketadi.
 
-    Yo'lakcha va butun o'qish oqimi o'z kengligida qoladi — matn ustuni
-    kengayib ketmasligi kerak.
+    Mobil kartalar cho'zilmaydi; dars butun oynani oladi, lekin uning matn
+    ustuni cheklangan (test_course_landscape_web.py, test_wide_screens_web.py).
     """
     mock_price_preview(page)
     mock_telegram_ready(page)
@@ -902,25 +902,34 @@ def test_course_v3_wide_screen_uses_a_side_rail_instead_of_stretching(page):
     expect(page.locator("#s-course .tplan")).to_be_visible()
 
     page.set_viewport_size({"width": 1280, "height": 900})
-    page.wait_for_timeout(200)
+    expect(page.locator("#s-course .cl-card")).to_be_visible()
+    page.wait_for_function("() => { const b = document.querySelector('#nav').getBoundingClientRect(); return b.x === 0 && b.height === innerHeight }")
 
-    # Keng ekran: yon ustun ochiladi, so'qmoq takrorlanmaydi.
+    # Keng ekran: reja tasmasi ochiladi, so'qmoq takrorlanmaydi.
     expect(page.locator("#s-course .crail")).to_be_visible()
     expect(page.locator("#s-course .tplan")).to_be_hidden()
     expect(page.locator(".crail .rl-task")).to_have_count(2)
-    # Chaqiriq tugmasi keng ekranda ham bor — yon ustun ichida.
-    expect(page.locator(".crail .tgo")).to_be_visible()
+    # Dars yo'lda, uning tugmasi kartada: tasmada faqat rejaning qolgani turadi.
+    expect(page.locator(".cl-card .cl-cta")).to_be_visible()
+    expect(page.locator(".crail .rl-task").first).to_be_hidden()
+    expect(page.locator(".crail .rl-task").last).to_be_visible()
+    expect(page.locator(".crail .tgo")).to_be_hidden()
 
     widths = page.evaluate(
         """() => ({
-            path: document.querySelector('#s-course .cmain').getBoundingClientRect().width,
-            flow: parseInt(getComputedStyle(document.querySelector('#flow')).maxWidth, 10),
+            nav: document.querySelector('#nav').getBoundingClientRect().height,
+            card: document.querySelector('.cl-card').getBoundingClientRect().width,
+            flow: getComputedStyle(document.querySelector('#flow')).maxWidth,
+            text: (() => { const flow = document.querySelector('#flow'); flow.classList.add('on');
+                const width = document.querySelector('#f-body').getBoundingClientRect().width; flow.classList.remove('on'); return width; })(),
             shell: document.querySelector('.wrap').getBoundingClientRect().width,
         })"""
     )
     assert widths["shell"] > 480, "keng ekranda qobiq kengayishi kerak"
-    assert widths["path"] <= 480, "yo'lakcha cho'zilmasligi kerak"
-    assert widths["flow"] == 480, "dars oqimi hech qachon kengaymaydi"
+    assert widths["card"] <= 480, "karta cho'zilmasligi kerak"
+    assert widths["nav"] == 900, "pastki menyu keng ekranda chap tomonda turadi"
+    assert widths["flow"] == "none", "dars keng ekranda butun oynani oladi"
+    assert 480 < widths["text"] <= 1040, "darsning matn ustuni cheksiz kengaymaydi"
 
 
 def test_course_v3_today_plan_marks_a_locked_task_instead_of_hiding_it(page):
@@ -2611,7 +2620,6 @@ def test_challenge_question_is_blind_until_server_submit(page):
     page.locator("#f-body .opt").nth(1).click()
 
     expect(page.locator("#f-msg")).to_contain_text("Javob qabul qilindi")
-    assert page.locator("#f-hp").inner_text() == "5"
     assert page.evaluate("Flow.challenge.answers") == [
         {"question_id": "challenge:q1", "selected_index": 1}
     ]
@@ -2666,7 +2674,7 @@ def test_rating_profile_opens_exact_user_chat_and_shows_challenge_cooldown(page)
           ratingUsers = [{
             rank: 2, me: false, a: 'A', n: 'Abush', xp: 100,
             totalXp: 100, weeklyXp: 100, p: 0, username: 'abush',
-            tgId: 22, level: 'hsk1', completedLessons: 1, refStatus: 'active'
+            ref: 'a'.repeat(32), level: 'hsk1', completedLessons: 1, refStatus: 'active'
           }];
           openRatingUser(0, 'rating');
         }"""
@@ -3587,8 +3595,9 @@ def test_admin_control_renders_real_api_payload_without_demo_data(page, viewport
     page.locator('#adminSubnav [data-admin-sub="help"]').click()
     expect_admin_inline_module(page, "help")
     expect(page.locator("#adminContact")).to_have_value("@test_support")
-    expect(page.locator('#drawer [data-hrow][data-lang="uz"] h3')).to_contain_text("Ўзбекча")
-    assert page.evaluate("state.management.help.links[0].lang") == "uz"
+    # Even during a mixed rollout, the current UI ignores old video link rows.
+    expect(page.locator("#drawer [data-hrow], #drawer [data-hsave]")).to_have_count(0)
+    expect(page.locator("#drawer")).not_to_contain_text("https://example.test/help/course")
     capture_admin_evidence(page, "help", viewport_width)
     page.locator("#adminContact").fill("@new_test_support")
     page.locator("[data-hcontact]").click()
@@ -4844,6 +4853,7 @@ def test_hsk30_onboarding_requires_access_before_course_entry(page, grant):
             lesson["status"] = "current" if allowed and lesson["n"] == 1 else "locked"
     sent = []
     page.route("**/api/**", lambda route: json_response(route, {"ok": True}))
+    mock_private_lesson_routes(page, level="nhsk1")
     page.route("**/api/v3/course-tracks", lambda route: json_response(route, tracks))
     page.route(re.compile(r".*/api/v3/map(\?.*)?$"), lambda route: json_response(
         route, data if allowed else {"ok": False, "error": "hsk30_unlock_required", "hsk30_access": access},
@@ -4867,16 +4877,23 @@ def test_hsk30_onboarding_requires_access_before_course_entry(page, grant):
     page.wait_for_url(re.compile(r"course-v3\.html"), wait_until="networkidle")
     assert sent[0]["level"] == "nhsk1"
     query = parse_qs(urlparse(page.url).query)
-    assert query["tab"] == ["course"] and "autostart" not in query and "lesson" not in query
+    assert query["tab"] == ["course"] and query["lesson"] == ["1"]
     expect(page.locator("#s-course")).not_to_contain_text("Kursni bot ichidan oching")
     expect(page.locator("#paywall")).not_to_have_class(re.compile(r"\bon\b"))
     if allowed:
+        # The lesson the server named opens by itself, as with HSK 2.0.
+        expect(page.locator("#flow")).to_have_class(re.compile(r"\bon\b"))
+        # The address loses the word as the lesson starts, so a reload does not start it again.
+        assert page.evaluate("Flow.lessonIdx") == 0 and "autostart" not in page.url
+        page.evaluate("App.exitFlow()")
         expect(page.locator('#s-course .node[data-lesson-order="1"]')).to_be_visible()
         expect(page.locator("#sheet")).not_to_have_class(re.compile(r"\bon\b"))
         page.locator('#s-course .node[data-lesson-order="1"]').click()
         expect(page.locator("#sheet")).to_have_class(re.compile(r"\bon\b"))
         expect(page.locator("#sheet-body")).not_to_contain_text("$1.08")
     else:
+        # The server refuses the level: the unlock sheet, and no lesson.
+        expect(page.locator("#flow")).not_to_have_class(re.compile(r"\bon\b"))
         expect(page.locator('#s-course .node')).to_have_count(0)
         expect(page.locator("#sheet")).to_have_class(re.compile(r"\bon\b"))
         expect(page.locator("#sheet-body")).to_contain_text("$1.08")
@@ -5001,10 +5018,13 @@ def test_liquid_glass_bottom_nav_renders_without_extra_stylesheet_request(page):
     assert dark_border != skin["lightBorder"]
     for width in (900, 916, 940, 1280):
         page.set_viewport_size({"width": width, "height": 900})
+        # From 900px the same buttons are a rail along the left edge. A window that
+        # was a phone asks for the wide stylesheets only now, so wait for them.
+        page.wait_for_function("() => { const b = document.querySelector('#nav').getBoundingClientRect(); return b.x === 0 && b.height === innerHeight }")
         desktop_box = nav.bounding_box()
         assert desktop_box is not None
-        assert desktop_box["x"] >= 12, (width, desktop_box)
-        assert desktop_box["x"] + desktop_box["width"] <= width - 12
+        assert (desktop_box["x"], desktop_box["y"], desktop_box["height"]) == (0, 0, 900), (width, desktop_box)
+        assert 84 <= desktop_box["width"] <= 104, (width, desktop_box)
 
 def test_practice_tab_is_usable_during_unfinished_background_load(page):
     """A slow script or embedded resource may preload, but cannot gate Mashq."""

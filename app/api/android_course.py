@@ -23,6 +23,7 @@ from typing import Annotated, Callable, Literal
 
 from fastapi import APIRouter, Request, Response
 from fastapi.responses import FileResponse, JSONResponse
+from starlette.background import BackgroundTask
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from app.api.desktop_course import (
@@ -34,8 +35,13 @@ from app.api.desktop_course import (
     validated_course_payload,
 )
 from app.api.miniapp_preferences import MomentAck
-from app.services.android_course_service import AndroidCourseService
+from app.services import play_limit_note, pro_offer
+from app.services.limit_restore import phone_place
+from app.services import course_optin
+from app.services.android_course_service import AndroidCourseService, with_android_card_count
+from app.services.pro_offer import OfferReport
 from app.services.hsk30_feature_service import Hsk30FeatureService
+from app.services import learner_zone
 from app.services.course_v3_dictionary import (
     dictionary_for_language,
     dictionary_version,
@@ -43,6 +49,8 @@ from app.services.course_v3_dictionary import (
 from app.services.desktop_auth_service import DesktopAuthError, DesktopAuthService
 from app.services.desktop_course_service import DesktopCourseError
 from app.services.smart_reminder_preferences import SmartReminderError
+from app.services.course_optin import OptinReport
+from app.services.study_time import StudyTimeChange
 from app.services.smart_widget_context import WidgetContextRequest
 from app.services.course_learning_loop_service import CAPABILITY_HEADER
 
@@ -123,24 +131,43 @@ class AndroidStudyPreferencesRequest(BaseModel):
     ] | None = None
     # ALR-16/17 (Android parity): the streak goal picked in the moment and
     # the moment's once-only report, with the same rules as the Mini App.
-    streak_target_days: Literal[7, 14, 30, 50] | None = None
+    streak_target_days: Literal[7, 14, 30, 50, 75, 100, 150, 200, 250, 300, 365] | None = None
     moment: MomentAck | None = None
     # ALR-05: the Pro learner's explicit monthly streak repair.
     streak_repair: bool = False
+    # ALR-31: the learner's own study time, as in the Mini App and the PWA.
+    study_time: StudyTimeChange | None = None
+    # What the learner did with a Pro offer, as on the web clients.
+    pro_offer: OfferReport | None = None
+    # What happened to a reminder ask or a widget offer on this phone.
+    optin: OptinReport | None = None
 
     @model_validator(mode="after")
     def _at_least_one_change(self):
         if (
             self.goal is None
+            and self.pro_offer is None
             and self.daily_minutes is None
             and self.preferred_focus is None
             and self.daily_goal_xp is None
             and self.streak_target_days is None
             and self.moment is None
             and not self.streak_repair
+            and self.study_time is None
+            and self.optin is None
         ):
             raise ValueError("at least one study preference is required")
         return self
+
+
+class AndroidLessonRun(BaseModel):
+    """The lesson's run of correct answers: cards graded, longest run, run at the end."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    graded: int = Field(ge=0, le=1000)
+    max: int = Field(ge=0, le=10000)
+    end: int = Field(ge=0, le=10000)
 
 
 class AndroidCourseCompleteRequest(DesktopCourseCompleteRequest):
@@ -153,6 +180,8 @@ class AndroidCourseCompleteRequest(DesktopCourseCompleteRequest):
 
     access_ref: str = Field(default="", max_length=160)
     expected_level: str | None = Field(default=None, min_length=1, max_length=20)
+    # Sent only when the course map carries `run`; bounded in course_moments.
+    run: AndroidLessonRun | None = None
 
 
 class AndroidLessonUnlockRequest(BaseModel):
@@ -205,6 +234,15 @@ def _timezone_offset(request: Request) -> int | None:
             status_code=422,
         )
     return offset
+
+
+def _offer_client(request: Request, settings_obj) -> dict:
+    """Which build asks and where the phone is; an app that does not say it gets no offer."""
+    channel = request.headers.get("X-HSK-Android-Channel")
+    if channel is None:
+        return {}
+    zone = (request.headers.get("X-HSK-Time-Zone") or "")[:64]
+    return {"offer_client": (pro_offer.android_client(channel), zone), "country": phone_place(request, settings_obj)}
 
 
 def _widget_request(request: Request) -> WidgetContextRequest | None:
@@ -345,21 +383,7 @@ def _legacy_n1_lesson_payload(result: dict, *, supports_transfer: bool) -> dict:
         return result
     # This is an outward-only projection; never modify stored/static
     # course JSON or the server-authoritative mistake material references.
-    new_lesson = {**lesson, "sections": stripped}
-    total_cards = sum(
-        len(section.get("cards") or []) for section in stripped
-        if isinstance(section, dict)
-    )
-    return {
-        **result,
-        "lesson": new_lesson,
-        "total_cards": total_cards,
-        "preview_card_limit": (
-            max(1, total_cards // 2)
-            if result.get("preview_half")
-            else total_cards
-        ),
-    }
+    return with_android_card_count({**result, "lesson": {**lesson, "sections": stripped}})
 
 
 def create_android_course_router(
@@ -382,9 +406,10 @@ def create_android_course_router(
             async with session_factory() as session:
                 result = await service_factory(session, settings_obj).course_map(
                     bearer_access_token(request),
-                    timezone_offset_minutes=offset,
-                    **optional,
+                    timezone_offset_minutes=learner_zone.learner_offset(request, offset, settings_obj),
+                    **optional, **_offer_client(request, settings_obj),
                 )
+                result.update(learner_zone.map_fields(request, offset, settings_obj))
             return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
         except (DesktopAuthError, DesktopCourseError) as exc:
             return course_error_response(exc)
@@ -408,8 +433,9 @@ def create_android_course_router(
                 feature = Hsk30FeatureService(session)
                 enabled = bool(await feature.is_enabled())
                 levels = await feature.live_levels() if enabled else []
+                asks = await course_optin.onboarding(session, None, None, settings_obj, channel="android")
             return JSONResponse({
-                "ok": True, "li_enabled": True,
+                "ok": True, "li_enabled": True, **({"optin": True} if asks else {}),
                 "hsk30": {"enabled": enabled, "allowed": False, "live_levels": list(levels)},
             }, headers=headers)
         except Exception:
@@ -444,7 +470,8 @@ def create_android_course_router(
                     daily_minutes=payload.daily_minutes,
                     start_mode=payload.start_mode,
                     language=payload.language,
-                    timezone_offset_minutes=payload.timezone_offset_minutes,
+                    timezone_offset_minutes=learner_zone.learner_offset(
+                        request, payload.timezone_offset_minutes, settings_obj),
                     activation_variant=payload.activation_variant,
                     **({"goals": payload.goals, "streak_target_days": payload.streak_target_days,
                         "preferred_focus": payload.preferred_focus}
@@ -566,7 +593,7 @@ def create_android_course_router(
                     bearer_access_token(request),
                     lesson_order=lesson_order,
                     access_ref=access_ref,
-                    **_loop_capability(request),
+                    **_loop_capability(request), **_offer_client(request, settings_obj),
                 )
             result = _legacy_n1_lesson_payload(
                 result,
@@ -652,6 +679,8 @@ def create_android_course_router(
                 optional = {}
                 if request.headers.get("X-HSK-Course-Capabilities") == "learning_loop_v1":
                     optional["learning_loop_capability"] = "learning_loop_v1"
+                if payload.run is not None:
+                    optional["run"] = payload.run.model_dump()
                 result = await service.complete(
                     bearer_access_token(request),
                     lesson_order=payload.lesson_order,
@@ -664,7 +693,11 @@ def create_android_course_router(
                     expected_level=payload.expected_level,
                     **optional,
                 )
-            return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
+            learner = getattr(service, "finished_by", None)
+            note = (BackgroundTask(play_limit_note.send, session_factory, settings_obj, bot, learner)
+                    if bot is not None and play_limit_note.wanted(
+                        settings_obj, learner, request.headers.get("X-HSK-Android-Channel")) else None)
+            return JSONResponse(content=result, headers={"Cache-Control": "no-store"}, background=note)
         except (DesktopAuthError, DesktopCourseError) as exc:
             return course_error_response(exc)
         except Exception:
@@ -731,6 +764,24 @@ def create_android_course_router(
             logger.exception("Android year review failed")
             return _unavailable()
 
+    @router.get("/api/v3/android/course/streak-month")
+    async def android_streak_month(request: Request):
+        """One month of the signed-in learner's own streak calendar (read-only)."""
+        try:
+            asked = request.query_params.get("month")
+            if set(request.query_params) - {"month"}:
+                raise DesktopCourseError("android_request_invalid", status_code=422)
+            async with session_factory() as session:
+                result = await service_factory(session, settings_obj).streak_month(
+                    bearer_access_token(request), asked
+                )
+            return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
+        except (DesktopAuthError, DesktopCourseError) as exc:
+            return course_error_response(exc)
+        except Exception:
+            logger.exception("Android streak month failed")
+            return _unavailable()
+
     @router.post("/api/v3/android/preferences/study")
     async def android_study_preferences(request: Request):
         try:
@@ -745,6 +796,10 @@ def create_android_course_router(
                     streak_target_days=payload.streak_target_days,
                     moment=payload.moment,
                     streak_repair=payload.streak_repair,
+                    study_time=payload.study_time,
+                    **({"offer_report": payload.pro_offer, "offer_client": pro_offer.android_client(
+                        request.headers.get("X-HSK-Android-Channel"))} if payload.pro_offer else {}),
+                    optin=payload.optin,
                 )
             return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
         except (DesktopAuthError, DesktopCourseError) as exc:

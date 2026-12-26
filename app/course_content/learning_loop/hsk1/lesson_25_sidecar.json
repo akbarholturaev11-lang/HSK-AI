@@ -45,14 +45,14 @@
       "tj": "Хоҳиши нӯшидани чизеро чӣ тавр баён мекунед?",
       "uz": "Ichimlik istagini qanday bildirasiz?"
     },
-    "next_source_sha": "792b8bef90d6c8296e9cb60dc4aad600c86c362038b2b17e4f73ffa7688656c5",
+    "next_source_sha": "d459538255ce36a17f7695a8ac954829c70d421777ba293cea1f6c70189befd8",
     "next_task_id": "hsk1.request_tea.v1.mission",
     "probe_task_ids": [],
-    "source_sha": "e734f0762cd9548b30b1f0f9e4c421e8bd8ae910f6e979e3a6aa7fa012839c80",
+    "source_sha": "55c0ea6075bd957666f4f63f1a322daed645bb957021c4819c9a509b499b3992",
     "track": "hsk20",
     "version": 1
   },
-  "digest": "5ae853287acec0e248786dc2a73d67ec81c68c5dae2b9d3754575f77fe73c448",
+  "digest": "e3e23518cad38e52c190e021f79747cbcb3a9d05d99bdadf248e56556e9d4547",
   "p3_sha": "79550ab004fa6597ec38d6c7a4a252a9d8a3f2b1a8374ff9ab4a472e67164d3c",
-  "review_sha": "189f56c64998f56bb151a1cc98fc8fba047663c6e842b6fc759c09d154d20a37"
+  "review_sha": "00ba5061248cf0b3336f89856ccf9bb0ec15c647e3c86ccf3d8653cc9fd67690"
 }

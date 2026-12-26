@@ -33,13 +33,13 @@ LESSON = {
          "ru": "нет, не",
          "tj": "не, нест"},
         {"no": 3, "zh": "不客气", "pinyin": "bú kèqi",  "pos": "expr.",
-         "uz": "iltimos, muammo yo'q",
+         "uz": "arzimaydi",
          "ru": "пожалуйста, не за что",
          "tj": "хоҳиш мекунам, мушкиле нест"},
         {"no": 4, "zh": "再见",   "pinyin": "zàijiàn",  "pos": "v.",
          "uz": "xayr, ko'rishguncha",
          "ru": "до свидания, пока",
-         "tj": "хайр, то дидан"},
+         "tj": "хайр, то дидор"},
     ], ensure_ascii=False),
 
     "dialogue_json": json.dumps([
@@ -55,7 +55,7 @@ LESSON = {
                  "ru": "Спасибо!",
                  "tj": "Раҳмат!"},
                 {"speaker": "B", "zh": "不谢！", "pinyin": "Bú xiè!",
-                 "uz": "Iltimos!",
+                 "uz": "Rahmatga arzimaydi!",
                  "ru": "Пожалуйста!",
                  "tj": "Хоҳиш мекунам!"},
             ]
@@ -72,7 +72,7 @@ LESSON = {
                  "ru": "Спасибо тебе!",
                  "tj": "Аз ту ташаккур!"},
                 {"speaker": "B", "zh": "不客气！", "pinyin": "Bú kèqi!",
-                 "uz": "Iltimos (muammo yo'q)!",
+                 "uz": "Arzimaydi!",
                  "ru": "Не за что!",
                  "tj": "Хоҳиш мекунам!"},
             ]
@@ -126,9 +126,9 @@ LESSON = {
             ),
             "examples": [
                 {"zh": "不谢",   "pinyin": "bú xiè",
-                 "uz": "iltimos (so'zma-so'z: rahmat yo'q)", "ru": "пожалуйста (дословно: не благодари)", "tj": "хоҳиш мекунам"},
+                 "uz": "arzimaydi (so'zma-so'z: rahmat aytmang)", "ru": "пожалуйста (дословно: не благодари)", "tj": "хоҳиш мекунам"},
                 {"zh": "不客气", "pinyin": "bú kèqi",
-                 "uz": "iltimos, muammo yo'q", "ru": "не за что, пожалуйста", "tj": "хоҳиш мекунам, мушкиле нест"},
+                 "uz": "arzimaydi", "ru": "не за что, пожалуйста", "tj": "хоҳиш мекунам, мушкиле нест"},
                 {"zh": "不好",   "pinyin": "bù hǎo",
                  "uz": "yaxshi emas", "ru": "нехорошо, плохо", "tj": "хуб нест"},
             ]
@@ -141,7 +141,7 @@ LESSON = {
             "title_tj": "轻声 — садои бетараф",
             "rule_uz": (
                 "Xitoy tilida 5-ton ham bor — neytral ton (轻声).\n"
-                "U qisqa va engil, ton belgisi yo'q.\n"
+                "U qisqa va yengil, ton belgisi yo'q.\n"
                 "Ko'pincha qarindoshlik atamalarida uchraydi.\n"
                 "Misol: 妈妈(māma), 爸爸(bàba), 爷爷(yéye), 奶奶(nǎinai)"
             ),
@@ -180,7 +180,7 @@ LESSON = {
             "items": [
                 {"prompt_uz": "Rahmat!", "prompt_ru": "Спасибо!", "prompt_tj": "Раҳмат!", "answer": "谢谢！", "pinyin": "Xièxie!"},
                 {"prompt_uz": "Senga rahmat!", "prompt_ru": "Спасибо тебе!", "prompt_tj": "Аз ту ташаккур!", "answer": "谢谢你！", "pinyin": "Xièxie nǐ!"},
-                {"prompt_uz": "Iltimos (muammo yo'q)!", "prompt_ru": "Не за что!", "prompt_tj": "Хоҳиш мекунам!", "answer": "不客气！", "pinyin": "Bú kèqi!"},
+                {"prompt_uz": "Arzimaydi!", "prompt_ru": "Не за что!", "prompt_tj": "Хоҳиш мекунам!", "answer": "不客气！", "pinyin": "Bú kèqi!"},
                 {"prompt_uz": "Xayr!", "prompt_ru": "До свидания!", "prompt_tj": "Хайр!", "answer": "再见！", "pinyin": "Zàijiàn!"},
             ]
         },

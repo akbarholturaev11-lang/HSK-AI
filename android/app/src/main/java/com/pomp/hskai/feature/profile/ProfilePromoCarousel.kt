@@ -45,9 +45,14 @@ import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.Role
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.pomp.hskai.core.auth.AuthProvider
+import com.pomp.hskai.core.time.AppClock
+import com.pomp.hskai.core.time.serverInstant
 import kotlinx.coroutines.launch
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -62,7 +67,6 @@ import com.pomp.hskai.feature.course.Hsk30BookDialog
 import com.pomp.hskai.core.design.PompColors
 import com.pomp.hskai.domain.model.CourseHsk30
 import java.time.Duration
-import java.time.Instant
 
 private val PromoGold = Color(0xFFEFB32B)
 private val PromoPaper = Color(0xFF211D17)
@@ -303,12 +307,14 @@ private fun ProfilePromoCard(
                 Button(
                     enabled = actionEnabled,
                     onClick = { if (kind == ProfilePromoPage.PRO && canTrial) onStartTrial() else openCard() },
-                    modifier = Modifier.heightIn(min = 40.dp).testTag("profile-promo-action-${kind.key}"),
+                    // Room for two lines on every page, so the pages stay equally tall and one line sits in the middle.
+                    modifier = Modifier.heightIn(min = with(LocalDensity.current) { 32.sp.toDp() } + 16.dp)
+                        .testTag("profile-promo-action-${kind.key}"),
                     shape = RoundedCornerShape(11.dp),
                     colors = ButtonDefaults.buttonColors(containerColor = PromoGold, contentColor = PromoPaper),
                 ) {
                     Text(action, fontSize = 12.sp, lineHeight = 16.sp, fontWeight = FontWeight.SemiBold,
-                        minLines = 2, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                 }
             }
         }
@@ -317,9 +323,11 @@ private fun ProfilePromoCard(
 
 @Composable
 private fun trialTimeRemaining(endsAt: String?): String {
-    val end = endsAt?.let { runCatching { Instant.parse(it) }.getOrNull() }
+    val end = runCatching { serverInstant(endsAt) }.getOrNull()
         ?: return stringResource(R.string.profile_trial_active_body)
-    val remainingMinutes = Duration.between(Instant.now(), end).toMinutes()
+    // Read here, so the line is written again when the server's time becomes known.
+    AppClock.known.collectAsStateWithLifecycle().value
+    val remainingMinutes = Duration.ofMillis(end.toEpochMilli() - AppClock.now()).toMinutes()
     return when {
         remainingMinutes > 1440L ->
             stringResource(R.string.profile_promo_trial_days, (remainingMinutes + 1439L) / 1440L)

@@ -111,6 +111,7 @@ data class OnboardingUiState(
     val hsk30PaymentEnabled: Boolean = false,
     val hsk30PriceTjs: Int = 0,
     val hsk30PriceDisplay: String = "",
+    val optin: Boolean = false,
     val submitting: Boolean = false,
     val error: Boolean = false,
 )
@@ -786,7 +787,7 @@ private fun CourseVersionChoiceStep(
                 ),
                 contentDescription = if (isHsk30) copy.hsk30BooksDescription else copy.hsk20BooksDescription,
                 contentScale = ContentScale.Fit,
-                colorFilter = ColorFilter.tint(PompColors.Paper, BlendMode.Multiply),
+                colorFilter = ColorFilter.tint(PompColors.Paper, BlendMode.Modulate),
                 modifier = Modifier
                     .widthIn(max = 360.dp)
                     .heightIn(max = maxHeight)

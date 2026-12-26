@@ -25,6 +25,11 @@ from app.services.notification_template_service import (
 
 
 MAX_FEED_ITEMS = 8
+KEY_FRIEND_REQUEST = "friend_request"
+KEY_FRIEND_ACCEPTED = "friend_accepted"
+# Weeks with a friend (`course_friend_quest_service`); a client that has them opens Quests by the key.
+FRIEND_QUEST_KEYS = ("friend_quest_offer", "friend_quest_started", "friend_nudge_go", "friend_nudge_together",
+                     "friend_nudge_great", "friend_nudge_waiting")
 logger = logging.getLogger(__name__)
 _TAG_RE = re.compile(r"<[^>]+>")
 _SPACE_RE = re.compile(r"[ \t\r\f\v]+")
@@ -90,6 +95,9 @@ TITLE_BY_KEY: dict[str, dict[str, str]] = {
 
 ACTION_BY_KEY = {
     KEY_SMART_STUDY: "course",
+    # Installed apps know "rating"; one with Friends opens the list by the key.
+    KEY_FRIEND_REQUEST: "rating",
+    KEY_FRIEND_ACCEPTED: "rating",
     "subscription_expiring": "subscription",
     "subscription_offer": "subscription",
     KEY_OVERTAKEN: "rating",
@@ -104,6 +112,9 @@ ACTION_BY_KEY = {
 }
 GLYPH_BY_KEY = {
     KEY_SMART_STUDY: "课",
+    KEY_FRIEND_REQUEST: "友",
+    KEY_FRIEND_ACCEPTED: "友",
+    **dict.fromkeys(FRIEND_QUEST_KEYS, "友"),
     "subscription_expiring": "会",
     "subscription_offer": "会",
     KEY_OVERTAKEN: "榜",
@@ -182,7 +193,8 @@ def _localized_copy(
             return notification_copy(row.key, reader, text)
         except Exception:  # noqa: BLE001 - a broken template must not empty the feed
             pass
-    return notification_title(row.key, reader), row.body
+    # A notice without arguments has its whole text in the catalog.
+    return notification_title(row.key, reader), notification_message("course.body." + row.key, reader, row.body)
 
 
 def local_day_dedupe(key: str, local_day: date | None) -> str:

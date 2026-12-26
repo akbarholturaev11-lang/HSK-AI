@@ -11,16 +11,18 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
 from app.public_site.account_deletion_render import render_account_deletion
-from app.public_site.content import AUTOMATIC_DIAGNOSTICS_DISCLOSURE, DOWNLOAD_PATH, GOOGLE_SIGNIN_PRIVACY_PAGES, HOME_PATHS, PAGES, REFERENCE_PAGES
+from app.public_site.content import AUTOMATIC_DIAGNOSTICS_DISCLOSURE, DOWNLOAD_PAGES, DOWNLOAD_PATH, FRIENDS_DISCLOSURE, GOOGLE_SIGNIN_PRIVACY_PAGES, HOME_PATHS, PAGES, REFERENCE_PAGES
 from app.public_site.render import (
     BOT_URL,
     GOOGLE_SIGNIN_RU_ALIAS,
+    HOME_RU_ALIAS,
     attribution,
     public_origin,
     render_google_signin_privacy,
     render_page,
     render_reference_page,
 )
+from app.services.course_friends_service import open_to_everyone
 from app.services.public_site_analytics_service import (
     PublicSiteAnalyticsService,
     normalize_public_site_source,
@@ -31,14 +33,29 @@ STATIC = Path(__file__).resolve().parents[1] / "static"
 GOOGLE_VERIFICATION_FILENAME = "google4575dc78c69e5824.html"
 GOOGLE_VERIFICATION_CONTENT = b"google-site-verification: google4575dc78c69e5824.html"
 PUBLIC_CONTENT_PATHS = tuple(PAGES) + tuple(REFERENCE_PAGES)
-SITEMAP_PATHS = tuple(PAGES) + tuple(path for path, page in REFERENCE_PAGES.items() if not page.get("noindex")) + (DOWNLOAD_PATH, "/privacy", "/terms", "/account-deletion") + tuple(
+# /download itself is Russian; the other languages have their own address.
+LOCALIZED_DOWNLOAD_PATHS = tuple(page["path"] for page in DOWNLOAD_PAGES.values() if page["path"] != DOWNLOAD_PATH)
+SITEMAP_PATHS = tuple(path for path in PAGES if path != HOME_RU_ALIAS) + tuple(path for path, page in REFERENCE_PAGES.items() if not page.get("noindex")) + (DOWNLOAD_PATH, *LOCALIZED_DOWNLOAD_PATHS, "/privacy", "/terms", "/account-deletion") + tuple(
     path for path in GOOGLE_SIGNIN_PRIVACY_PAGES if path != GOOGLE_SIGNIN_RU_ALIAS
+)
+
+# People type and share these without the final slash; they lead to the page.
+SLASHLESS_PATHS = {
+    path.rstrip("/"): path
+    for path in (*PUBLIC_CONTENT_PATHS, *LOCALIZED_DOWNLOAD_PATHS, *GOOGLE_SIGNIN_PRIVACY_PAGES)
+    if path != "/" and path.endswith("/")
+}
+
+# Files /download draws itself with. The rest of /course_v3_data/ stays closed.
+DOWNLOAD_PAGE_ASSETS = (
+    "/desktop-download-page.css", "/desktop-download-page.js",
+    "/course_v3_data/hsk-course-i18n.js", "/course_v3_data/hsk-miniapp-i18n.js",
 )
 
 # Keep the Railway-generated hostname for bot/webhook/API/OAuth traffic.
 # Only existing public marketing and legal GET URLs move to the official host.
 LEGACY_RAILWAY_PUBLIC_HOST = "telegram-chinese-bot-production.up.railway.app"
-PUBLIC_DOWNLOAD_PATHS = (DOWNLOAD_PATH, "/apps", "/desktop-download", "/desktop-download.html")
+PUBLIC_DOWNLOAD_PATHS = (DOWNLOAD_PATH, *LOCALIZED_DOWNLOAD_PATHS, "/apps", "/desktop-download", "/desktop-download.html")
 LEGACY_PUBLIC_REDIRECT_PATHS = frozenset(PUBLIC_CONTENT_PATHS) | frozenset(GOOGLE_SIGNIN_PRIVACY_PAGES) | frozenset(PUBLIC_DOWNLOAD_PATHS) | frozenset({
     "/privacy", "/terms", "/account-deletion",
 })
@@ -149,6 +166,9 @@ def robots_text(origin):
             rules.extend([f"Allow: {path}$", f"Allow: {path}?*"])
     for path in GOOGLE_SIGNIN_PRIVACY_PAGES:
         rules.extend([f"Allow: {path}$", f"Allow: {path}?*"])
+    # Without these a crawler never sees the redirect to the page.
+    for path in SLASHLESS_PATHS:
+        rules.extend([f"Allow: {path}$", f"Allow: {path}?*"])
     # Download aliases must remain crawlable so crawlers can see their canonical.
     for path in PUBLIC_DOWNLOAD_PATHS:
         rules.extend([f"Allow: {path}$", f"Allow: {path}?*"])
@@ -156,11 +176,12 @@ def robots_text(origin):
     for path in SOCIAL_ACQUISITION_PATHS:
         for alias in (path, path + "/"):
             rules.extend([f"Allow: {alias}$", f"Allow: {alias}?*"])
+    # The page asks for these with a ?v= key, which "$" alone does not match.
+    for path in DOWNLOAD_PAGE_ASSETS:
+        rules.extend([f"Allow: {path}$", f"Allow: {path}?*"])
     rules.extend([
         f"Allow: /{GOOGLE_VERIFICATION_FILENAME}$",
         "Allow: /public-assets/",
-        "Allow: /desktop-download-page.css$",
-        "Allow: /desktop-download-page.js$",
         "Allow: /assets/",
         "Allow: /privacy$",
         "Allow: /privacy?*",
@@ -237,6 +258,16 @@ def create_public_site_router(*, settings_obj, session_factory=None):
     for path in PUBLIC_CONTENT_PATHS:
         router.add_api_route(path, landing, methods=["GET", "HEAD"], name="public_" + path.replace("/", "_"))
 
+    async def add_final_slash(request: Request):
+        query = request.url.query
+        return RedirectResponse(
+            SLASHLESS_PATHS[request.url.path] + (f"?{query}" if query else ""),
+            status_code=301, headers={"Cache-Control": "public, max-age=300"},
+        )
+
+    for path in SLASHLESS_PATHS:
+        router.add_api_route(path, add_final_slash, methods=["GET", "HEAD"], name="slash_" + path.replace("/", "_"))
+
     @router.get("/privacy")
     @router.head("/privacy")
     async def privacy_policy(request: Request):
@@ -257,7 +288,7 @@ a{color:#8b3929;overflow-wrap:anywhere}a:focus-visible{outline:2px solid #8b3929
 small{color:#59534c}li{margin:0.45em 0}nav.legal-links{display:flex;flex-wrap:wrap;gap:6px 12px;margin-top:16px;padding-top:12px;border-top:1px solid #d8d0c5;font-size:12px}
 </style></head><body><main>
 <h1>HSK AI Privacy Policy</h1>
-<p><small>Effective date: 3 November 2026</small></p>
+<p><small>Effective date: __EFFECTIVE_DATE__</small></p>
 <h2>Who operates HSK AI</h2>
 <p>Pomp HSK AI operates HSK AI, a Chinese-learning service available through its Android app, Telegram bot and Mini App, desktop clients and website. This policy explains what information we process, why we use it, who may receive it, and how you can request deletion. Questions about privacy can be sent to <a href="mailto:hskaiapp@gmail.com">hskaiapp@gmail.com</a> or through <a href="https://t.me/hskai_support_bot">the official HSK AI Support bot</a>.</p>
 <h2>Information we collect and use</h2>
@@ -272,7 +303,7 @@ small{color:#59534c}li{margin:0.45em 0}nav.legal-links{display:flex;flex-wrap:wr
 <p>The public website may count visits to the home or download pages by campaign source (for example Instagram or YouTube) in aggregate daily totals, without a visitor cookie or account identifier in those counts. Ordinary network requests may still generate technical hosting or security logs.</p>
 <h2>Microphone, photos and notifications</h2>
 <p>The microphone is used when you choose pronunciation practice or AI Voice. Photos and audio are submitted only when you initiate a feature that needs them; the feature may send them through HSK AI servers to an AI or speech-processing provider. Android may ask for notification permission for optional study reminders, account updates or payment status. You can change app reminder settings and revoke microphone or notification permission in Android settings.</p>
-<h2>Service providers and sharing</h2>
+__FRIENDS_DISCLOSURE__<h2>Service providers and sharing</h2>
 <p>We do not sell personal data. To operate the service, necessary information may be processed by Google, Apple or Telegram for your selected sign-in method; by cloud hosting, database, storage, security and delivery providers; by AI or speech-processing providers for features you initiate; and by push notification services such as Firebase Cloud Messaging when enabled. Support staff may review user-submitted bug reports, payment receipts and AI-response reports. Information may also be disclosed where legally required or necessary to prevent abuse. These providers may process information in other countries. We do not use the daily aggregated website source counts to identify individual visitors.</p>
 <h2 id="security">Security</h2>
 <p>HSK AI uses HTTPS for supported network connections, access controls and account-bound authentication to limit access to user information. Provider account identifiers are protected through keyed hashing where supported by the account integration. No internet service can guarantee absolute security.</p>
@@ -286,6 +317,10 @@ small{color:#59534c}li{margin:0.45em 0}nav.legal-links{display:flex;flex-wrap:wr
 <p>We may revise this policy as the application changes. The effective date at the top identifies this version; material changes will be reflected here and communicated through the service when appropriate.</p>
 <nav class="legal-links" aria-label="HSK AI legal and support links"><a href="/">HSK AI</a><a href="/privacy">Privacy Policy</a><a href="/privacy#security">Security</a><a href="/account-deletion">Account Deletion</a><a href="/privacy/google-sign-in/">Google Sign-In Privacy</a><a href="/terms">Terms of Use</a><a href="https://t.me/hskai_support_bot">Support</a></nav>
 </main></body></html>"""
+        friends = open_to_everyone(settings_obj)
+        body = body.replace("__FRIENDS_DISCLOSURE__", FRIENDS_DISCLOSURE if friends else "")
+        # The paragraph about friends makes a new version of the policy.
+        body = body.replace("__EFFECTIVE_DATE__", "23 December 2026" if friends else "3 November 2026")
         body = body.replace("__AUTOMATIC_DIAGNOSTICS_DISCLOSURE__", html_escape(AUTOMATIC_DIAGNOSTICS_DISCLOSURE))
         return HTMLResponse(_legal_canonical(body, origin, "/privacy"), headers={
             "Cache-Control": "public, max-age=300",
@@ -362,6 +397,7 @@ small{color:#59534c}li{margin:0.45em 0}nav.legal-links{display:flex;flex-wrap:wr
         # Use the existing localized canonical catalog rather than a Russian-only
         # hand-maintained directory that can omit new useful public content.
         page_links = "\n".join(f"- {page['title']}: {origin}{path}" for path, page in PAGES.items())
+        download_links = "\n".join(f"- {page['title']}: {origin}{page['path']}" for page in DOWNLOAD_PAGES.values())
         reference_links = "\n".join(
             f"- {page['title']}: {origin}{path}"
             for path, page in REFERENCE_PAGES.items() if not page.get("noindex")
@@ -396,7 +432,7 @@ AI-текст 5/день, AI-фото 2/день, AI-голос 1 раз за в
 ## Официальные страницы
 {page_links}
 - Браузерная HSK AI PWA: {origin}/iphone-pwa
-- Скачать официальные приложения: {origin}/download
+{download_links}
 - Политика конфиденциальности: {origin}/privacy
 - Безопасность: {origin}/privacy#security
 - Удаление аккаунта: {origin}/account-deletion
@@ -456,6 +492,7 @@ AI-текст 5/день, AI-фото 2/день, AI-голос 1 раз за в
         "pro-panda.js": (STATIC / "assets/characters/hsk-pro-panda.js", "application/javascript"),
         # ALR-28: the one canonical Panda; pro-panda.js draws nothing without it.
         "character-pack.js": (STATIC / "assets/characters/hsk-character-pack.js", "application/javascript"),
+        "panda-scenes.js": (STATIC / "assets/characters/hsk-panda-scenes.js", "application/javascript"),
     })
     for locale in ("ru", "uz", "tg"):
         for suffix in ("hero.mp4", "hero.webp", "path.webp", "lesson.webp", "ai.webp"):

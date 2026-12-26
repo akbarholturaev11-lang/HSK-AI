@@ -27,7 +27,7 @@
       "#flow.on,#sheet.on,#paywall.on,#secov.on,#resourceov.on,#tour.on,#upov.on,#writeov.on," +
       "#levelup.on,#pwa-checkout-layer,#pwa-practice-layer:not([hidden])," +
       "#hsk-pwa-notice-root:not([hidden]),#hsk-pwa-feedback-root:not([hidden]),#hsk-launch-splash:not(.is-done)," +
-      "#hsk-inline-pro:not([hidden]),#hsk-pwa-shake-root:not([hidden])");
+      "#hsk-inline-pro:not([hidden]),#hsk-pwa-shake-root:not([hidden]),html.qs-open");
   }
   function reduced() {
     try { return !!root.matchMedia && root.matchMedia("(prefers-reduced-motion: reduce)").matches; } catch (_) { return false; }
@@ -142,8 +142,9 @@
     var owned = false;
     // NXT-019: the native swipe is off on every refreshable tab (as in the PWA)
     // and back on everywhere else, so other screens still swipe to minimize.
+    // On Lenta a vertical swipe is the next series, so it is off there too.
     function syncNativeSwipe() {
-      var desired = !!activeTab();
+      var desired = !!activeTab() || !!document.querySelector("#s-stories.on");
       try {
         if (desired && !owned && typeof telegram.disableVerticalSwipes === "function" && telegram.isVerticalSwipesEnabled !== false) {
           telegram.disableVerticalSwipes(); owned = true;
@@ -152,7 +153,7 @@
         }
       } catch (_) {}
     }
-    if (root.MutationObserver) Object.keys(TABS).forEach(function (tab) {
+    if (root.MutationObserver) Object.keys(TABS).concat("stories").forEach(function (tab) {
       var screen = document.getElementById("s-" + tab);
       if (screen) new MutationObserver(syncNativeSwipe).observe(screen, {attributes:true,attributeFilter:["class"]});
     });

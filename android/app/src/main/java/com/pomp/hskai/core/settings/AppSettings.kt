@@ -197,6 +197,14 @@ class AppSettings(context: Context) : LessonResumeStore {
         .map { it[NOTIFICATION_PRIMER_SEEN_KEY] ?: false }
 
     /**
+     * Whether the system's notification window was ever opened on this phone.
+     * After one answer the reminder asks lead to the phone's settings instead.
+     * [notificationPrimerSeen] counts too: that is how earlier versions asked.
+     */
+    val notificationWindowSeen: Flow<Boolean?> = appContext.settingsDataStore.data
+        .map { it[NOTIFICATION_WINDOW_SEEN_KEY] == true || it[NOTIFICATION_PRIMER_SEEN_KEY] == true }
+
+    /**
      * Ads stay completely silent until this account has actually hit a limit
      * screen once on this device. This is a product-timing gate only: the
      * server still decides which ad, audience and daily cap apply.
@@ -206,6 +214,27 @@ class AppSettings(context: Context) : LessonResumeStore {
 
     suspend fun setNotificationPrimerSeen() {
         appContext.settingsDataStore.edit { it[NOTIFICATION_PRIMER_SEEN_KEY] = true }
+    }
+
+    suspend fun setNotificationWindowSeen() {
+        appContext.settingsDataStore.edit { it[NOTIFICATION_WINDOW_SEEN_KEY] = true }
+    }
+
+    /** The last notification permission the server was told, with this sign-in's own id. */
+    suspend fun reminderPermissionTold(): String? =
+        appContext.settingsDataStore.data.first()[REMINDER_PERMISSION_TOLD_KEY]
+
+    suspend fun setReminderPermissionTold(mark: String) {
+        appContext.settingsDataStore.edit { it[REMINDER_PERMISSION_TOLD_KEY] = mark }
+    }
+
+    /** What was answered on the onboarding's asks, until the account's server has it (feature/optin). */
+    val onboardingOptin: Flow<String?> = appContext.settingsDataStore.data.map { it[ONBOARDING_OPTIN_KEY] }
+
+    suspend fun editOnboardingOptin(change: (String?) -> String?) {
+        appContext.settingsDataStore.edit { prefs ->
+            change(prefs[ONBOARDING_OPTIN_KEY])?.let { prefs[ONBOARDING_OPTIN_KEY] = it } ?: prefs.remove(ONBOARDING_OPTIN_KEY)
+        }
     }
 
     suspend fun unlockAdsAfterLimit() {
@@ -273,6 +302,34 @@ class AppSettings(context: Context) : LessonResumeStore {
 
     suspend fun setVoiceV8Backdrop(value: Boolean) {
         appContext.settingsDataStore.edit { it[VOICE_V8_BACKDROP_KEY] = value }
+    }
+
+    /** The Panda card in the middle of a lesson; on until the learner switches it off. */
+    val lessonHalfCard: Flow<Boolean> = appContext.settingsDataStore.data
+        .map { it[LESSON_HALF_CARD_KEY] ?: true }
+
+    suspend fun setLessonHalfCard(value: Boolean) {
+        appContext.settingsDataStore.edit { it[LESSON_HALF_CARD_KEY] = value }
+    }
+
+    /**
+     * "I have no pinyin keyboard" in a lesson: the typing card stays away for a
+     * month, then asks once more. A clock set back does not hide it for longer.
+     */
+    suspend fun hasNoPinyinKeyboard(nowMillis: Long = System.currentTimeMillis()): Boolean =
+        nowMillis - (appContext.settingsDataStore.data.first()[NO_PINYIN_KEYBOARD_KEY] ?: 0L) in 0 until NO_PINYIN_KEYBOARD_MILLIS
+
+    suspend fun setNoPinyinKeyboard(nowMillis: Long = System.currentTimeMillis()) {
+        appContext.settingsDataStore.edit { it[NO_PINYIN_KEYBOARD_KEY] = nowMillis }
+    }
+
+    /** How often the learner has been told that this entry is new (HskNewLabel). */
+    suspend fun newLabelCount(key: String): Int =
+        appContext.settingsDataStore.data.first()[intPreferencesKey(NEW_LABEL_PREFIX + key)] ?: 0
+
+    suspend fun countNewLabel(key: String) {
+        val name = intPreferencesKey(NEW_LABEL_PREFIX + key)
+        appContext.settingsDataStore.edit { it[name] = (it[name] ?: 0) + 1 }
     }
 
     suspend fun setPinyinVisibility(value: PinyinVisibility) {
@@ -413,6 +470,10 @@ class AppSettings(context: Context) : LessonResumeStore {
         const val LESSON_RESUME_TTL_MILLIS = 7L * 24 * 60 * 60 * 1000
 
         val PINYIN_KEY = stringPreferencesKey("pinyin_visibility")
+        val LESSON_HALF_CARD_KEY = booleanPreferencesKey("lesson_half_card")
+        val NO_PINYIN_KEYBOARD_KEY = longPreferencesKey("no_pinyin_keyboard_at")
+        const val NO_PINYIN_KEYBOARD_MILLIS = 30L * 24 * 60 * 60 * 1000
+        const val NEW_LABEL_PREFIX = "new_label_"
         val THEME_MODE_KEY = stringPreferencesKey("theme_mode")
         val SHAKE_TO_REPORT_KEY = booleanPreferencesKey("shake_to_report:v1")
         val DAILY_GOAL_KEY = intPreferencesKey("daily_goal_xp")
@@ -422,6 +483,9 @@ class AppSettings(context: Context) : LessonResumeStore {
         val VOICE_V8_TRANSLATION_KEY = booleanPreferencesKey("hsk_voice_translation")
         val VOICE_V8_BACKDROP_KEY = booleanPreferencesKey("hsk_voice_backdrop")
         val NOTIFICATION_PRIMER_SEEN_KEY = booleanPreferencesKey("notification_primer_seen")
+        val NOTIFICATION_WINDOW_SEEN_KEY = booleanPreferencesKey("notification_window_seen:v1")
+        val REMINDER_PERMISSION_TOLD_KEY = stringPreferencesKey("reminder_permission_told:v1")
+        val ONBOARDING_OPTIN_KEY = stringPreferencesKey("onboarding_optin:v1")
         val ADS_UNLOCKED_AFTER_LIMIT_KEY = booleanPreferencesKey("ads_unlocked_after_limit:v1")
         val PRO_EXPIRY_SEEN_KEY = stringSetPreferencesKey("pro_expiry_seen:v1")
         val PAYMENT_REGION_KEY = stringPreferencesKey("payment_region:v1")

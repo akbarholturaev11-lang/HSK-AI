@@ -1,8 +1,8 @@
 {
-  "digest": "0636d0934b24ddf054b787ebf9972a266cf7a455d1f4b766270a8ecccaf800ac",
+  "digest": "ccb09ec8a03d1b92a690353b1cca23c66f35031ab48ad7b199e6541d06ecabab",
   "p3_sha": "79550ab004fa6597ec38d6c7a4a252a9d8a3f2b1a8374ff9ab4a472e67164d3c",
-  "review_sha": "35e5f243b93da4c82392d0ab903e256e8148ad86e3c8e947cbf7075a785a98ef",
-  "source_sha": "dcd9930dd7810083a81f38e1bfa8e6fdc95a3d8a9b8bed5491d2c532db32f855",
+  "review_sha": "7210caa8c990d8a1307cda2da51f9831181897c60880e0dae0a752b185f6dc6f",
+  "source_sha": "6a6ee1d11242db7e6cf4edf004e4040b06da6e4313e8470815ec7375066f7c41",
   "tasks": [
     {
       "exposure_id": "hsk1.introduce_classmate.v1",
@@ -60,7 +60,7 @@
         "dialogues.2.dialogue.0",
         "dialogues.2.dialogue.1"
       ],
-      "source_sha": "dcd9930dd7810083a81f38e1bfa8e6fdc95a3d8a9b8bed5491d2c532db32f855",
+      "source_sha": "6a6ee1d11242db7e6cf4edf004e4040b06da6e4313e8470815ec7375066f7c41",
       "version": 1
     },
     {
@@ -119,7 +119,7 @@
         "dialogues.2.dialogue.0",
         "dialogues.2.dialogue.1"
       ],
-      "source_sha": "dcd9930dd7810083a81f38e1bfa8e6fdc95a3d8a9b8bed5491d2c532db32f855",
+      "source_sha": "6a6ee1d11242db7e6cf4edf004e4040b06da6e4313e8470815ec7375066f7c41",
       "version": 1
     },
     {
@@ -136,7 +136,7 @@
         "explanation": "",
         "options": [
           "друг, подруга",
-          "-'s (показатель принадлежности)",
+          "частица принадлежности",
           "кто",
           "она"
         ],
@@ -150,7 +150,7 @@
       "source_refs": [
         "active_words.0"
       ],
-      "source_sha": "dcd9930dd7810083a81f38e1bfa8e6fdc95a3d8a9b8bed5491d2c532db32f855",
+      "source_sha": "6a6ee1d11242db7e6cf4edf004e4040b06da6e4313e8470815ec7375066f7c41",
       "version": 1
     },
     {
@@ -167,7 +167,7 @@
         "explanation": "",
         "options": [
           "друг, подруга",
-          "-'s (показатель принадлежности)",
+          "частица принадлежности",
           "кто",
           "она"
         ],
@@ -181,7 +181,7 @@
       "source_refs": [
         "active_words.0"
       ],
-      "source_sha": "dcd9930dd7810083a81f38e1bfa8e6fdc95a3d8a9b8bed5491d2c532db32f855",
+      "source_sha": "6a6ee1d11242db7e6cf4edf004e4040b06da6e4313e8470815ec7375066f7c41",
       "version": 1
     },
     {
@@ -212,7 +212,7 @@
       "source_refs": [
         "active_words.1"
       ],
-      "source_sha": "dcd9930dd7810083a81f38e1bfa8e6fdc95a3d8a9b8bed5491d2c532db32f855",
+      "source_sha": "6a6ee1d11242db7e6cf4edf004e4040b06da6e4313e8470815ec7375066f7c41",
       "version": 1
     },
     {
@@ -243,7 +243,7 @@
       "source_refs": [
         "active_words.1"
       ],
-      "source_sha": "dcd9930dd7810083a81f38e1bfa8e6fdc95a3d8a9b8bed5491d2c532db32f855",
+      "source_sha": "6a6ee1d11242db7e6cf4edf004e4040b06da6e4313e8470815ec7375066f7c41",
       "version": 1
     },
     {
@@ -259,7 +259,7 @@
         "answer_tokens": null,
         "explanation": "",
         "options": [
-          "-'s (показатель принадлежности)",
+          "частица принадлежности",
           "она",
           "друг, подруга",
           "страна, государство"
@@ -274,7 +274,7 @@
       "source_refs": [
         "active_words.2"
       ],
-      "source_sha": "dcd9930dd7810083a81f38e1bfa8e6fdc95a3d8a9b8bed5491d2c532db32f855",
+      "source_sha": "6a6ee1d11242db7e6cf4edf004e4040b06da6e4313e8470815ec7375066f7c41",
       "version": 1
     },
     {
@@ -290,7 +290,7 @@
         "answer_tokens": null,
         "explanation": "",
         "options": [
-          "-'s (показатель принадлежности)",
+          "частица принадлежности",
           "она",
           "друг, подруга",
           "страна, государство"
@@ -305,7 +305,7 @@
       "source_refs": [
         "active_words.2"
       ],
-      "source_sha": "dcd9930dd7810083a81f38e1bfa8e6fdc95a3d8a9b8bed5491d2c532db32f855",
+      "source_sha": "6a6ee1d11242db7e6cf4edf004e4040b06da6e4313e8470815ec7375066f7c41",
       "version": 1
     },
     {
@@ -336,7 +336,7 @@
       "source_refs": [
         "active_words.3"
       ],
-      "source_sha": "dcd9930dd7810083a81f38e1bfa8e6fdc95a3d8a9b8bed5491d2c532db32f855",
+      "source_sha": "6a6ee1d11242db7e6cf4edf004e4040b06da6e4313e8470815ec7375066f7c41",
       "version": 1
     },
     {
@@ -367,7 +367,7 @@
       "source_refs": [
         "active_words.3"
       ],
-      "source_sha": "dcd9930dd7810083a81f38e1bfa8e6fdc95a3d8a9b8bed5491d2c532db32f855",
+      "source_sha": "6a6ee1d11242db7e6cf4edf004e4040b06da6e4313e8470815ec7375066f7c41",
       "version": 1
     }
   ],

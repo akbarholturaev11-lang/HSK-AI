@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from app.services import course_moments
+from app.services import course_moments, course_streak_journey
 from app.services.course_gamification_service import CourseGamificationService
 from app.services.course_levels import is_hsk30_level
 from app.services.course_miniapp_analytics_service import CourseMiniAppAnalyticsService
@@ -40,8 +40,16 @@ from app.services.desktop_course_service import (
 )
 from app.services.course_lesson_plan_service import lesson_plan_for, with_lesson_plan
 from app.services.course_v3_parts import is_skip_test_part, total_parts
+from app.services import pro_offer
 from app.services.entitlements.lesson_access import LessonAccessService
-from app.services.smart_reminder_preferences import SmartReminderActor, SmartReminderPreferencesService
+from app.services import course_optin
+from app.services import study_time as study_time_service
+from app.services.home_presence import home_presence_flags
+from app.services.smart_reminder_preferences import (
+    SmartReminderActor, SmartReminderError, SmartReminderPreferencesService,
+)
+from app.services.streak_countdown import is_open, read_rest
+from app.services.study_time import StudyTimeChange
 from app.services.smart_widget_context import WidgetContextRequest
 from app.services.smart_widget_context_service import SmartWidgetContextService
 from app.services.course_learning_loop_service import CourseLearningLoopService
@@ -60,6 +68,30 @@ _FOUNDATION_REQUIRED_ERROR = "android_foundation_required"
 # Android learners new messages. This name is server-only (no client route can
 # write it) and only the Admin readers and bot-block diagnostics read it.
 ANDROID_LESSON_STARTED = "android_lesson_started"
+
+
+def android_lesson_card_count(lesson: dict[str, Any]) -> int:
+    """The cards the Android lesson steps through, its closing questions included.
+
+    The app appends a checkpoint's ``exit_ticket`` (outside ``sections``) as its
+    own last section and refuses a lesson whose ``total_cards`` is another number.
+    """
+    ticket = lesson.get("exit_ticket")
+    cards = ticket.get("cards") if isinstance(ticket, dict) else None
+    return course_v3_lesson_card_count(lesson) + sum(
+        isinstance(card, dict) for card in (cards if isinstance(cards, list) else []))
+
+
+def with_android_card_count(result: dict[str, Any]) -> dict[str, Any]:
+    """The lesson answer with Android's own card total and preview limit."""
+    lesson = result.get("lesson")
+    if not isinstance(lesson, dict):
+        return result
+    total = android_lesson_card_count(lesson)
+    return {**result, "total_cards": total,
+            "preview_card_limit": max(1, total // 2) if result.get("preview_half") else total}
+
+
 _SKIP_CHOICE_TYPES = frozenset({
     "meaning_guess", "translation_choice", "hanzi_choice", "pinyin_choice",
     "quick_quiz", "gap_fill", "listening_choice", "dialog_cloze",
@@ -80,6 +112,15 @@ class AndroidCourseService(DesktopCourseService):
             raise DesktopCourseError(_FOUNDATION_REQUIRED_ERROR, status_code=403)
         return context
 
+    async def _optin(self, context, site: str, view, **facts):
+        """The reminder ask and widget offer due now, for this phone."""
+        if not course_optin.is_open(self.settings, context.user.id):
+            return None
+        profile = await CourseMiniAppProfileService(self.session).get_or_create(context.user.id)
+        return await course_optin.safely(self.session, view(
+            self.session, context.user, profile, self.settings, channel="android",
+            device_id=context.device.id, **facts), site)
+
     async def _safe_rank(self, user) -> int:
         """Return the current leaderboard rank without breaking completion UX.
 
@@ -99,6 +140,8 @@ class AndroidCourseService(DesktopCourseService):
         timezone_offset_minutes: int | None = None,
         widget_request: WidgetContextRequest | None = None,
         learning_loop_capability: str | None = None,
+        offer_client: tuple[str, str] | None = None,
+        country: str | None = None,
     ) -> dict:
         """Return Course v3 plus the same server-owned Starter 0 state as Mini App."""
         if widget_request is not None:
@@ -116,8 +159,21 @@ class AndroidCourseService(DesktopCourseService):
         context = await self._context(access_token)
         foundation = await self._foundation_status(context.user)
         result["foundation"] = foundation
+        if offer_client is not None:
+            if pro_offer.play_opens_browser(self.settings, context.user, *offer_client):
+                result["pro_in_browser"] = True
+            await pro_offer.attach_lessons(
+                self.session, self.settings, context.user, result["lesson_limit"],
+                client=offer_client[0], practice_open=self.practice_open, country=country)
         from app.services.subscription_expiry_notice import subscription_expiry_payload
         result.update(await subscription_expiry_payload(self.session, context.user))
+        from app.services.course_friends_service import is_open as friends_open
+        if friends_open(self.settings, context.user):
+            result["friends"] = True
+        # Reminder asks on the course home; absent leaves the app as it is today.
+        optin = await self._optin(context, "v3_android_course_map", course_optin.home)
+        if optin is not None:
+            result["optin"] = optin
 
         track_status = await CourseTrackService(self.session).status(context.user)
         hsk30_track = (track_status.get("tracks") or {}).get("hsk30") or {}
@@ -171,6 +227,14 @@ class AndroidCourseService(DesktopCourseService):
                 actor, widget_request, expected_level=result["level"],
                 authenticated_until=datetime.fromtimestamp(current.claims["exp"], timezone.utc),
             )
+        # Home presence: what the Android home screen may follow for this learner.
+        # The rest times go with the widgets' own request; a plain map asks nothing of Smart.
+        listed = is_open(self.settings, context.user.id)
+        rest = await read_rest(self.session, context.user.id) if listed or widget_request is not None else None
+        now = datetime.now(timezone.utc)
+        result["home_presence"] = home_presence_flags(
+            self.settings, context.user, rest=rest and rest.wire(), now=now,
+            countdown=listed and not rest.tonight(now))
         return result
 
     async def switch_course_track(
@@ -240,16 +304,26 @@ class AndroidCourseService(DesktopCourseService):
         lesson_order: int,
         access_ref: str = "",
         learning_loop_capability: str | None = None,
+        offer_client: tuple[str, str] | None = None,
+        country: str | None = None,
     ) -> dict[str, Any]:
         context = await self._require_foundation_complete(access_token)
         # The parent commits before returning, which expires ORM objects.
         user_id, telegram_id = context.user.id, context.user.telegram_id
-        result = await super().lesson(
-            access_token,
-            lesson_order=lesson_order,
-            access_ref=access_ref,
-        )
+        try:
+            result = await super().lesson(
+                access_token,
+                lesson_order=lesson_order,
+                access_ref=access_ref,
+            )
+        except DesktopCourseError as exc:
+            if offer_client is not None:
+                await pro_offer.attach(
+                    self.session, self.settings, context.user, exc.detail, "lesson_limit",
+                    client=offer_client[0], country=country)
+            raise
         await self._record_lesson_start(user_id=user_id, telegram_id=telegram_id, result=result)
+        result = with_android_card_count(result)
         # UIUX-008: only a lesson the learner can complete gets a plan; the
         # helper never raises and returns the unchanged lesson on any failure.
         lesson = result.get("lesson")
@@ -405,9 +479,11 @@ class AndroidCourseService(DesktopCourseService):
         access_ref: str = "",
         expected_level: str | None = None,
         learning_loop_capability: str | None = None,
+        run: dict[str, int] | None = None,
     ) -> dict[str, Any]:
         await self._require_foundation_complete(access_token)
         context = await self._context(access_token)
+        user_id = int(context.user.id)
         result_level = self._level(context.user)
         rank_before = await self._safe_rank(context.user)
         result = await super().complete(
@@ -417,14 +493,21 @@ class AndroidCourseService(DesktopCourseService):
             mistakes=mistakes,
             access_ref=access_ref,
             expected_level=expected_level,
+            run=run,
         )
         if bool(result.get("duplicate")):
             rank_after = rank_before
         else:
             after_context = await self._context(access_token)
             rank_after = await self._safe_rank(after_context.user)
+            self.finished_by = user_id
         result["rank_before"] = rank_before
         result["rank_after"] = rank_after
+        # Outside the stored answer: a repeated completion is asked again now.
+        optin = await self._optin(context, "v3_android_course_complete", course_optin.lesson_end,
+                                  gamification=result.get("gamification") or {})
+        if optin is not None:
+            result["optin"] = optin
         if learning_loop_capability:
             from app.services.course_learning_loop_result_service import attach_learning_loop_result
             result = await attach_learning_loop_result(self.session, context.user, result,
@@ -501,11 +584,14 @@ class AndroidCourseService(DesktopCourseService):
         )
         hsk30_track = (track_status.get("tracks") or {}).get("hsk30") or {}
         hsk30_access = hsk30_track.get("access") or {}
+        completed = profile.onboarding_completed_at is not None
+        optin = not completed and await self._optin(context, "v3_android_course_onboarding", course_optin.onboarding)
         await self.session.commit()
         return {
             "ok": True,
-            "completed": profile.onboarding_completed_at is not None,
+            "completed": completed,
             "li_enabled": bool(getattr(self.settings, "ANDROID_LI_ONBOARDING_ENABLED", False)),
+            **({"optin": True} if optin else {}),
             "level": str(getattr(context.user, "level", "") or ""),
             "profile": {
                 "goal": profile.goal,
@@ -597,6 +683,17 @@ class AndroidCourseService(DesktopCourseService):
         context = await self._context(access_token)
         return {"ok": True, "review": await course_year_review.review_for(self.session, context.user.id)}
 
+    async def streak_month(self, access_token: str, month: str | None) -> dict:
+        """The same month of the streak calendar as the Mini App and the PWA."""
+        context = await self._context(access_token)
+        try:
+            value = await course_streak_journey.calendar(self.session, self.settings, context.user.id, month)
+        except ValueError as exc:
+            raise DesktopCourseError("android_request_invalid", status_code=422) from exc
+        if value is None:
+            raise DesktopCourseError("streak_month_unavailable", status_code=404)
+        return {"ok": True, "month": value}
+
     async def set_study_preferences(
         self,
         access_token: str,
@@ -608,6 +705,10 @@ class AndroidCourseService(DesktopCourseService):
         streak_target_days: int | None = None,
         moment=None,
         streak_repair: bool = False,
+        study_time: StudyTimeChange | None = None,
+        offer_report: pro_offer.OfferReport | None = None,
+        offer_client: str = "",
+        optin: course_optin.OptinReport | None = None,
     ) -> dict:
         """Persist the same progressive-personalization answers as Mini App."""
         study_answer = not (
@@ -616,12 +717,16 @@ class AndroidCourseService(DesktopCourseService):
             and preferred_focus is None
             and daily_goal_xp is None
         )
-        if not study_answer and streak_target_days is None and moment is None and not streak_repair:
+        if (not study_answer and streak_target_days is None and moment is None and not streak_repair
+                and study_time is None and offer_report is None and optin is None):
             raise DesktopCourseError("android_request_invalid", status_code=422)
-        if streak_target_days is not None and streak_target_days not in course_moments.GOAL_CHOICES:
+        if streak_target_days is not None and streak_target_days not in course_moments.GOAL_LADDER:
             raise DesktopCourseError("android_request_invalid", status_code=422)
 
         context = await self._context(access_token)
+        if streak_target_days is not None and not course_streak_journey.goal_allowed(
+                self.settings, context.user.id, streak_target_days):
+            raise DesktopCourseError("android_request_invalid", status_code=422)
         progress = await self._progress(context.user, for_update=True)
         service = CourseMiniAppProfileService(self.session)
         profile = await service.get_or_create(context.user.id)
@@ -668,6 +773,24 @@ class AndroidCourseService(DesktopCourseService):
         # The same acknowledgement as the Mini App's preferences call, applied
         # after the goal so `moment_completed` records the saved value.
         await course_moments.record_ack(self.session, profile, context.user.id, moment)
+        await pro_offer.record_report(self.session, self.settings, profile, context.user.id,
+                                      offer_report, client=offer_client)
+        chosen = {}
+        if study_time is not None:
+            # ALR-31: the same journaled writer and answer as the web clients.
+            try:
+                chosen["study_time"] = await study_time_service.apply(
+                    self.session, context.user, SmartReminderActor(
+                        context.user.id, "android", device_id=context.device.id,
+                        session_id=context.session.id), study_time)
+            except SmartReminderError as exc:
+                raise DesktopCourseError(exc.code, status_code=exc.status) from None
+        if optin is not None:
+            fresh = await course_optin.record(
+                self.session, context.user, profile, self.settings, optin, channel="android",
+                device_id=context.device.id)
+            if fresh is not None:
+                chosen["optin"] = fresh
         await self.session.commit()
         return {
             "ok": True,
@@ -676,6 +799,7 @@ class AndroidCourseService(DesktopCourseService):
                 completed_parts=int(progress.completed_lessons_count or 0),
             ),
             "streak_target_days": getattr(profile, "streak_target_days", None),
+            **chosen,
         }
 
     async def open_reward_chest(self, access_token: str) -> dict:

@@ -28,7 +28,7 @@ from __future__ import annotations
 
 import asyncio
 import logging
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime
 from weakref import WeakKeyDictionary
 
@@ -39,6 +39,7 @@ from app.services.account_identity import owner_clause
 from app.db.models.message import Message
 from app.db.models.assistant import AssistantRequest
 from app.db.models.course_feature_usage import CourseFeatureUsage
+from app.db.models.story_series import StoryPartProgress
 from app.db.models.voice_practice_session import VoicePracticeSession
 
 from app.repositories.message_repo import MessageRepository
@@ -192,6 +193,11 @@ class EntitlementEngine:
             if lifetime:
                 used = max(used, await self._lifetime_feature_used(user, "voice"))
             return used
+        if action == A.STORY_PART:
+            query = select(func.count()).select_from(StoryPartProgress).where(StoryPartProgress.user_id == user.id)
+            if since is not None:
+                query = query.where(StoryPartProgress.started_at >= since)
+            return int((await self.session.execute(query)).scalar() or 0)
         legacy_key = A.LEGACY_FEATURE_KEYS.get(action, action)
         used = await self._access._daily_used_today(
             user, legacy_key, lifetime=lifetime, offset_minutes=offset
@@ -200,6 +206,19 @@ class EntitlementEngine:
         if lifetime and legacy_key in COURSE_FEATURE_KEYS:
             used = max(used, await self._lifetime_feature_used(user, legacy_key))
         return used
+
+    async def _with_restored(self, user, action: str, rule: ActionLimit, used: int, offset: int) -> ActionLimit:
+        """A video the learner watched to the end gives one more lesson today.
+
+        Read only when the allowance is spent, so an ordinary start costs nothing.
+        """
+        if (action != A.LESSON_START or rule.unlimited or rule.limit == 0 or used < rule.limit
+                or rule.window == WINDOW_LIFETIME):
+            return rule
+        from app.services.limit_restore import restored_today
+
+        extra = await restored_today(self.session, user, offset_minutes=offset)
+        return replace(rule, limit=rule.limit + extra) if extra else rule
 
     # --- qarorlar ---------------------------------------------------------
 
@@ -282,6 +301,7 @@ class EntitlementEngine:
         snap = snapshot or await self.snapshot(user, now=now)
         rule = (await self.config()).limit_for(snap.state, action)
         used = 0 if rule.unlimited else await self.used_for(user, action, rule)
+        rule = await self._with_restored(user, action, rule, used, snap.offset_minutes)
         return self._decide(
             action=action,
             snapshot=snap,
@@ -328,6 +348,12 @@ class EntitlementEngine:
             )
 
         used = await self.used_for(user, action, rule)
+        rule = await self._with_restored(user, action, rule, used, snap.offset_minutes)
+        if action == A.STORY_PART:
+            # The caller holds the user's row lock and writes the counted row itself.
+            if used >= rule.limit:
+                await self._record_limit_hit(user, action, in_transaction=limit_hit_in_transaction)
+            return self._decide(action=action, snapshot=snap, rule=rule, used=used, checkout_allowed=checkout_allowed)
         legacy_key = A.LEGACY_FEATURE_KEYS.get(action, action)
         result = await self._access.consume_daily_use(
             user,

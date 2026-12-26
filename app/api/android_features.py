@@ -85,6 +85,7 @@ from app.services.desktop_subscription_service import DesktopSubscriptionError, 
 from app.services.entitlements.state import has_full_access, resolve_state
 from app.services.miniapp_hint_service import MiniAppHintService
 from app.services import mistake_drill_factory as drills
+from app.services import pro_offer
 from app.services.ad_placement_service import (
     AD_PLACEMENTS,
     AUDIENCE_FREE_ONLY,
@@ -93,6 +94,7 @@ from app.services.ad_placement_service import (
 )
 from app.services.entitlements.gate_shadow import shadow_compare_gate
 from app.services.pro_trial_service import ProTrialService, REASON_NOT_APPLICABLE
+from app.services import learner_zone
 from app.services.trial_risk_service import TrialRiskService
 from app.services.referral_service import (
     REFERRAL_TRIAL_REQUIRED_ACTIVE,
@@ -132,6 +134,7 @@ ANDROID_CHECKOUT_ORIGIN_SOURCES = {
     "hsk30_settings": "android_hsk30_settings",
     "course_expired": "android_course_expired",
     "course_limit": "android_course_limit",
+    "course_icon": "android_course_icon",
     "course_lesson_limit": "android_course_lesson_limit",
     "practice_limit": "android_practice_limit",
     "practice_placement": "android_practice_placement",
@@ -140,6 +143,7 @@ ANDROID_CHECKOUT_ORIGIN_SOURCES = {
     "recognition_limit": "android_recognition_limit",
     "pronunciation_limit": "android_pronunciation_limit",
     "voice_limit": "android_voice_limit",
+    "story_limit": "android_story_limit",
     "profile_subscription": "android_profile_subscription",
     "profile_renewal": "android_profile_renewal",
 }
@@ -943,8 +947,10 @@ def create_android_features_router(
                         content={"ok": False, "error": REASON_NOT_APPLICABLE},
                         headers={"Cache-Control": "no-store"},
                     )
+                source = pro_offer.trial_source(
+                    settings_obj, user.id, request.headers.get("X-HSK-Offer-Door"), "android_trial")
                 result = await ProTrialService(session).start(
-                    user, source="android_trial", client="android"
+                    user, source=source, client="android"
                 )
                 if not result.get("ok"):
                     return JSONResponse(
@@ -994,6 +1000,8 @@ def create_android_features_router(
                             "eligible": False,
                             "reason": REASON_NOT_APPLICABLE,
                         }
+                # Same answer as the PWA: the profile card and the onboarding's last page live by it.
+                verdict = {**verdict, **ProTrialService.running(user)}
             return JSONResponse(
                 content={"ok": True, "trial": verdict},
                 headers={"Cache-Control": "no-store"},
@@ -1675,7 +1683,7 @@ def create_android_features_router(
         try:
             if set(request.query_params) - {"tz"}:
                 raise AndroidFeatureError("android_request_invalid", status_code=422)
-            timezone_offset = _timezone_offset(request)
+            timezone_offset = learner_zone.learner_offset(request, _timezone_offset(request), settings_obj)
             async with session_factory() as session:
                 user = await _user(session, request)
                 result = await gamification_service_factory(session).leaderboard(
@@ -1707,7 +1715,7 @@ def create_android_features_router(
         try:
             if set(request.query_params) - {"tz"}:
                 raise AndroidFeatureError("android_request_invalid", status_code=422)
-            timezone_offset = _timezone_offset(request)
+            timezone_offset = learner_zone.learner_offset(request, _timezone_offset(request), settings_obj)
             async with session_factory() as session:
                 user = await _user(session, request)
                 service = referral_service_factory(session)
@@ -1852,7 +1860,7 @@ def create_android_features_router(
             async with session_factory() as session:
                 user = await _user(session, request)
                 notifications = await CourseNotificationService(session).list_for_user(user)
-                account = await account_inbox(session, user)
+                account = await account_inbox(session, user, client="android")
             # Play is consumption-only, including stored Direct/Telegram offers.
             if _ad_channel(request) == "play":
                 notifications = [row for row in notifications

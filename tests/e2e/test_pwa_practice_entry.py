@@ -33,11 +33,12 @@ GATE = "/api/v3/pwa/practice/daily-gate"
 LIST = "/api/v3/pwa/mistakes"
 EXAM = "/api/v3/pwa/exams/start"
 REVIEW = "/api/v3/pwa/mistakes/review/start"
-# The first usable state of each page (the lab's PRACTICE_READY).
+# The first usable state of each page (the lab's PRACTICE_READY). The frame can be
+# asked before its own script has run: an undeclared name is "not yet", not an error.
 READY = {
-    "recognition": "quiz.length > 0 && document.querySelectorAll('.tile').length === 4",
-    "pronunciation": "list.length > 0 && document.getElementById('ctrl').style.display === 'flex'",
-    "memorize": "deck.length > 0 && document.querySelector('#body').innerText !== '…'",
+    "recognition": "typeof quiz !== 'undefined' && quiz.length > 0 && document.querySelectorAll('.tile').length === 4",
+    "pronunciation": "typeof list !== 'undefined' && list.length > 0 && document.getElementById('ctrl').style.display === 'flex'",
+    "memorize": "typeof deck !== 'undefined' && deck.length > 0 && document.querySelector('#body').innerText !== '…'",
     "test": "document.querySelectorAll('#ex-list .ex').length > 0",
     "mistakes": "!!document.querySelector('#content .item')",
 }
@@ -275,6 +276,22 @@ def test_pronunciation_again_keeps_the_finished_screen_until_the_new_start(brows
     fixture.release(GATE)
     frame.wait_for_function(READY["pronunciation"] + " && !document.getElementById('done').classList.contains('on')")
     assert_one_loader(page)
+    assert errors == []
+
+
+def test_an_unheard_try_is_not_counted_against_the_word(browser):
+    fixture = PracticePage()
+    page, _, errors = open_practice(fixture, browser, "pronunciation")
+    frame = child(page, "pronunciation")
+    frame.wait_for_function(READY["pronunciation"])
+    answer = """answer => { window.pronunciationUpload = () => Promise.resolve({ok: true, json: () => Promise.resolve(answer)});
+      chunks = [new Blob([new Uint8Array(2000)])]; mediaRecorder = {mimeType: 'audio/webm', state: 'inactive'}; onStopped(); }"""
+    for _ in range(4):
+        frame.evaluate(answer, {"ok": True, "score": 0, "passed": False, "unclear": True, "heard": ""})
+        frame.wait_for_function("!busy")
+    assert frame.evaluate("[tries, RESULTS.length, document.getElementById('fb').textContent]") == [0, 0, ""]
+    frame.evaluate(answer, {"ok": True, "score": 50, "passed": False, "heard": "卖"})
+    frame.wait_for_function("tries === 1")
     assert errors == []
 
 

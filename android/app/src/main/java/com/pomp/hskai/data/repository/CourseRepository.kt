@@ -6,6 +6,8 @@ import com.pomp.hskai.core.network.ApiError
 import com.pomp.hskai.core.network.ApiResult
 import com.pomp.hskai.core.settings.LessonResumePoint
 import com.pomp.hskai.core.hanzi.CharacterStrokes
+import com.pomp.hskai.core.time.AppClock
+import com.pomp.hskai.core.time.LearnerZone
 import com.pomp.hskai.data.local.BundledStrokes
 import com.pomp.hskai.data.local.WordAudioSource
 import androidx.compose.ui.geometry.Offset
@@ -22,12 +24,17 @@ import com.pomp.hskai.data.api.CourseMapDto
 import com.pomp.hskai.data.api.CourseTrackSwitchRequest
 import com.pomp.hskai.data.api.Hsk30PromoMarkResponse
 import com.pomp.hskai.data.api.CourseMistakeDto
+import com.pomp.hskai.data.api.CourseRunReportDto
 import com.pomp.hskai.data.api.FoundationCompleteRequest
 import com.pomp.hskai.data.api.FoundationCompleteResponse
 import com.pomp.hskai.data.api.FoundationResponseDto
 import com.pomp.hskai.data.api.LanguageRequest
 import com.pomp.hskai.data.api.NotificationsRequest
 import com.pomp.hskai.data.api.OkResponse
+import com.pomp.hskai.data.api.QuestChestRequest
+import com.pomp.hskai.data.api.QuestChestResponse
+import com.pomp.hskai.data.api.QuestFriendRequest
+import com.pomp.hskai.data.api.QuestFriendResponse
 import com.pomp.hskai.data.api.RewardChestOpenResponse
 import com.pomp.hskai.data.lesson.LessonParser
 import com.pomp.hskai.data.lesson.LessonPlan
@@ -42,6 +49,8 @@ import java.io.ByteArrayOutputStream
 import java.util.TimeZone
 import java.util.UUID
 import kotlinx.coroutines.CoroutineDispatcher
+import com.pomp.hskai.core.time.PhoneLook
+import com.pomp.hskai.core.time.ServerClock
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
@@ -55,6 +64,8 @@ data class CourseMapSnapshot(
     /** Live response only: never replay a purchase prompt from disk. */
     val proExpiryNotice: String? = null,
     val proExpiryTitle: String? = null,
+    /** Live response only: the server's own time at this answer, kept running by the phone. */
+    val answered: ServerClock? = null,
 )
 
 data class LessonSnapshot(
@@ -115,6 +126,8 @@ class CourseRepository(
     },
     /** UIUX-008: whether this device can draw a picture-deck emoji. */
     private val pictureDrawable: (String) -> Boolean = { true },
+    /** This phone's clocks; absent in tests that do not ask the time. */
+    private val phone: (() -> PhoneLook)? = null,
 ) {
 
     /**
@@ -151,9 +164,11 @@ class CourseRepository(
             is ApiResult.Success -> result.value
         }
 
+        val sent = phone?.invoke()
         val response = apiCall(DiagTags.PROGRESS, token) {
             api.courseMap("Bearer $token", timezoneOffsetMinutes())
         }
+        val received = phone?.invoke()
         return when (response) {
             is ApiResult.Failure -> {
                 notifySessionExpired(response.error)
@@ -165,6 +180,7 @@ class CourseRepository(
                     cached(ApiError.Unknown)
                 } else {
                     val fetchedAt = now()
+                    if (sent != null) LearnerZone.told(sent.phone, dto.learnerZone)
                     dao.upsert(
                         CourseMapCacheEntity(
                             level = dto.level,
@@ -179,6 +195,8 @@ class CourseRepository(
                             fetchedAtMillis = fetchedAt,
                             proExpiryNotice = dto.proExpiryNotice?.takeIf { it.matches(Regex("[a-f0-9]{64}")) },
                             proExpiryTitle = dto.proExpiryTitle?.takeIf { !it.isBlank() && it.length <= 160 },
+                            answered = dto.homePresence?.serverTimeMs?.takeIf { it > 0 && sent != null && received != null }
+                                ?.let { ServerClock.heard(it, sent!!.elapsed, received!!) }?.also(AppClock::heard),
                         )
                     )
                 }
@@ -633,6 +651,7 @@ class CourseRepository(
         eventId: String = newEventId(),
         mistakes: List<CourseMistakeDto> = emptyList(),
         accessRef: String = "",
+        run: CourseRunReportDto? = null,
     ): ApiResult<CourseCompleteResponse> {
         val token = when (val result = accessToken()) {
             is ApiResult.Failure -> return result
@@ -647,6 +666,7 @@ class CourseRepository(
                     expectedLevel = expectedLevel.trim().lowercase(),
                     accessRef = accessRef,
                     mistakes = mistakes,
+                    run = run,
                 ),
             )
         }
@@ -663,6 +683,29 @@ class CourseRepository(
             is ApiResult.Success -> result.value
         }
         val result = apiCall { api.openRewardChest("Bearer $token") }
+        if (result is ApiResult.Failure) notifySessionExpired(result.error)
+        return result
+    }
+
+    suspend fun openQuestChest(chest: String, day: String): ApiResult<QuestChestResponse> {
+        val token = when (val result = accessToken()) {
+            is ApiResult.Failure -> return result
+            is ApiResult.Success -> result.value
+        }
+        val result = apiCall(DiagTags.QUESTS, token) {
+            api.openQuestChest("Bearer $token", QuestChestRequest(chest = chest, day = day))
+        }
+        if (result is ApiResult.Failure) notifySessionExpired(result.error)
+        return result
+    }
+
+    /** One command of the week with a friend; the answer carries the new state of Quests. */
+    suspend fun questFriend(request: QuestFriendRequest): ApiResult<QuestFriendResponse> {
+        val token = when (val result = accessToken()) {
+            is ApiResult.Failure -> return result
+            is ApiResult.Success -> result.value
+        }
+        val result = apiCall(DiagTags.QUESTS, token) { api.questFriend("Bearer $token", request) }
         if (result is ApiResult.Failure) notifySessionExpired(result.error)
         return result
     }

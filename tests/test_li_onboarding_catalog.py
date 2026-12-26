@@ -12,7 +12,7 @@ class LiOnboardingCanonicalCatalogTests(unittest.TestCase):
     def test_all_three_locales_have_exact_demo_copy_and_reactions(self):
         sources = li.read_sources()
         self.assertEqual(set(sources), {"uz", "ru", "tj"})
-        self.assertEqual(len({k for k in sources["ru"] if k.startswith("copy.")}), 70)
+        self.assertEqual(len({k for k in sources["ru"] if k.startswith("copy.")}), 69)
         self.assertEqual(sources["uz"]["copy.firstTime"], "HSK AI'da birinchi marta")
         self.assertEqual(sources["ru"]["copy.loadCourse"], "Загружаем курс…")
         self.assertEqual(sources["tj"]["STREAKS.14.say"],
@@ -39,7 +39,27 @@ class LiOnboardingCanonicalCatalogTests(unittest.TestCase):
         for lang in ("uz", "ru", "tj"):
             for key in li.PRO_GOAL_KEYS:
                 self.assertTrue(sources[lang][key].strip(), (lang, key))
-        self.assertEqual(len({k for k in sources["uz"] if k.startswith("copy.")}), 70)
+        self.assertEqual(len({k for k in sources["uz"] if k.startswith("copy.")}), 69)
+
+    def test_the_reminder_and_widget_screens_ship_only_what_each_phone_shows(self):
+        sources = li.read_sources()
+        files = li.output_files(sources)
+        web = files[li.OUTPUT]
+        android = "".join(text for path, text in files.items() if str(path).endswith(".xml"))
+        own = {"iphone": li.OPTIN_IPHONE_KEYS, "android": li.OPTIN_ANDROID_KEYS}
+        self.assertEqual({key for keys in own.values() for key in keys} | set(li.OPTIN_KEYS),
+                         {key for key in sources["uz"] if key.startswith("optin.")})
+        for lang in ("uz", "ru", "tj"):
+            for key in (*li.OPTIN_KEYS, *li.OPTIN_IPHONE_KEYS, *li.OPTIN_ANDROID_KEYS):
+                self.assertTrue(sources[lang][key].strip(), (lang, key))
+        for key in (*li.OPTIN_KEYS, *li.OPTIN_IPHONE_KEYS):
+            self.assertIn(json.dumps(sources["tj"][key], ensure_ascii=False), web)
+        for key in li.OPTIN_ANDROID_KEYS:
+            self.assertNotIn(json.dumps(sources["tj"][key], ensure_ascii=False), web)
+        for key in (*li.OPTIN_KEYS, *li.OPTIN_ANDROID_KEYS):
+            self.assertIn('"li_' + key.replace(".", "_").lower() + '"', android)
+        for key in li.OPTIN_IPHONE_KEYS:
+            self.assertNotIn('"li_' + key.replace(".", "_").lower() + '"', android)
 
     def test_telegram_handoff_landing_strings_are_canonical_in_three_languages(self):
         sources = li.read_sources()

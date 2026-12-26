@@ -40,6 +40,9 @@ from .course_xp_event import CourseXpEvent
 from .course_word_mastery import CourseWordMastery
 from .course_word_review_daily import CourseWordReviewDaily
 from .course_challenge import CourseChallenge
+from .course_friend_quest import CourseFriendQuest
+from .course_friendship import CourseFriendship
+from .story_series import StoryPartProgress, UserWord
 from .course_user_notification import CourseUserNotification
 from .subscription_entry_event import SubscriptionEntryEvent
 from .course_ad import CourseAdCreative, CourseAdView
@@ -62,6 +65,7 @@ from .public_site_traffic import PublicSiteTrafficDaily
 
 from .user_client_presence import UserClientPresence, AppPromoState
 from .admin_pwa import AdminPwaSession
+from .admin_pwa_authority import AdminPwaAuthority
 from .admin_pwa_approval import AdminPwaApproval
 from .admin_pwa_oauth import AdminPwaOAuthAttempt
 from .admin_pwa_enrollment_grant import AdminPwaEnrollmentGrant
@@ -79,7 +83,7 @@ from .admin_pwa_push import AdminPwaPushSubscription
 from .admin_pwa_push_outbox import AdminPwaPushOutbox
 from .learner_pwa_push import LearnerPwaPushSubscription, LearnerPwaPushOutbox
 from .admin_pwa_command import AdminPwaCommandAudit
-from .admin_pwa_outbound import AdminPwaOutboundJob, AdminPwaOutboundRecipient, AdminPwaOutboundEvent
+from .admin_pwa_outbound import AdminPwaOutboundJob, AdminPwaOutboundRecipient, AdminPwaOutboundEvent, AdminPwaOutboundDestinationClaim
 from .diagnostic import DiagnosticIncident, DiagnosticReceipt
 
 from .course_exercise_receipt import CourseExerciseReceipt

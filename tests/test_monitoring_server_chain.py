@@ -229,6 +229,78 @@ class ServerMonitoringChainTests(unittest.IsolatedAsyncioTestCase):
                 failure="server_5xx", site="v3_tts", sessions=sessions,
                 reporter=reporter, trigger=provider_failure, inbox_route="/api/admin/v1/inbox/list")
 
+    async def test_voice_failures_reach_inbox_without_private_words(self):
+        from sqlalchemy import select
+
+        from app.api.android_live_voice import create_android_live_voice_router
+        from app.db.models.diagnostic import DiagnosticIncident
+        from app.db.models.voice_practice_session import VoicePracticeSession
+        from app.services.ai_provider import AIProviderChain
+        from tests.monitoring_chain import admin_client
+
+        async with pg_sessions(PG_URL) as sessions:
+            reporter = reporter_for(sessions)
+            with patch.object(backend, "reporter", reporter):
+                # A recorded turn: every speech recognition provider fails.
+                chain = AIProviderChain.__new__(AIProviderChain)
+                chain._gemini_key, chain._openai = None, object()
+                chain._openai_transcribe = AsyncMock(side_effect=RuntimeError("private sentence"))
+
+                async def recognition_failure():
+                    with self.assertRaises(RuntimeError):
+                        await chain.transcribe(audio_bytes=b"x", filename="x.wav", mime_type="audio/wav", prompt="")
+
+                await assert_monitoring_chain(
+                    self, platform="server", feature="voice_practice", failure="provider_failed",
+                    site="voice_provider", sessions=sessions, reporter=reporter,
+                    trigger=recognition_failure, inbox_route="/api/admin/v1/inbox/list")
+
+                # A Live conversation: the relay cannot open its voice model.
+                # The incident is filed under the learner's client.
+                async with sessions() as db, db.begin():
+                    db.add(VoicePracticeSession(
+                        id="synthetic-live", user_id=1, user_telegram_id=1001, role="friend",
+                        level="hsk1", language="uz", voice="female", mode="live"))
+
+                def unreachable(settings_obj, item):
+                    raise RuntimeError("private sentence and key")
+
+                app = FastAPI()
+                app.include_router(create_android_live_voice_router(
+                    session_factory=sessions, provider_connector=unreachable, settings_obj=SimpleNamespace(
+                        ANDROID_VOICE_LIVE_ENABLED=True, ANDROID_VOICE_LIVE_ALLOWED_USERS="*",
+                        ANDROID_VOICE_LIVE_MODEL="gemini-3.8-live", ANDROID_VOICE_LIVE_MAX_SECONDS=180,
+                        ANDROID_VOICE_LIVE_SESSION_BUDGET_USD=0.15,
+                        GEMINI_API_KEY="test-only", GEMINI_BILLING_TIER="paid")))
+                sent = []
+
+                async def send(message):
+                    sent.append(message)
+
+                with patch("app.api.android_live_voice.DesktopAuthService.authenticate", AsyncMock(
+                        return_value=SimpleNamespace(user=SimpleNamespace(id=1, telegram_id=1001)))):
+                    await app({
+                        "type": "websocket", "path": "/api/v3/android/voice/live", "root_path": "",
+                        "scheme": "wss", "query_string": b"session_id=synthetic-live",
+                        "headers": [(b"authorization", b"Bearer test-token")], "subprotocols": [],
+                        "client": ("127.0.0.1", 54321), "server": ("example.test", 443),
+                        "http_version": "1.1", "asgi": {"version": "3.0", "spec_version": "2.4"},
+                    }, AsyncMock(return_value={"type": "websocket.connect"}), send)
+                await reporter.drain()
+
+            self.assertEqual(sent[-1]["code"], 1011)
+            self.assertNotIn("private", str(sent))
+            async with sessions() as db:
+                incident = (await db.execute(select(DiagnosticIncident).where(
+                    DiagnosticIncident.site_code == "android_voice_live"))).scalar_one()
+                self.assertIsNone((await db.get(VoicePracticeSession, "synthetic-live")).live_connection_token)
+            self.assertEqual((incident.platform, incident.feature_code, incident.failure_code),
+                             ("android", "voice_practice", "server_exception"))
+            async with admin_client(sessions) as admin:
+                response = await admin.post("/api/admin/v1/inbox/list", json={"source": "diagnostic", "platform": "android"})
+            self.assertEqual([row["source_id"] for row in response.json()["items"]], [incident.id])
+            self.assertNotIn("private", response.text)
+
     async def test_learning_loop_retention_failure_reaches_inbox_without_private_content(self):
         from app.services.course_exercise_receipt_service import cleanup_receipt_retention
 
@@ -533,6 +605,81 @@ class ServerMonitoringChainTests(unittest.IsolatedAsyncioTestCase):
                     self, platform="server", feature="notifications", failure="server_exception",
                     site="v3_android_notifications", sessions=sessions, reporter=reporter, trigger=fail_read,
                     inbox_route="/api/admin/v1/inbox/list")
+
+    async def test_course_friends_failures_reach_inbox_without_private_content(self):
+        import tests.test_pwa_browser_auth as pwa
+        from app.api.course_friends import create_course_friends_router
+        from app.services import course_friends_service as friends
+
+        settings = pwa.settings(COURSE_FRIENDS_ENABLED=True)
+        private = AsyncMock(side_effect=RuntimeError("private name and reference"))
+        async with pg_sessions(PG_URL) as sessions:
+            reporter = reporter_for(sessions)
+            app = FastAPI()
+            app.include_router(create_course_friends_router(session_factory=sessions, settings_obj=settings))
+            app.add_middleware(DiagnosticMiddleware, reporter_obj=reporter)
+
+            async def list_failure():
+                headers = {"X-Telegram-Init-Data": signed(settings.BOT_TOKEN)}
+                async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                    # An ordinary refusal is an answer, not a failure.
+                    missing = await client.post("/api/v3/friends/person", headers=headers, json={"code": "ffffffff"})
+                    self.assertEqual(missing.status_code, 404, missing.text)
+                    with patch.object(friends.CourseFriendsService, "_people", private):
+                        response = await client.post("/api/v3/friends/overview", headers=headers, json={})
+                self.assertEqual((response.status_code, response.json()),
+                                 (503, {"ok": False, "error": "friends_unavailable"}))
+
+            async def retention_failure():
+                with patch.object(friends, "purge_ended_pairs", private), \
+                        self.assertLogs(friends.logger, level="WARNING") as logs:
+                    self.assertIsNone(await friends.cleanup_friends_retention(sessions))
+                self.assertNotIn("private", " ".join(logs.output))
+
+            with patch.object(backend, "reporter", reporter):
+                for site, trigger in (("v3_friends_overview", list_failure), ("friends_retention", retention_failure)):
+                    with self.subTest(site=site):
+                        await assert_monitoring_chain(
+                            self, platform="server", feature="friends", failure="server_exception", site=site,
+                            sessions=sessions, reporter=reporter, trigger=trigger,
+                            inbox_route="/api/admin/v1/inbox/list")
+
+    async def test_story_series_failures_reach_inbox_without_private_content(self):
+        import tests.test_pwa_browser_auth as pwa
+        from app.api.story_series import create_story_series_router
+        from app.services.story_series_service import StorySeriesService
+
+        settings = pwa.settings(COURSE_STORIES_ENABLED=True, COURSE_STORIES_ALLOWLIST="",
+                                COURSE_STORIES_MEDIA_URL="https://media.test")
+        private = AsyncMock(side_effect=RuntimeError("private word and question"))
+        async with pg_sessions(PG_URL) as sessions:
+            reporter = reporter_for(sessions)
+            app = FastAPI()
+            app.include_router(create_story_series_router(session_factory=sessions, settings_obj=settings))
+            app.add_middleware(DiagnosticMiddleware, reporter_obj=reporter)
+
+            def failure(command, method, body):
+                async def trigger():
+                    headers = {"X-Telegram-Init-Data": signed(settings.BOT_TOKEN)}
+                    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                        # An ordinary refusal is an answer, not a failure.
+                        missing = await client.post("/api/v3/stories/start", headers=headers,
+                                                    json={"series": "no-such-series", "part": 1})
+                        self.assertEqual(missing.status_code, 404, missing.text)
+                        with patch.object(StorySeriesService, method, private):
+                            response = await client.post(f"/api/v3/stories/{command}", headers=headers, json=body)
+                    self.assertEqual((response.status_code, response.json()),
+                                     (503, {"ok": False, "error": "stories_unavailable"}))
+                return trigger
+
+            with patch.object(backend, "reporter", reporter):
+                for site, trigger in (("v3_stories_feed", failure("feed", "_order", {})),
+                                      ("v3_stories_words", failure("words", "_lock", {"word": "热"}))):
+                    with self.subTest(site=site):
+                        await assert_monitoring_chain(
+                            self, platform="server", feature="story_series", failure="server_exception", site=site,
+                            sessions=sessions, reporter=reporter, trigger=trigger,
+                            inbox_route="/api/admin/v1/inbox/list")
 
     async def test_saturated_backend_writer_reports_its_drop_to_inbox(self):
         async with pg_sessions(PG_URL) as sessions:

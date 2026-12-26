@@ -1,8 +1,8 @@
 {
-  "digest": "31f1121455d9b7750dd1d87f90f00798b65368a845822f6018431a450c44b3cf",
+  "digest": "dbba31f1764137ec772997899aebe02b7e969d7fecd6d3ee9f77e197019c6555",
   "p3_sha": "79550ab004fa6597ec38d6c7a4a252a9d8a3f2b1a8374ff9ab4a472e67164d3c",
-  "review_sha": "35e5f243b93da4c82392d0ab903e256e8148ad86e3c8e947cbf7075a785a98ef",
-  "source_sha": "fd8ca0e6e9b3eb902bb7b460609cde778eb25fd20112278cca7bb6900e3ce4f3",
+  "review_sha": "7210caa8c990d8a1307cda2da51f9831181897c60880e0dae0a752b185f6dc6f",
+  "source_sha": "2032fdf678a3b988d6a3bc637fbc40bf101505cf616a47ab072deb1aef7dd702",
   "tasks": [
     {
       "exposure_id": "hsk1.describe_heat.v1",
@@ -58,7 +58,7 @@
         "dialogues.0.dialogue.0",
         "dialogues.0.dialogue.1"
       ],
-      "source_sha": "fd8ca0e6e9b3eb902bb7b460609cde778eb25fd20112278cca7bb6900e3ce4f3",
+      "source_sha": "2032fdf678a3b988d6a3bc637fbc40bf101505cf616a47ab072deb1aef7dd702",
       "version": 1
     },
     {
@@ -115,7 +115,7 @@
         "dialogues.0.dialogue.0",
         "dialogues.0.dialogue.1"
       ],
-      "source_sha": "fd8ca0e6e9b3eb902bb7b460609cde778eb25fd20112278cca7bb6900e3ce4f3",
+      "source_sha": "2032fdf678a3b988d6a3bc637fbc40bf101505cf616a47ab072deb1aef7dd702",
       "version": 1
     },
     {
@@ -133,7 +133,7 @@
         "options": [
           "сард, хунук",
           "соат (вақт)",
-          "хонум, духтар (мурофиа)",
+          "хонум, духтар (муроҷиат)",
           "борон боридан"
         ],
         "pinyin": "lěng",
@@ -146,7 +146,7 @@
       "source_refs": [
         "active_words.0"
       ],
-      "source_sha": "fd8ca0e6e9b3eb902bb7b460609cde778eb25fd20112278cca7bb6900e3ce4f3",
+      "source_sha": "2032fdf678a3b988d6a3bc637fbc40bf101505cf616a47ab072deb1aef7dd702",
       "version": 1
     },
     {
@@ -164,7 +164,7 @@
         "options": [
           "сард, хунук",
           "соат (вақт)",
-          "хонум, духтар (мурофиа)",
+          "хонум, духтар (муроҷиат)",
           "борон боридан"
         ],
         "pinyin": "lěng",
@@ -177,7 +177,7 @@
       "source_refs": [
         "active_words.0"
       ],
-      "source_sha": "fd8ca0e6e9b3eb902bb7b460609cde778eb25fd20112278cca7bb6900e3ce4f3",
+      "source_sha": "2032fdf678a3b988d6a3bc637fbc40bf101505cf616a47ab072deb1aef7dd702",
       "version": 1
     },
     {
@@ -193,7 +193,7 @@
         "answer_tokens": null,
         "explanation": "",
         "options": [
-          "хонум, духтар (мурофиа)",
+          "хонум, духтар (муроҷиат)",
           "ҳоло, дар ин лаҳза",
           "борон боридан",
           "сард, хунук"
@@ -208,7 +208,7 @@
       "source_refs": [
         "active_words.1"
       ],
-      "source_sha": "fd8ca0e6e9b3eb902bb7b460609cde778eb25fd20112278cca7bb6900e3ce4f3",
+      "source_sha": "2032fdf678a3b988d6a3bc637fbc40bf101505cf616a47ab072deb1aef7dd702",
       "version": 1
     },
     {
@@ -224,7 +224,7 @@
         "answer_tokens": null,
         "explanation": "",
         "options": [
-          "хонум, духтар (мурофиа)",
+          "хонум, духтар (муроҷиат)",
           "ҳоло, дар ин лаҳза",
           "борон боридан",
           "сард, хунук"
@@ -239,7 +239,7 @@
       "source_refs": [
         "active_words.1"
       ],
-      "source_sha": "fd8ca0e6e9b3eb902bb7b460609cde778eb25fd20112278cca7bb6900e3ce4f3",
+      "source_sha": "2032fdf678a3b988d6a3bc637fbc40bf101505cf616a47ab072deb1aef7dd702",
       "version": 1
     },
     {
@@ -258,7 +258,7 @@
           "борон боридан",
           "гап задан, гуфтан",
           "сард, хунук",
-          "хонум, духтар (мурофиа)"
+          "хонум, духтар (муроҷиат)"
         ],
         "pinyin": "xiǎojiě",
         "prompt": "小姐",
@@ -270,7 +270,7 @@
       "source_refs": [
         "active_words.2"
       ],
-      "source_sha": "fd8ca0e6e9b3eb902bb7b460609cde778eb25fd20112278cca7bb6900e3ce4f3",
+      "source_sha": "2032fdf678a3b988d6a3bc637fbc40bf101505cf616a47ab072deb1aef7dd702",
       "version": 1
     },
     {
@@ -289,7 +289,7 @@
           "борон боридан",
           "гап задан, гуфтан",
           "сард, хунук",
-          "хонум, духтар (мурофиа)"
+          "хонум, духтар (муроҷиат)"
         ],
         "pinyin": "xiǎojiě",
         "prompt": "小姐",
@@ -301,7 +301,7 @@
       "source_refs": [
         "active_words.2"
       ],
-      "source_sha": "fd8ca0e6e9b3eb902bb7b460609cde778eb25fd20112278cca7bb6900e3ce4f3",
+      "source_sha": "2032fdf678a3b988d6a3bc637fbc40bf101505cf616a47ab072deb1aef7dd702",
       "version": 1
     }
   ],

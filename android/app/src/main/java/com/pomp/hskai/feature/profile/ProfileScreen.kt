@@ -40,6 +40,7 @@ import androidx.compose.material.icons.automirrored.filled.HelpOutline
 import androidx.compose.material.icons.filled.ChevronRight
 import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.HelpOutline
+import androidx.compose.material.icons.filled.Alarm
 import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Notifications
@@ -109,10 +110,13 @@ import com.pomp.hskai.core.design.PompSpacing
 import com.pomp.hskai.core.design.components.HskSceneSurface
 import com.pomp.hskai.core.design.PompShapes
 import com.pomp.hskai.core.design.components.HskBrandLoader
+import com.pomp.hskai.core.time.LearnerZone
+import com.pomp.hskai.core.time.serverInstant
 import com.pomp.hskai.feature.course.Hsk30LevelChoiceDialog
 import com.pomp.hskai.core.settings.DEFAULT_SHAKE_TO_REPORT
 import com.pomp.hskai.feature.feedback.captureReportScreen
 import com.pomp.hskai.core.design.components.HskGlassSurface
+import com.pomp.hskai.core.design.components.HskNewLabel
 import com.pomp.hskai.core.design.components.HskProCrownBadge
 import com.pomp.hskai.core.design.components.HskSectionTitle
 import com.pomp.hskai.core.navigation.LocalMainBottomInset
@@ -123,6 +127,8 @@ import com.pomp.hskai.core.navigation.PracticeTool
 import com.pomp.hskai.core.settings.AppSettings
 import com.pomp.hskai.core.settings.AppThemeMode
 import com.pomp.hskai.data.api.AndroidHintDto
+import com.pomp.hskai.data.api.StudyTimeDto
+import com.pomp.hskai.data.api.WidgetLooksDto
 import com.pomp.hskai.domain.model.CourseHsk30
 import com.pomp.hskai.domain.model.CourseProgress
 import com.pomp.hskai.domain.model.CourseUser
@@ -131,11 +137,16 @@ import com.pomp.hskai.feature.assistant.profileAssistantContext
 import com.pomp.hskai.feature.assistant.AssistantModalBottomSheet as ModalBottomSheet
 import com.pomp.hskai.feature.course.GoalRing
 import com.pomp.hskai.feature.hint.SectionHint
+import com.pomp.hskai.feature.rating.FriendRequestBadge
+import com.pomp.hskai.feature.optin.LocalReminderOptin
+import com.pomp.hskai.feature.optin.WidgetCard
+import com.pomp.hskai.feature.optin.WidgetScenesPage
+import com.pomp.hskai.feature.studytime.LocalStudyTimeGate
+import com.pomp.hskai.feature.studytime.StudyTimeSheet
+import com.pomp.hskai.feature.studytime.StudyTimes
+import com.pomp.hskai.widget.WidgetScenes
 import com.pomp.hskai.widget.WidgetScheduler
 import kotlinx.coroutines.launch
-import java.time.Instant
-import java.time.OffsetDateTime
-import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.Locale
 
@@ -155,6 +166,8 @@ fun ProfileScreen(
     courseUser: CourseUser?,
     onOpenMistakes: (() -> Unit)? = null,
     onOpenFriends: () -> Unit,
+    /** The streak window; null while the streak journey is closed. */
+    onOpenStreak: (() -> Unit)? = null,
     dailyXp: Int,
     dailyGoal: Int,
     notificationsEnabled: Boolean,
@@ -173,6 +186,10 @@ fun ProfileScreen(
     courseTrack: String = "hsk20",
     hsk30Enabled: Boolean = false,
     hsk30IsNew: Boolean = false,
+    /** Friend requests that wait for an answer; 0 while the learner has no course friends. */
+    friendRequests: Int = 0,
+    /** Course friends are open for this learner. */
+    friendsOpen: Boolean = false,
     hsk30LiveLevels: List<String> = listOf("nhsk1"),
     hsk30: CourseHsk30? = null,
     onOpenApps: () -> Unit = {},
@@ -227,11 +244,12 @@ fun ProfileScreen(
     var identitiesOpen by remember { mutableStateOf(false) }
     var avatarEditorOpen by rememberSaveable { mutableStateOf(false) }
     val context = LocalContext.current
+    var widgetInstalled by remember(context) { mutableStateOf(WidgetScheduler.hasWidgets(context)) }
     LifecycleEventEffect(Lifecycle.Event.ON_RESUME) {
+        widgetInstalled = WidgetScheduler.hasWidgets(context)
         // A provider/browser round trip must not cancel the active link proof.
         if (identities.busyProvider == null) onLoadIdentities()
     }
-    var widgetInstalled by remember(context) { mutableStateOf(WidgetScheduler.hasWidgets(context)) }
     val appSettings = remember(context) { AppSettings(context) }
     val themeMode by appSettings.themeMode.collectAsState(initial = AppThemeMode.DEFAULT)
     val shakeToReport by appSettings.shakeToReport.collectAsState(initial = DEFAULT_SHAKE_TO_REPORT)
@@ -313,8 +331,8 @@ fun ProfileScreen(
                         )
                     }
                 }
-                item(key = "profile-weekly-streak") { StreakCalendar(progress = courseProgress, dailyXp = dailyXp) }
-                item(key = "profile-friends") { ProfileFriendsLink(onOpenFriends = onOpenFriends) }
+                item(key = "profile-weekly-streak") { StreakCalendar(progress = courseProgress, dailyXp = dailyXp, onOpen = onOpenStreak) }
+                item(key = "profile-friends") { ProfileFriendsLink(onOpenFriends, friendRequests, friendsOpen) }
                 if (paidPro) item(key = "profile-promo") { promo() }
                 item {
                     Achievements(
@@ -368,6 +386,7 @@ fun ProfileScreen(
             onSetThemeMode = { mode -> scope.launch { appSettings.setThemeMode(mode) } },
             onToggleNotifications = onToggleNotifications,
             widgetInstalled = widgetInstalled,
+            looks = courseProgress?.widgetLooks,
             onOpenWidget = {
                 widgetInstalled = WidgetScheduler.hasWidgets(context)
                 setSettingsOpen(false)
@@ -539,12 +558,9 @@ internal fun ProfileToolbar(
 }
 
 private fun profileExpiryText(raw: String): String {
-    val instant = runCatching { Instant.parse(raw) }
-        .recoverCatching { OffsetDateTime.parse(raw).toInstant() }
-        .getOrNull()
-        ?: return raw.take(10)
+    val instant = runCatching { serverInstant(raw) }.getOrNull() ?: return raw.take(10)
     val formatter = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.getDefault())
-    return formatter.withZone(ZoneId.systemDefault()).format(instant)
+    return formatter.withZone(LearnerZone.current()).format(instant)
 }
 
 @Composable
@@ -672,7 +688,7 @@ private fun StatMetric(label: String, value: String, modifier: Modifier = Modifi
 }
 
 @Composable
-private fun ProfileFriendsLink(onOpenFriends: () -> Unit) {
+private fun ProfileFriendsLink(onOpenFriends: () -> Unit, friendRequests: Int, friendsOpen: Boolean) {
     Surface(
         modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp),
         shape = RoundedCornerShape(12.dp),
@@ -687,7 +703,10 @@ private fun ProfileFriendsLink(onOpenFriends: () -> Unit) {
             Icon(Icons.Filled.People, contentDescription = null, tint = PompColors.JadeInk, modifier = Modifier.size(19.dp))
             Spacer(Modifier.width(9.dp))
             Text(stringResource(R.string.profile_friends), fontSize = 13.sp, fontWeight = FontWeight.SemiBold,
-                color = PompColors.Ink, modifier = Modifier.weight(1f))
+                color = PompColors.Ink)
+            if (friendsOpen) HskNewLabel("friends")
+            Spacer(Modifier.weight(1f))
+            FriendRequestBadge(friendRequests)
             SettingsChevron()
         }
     }
@@ -784,7 +803,7 @@ private fun LevelLeaguePill(level: String, league: String) {
     }
 }
 
-private enum class ProfileSettingsPage { ROOT, APPEARANCE, NOTIFICATIONS, PRIVACY }
+private enum class ProfileSettingsPage { ROOT, APPEARANCE, NOTIFICATIONS, PRIVACY, WIDGETS }
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -803,6 +822,7 @@ private fun ProfileSettingsScreen(
     onSetThemeMode: (AppThemeMode) -> Unit,
     onToggleNotifications: (Boolean) -> Unit,
     widgetInstalled: Boolean,
+    looks: WidgetLooksDto?,
     onOpenWidget: () -> Unit,
     onOpenGoal: () -> Unit,
     onOpenSupport: (String) -> Unit,
@@ -822,6 +842,18 @@ private fun ProfileSettingsScreen(
     var confirmUnlink by remember { mutableStateOf(false) }
     var page by rememberSaveable { mutableStateOf(ProfileSettingsPage.ROOT) }
     val pageState = rememberSaveableStateHolder()
+    // ALR-31: the time in use may be learned from study days, so it is read here.
+    val studyTimeGate = LocalStudyTimeGate.current
+    var studyTime by remember { mutableStateOf<StudyTimeDto?>(null) }
+    var choosingStudyTime by remember { mutableStateOf(false) }
+    LaunchedEffect(studyTimeGate) { studyTime = studyTimeGate?.send(StudyTimes.show()) }
+    // E13: the widget has a card of its own until one is on the home screen.
+    val widgetCard = !widgetInstalled && LocalReminderOptin.current?.open == true
+    // E15: the widget's row opens its Pandas; a server without them leaves the row as it was.
+    val scenes = looks?.takeIf(WidgetScenes::known)
+    LaunchedEffect(scenes == null) {
+        if (scenes == null && page == ProfileSettingsPage.WIDGETS) page = ProfileSettingsPage.ROOT
+    }
     // This is a normal child page of Profile, so it shares the Activity window
     // and its already-applied status bar inset instead of spawning a Dialog.
     BackHandler {
@@ -861,6 +893,7 @@ private fun ProfileSettingsScreen(
                             ProfileSettingsPage.APPEARANCE -> R.string.profile_appearance
                             ProfileSettingsPage.NOTIFICATIONS -> R.string.hsk_course_notif
                             ProfileSettingsPage.PRIVACY -> R.string.profile_privacy_security
+                            ProfileSettingsPage.WIDGETS -> R.string.widget_scenes_title
                         }),
                         color = PompColors.Ink,
                         fontSize = 21.sp,
@@ -871,7 +904,10 @@ private fun ProfileSettingsScreen(
             }
             Box(Modifier.fillMaxWidth().height(1.dp).background(PompColors.Divider))
             pageState.SaveableStateProvider(page) {
-                LazyColumn(
+                if (page == ProfileSettingsPage.WIDGETS) {
+                    if (scenes != null) WidgetScenesPage(scenes, canAdd = !widgetInstalled, onAdd = onOpenWidget,
+                        modifier = Modifier.weight(1f))
+                } else LazyColumn(
                     modifier = Modifier.weight(1f).fillMaxWidth().navigationBarsPadding()
                         .testTag("profile-settings-scroll"),
                     contentPadding = PaddingValues(start = 18.dp, top = 16.dp, end = 18.dp, bottom = 28.dp),
@@ -881,15 +917,19 @@ private fun ProfileSettingsScreen(
                         item {
                             SettingsGroup(stringResource(R.string.profile_settings_section_learning)) {
                                 ProfileSettingsItem(Icons.Filled.Language, stringResource(R.string.hsk_course_lang),
-                                    stringResource(account.language.labelRes()), !settings.isBusy, onOpenLanguage)
+                                    stringResource(account.language.labelRes()), !settings.isBusy, onClick = onOpenLanguage)
                                 if (showCourseVersion) {
                                     ProfileSettingsDivider()
                                     ProfileSettingsItem(Icons.Filled.TrackChanges, stringResource(R.string.hsk_course_course_picker_version),
-                                        if (courseTrack == "hsk30") "HSK 3.0" else "HSK 2.0", true, onOpenCourseVersion)
+                                        if (courseTrack == "hsk30") "HSK 3.0" else "HSK 2.0", true, onClick = onOpenCourseVersion)
                                 }
                                 ProfileSettingsDivider()
+                                ProfileSettingsItem(Icons.Filled.Alarm, stringResource(R.string.hsk_course_pwa_settings_study_time),
+                                    studyTime?.let { StudyTimes.clock(it.time) ?: stringResource(R.string.hsk_course_study_time_by_panda) },
+                                    true, new = "study-time") { choosingStudyTime = true }
+                                ProfileSettingsDivider()
                                 ProfileSettingsItem(Icons.Filled.TrackChanges, stringResource(R.string.profile_mini_daily_goal),
-                                    "$dailyGoal XP", true, onOpenGoal)
+                                    "$dailyGoal XP", true, onClick = onOpenGoal)
                             }
                         }
                         item {
@@ -900,15 +940,27 @@ private fun ProfileSettingsScreen(
                                 ProfileSettingsItem(Icons.Filled.Notifications, stringResource(R.string.hsk_course_notif),
                                     stringResource(if (notificationsEnabled) R.string.profile_notifications_status_on else R.string.profile_notifications_status_off),
                                     true) { page = ProfileSettingsPage.NOTIFICATIONS }
-                                ProfileSettingsDivider()
-                                ProfileSettingsItem(Icons.Filled.Widgets, stringResource(R.string.profile_widgets),
-                                    stringResource(if (widgetInstalled) R.string.profile_widget_installed else R.string.profile_widget_not_installed),
-                                    true, onOpenWidget)
+                                if (!widgetCard) {
+                                    ProfileSettingsDivider()
+                                    ProfileSettingsItem(Icons.Filled.Widgets, stringResource(R.string.profile_widgets),
+                                        stringResource(if (widgetInstalled) R.string.profile_widget_installed else R.string.profile_widget_not_installed),
+                                        true, new = "widgets") { if (scenes != null) page = ProfileSettingsPage.WIDGETS else onOpenWidget() }
+                                }
+                            }
+                        }
+                        if (widgetCard) item {
+                            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                                SettingsHeading(stringResource(R.string.profile_widgets))
+                                WidgetCard(onOpenWidget)
+                                if (scenes != null) SettingsRows {
+                                    ProfileSettingsItem(Icons.Filled.Widgets, stringResource(R.string.widget_scenes_title),
+                                        "${WidgetScenes.open(scenes).size}/${WidgetScenes.ART.size}", true, new = "widgets") { page = ProfileSettingsPage.WIDGETS }
+                                }
                             }
                         }
                         item {
                             SettingsGroup(stringResource(R.string.profile_settings_section_account)) {
-                                ProfileSettingsItem(Icons.Filled.PersonOutline, stringResource(R.string.profile_account_title), null, true, onOpenAccount)
+                                ProfileSettingsItem(Icons.Filled.PersonOutline, stringResource(R.string.profile_account_title), null, true, onClick = onOpenAccount)
                                 ProfileSettingsDivider()
                                 ProfileSettingsItem(Icons.Filled.Lock, stringResource(R.string.profile_privacy_security), null, true) {
                                     page = ProfileSettingsPage.PRIVACY
@@ -978,24 +1030,35 @@ private fun ProfileSettingsScreen(
                     if (page == ProfileSettingsPage.PRIVACY) {
                         item {
                             SettingsRows {
-                                ProfileSettingsItem(Icons.Filled.Lock, stringResource(R.string.profile_terms_of_use), null, true, onTerms)
+                                ProfileSettingsItem(Icons.Filled.Lock, stringResource(R.string.profile_terms_of_use), null, true, onClick = onTerms)
                                 ProfileSettingsDivider()
-                                ProfileSettingsItem(Icons.Filled.Lock, stringResource(R.string.profile_privacy_policy), null, true, onPrivacyPolicy)
+                                ProfileSettingsItem(Icons.Filled.Lock, stringResource(R.string.profile_privacy_policy), null, true, onClick = onPrivacyPolicy)
                                 ProfileSettingsDivider()
-                                ProfileSettingsItem(Icons.Filled.Settings, stringResource(R.string.profile_app_permissions), null, true, onPermissions)
+                                ProfileSettingsItem(Icons.Filled.Settings, stringResource(R.string.profile_app_permissions), null, true, onClick = onPermissions)
                             }
                         }
                         item {
                             SettingsRows {
                                 ProfileSettingsItem(Icons.Filled.PersonOutline, stringResource(R.string.profile_unlink_device), null, true) { confirmUnlink = true }
                                 ProfileSettingsDivider()
-                                ProfileSettingsItem(Icons.Filled.PersonOutline, stringResource(R.string.profile_delete_account), null, true, onDeleteAccount)
+                                ProfileSettingsItem(Icons.Filled.PersonOutline, stringResource(R.string.profile_delete_account), null, true, onClick = onDeleteAccount)
                             }
                         }
                     }
                 }
             }
         }
+    }
+    if (choosingStudyTime) {
+        StudyTimeSheet(
+            place = StudyTimes.SETTINGS,
+            selected = StudyTimes.chosen(studyTime),
+            onSaved = {
+                studyTime = it
+                choosingStudyTime = false
+            },
+            onDismiss = { choosingStudyTime = false },
+        )
     }
     if (confirmUnlink) {
         HskCenteredModal(
@@ -1033,10 +1096,15 @@ private fun SettingsRows(content: @Composable ColumnScope.() -> Unit) {
 @Composable
 private fun SettingsGroup(title: String, content: @Composable ColumnScope.() -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(title, color = PompColors.InkSecondary, style = MaterialTheme.typography.labelLarge,
-            modifier = Modifier.padding(start = 14.dp))
+        SettingsHeading(title)
         SettingsRows(content)
     }
+}
+
+@Composable
+private fun SettingsHeading(title: String) {
+    Text(title, color = PompColors.InkSecondary, style = MaterialTheme.typography.labelLarge,
+        modifier = Modifier.padding(start = 14.dp))
 }
 
 @Composable
@@ -1045,6 +1113,8 @@ private fun ProfileSettingsItem(
     label: String,
     summary: String?,
     enabled: Boolean,
+    /** Names a new entry for [HskNewLabel]. */
+    new: String? = null,
     onClick: () -> Unit,
 ) {
     Row(
@@ -1078,6 +1148,7 @@ private fun ProfileSettingsItem(
                 )
             }
         }
+        if (new != null) HskNewLabel(new, toStart = true)
         if (enabled) SettingsChevron()
     }
 }

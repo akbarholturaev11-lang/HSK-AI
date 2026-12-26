@@ -1,5 +1,7 @@
 package com.pomp.hskai
 
+import com.pomp.hskai.core.design.components.HoldCardShell
+import com.pomp.hskai.core.design.components.LocalCardShell
 import com.pomp.hskai.core.design.PompSpacing
 import androidx.compose.foundation.layout.Row
 import androidx.compose.ui.semantics.semantics
@@ -17,7 +19,6 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.compose.setContent
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -38,12 +39,14 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.pomp.hskai.core.design.components.FullScreenDialogInsets
 import com.pomp.hskai.core.design.components.HskCenteredModal
 import com.pomp.hskai.core.design.components.HskModalPrimaryButton
 import com.pomp.hskai.core.design.components.HskModalSecondaryButton
 import com.pomp.hskai.core.design.components.HskModalTertiaryButton
 import com.pomp.hskai.core.design.components.HskModalTone
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -58,6 +61,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -74,11 +78,16 @@ import com.pomp.hskai.core.auth.AuthState
 import com.pomp.hskai.core.network.ApiError
 import com.pomp.hskai.core.auth.authActivity
 import com.pomp.hskai.core.design.PompColors
+import com.pomp.hskai.core.design.drawEdgeToEdge
 import com.pomp.hskai.core.design.PompHskAiTheme
 import com.pomp.hskai.core.design.components.HskBrandLoader
 import com.pomp.hskai.core.navigation.DeepLinkRouter
+import com.pomp.hskai.core.notify.NO_WINDOW_MILLIS
+import com.pomp.hskai.core.notify.ReminderSwitchStep
 import com.pomp.hskai.core.notify.StudyNotifications
 import com.pomp.hskai.core.notify.StudyReminderScheduler
+import com.pomp.hskai.core.notify.openSettings
+import com.pomp.hskai.core.notify.permission
 import com.pomp.hskai.core.navigation.AppDestination
 import com.pomp.hskai.core.navigation.DeepLinkRefreshGate
 import com.pomp.hskai.core.navigation.DestinationRequest
@@ -96,6 +105,8 @@ import com.pomp.hskai.core.navigation.MainScaffold
 import com.pomp.hskai.core.navigation.MainTab
 import com.pomp.hskai.feature.course.CourseScreen
 import com.pomp.hskai.feature.course.CourseViewModel
+import com.pomp.hskai.feature.course.QuestOpeningDialog
+import com.pomp.hskai.feature.course.QuestsScreen
 import com.pomp.hskai.feature.course.SkipTestScreen
 import com.pomp.hskai.feature.course.SkipTestViewModel
 import com.pomp.hskai.feature.course.StudySetupSheet
@@ -104,13 +115,25 @@ import com.pomp.hskai.feature.moments.LocalStreakMoments
 import com.pomp.hskai.feature.moments.MomentLedger
 import com.pomp.hskai.feature.moments.rememberHomeMomentHistory
 import com.pomp.hskai.feature.moments.ProvideStreakMoments
-import com.pomp.hskai.feature.moments.StreakMomentEnvironment
+import com.pomp.hskai.feature.moments.streakMoments
+import com.pomp.hskai.feature.optin.CourseHomeAsks
+import com.pomp.hskai.feature.optin.HeldLook
+import com.pomp.hskai.feature.optin.HeldLooks
+import com.pomp.hskai.feature.optin.LocalReminderOptin
+import com.pomp.hskai.feature.optin.NewScene
+import com.pomp.hskai.feature.optin.ProvideReminderOptin
+import com.pomp.hskai.feature.optin.SettingsWidgetOffer
+import com.pomp.hskai.feature.optin.band
+import com.pomp.hskai.feature.optin.opensByItself
+import com.pomp.hskai.feature.optin.refusedNotifications
 import com.pomp.hskai.feature.moments.StreakMomentScreen
 import com.pomp.hskai.feature.moments.StreakRepairDialog
 import com.pomp.hskai.feature.moments.StreakMoments
 import com.pomp.hskai.feature.moments.RecapPlan
 import com.pomp.hskai.feature.moments.RecapScreen
 import com.pomp.hskai.feature.moments.YearReviewPlan
+import com.pomp.hskai.feature.moments.StreakReturnSheet
+import com.pomp.hskai.feature.moments.StreakWindow
 import com.pomp.hskai.feature.moments.YearReviewScreen
 import com.pomp.hskai.feature.dictionary.DictionaryActions
 import com.pomp.hskai.feature.dictionary.DictionaryScreen
@@ -120,6 +143,8 @@ import com.pomp.hskai.data.api.YearReviewDto
 import com.pomp.hskai.data.api.AndroidOnboardingStatusDto
 import com.pomp.hskai.feature.onboarding.GuestLiDraft
 import com.pomp.hskai.feature.onboarding.LiGuestEntry
+import com.pomp.hskai.feature.onboarding.onboardingAsks
+import com.pomp.hskai.feature.profile.awaitShortAccessEnd
 import java.io.IOException
 import com.pomp.hskai.feature.onboarding.OnboardingScreen
 import com.pomp.hskai.feature.onboarding.OnboardingViewModel
@@ -139,7 +164,11 @@ import com.pomp.hskai.feature.offline.OfflineBanner
 import com.pomp.hskai.feature.offline.OfflineRequired
 import com.pomp.hskai.feature.offline.rememberOfflineReconnect
 import com.pomp.hskai.feature.practice.DrillMode
+import com.pomp.hskai.feature.practice.PracticeEntry
 import com.pomp.hskai.feature.practice.PracticeRequest
+import com.pomp.hskai.feature.practice.PracticeSection
+import com.pomp.hskai.feature.practice.practiceOpenEvent
+import com.pomp.hskai.feature.practice.section
 import com.pomp.hskai.feature.practice.ReadyPhrasesScreen
 import com.pomp.hskai.feature.practice.toRequest
 import com.pomp.hskai.feature.practice.PracticeScreen
@@ -158,6 +187,9 @@ import com.pomp.hskai.feature.lesson.LessonEntryOverlay
 import com.pomp.hskai.feature.lesson.LearningLoopLeaseGuard
 import com.pomp.hskai.feature.lesson.LessonScreen
 import com.pomp.hskai.feature.lesson.LessonViewModel
+import com.pomp.hskai.feature.lesson.LessonWay
+import com.pomp.hskai.feature.lesson.RhythmHalfSwitch
+import com.pomp.hskai.feature.lesson.RhythmStart
 import com.pomp.hskai.feature.ad.AdScreen
 import com.pomp.hskai.feature.ad.AdViewModel
 import com.pomp.hskai.feature.hint.HintsViewModel
@@ -172,11 +204,15 @@ import com.pomp.hskai.data.api.ChallengeDto
 import com.pomp.hskai.data.api.RatingEntryDto
 import com.pomp.hskai.feature.rating.ChallengeRunScreen
 import com.pomp.hskai.feature.rating.ChallengeRunViewModel
+import com.pomp.hskai.feature.rating.FriendsScreen
+import com.pomp.hskai.feature.rating.FriendsSheets
+import com.pomp.hskai.feature.rating.FriendsViewModel
 import com.pomp.hskai.feature.rating.RatingChallengesScreen
 import com.pomp.hskai.feature.rating.RatingScreen
 import com.pomp.hskai.feature.rating.RatingTab
 import com.pomp.hskai.feature.rating.RatingUserScreen
 import com.pomp.hskai.feature.rating.RatingViewModel
+import com.pomp.hskai.feature.rating.placedIn
 import com.pomp.hskai.feature.voice.VoiceScreen
 import com.pomp.hskai.feature.voice.VoiceV8Actions
 import com.pomp.hskai.feature.voice.VoiceV8Prefs
@@ -186,6 +222,12 @@ import com.pomp.hskai.feature.voice.VoiceViewModel
 import java.util.UUID
 import java.time.LocalDate
 import androidx.lifecycle.lifecycleScope
+import com.pomp.hskai.core.design.components.LocalNewLabels
+import com.pomp.hskai.core.design.components.NewLabels
+import com.pomp.hskai.core.design.components.HskMoment
+import com.pomp.hskai.core.design.components.rememberHskCues
+import com.pomp.hskai.feature.course.QuestBeganDialog
+import com.pomp.hskai.feature.course.studySetupMayShow
 import kotlinx.coroutines.flow.first
 import com.pomp.hskai.widget.*
 import kotlinx.coroutines.delay
@@ -193,7 +235,11 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collect
 
-class MainActivity : ComponentActivity() {
+/**
+ * The app's one screen host. The system starts it as [AppActivity]; the
+ * component name `.MainActivity` is the launcher entry (see [AppActivity]).
+ */
+open class MainActivity : ComponentActivity() {
 
     private val requestedDestination = MutableStateFlow<DestinationRequest?>(null)
 
@@ -205,17 +251,14 @@ class MainActivity : ComponentActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        enableEdgeToEdge()
+        drawEdgeToEdge()
 
         val app = application as HskAiApplication
-        deliverDestination(intent?.data?.toString())
+        deliverEntry(intent?.data?.toString(), callsBack = callsBack(intent))
         if (savedInstanceState == null) recordNativeEntry(intent)
 
-        // ALR-15: moments report through the study-preferences call, in the
-        // application's scope so a report outlives the screen that sent it.
-        val streakMoments = StreakMomentEnvironment(app.applicationScope) { key, action, days ->
-            (app.studyPreferencesRepository.reportMoment(key, action, days) as? ApiResult.Success)?.value
-        }
+        val streakMoments = app.streakMoments()
+        val newLabels = NewLabels.of(app.appSettings)
 
         setContent {
             PompHskAiTheme {
@@ -223,13 +266,15 @@ class MainActivity : ComponentActivity() {
                 MandatoryUpdateGate {
                     val destination by requestedDestination.collectAsStateWithLifecycle()
                     com.pomp.hskai.feature.assistant.AssistantHost(app, ::deliverDestination) {
-                        ProvideStreakMoments(streakMoments) {
-                            AppRoot(
-                                app = app,
-                                requestedDestination = destination,
-                                onDestinationConsumed = { requestedDestination.value = null },
-                            )
-                        }
+                        ProvideStreakMoments(streakMoments) { CompositionLocalProvider(LocalNewLabels provides newLabels) {
+                            ProvideReminderOptin(app) {
+                                AppRoot(
+                                    app = app,
+                                    requestedDestination = destination,
+                                    onDestinationConsumed = { requestedDestination.value = null },
+                                )
+                            }
+                        } }
                     }
                 }
             }
@@ -243,7 +288,7 @@ class MainActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        deliverDestination(intent.data?.toString())
+        deliverEntry(intent.data?.toString(), callsBack = callsBack(intent))
         recordNativeEntry(intent)
     }
 
@@ -259,6 +304,10 @@ class MainActivity : ComponentActivity() {
             else UUID.randomUUID().toString()
         lifecycleScope.launch { app.widgetCoordinator.event(name, id) }
         if (source == "notification") {
+            // The countdown card is measured apart from the ordinary reminder.
+            if (StudyNotifications.wasCard(app, id)) lifecycleScope.launch {
+                app.widgetCoordinator.event(COUNTDOWN_OPENED, countdownEventId(COUNTDOWN_OPENED, id))
+            }
             com.pomp.hskai.core.notify.SmartStudyOpenHint.parse(
                 intent?.getStringExtra(WidgetIntents.SMART_JOB),
                 intent?.getStringExtra(WidgetIntents.SMART_PROOF),
@@ -267,7 +316,12 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    private fun deliverDestination(raw: String?) {
+    private fun callsBack(intent: Intent?): Boolean =
+        intent?.getStringExtra(WidgetIntents.SOURCE) in setOf("widget", "notification")
+
+    private fun deliverDestination(raw: String?) = deliverEntry(raw, callsBack = false)
+
+    private fun deliverEntry(raw: String?, callsBack: Boolean) {
         // Returning from the browser must preserve the current auth proof and
         // any course destination queued before sign-in. URI data proves nothing.
         if (DeepLinkRouter.isAuthReturn(raw) || DeepLinkRouter.isShopReturn(raw)) return
@@ -276,9 +330,15 @@ class MainActivity : ComponentActivity() {
             return
         }
         requestedDestination.value = DeepLinkRouter.resolve(raw)?.let { destination ->
+            // Someone without an account came by an invitation: the code fills the
+            // sign-up field, as with today's referral link. Ignored when signed in.
+            if (destination is AppDestination.Friend) {
+                (application as HskAiApplication).authRepository.updateSignupReferralCode(destination.code)
+            }
             DestinationRequest(
                 id = UUID.randomUUID().toString(),
                 destination = destination,
+                callsBack = callsBack,
             )
         }
     }
@@ -440,10 +500,8 @@ private fun AppRoot(
             }
             val sessionOwner = rememberSessionViewModelStoreOwner()
             var websiteOpening by remember(sessionOwner) { mutableStateOf(false) }
-            val openSignedInExternal: (String) -> Unit = { url ->
-                if (com.pomp.hskai.core.auth.websiteDestination(url) == null) {
-                    openExternal(localeHost, url)
-                } else if (!websiteOpening) {
+            val openWithAccount: (String) -> Unit = { url ->
+                if (!websiteOpening) {
                     websiteOpening = true
                     scope.launch {
                         try {
@@ -456,6 +514,10 @@ private fun AppRoot(
                         } finally { websiteOpening = false }
                     }
                 }
+            }
+            val openSignedInExternal: (String) -> Unit = { url ->
+                if (com.pomp.hskai.core.auth.websiteDestination(url) == null) openExternal(localeHost, url)
+                else openWithAccount(url)
             }
             val onboardingViewModel: OnboardingViewModel = viewModel(
                 viewModelStoreOwner = sessionOwner,
@@ -482,6 +544,8 @@ private fun AppRoot(
             )
             val courseState by courseViewModel.state.collectAsStateWithLifecycle()
             val streakMomentEnvironment = LocalStreakMoments.current
+            // One look for lesson, practice and test cards (server `card_shell`).
+            val cardShell = courseState.map?.cardShell == true
             LaunchedEffect(courseState.map?.botUsername) {
                 streakMomentEnvironment?.botUsername = courseState.map?.botUsername
             }
@@ -542,6 +606,13 @@ private fun AppRoot(
                 factory = RatingViewModel.Factory(app.featureRepository),
             )
             val ratingState by ratingViewModel.state.collectAsStateWithLifecycle()
+            val friendsViewModel: FriendsViewModel = viewModel(
+                viewModelStoreOwner = sessionOwner,
+                factory = FriendsViewModel.Factory(app.featureRepository),
+            )
+            val friendsState by friendsViewModel.state.collectAsStateWithLifecycle()
+            // Off for this learner: every screen stays as it was and nothing is asked.
+            val hasFriends = courseState.map?.friends == true && !friendsState.closed
             val inboxViewModel: InboxViewModel = viewModel(
                 viewModelStoreOwner = sessionOwner,
                 factory = InboxViewModel.Factory(app.featureRepository),
@@ -549,6 +620,8 @@ private fun AppRoot(
             val inboxState by inboxViewModel.state.collectAsStateWithLifecycle()
             val inboxListState = rememberLazyListState()
             var inboxOpen by remember { mutableStateOf(false) }
+            var questsOpen by remember { mutableStateOf(false) }
+            var streakOpen by remember { mutableStateOf(false) }
 
             val settingsViewModel: ProfileSettingsViewModel = viewModel(
                 viewModelStoreOwner = sessionOwner,
@@ -570,6 +643,7 @@ private fun AppRoot(
             var phrasebookOpen by remember { mutableStateOf(false) }
             var adRequest by remember { mutableStateOf<AdRequest?>(null) }
             var screenCenterAdAsked by rememberSaveable { mutableStateOf(false) }
+            val optin = LocalReminderOptin.current
             val adsUnlockedAfterLimit by app.appSettings.adsUnlockedAfterLimit
                 .collectAsStateWithLifecycle(initialValue = false)
             var limitOverlayVisible by remember { mutableStateOf(false) }
@@ -618,15 +692,29 @@ private fun AppRoot(
                 }
             }
 
+            // The map says whether the reminder asks are open. They replace every
+            // window that opened by itself: the system's one after sign-in and the
+            // widget offer of each day (E3-E6 come at a lesson's end instead). So
+            // those wait for that word.
+            val freshMap = courseState.map?.takeIf { !courseState.isStale }
+            val ownWindows = opensByItself(courseState.map, courseState.isStale, offline)
+
             // Onboarding uses the same full-screen widget prompt as the daily reminder.
             // The widget offer stays in this position; only the old Pro/trial
             // interruption after onboarding was removed.
-            LaunchedEffect(onboardingState.launch, hsk30PromoMustPrecedeWidget, onboardingFirstLessonFinished) {
+            LaunchedEffect(onboardingState.launch, hsk30PromoMustPrecedeWidget, onboardingFirstLessonFinished, ownWindows) {
                 if (hsk30PromoMustPrecedeWidget ||
                     (onboardingState.launch != null && !onboardingFirstLessonFinished)
                 ) return@LaunchedEffect
                 if (onboardingState.launch != null && !widgetOfferHandled && !widgetSetupOpen) {
                     val today = LocalDate.now().toString()
+                    if (onboardingState.ui.optin) {
+                        // E2 offered it among the questions: nothing asks again today.
+                        app.widgetStore.markInstallPromptShown(today)
+                        widgetOfferHandled = true
+                        return@LaunchedEffect
+                    }
+                    if (!ownWindows) return@LaunchedEffect
                     val session = app.widgetStore.read()
                     val installed = WidgetScheduler.hasWidgets(localeHost)
                     if (
@@ -678,8 +766,8 @@ private fun AppRoot(
             val onboardingUnknown = offline ||
                 (wasOffline && !onboardingState.completed && onboardingState.error != null)
 
-            // Existing learners who still have no widget see the same prompt
-            // once per local day when the app returns to the foreground.
+            // Existing learners who still have no widget see the same prompt once per
+            // local day when the app returns to the foreground, until the asks are open.
             LaunchedEffect(
                 widgetForegroundTick,
                 onboardingState.completed,
@@ -690,8 +778,9 @@ private fun AppRoot(
                 widgetSession.lastInstallPromptDay,
                 hsk30PromoMustPrecedeWidget,
                 onboardingFirstLessonFinished,
+                ownWindows,
             ) {
-                if (!onboardingState.completed || widgetSetupOpen || studySetupState.visible ||
+                if (!ownWindows || !onboardingState.completed || widgetSetupOpen || studySetupState.visible ||
                     hsk30PromoMustPrecedeWidget ||
                     (onboardingState.launch != null && !onboardingFirstLessonFinished)
                 ) {
@@ -757,22 +846,43 @@ private fun AppRoot(
             val notificationPrimerSeen by app.appSettings.notificationPrimerSeen
                 .collectAsStateWithLifecycle(initialValue = true)
             var studyPermissionEpoch by rememberSaveable { mutableStateOf<String?>(null) }
+            // When the switch of Settings opened the system window; 0 while nothing of the learner's own waits.
+            var switchAskedAt by remember { mutableLongStateOf(0L) }
+            val notificationWindowSeen by app.appSettings.notificationWindowSeen
+                .collectAsStateWithLifecycle(initialValue = null)
             val notificationPermission = rememberLauncherForActivityResult(
                 ActivityResultContracts.RequestPermission()
             ) { granted ->
+                app.applicationScope.launch { app.appSettings.setNotificationWindowSeen() }
                 val requestedEpoch = studyPermissionEpoch
+                val unseen = !granted && android.os.SystemClock.elapsedRealtime() - switchAskedAt < NO_WINDOW_MILLIS
+                // The switch goes on when the learner comes back with notifications allowed.
+                if (unseen && StudyNotifications.openSettings(context)) return@rememberLauncherForActivityResult
                 studyPermissionEpoch = null
                 if (granted && requestedEpoch != null)
                     settingsViewModel.setStudyNotifications(true, requestedEpoch)
             }
 
+            val asksKnown = freshMap != null
+            LaunchedEffect(freshMap?.optin, asksKnown) { optin?.due(freshMap?.optin) }
+
             val notificationsOn = widgetSession.studyNotificationsEnabled
-            LaunchedEffect(widgetSession.epoch, widgetSession.linked, notificationPrimerSeen) {
-                if (widgetSession.linked && !notificationPrimerSeen) {
+            // Read again at every return: the phone's own switch may have changed meanwhile.
+            val phoneShowsReminders = remember(widgetForegroundTick) { StudyNotifications.canPost(context) }
+            LaunchedEffect(widgetForegroundTick) {
+                val requestedEpoch = studyPermissionEpoch
+                if (requestedEpoch != null && StudyNotifications.canPost(context)) {
+                    studyPermissionEpoch = null
+                    settingsViewModel.setStudyNotifications(true, requestedEpoch)
+                }
+            }
+            LaunchedEffect(widgetSession.epoch, widgetSession.linked, notificationPrimerSeen, asksKnown, freshMap?.optin == null) {
+                if (widgetSession.linked && !notificationPrimerSeen && asksKnown && freshMap?.optin == null) {
                     app.appSettings.setNotificationPrimerSeen()
                     if (notificationsOn && android.os.Build.VERSION.SDK_INT >= 33 &&
                         !StudyNotifications.canPost(context)) {
                         studyPermissionEpoch = widgetSession.epoch
+                        switchAskedAt = 0L
                         notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
                     }
                 }
@@ -794,13 +904,21 @@ private fun AppRoot(
             }
 
             val toggleLocalReminder: (Boolean) -> Unit = { enabled ->
-                if (enabled && android.os.Build.VERSION.SDK_INT >= 33 && !StudyNotifications.canPost(context)) {
-                    studyPermissionEpoch = widgetSession.epoch
-                    notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
-                } else if (enabled && !StudyNotifications.canPost(context)) {
-                    android.widget.Toast.makeText(context, R.string.widget_setup_permission, android.widget.Toast.LENGTH_LONG).show()
-                } else {
-                    settingsViewModel.setStudyNotifications(enabled, widgetSession.epoch)
+                val permission = StudyNotifications.permission(
+                    context,
+                    askedBefore = notificationWindowSeen != false || context.refusedNotifications(),
+                )
+                studyPermissionEpoch = widgetSession.epoch.takeIf { enabled }
+                when (ReminderSwitchStep.of(enabled, permission)) {
+                    ReminderSwitchStep.SAVE -> {
+                        studyPermissionEpoch = null
+                        settingsViewModel.setStudyNotifications(enabled, widgetSession.epoch)
+                    }
+                    ReminderSwitchStep.ASK -> {
+                        switchAskedAt = android.os.SystemClock.elapsedRealtime()
+                        notificationPermission.launch(android.Manifest.permission.POST_NOTIFICATIONS)
+                    }
+                    ReminderSwitchStep.PHONE_SETTINGS -> StudyNotifications.openSettings(context)
                 }
             }
 
@@ -812,11 +930,15 @@ private fun AppRoot(
             LaunchedEffect(Unit) {
                 if (!BuildConfig.EXTERNAL_CHECKOUT_ENABLED) checkoutVisible = false
             }
+            // A trial or an admin-approved payment changes every section's
+            // access. Re-read spent sections when the server confirms it.
+            val accessActive = profileState.trial?.active == true ||
+                profileState.profile?.subscription?.isPaid == true
             val limitGate = rememberLimitGate(
                 repository = app.featureRepository,
                 viewModelStoreOwner = sessionOwner,
                 supportUrl = profileState.profile?.supportUrl.orEmpty(),
-                isRefreshing = courseState.isLoading || profileState.isLoading,
+                isRefreshing = courseState.isLoading || profileState.isLoading || websiteOpening,
                 onRefreshAccess = {
                     courseViewModel.load()
                     profileViewModel.load()
@@ -833,7 +955,11 @@ private fun AppRoot(
                 trialEligible = profileState.trial?.eligible == true,
                 trialStarting = profileState.trialStarting,
                 trialError = profileState.trialError,
-                onStartTrial = profileViewModel::startTrial,
+                onStartTrial = { door -> profileViewModel.startTrial(door) },
+                accessActive = accessActive,
+                accessUntil = profileState.trial?.takeIf { it.active }?.endsAt,
+                proInBrowser = courseState.map?.proInBrowser == true,
+                onOpenProInBrowser = { openWithAccount(com.pomp.hskai.core.auth.PRO_IN_BROWSER_URL) },
                 onLimitPresented = {
                     limitOverlayVisible = true
                     if (!adsUnlockedAfterLimit) {
@@ -843,20 +969,12 @@ private fun AppRoot(
                 onLimitDismissed = { limitOverlayVisible = false },
             )
 
-            // A trial or an admin-approved payment changes every section's
-            // access. Re-read spent sections when the server confirms it.
-            val accessActive = profileState.trial?.active == true ||
-                profileState.profile?.subscription?.isPaid == true
             // Recheck a short server-owned access period once at its end.
             // The existing foreground refresh remains the fallback if hidden/offline.
             val shortAccess = profileState.profile?.subscription
             LaunchedEffect(shortAccess?.until, shortAccess?.status, offline) {
-                if (offline || shortAccess?.status !in setOf("temporary_trial", "active")) return@LaunchedEffect
-                val until = runCatching { java.time.Instant.parse(shortAccess?.until.orEmpty()).toEpochMilli() }.getOrNull()
-                    ?: return@LaunchedEffect
-                val remaining = until - System.currentTimeMillis()
-                if (remaining !in 1L..1_805_000L) return@LaunchedEffect
-                delay(remaining + 500L)
+                if (offline) return@LaunchedEffect
+                awaitShortAccessEnd(shortAccess?.status, shortAccess?.until)
                 if (widgetLifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)) {
                     courseViewModel.load()
                     profileViewModel.load()
@@ -894,6 +1012,7 @@ private fun AppRoot(
                 onboardingState.completed,
                 notificationPrimerSeen,
                 widgetSession.reminderEnabled,
+                optin?.open,
                 adsUnlockedAfterLimit,
                 limitOverlayVisible,
                 courseState.map?.hsk30?.promo?.eligible,
@@ -909,7 +1028,7 @@ private fun AppRoot(
                     !courseState.isClaimingHsk30Promo &&
                     !courseState.hsk30PromoVisible &&
                     onboardingState.completed &&
-                    (notificationPrimerSeen || widgetSession.reminderEnabled)
+                    (notificationPrimerSeen || widgetSession.reminderEnabled || optin?.open == true)
                 ) {
                     screenCenterAdAsked = true
                     delay(SCREEN_CENTER_AD_DELAY_MS)
@@ -923,6 +1042,8 @@ private fun AppRoot(
             }
             var goalPickerOpen by remember { mutableStateOf(false) }
             var practiceRequest by remember { mutableStateOf<PracticeRequest?>(null) }
+            // Quests hub Stage 1: how Practice was reached, for the opened section's record.
+            var practiceEntry by remember { mutableStateOf(PracticeEntry.TAB) }
             var openDrill by remember { mutableStateOf<DrillLaunch?>(null) }
             var openChallenge by remember { mutableStateOf<ChallengeDto?>(null) }
             var ratingChallengesOpen by rememberSaveable { mutableStateOf(false) }
@@ -986,6 +1107,12 @@ private fun AppRoot(
                 },
             )
 
+            LaunchedEffect(selectedTab, offline, hasFriends) {
+                // The number of requests on the Rating toolbar and in the profile.
+                if (hasFriends && !offline && (selectedTab == MainTab.RATING || selectedTab == MainTab.PROFILE)) {
+                    friendsViewModel.ensureLoaded()
+                }
+            }
             // Course refreshes server flags on return; secondary tabs keep
             // their existing lazy-load policy.
             LaunchedEffect(
@@ -1029,6 +1156,8 @@ private fun AppRoot(
                 ratingUserOpen = null
                 ratingChallengesOpen = false
                 inboxOpen = false
+                questsOpen = false
+                streakOpen = false
                 checkoutVisible = false
                 adRequest = null
                 limitOverlayVisible = false
@@ -1088,9 +1217,15 @@ private fun AppRoot(
             // refreshed server map is in: the next part opens as a sheet only
             // when the server already shows it current and open. Otherwise the
             // learner stays on the map and the usual lesson feedback follows.
-            LaunchedEffect(pendingNextPart, courseState.map, courseState.isRefreshing, adRequest) {
+            // A chest the lesson has earned opens first, one after one lesson.
+            LaunchedEffect(pendingNextPart, courseState.map, courseState.isRefreshing, adRequest, courseState.chestOnScreen) {
                 val pending = pendingNextPart ?: return@LaunchedEffect
-                if (adRequest != null || courseState.isRefreshing) return@LaunchedEffect
+                if (adRequest != null || courseState.isRefreshing || courseState.chestOnScreen) return@LaunchedEffect
+                if (!pending.chestAsked) {
+                    pendingNextPart = pending.copy(chestAsked = true)
+                    if (!offline) courseViewModel.openEarnedChest()
+                    return@LaunchedEffect
+                }
                 pendingNextPart = null
                 val map = courseState.map?.takeIf { !courseState.isStale && it.level == pending.level }
                 val next = map?.lessons?.firstOrNull { it.order == pending.finishedOrder + 1 }
@@ -1143,8 +1278,29 @@ private fun AppRoot(
                 }
             }
 
-            fun openPracticeTab() {
+            fun openPracticeTab(entry: PracticeEntry = PracticeEntry.TAB) {
+                practiceEntry = entry
                 selectedTab = MainTab.PRACTICE
+            }
+
+            fun practiceOpened(section: PracticeSection, entry: PracticeEntry? = null) {
+                // A pending request opened it from outside; otherwise its row was tapped.
+                val from = entry ?: if (practiceRequest != null) practiceEntry else PracticeEntry.HUB
+                app.applicationScope.launch { app.widgetCoordinator.event(practiceOpenEvent(section, from)) }
+            }
+            LaunchedEffect(selectedTab) {
+                // A request goes straight to its section, so the home was not opened.
+                if (selectedTab == MainTab.PRACTICE && practiceRequest == null && !hsk30ContentLocked()) {
+                    practiceOpened(PracticeSection.HUB, practiceEntry)
+                }
+                if (selectedTab != MainTab.PRACTICE) practiceEntry = PracticeEntry.TAB
+            }
+            LaunchedEffect(questsOpen) {
+                if (questsOpen) practiceOpened(PracticeSection.QUESTS, PracticeEntry.COURSE)
+            }
+            val friendsShown = hasFriends && selectedTab == MainTab.RATING && ratingState.tab == RatingTab.FRIENDS
+            LaunchedEffect(friendsShown) {
+                if (friendsShown) practiceOpened(PracticeSection.FRIENDS, PracticeEntry.OTHER)
             }
 
             // Lessons report progress to the server, so offline they say so
@@ -1196,7 +1352,7 @@ private fun AppRoot(
                 if (onboardingLaunch.foundationRequired || map.foundation?.mustComeFirst == true) {
                     onboardingAutoStartHandled = true
                     onboardingFirstLessonFinished = true
-                    context.startActivity(Intent(context, FoundationActivity::class.java))
+                    context.startActivity(FoundationActivity.intent(context, map.cardShell))
                     return@LaunchedEffect
                 }
 
@@ -1228,7 +1384,21 @@ private fun AppRoot(
                 // A drill is an attempt, not a reusable destination. A fresh
                 // key prevents a completed/result state from surviving into
                 // another mode or into a later run of the same mode.
+                if (openDrill == null) practiceOpened(mode.section)
                 openDrill = DrillLaunch(mode = mode)
+            }
+
+            // The streak journey's own button: Starter 0 for a beginner who has not
+            // passed it, else the lesson the learner is at.
+            fun studyFromStreak() {
+                val map = courseState.map ?: return
+                val foundation = map.foundation.takeIf { map.level.equals("hsk1", ignoreCase = true) && it?.mustComeFirst == true }
+                val lesson = map.currentLesson
+                when {
+                    foundation != null -> context.startActivity(FoundationActivity.intent(context, map.cardShell))
+                    lesson != null && (lesson.access == LessonAccess.Open || lesson.access == LessonAccess.HalfPreview) -> launchLesson(lesson)
+                    lesson != null && hsk30ContentLocked() -> openHsk30ContentGate()
+                }
             }
 
             // A daily-plan step opens the same screen its Mini App counterpart
@@ -1248,12 +1418,12 @@ private fun AppRoot(
 
                     "mistake_review" -> {
                         practiceRequest = PracticeRequest.MISTAKES
-                        openPracticeTab()
+                        openPracticeTab(PracticeEntry.COURSE)
                     }
 
                     "mock_exam" -> {
                         practiceRequest = PracticeRequest.TESTS
-                        openPracticeTab()
+                        openPracticeTab(PracticeEntry.COURSE)
                     }
 
                     "skill_drill" -> {
@@ -1262,7 +1432,7 @@ private fun AppRoot(
                         } else {
                             PracticeRequest.RECOGNITION
                         }
-                        openPracticeTab()
+                        openPracticeTab(PracticeEntry.COURSE)
                     }
 
                     "voice_dialog" -> {
@@ -1288,6 +1458,11 @@ private fun AppRoot(
                 }
                 if (!onboardingState.completed) return@LaunchedEffect
                 val request = requestedDestination ?: return@LaunchedEffect
+                if (request.keepsOpenLesson(lessonOpen = openLesson != null)) {
+                    // Home presence: a widget or a reminder only brings the open lesson back.
+                    onDestinationConsumed()
+                    return@LaunchedEffect
+                }
                 val destination = request.destination
                 // Assistant actions enter through the same server-authorized deep-link path.
                 openLesson = null
@@ -1295,6 +1470,8 @@ private fun AppRoot(
                 openChallenge = null
                 ratingChallengesOpen = false
                 inboxOpen = false
+                questsOpen = false
+                streakOpen = false
                 ratingUserOpen = null
                 phrasebookOpen = false
                 dictionaryOpen = false
@@ -1352,12 +1529,19 @@ private fun AppRoot(
                         // external checkout or payment CTA in that binary.
                         onDestinationConsumed()
                     }
+                    is AppDestination.Friend -> {
+                        deepLinkRefreshGate.reset()
+                        ratingViewModel.selectTab(RatingTab.FRIENDS)
+                        friendsViewModel.openCode(destination.code)
+                        onDestinationConsumed()
+                    }
                     // `toTab()` above has already moved to Mashq; this opens the
                     // named tool inside it, which the link used to lose.
                     is AppDestination.Practice -> {
                         // Reset kept from the `else` branch this used to fall
                         // into, so a later lesson link can still claim the gate.
                         deepLinkRefreshGate.reset()
+                        practiceEntry = PracticeEntry.LINK
                         practiceRequest = destination.tool?.toRequest()
                         onDestinationConsumed()
                     }
@@ -1373,6 +1557,26 @@ private fun AppRoot(
                     authRepository.logout(unlinkDevice = unlink)
                     app.clearLocalData()
                 }
+            }
+
+            // A quest chest opens over whatever asked for it: the plan card or the Quests page.
+            courseState.questOpening?.let { opening ->
+                QuestOpeningDialog(opening, onContinue = courseViewModel::continueQuestOpening, myAvatarKey = profileState.profile?.user?.avatarKey.orEmpty())
+            }
+            courseState.questBegan?.let { friend ->
+                QuestBeganDialog(friend, myAvatarKey = profileState.profile?.user?.avatarKey.orEmpty(), onContinue = courseViewModel::questBeganSeen)
+            }
+            val questCues = rememberHskCues()
+            LaunchedEffect(courseState.questNotice) {
+                val notice = courseState.questNotice ?: return@LaunchedEffect
+                if (notice != R.string.hsk_course_quests_friend_not_now) questCues.play(HskMoment.ASK)
+                android.widget.Toast.makeText(context, notice, android.widget.Toast.LENGTH_SHORT).show()
+                courseViewModel.questNoticeShown()
+            }
+            LaunchedEffect(courseState.questError) {
+                val error = courseState.questError ?: return@LaunchedEffect
+                android.widget.Toast.makeText(context, error.messageRes, android.widget.Toast.LENGTH_LONG).show()
+                courseViewModel.consumeQuestError()
             }
 
             val launch = openLesson
@@ -1405,7 +1609,7 @@ private fun AppRoot(
                         onFocus = onboardingViewModel::selectFocus,
                         onStreak = onboardingViewModel::selectStreak,
                         onBack = onboardingViewModel::back,
-                        onNext = onboardingViewModel::next,
+                        onNext = { onboardingViewModel.next { localeHost.onboardingAsks(optin) } },
                         onFinish = onboardingViewModel::finishIntro,
                         onTrial = profileViewModel::startTrial,
                         onRetryTrial = profileViewModel::loadTrial,
@@ -1429,7 +1633,7 @@ private fun AppRoot(
                 )
             } else if (ratingUserOpen != null) {
                 RatingUserScreen(
-                    user = checkNotNull(ratingUserOpen),
+                    user = checkNotNull(ratingUserOpen).placedIn(ratingState.rating),
                     league = ratingState.rating?.league.orEmpty(),
                     currentWeeklyXp = ratingState.rating?.weeklyXp ?: 0,
                     isChallengeBusy = ratingState.isChallengeBusy,
@@ -1445,6 +1649,8 @@ private fun AppRoot(
                         ratingViewModel.clearChallengeFeedback()
                         ratingUserOpen = null
                     },
+                    friends = friendsState.takeIf { hasFriends },
+                    friendsActions = friendsViewModel,
                 )
             } else if (inboxOpen && openChallenge == null) {
                 InboxScreen(
@@ -1461,6 +1667,15 @@ private fun AppRoot(
                         when (action) {
                             "course" -> selectedTab = MainTab.COURSE
                             "rating" -> selectedTab = MainTab.RATING
+                            "quests" -> {
+                                selectedTab = MainTab.COURSE
+                                courseViewModel.load()
+                                questsOpen = courseState.map?.quests != null
+                            }
+                            "friends" -> {
+                                ratingViewModel.selectTab(RatingTab.FRIENDS)
+                                selectedTab = MainTab.RATING
+                            }
                             "profile" -> selectedTab = MainTab.PROFILE
                             "subscription", "hsk30_subscription" -> if (BuildConfig.EXTERNAL_CHECKOUT_ENABLED) {
                                 checkoutOrigin = if (action == "hsk30_subscription") "hsk30_content" else "profile_subscription"
@@ -1468,6 +1683,29 @@ private fun AppRoot(
                             }
                         }
                     },
+                )
+            } else if (streakOpen && openChallenge == null && courseState.map != null) {
+                StreakWindow(
+                    progress = courseState.map!!.progress,
+                    loadMonth = { month -> (app.streakMonthRepository.load(month) as? ApiResult.Success)?.value },
+                    saveGoal = app.studyPreferencesRepository::setStreakGoal,
+                    onGoalSaved = courseViewModel::load,
+                    onStudy = {
+                        streakOpen = false
+                        selectedTab = MainTab.COURSE
+                        studyFromStreak()
+                    },
+                    onBack = { streakOpen = false },
+                )
+            } else if (questsOpen && openChallenge == null) {
+                QuestsScreen(
+                    state = courseState,
+                    onOpenWeekChest = courseViewModel::openWeekChest,
+                    onRefresh = courseViewModel::load,
+                    onBack = { questsOpen = false },
+                    seen = courseViewModel.questsSeen,
+                    friends = courseViewModel,
+                    myAvatarKey = profileState.profile?.user?.avatarKey.orEmpty(),
                 )
             } else if (openChallenge != null) {
                 val duel = openChallenge!!
@@ -1511,6 +1749,7 @@ private fun AppRoot(
                 LaunchedEffect(accessActive) {
                     if (accessActive) drillViewModel.onAccessChanged()
                 }
+                CompositionLocalProvider(LocalCardShell provides cardShell) { HoldCardShell(drillState.questions) {
                 WordDrillScreen(
                     state = drillState,
                     limit = limitGate,
@@ -1524,6 +1763,7 @@ private fun AppRoot(
                         courseViewModel.load()
                     },
                 )
+                } }
             } else if (skipTestLesson != null) {
                 // The skip test is its own screen, beside the lesson and the
                 // drill rather than inside the map: it runs the lesson's own
@@ -1565,7 +1805,7 @@ private fun AppRoot(
                             courseViewModel.load()
                         },
                     )
-                } else SkipTestScreen(
+                } else CompositionLocalProvider(LocalCardShell provides cardShell) { HoldCardShell(skipTestState.questions) { SkipTestScreen(
                     state = skipTestState,
                     pinyin = pinyin,
                     onStart = { skipTestViewModel.start(locked.order) },
@@ -1583,7 +1823,7 @@ private fun AppRoot(
                         skipTestLesson = null
                         if (skipTestState.unlocked) courseViewModel.load()
                     },
-                )
+                ) } }
             } else if (phrasebookOpen) {
                 ReadyPhrasesScreen(
                     language = currentLanguage,
@@ -1644,6 +1884,7 @@ private fun AppRoot(
                     ),
                 )
             } else if (launch != null) {
+                CompositionLocalProvider(LocalCardShell provides cardShell) {
                 LessonHost(
                     app = app,
                     viewModelStoreOwner = sessionOwner,
@@ -1651,18 +1892,22 @@ private fun AppRoot(
                     level = courseState.map?.level.orEmpty(),
                     language = state.account.language,
                     pinyin = pinyin,
+                    map = courseState.map,
                     limit = limitGate,
                     accessChanged = accessActive,
                     showTodayPlanHint = !courseState.isStale && courseState.map?.today?.tasks?.any {
                         it.type != "continue_lesson" && it.available && !it.done
                     } == true,
-                    onExit = { completed ->
+                    onExit = { completed, firstStudy ->
                         val finishedOrder = launch.lesson.order
                         // A completed part first offers the next part's sheet;
                         // its feedback prompt waits until that is resolved.
-                        if (completed) pendingNextPart = NextPartOffer(currentLevel, finishedOrder)
+                        val rest = streakMomentEnvironment?.takeRest() == true
+                        if (completed && !rest) pendingNextPart = NextPartOffer(currentLevel, finishedOrder)
                         openLesson = null
-                        if (onboardingState.launch != null) onboardingFirstLessonFinished = true
+                        // The very first finished lesson ends with the day-1 streak
+                        // alone; the widget offer waits for the next lesson's end.
+                        if (onboardingState.launch != null && !firstStudy) onboardingFirstLessonFinished = true
                         courseViewModel.load()
                         if (completed && adsUnlockedAfterLimit) {
                             // The lesson-end placement joins the same product
@@ -1675,6 +1920,7 @@ private fun AppRoot(
                         }
                     },
                 )
+                }
             } else {
                 // The AI Voice V8 conversation takes the whole screen, as the
                 // PWA page does: no tabs there, Back or Close leaves it.
@@ -1711,6 +1957,9 @@ private fun AppRoot(
                         topNotice = reconnect?.let { retry ->
                             { OfflineBanner(retrying = retry.retrying, onRetry = retry::retryNow) }
                         },
+                        topBand = optin?.takeIf { selectedTab == MainTab.COURSE && !offline }?.band(),
+                        // The shared shell's ending is coloured up to the clock, like a lesson's.
+                        underStatusBar = practiceImmersive && practiceState.isFinished && cardShell,
                     ) { tab, contentModifier ->
                         when (tab) {
                             MainTab.COURSE -> {
@@ -1740,7 +1989,6 @@ private fun AppRoot(
                                 var recapRequest by remember { mutableStateOf<String?>(null) }
                                 CourseScreen(
                                     state = courseState,
-                                    dailyGoal = dailyGoal,
                                     limit = limitGate,
                                     hints = hints,
                                     onDismissHint = hintsViewModel::dismiss,
@@ -1749,7 +1997,6 @@ private fun AppRoot(
                                         if (offline) lessonNeedsInternet() else skipTestLesson = lesson
                                     },
                                     onTodayTask = ::openTodayTask,
-                                    onOpenGoal = { goalPickerOpen = true },
                                     onOpenChest = courseViewModel::openRewardChest,
                                     onChestRewardConsumed = courseViewModel::consumeChestReward,
                                     onUnlockAnimationConsumed = courseViewModel::consumeLessonUnlock,
@@ -1763,7 +2010,13 @@ private fun AppRoot(
                                     expiryNoticeVisible = expiryNoticeVisible,
                                     onUnlockHsk30 = ::openHsk30ContentGate,
                                     onOpenRecap = { key -> recapRequest = key },
+                                    onOpenQuests = { questsOpen = true },
+                                    questsSeen = courseViewModel.questsSeen,
+                                    onOpenQuestChest = courseViewModel::openQuestChest,
+                                    onOpenStreak = { streakOpen = true },
+                                    onStreakStudy = ::studyFromStreak,
                                     onRetry = courseViewModel::load,
+                                    onOpenPractice = { openPracticeTab() },
                                     modifier = contentModifier,
                                 )
                                 if (expiryNoticeVisible) {
@@ -1779,15 +2032,18 @@ private fun AppRoot(
                                 }
                                 // ALR-15: a streak started elsewhere (the bot, voice,
                                 // another device) is marked once on the course home,
-                                // idle only — never over a sheet, a prompt or a loader.
+                                // idle only — never over a sheet, a prompt or a loader, nor
+                                // while a link is still opening its lesson over this screen.
                                 var idleMomentClosed by remember { mutableStateOf<String?>(null) }
-                                val momentIdle = !offline && !courseState.isLoading && !courseState.isRefreshing &&
+                                val momentIdle = requestedDestination == null &&
+                                    !offline && !courseState.isLoading && !courseState.isRefreshing &&
                                     courseState.error == null && !courseState.hsk30PromoVisible &&
-                                    adRequest == null && !limitOverlayVisible &&
+                                    courseState.questOpening == null && adRequest == null && !limitOverlayVisible &&
                                     !widgetSetupOpen && !widgetPlacedNotice && !studySetupState.visible &&
                                     !languagePickerOpen && !goalPickerOpen && !checkoutVisible &&
                                     nextPartSheet == null && pendingNextPart == null &&
-                                    expirySheetToken == null && feedbackState.prompt == null
+                                    expirySheetToken == null && feedbackState.prompt == null &&
+                                    optin?.openSheet == null
                                 val homeMoment = courseState.map?.progress?.moment
                                 val handledAtEntry = rememberHomeMomentHistory(homeMoment?.key, momentIdle)
                                 val idleMoment = courseState.map?.progress?.let { progress ->
@@ -1798,6 +2054,7 @@ private fun AppRoot(
                                         activityDates = progress.weekActivityDates,
                                         localDate = progress.localDate,
                                         keptDays = progress.streakFreezes?.days.orEmpty(),
+                                        journey = progress.streakJourney,
                                     )
                                 }?.takeIf { it.key != idleMomentClosed && momentIdle }
                                 if (idleMoment != null) {
@@ -1811,11 +2068,37 @@ private fun AppRoot(
                                             decorFitsSystemWindows = false,
                                         ),
                                     ) {
+                                        FullScreenDialogInsets()
                                         StreakMomentScreen(
                                             moment = idleMoment,
                                             onDone = { idleMomentClosed = idleMoment.key },
                                         )
                                     }
+                                }
+                                // ALR-35: a greeting on the day of the return, once, before its first lesson.
+                                var returnClosed by remember { mutableStateOf<String?>(null) }
+                                val returned = homeMoment?.takeIf {
+                                    StreakMoments.validComeback(it, courseState.map?.progress?.streakJourney) &&
+                                        it.key !in handledAtEntry && it.key != returnClosed && idleMoment == null && momentIdle
+                                }
+                                if (returned != null) {
+                                    val done = {
+                                        returnClosed = returned.key
+                                        MomentLedger.mark(returned.key)
+                                    }
+                                    StreakReturnSheet(
+                                        minutes = courseState.map?.progress?.streakJourney?.boost?.minutes ?: 10,
+                                        onShown = { streakMomentEnvironment?.fire(returned.key, "shown") },
+                                        onStudy = {
+                                            streakMomentEnvironment?.fire(returned.key, "done")
+                                            done()
+                                            studyFromStreak()
+                                        },
+                                        onDismiss = {
+                                            streakMomentEnvironment?.fire(returned.key, "close")
+                                            done()
+                                        },
+                                    )
                                 }
                                 // ALR-19: the year in review, offered by the server on the
                                 // course home inside its window, idle only, once; every number
@@ -1843,6 +2126,7 @@ private fun AppRoot(
                                             decorFitsSystemWindows = false,
                                         ),
                                     ) {
+                                        FullScreenDialogInsets()
                                         YearReviewScreen(
                                             review = review,
                                             report = { action, card ->
@@ -1875,6 +2159,7 @@ private fun AppRoot(
                                             decorFitsSystemWindows = false,
                                         ),
                                     ) {
+                                        FullScreenDialogInsets()
                                         RecapScreen(
                                             moment = recapOffer,
                                             report = { action, card ->
@@ -1907,31 +2192,57 @@ private fun AppRoot(
                                         },
                                     )
                                 }
-                                // ALR-22: the widget panda today's streak day unlocked, once,
-                                // idle only and after every other moment on the course home.
+                                // ALR-22: the widget scene opened today, once, idle only and after
+                                // every other moment; a lesson's end has usually shown it already.
                                 var lookClosed by remember { mutableStateOf<String?>(null) }
                                 val looks = courseState.map?.progress?.widgetLooks
                                 val looksHandledAtEntry = rememberHomeMomentHistory(looks?.momentKey, momentIdle)
-                                val lookOffer = looks
+                                val lookNow = looks
                                     ?.takeIf {
-                                        WidgetLookUnlockPlan.valid(it) && it.momentKey != lookClosed &&
+                                        WidgetScenes.new(it) != null && it.momentKey != lookClosed &&
                                             it.momentKey.orEmpty() !in looksHandledAtEntry &&
                                             idleMoment == null && yearKey == null && recapOffer == null &&
                                             repairOffer == null && momentIdle
                                     }
+                                // Once it is on the screen it stays until the learner leaves it: the course is
+                                // read again on the way back from the launcher's own window.
+                                val openLook = remember(widgetSession.epoch) { HeldLooks() }
+                                val lookOffer = openLook.of(lookNow, closed = lookClosed)
                                 val lookKey = lookOffer?.momentKey
                                 if (lookOffer != null && lookKey != null) {
-                                    WidgetLookUnlockScreen(
-                                        looks = lookOffer,
-                                        report = { action ->
-                                            if (action == "shown") MomentLedger.mark(lookKey)
-                                            app.applicationScope.launch {
-                                                app.studyPreferencesRepository.reportMoment(lookKey, action)
-                                            }
-                                        },
-                                        onDone = { lookClosed = lookKey },
-                                    )
+                                    val heldLook = remember(lookKey) { HeldLook() }
+                                    val lookAdds = heldLook.of(optin?.look?.takeIf { WidgetPin.fits(context) })
+                                    androidx.compose.ui.window.Dialog(
+                                        onDismissRequest = {},
+                                        properties = androidx.compose.ui.window.DialogProperties(
+                                            dismissOnBackPress = false,
+                                            dismissOnClickOutside = false,
+                                            usePlatformDefaultWidth = false,
+                                            decorFitsSystemWindows = false,
+                                        ),
+                                    ) {
+                                        FullScreenDialogInsets()
+                                        NewScene(
+                                            looks = lookOffer,
+                                            days = courseState.map?.progress?.streak ?: 0,
+                                            offer = lookAdds,
+                                            optin = optin,
+                                            report = { action ->
+                                                if (action == "shown") MomentLedger.mark(lookKey)
+                                                app.applicationScope.launch {
+                                                    app.studyPreferencesRepository.reportMoment(lookKey, action)
+                                                }
+                                            },
+                                            onDone = { lookClosed = lookKey },
+                                        )
+                                    }
                                 }
+                                // The reminder asks of the course home, after every other moment.
+                                if (optin != null) CourseHomeAsks(
+                                    optin,
+                                    quiet = momentIdle && idleMoment == null && yearKey == null && recapOffer == null &&
+                                        repairOffer == null && lookOffer == null && !bugReportOpen && !bugReportIntroVisible,
+                                )
                                 // One sheet at a time: onboarding/study prompts
                                 // first, then the next part waits on the map.
                                 nextPartSheet?.let { offer ->
@@ -1955,7 +2266,7 @@ private fun AppRoot(
                                 }
                             }
 
-                            MainTab.PRACTICE -> PracticeScreen(
+                            MainTab.PRACTICE -> CompositionLocalProvider(LocalCardShell provides cardShell) { PracticeScreen(
                                 state = practiceState,
                                 level = currentLevel,
                                 language = currentLanguage,
@@ -1965,10 +2276,12 @@ private fun AppRoot(
                                 onDismissLimit = practiceViewModel::dismissLimit,
                                 onOpenDictionary = {
                                     phrasebookOpen = false
+                                    if (!dictionaryOpen) practiceOpened(PracticeSection.DICTIONARY)
                                     dictionaryOpen = true
                                 },
                                 onOpenReadyPhrases = {
                                     dictionaryOpen = false
+                                    if (!phrasebookOpen) practiceOpened(PracticeSection.PHRASES)
                                     phrasebookOpen = true
                                 },
                                 onStartPractice = { tool, level, language ->
@@ -1996,13 +2309,14 @@ private fun AppRoot(
                                 onAdvanceExam = practiceViewModel::advanceExam,
                                 onResetExam = practiceViewModel::resetExam,
                                 onOpenDrill = ::launchDrill,
+                                onSectionOpened = { practiceOpened(it) },
                                 request = practiceRequest,
                                 onRequestConsumed = { practiceRequest = null },
                                 offline = offline,
                                 hsk30Locked = hsk30ContentLocked(),
                                 onUnlockHsk30 = ::openHsk30ContentGate,
                                 modifier = contentModifier,
-                            )
+                            ) }
 
                             MainTab.VOICE -> if (offline) OfflineRequired(contentModifier) else VoiceScreen(
                                 state = voiceState,
@@ -2013,6 +2327,7 @@ private fun AppRoot(
                                 onDismissHint = hintsViewModel::dismiss,
                                 onSelectRole = voiceViewModel::selectRole,
                                 onOpenVoice = {
+                                    if (voiceV8Topic == null) practiceOpened(PracticeSection.VOICE, PracticeEntry.TAB)
                                     voiceV8Topic = VoiceV8Topic.forRole(voiceState.selectedRole).id
                                 },
                                 onEndSession = voiceViewModel::endSession,
@@ -2021,7 +2336,23 @@ private fun AppRoot(
                                 modifier = contentModifier,
                             )
 
-                            MainTab.RATING -> if (offline) OfflineRequired(contentModifier) else RatingScreen(
+                            MainTab.RATING -> if (offline) {
+                                OfflineRequired(contentModifier)
+                            } else if (hasFriends && ratingState.tab == RatingTab.FRIENDS) {
+                                FriendsScreen(
+                                    state = friendsState,
+                                    actions = friendsViewModel,
+                                    invited = ratingState.referral?.items.orEmpty(),
+                                    onOpenUser = { user ->
+                                        ratingViewModel.clearChallengeFeedback()
+                                        ratingUserOpen = user
+                                    },
+                                    onOpenRating = { ratingViewModel.selectTab(RatingTab.LEAGUE) },
+                                    onBack = { ratingViewModel.selectTab(RatingTab.LEAGUE) }
+                                        .takeIf { ratingState.friendsFromLeague },
+                                    modifier = contentModifier,
+                                )
+                            } else RatingScreen(
                                 state = ratingState,
                                 hints = hints,
                                 onDismissHint = hintsViewModel::dismiss,
@@ -2036,6 +2367,8 @@ private fun AppRoot(
                                 },
                                 onRetry = ratingViewModel::load,
                                 modifier = contentModifier,
+                                onOpenFriends = ratingViewModel::openFriendsFromLeague.takeIf { hasFriends },
+                                friendRequests = friendsState.requestCount,
                             )
 
                             MainTab.PROFILE -> if (offline) OfflineRequired(contentModifier) else ProfileScreen(
@@ -2048,15 +2381,16 @@ private fun AppRoot(
                                 courseUser = courseState.map?.user,
                                 onOpenMistakes = {
                                     practiceRequest = PracticeRequest.MISTAKES
-                                    openPracticeTab()
+                                    openPracticeTab(PracticeEntry.PROFILE)
                                 },
+                                onOpenStreak = { streakOpen = true }.takeIf { courseState.map?.progress?.streakJourney != null },
                                 onOpenFriends = {
                                     ratingViewModel.selectTab(RatingTab.FRIENDS)
                                     selectedTab = MainTab.RATING
                                 },
                                 dailyXp = courseState.map?.progress?.dailyXp ?: 0,
                                 dailyGoal = dailyGoal,
-                                notificationsEnabled = notificationsOn,
+                                notificationsEnabled = notificationsOn && phoneShowsReminders,
                                 onOpenGoal = { goalPickerOpen = true },
                                 onOpenLanguage = { languagePickerOpen = true },
                                 onToggleNotifications = toggleLocalReminder,
@@ -2095,6 +2429,8 @@ private fun AppRoot(
                                     ?: if (currentLevel.startsWith("nhsk")) "hsk30" else "hsk20",
                                 hsk30Enabled = courseState.map?.hsk30?.access?.featureEnabled == true,
                                 hsk30IsNew = courseState.map?.hsk30?.newBadge?.isNew == true,
+                                friendRequests = if (hasFriends) friendsState.requestCount else 0,
+                                friendsOpen = hasFriends,
                                 hsk30LiveLevels = courseState.map?.hsk30?.liveLevels.orEmpty(),
                                 hsk30 = courseState.map?.hsk30,
                                 onOpenApps = {
@@ -2182,7 +2518,14 @@ private fun AppRoot(
                             // The prompt closes at once; the confirmation takes its place.
                             if (placed) widgetPlacedNotice = true
                         }
-                        WidgetInstallPromptScreen(
+                        // Decided when it opens: a widget that lands meanwhile ends the
+                        // offer, it does not turn into the other screen.
+                        val offered = remember { optin?.takeIf { it.open && !WidgetScheduler.hasWidgets(context) } }
+                        if (offered != null) SettingsWidgetOffer(
+                            offered,
+                            onLeave = { widgetSetupOpen = false },
+                            onPlaced = { finishWidgetPrompt(true) },
+                        ) else WidgetInstallPromptScreen(
                             onDismiss = {
                                 widgetSetupOpen = false
                                 if (widgetPromptFromOnboarding) {
@@ -2193,7 +2536,7 @@ private fun AppRoot(
                             onInstalled = { finishWidgetPrompt(false) },
                             onPlaced = { finishWidgetPrompt(true) },
                         )
-                    } else if (studySetupState.visible) {
+                    } else if (studySetupState.visible && studySetupMayShow(pendingNextPart != null, courseState.chestOnScreen)) {
                         StudySetupSheet(
                             language = currentLanguage,
                             state = studySetupState,
@@ -2262,6 +2605,15 @@ private fun AppRoot(
                     }
                 } }
             }
+
+            // Also while the flag is still loading: a scanned code may be answered first.
+            FriendsSheets(
+                state = friendsState,
+                actions = friendsViewModel,
+                referral = ratingState.referral,
+                onShare = { text -> shareText(context, text) },
+                myAvatarKey = profileState.profile?.user?.avatarKey.orEmpty(),
+            )
 
             if (courseState.isSwitchingTrack) {
                 LessonEntryOverlay(
@@ -2366,13 +2718,20 @@ private fun LessonHost(
     level: String,
     language: com.pomp.hskai.core.i18n.AppLanguage,
     pinyin: PinyinVisibility,
+    /** Read once per attempt, for the run of correct answers this lesson continues. */
+    map: com.pomp.hskai.domain.model.CourseMap?,
     limit: LimitGate,
     accessChanged: Boolean,
     showTodayPlanHint: Boolean,
-    /** [completed] says whether the lesson was actually finished and reported. */
-    onExit: (completed: Boolean) -> Unit,
+    /**
+     * [completed] says whether the lesson was actually finished and reported,
+     * [firstStudy] whether it was the learner's very first finished lesson.
+     */
+    onExit: (completed: Boolean, firstStudy: Boolean) -> Unit,
 ) {
     val lesson = launch.lesson
+    // As it was when the lesson began: the map may already be a newer one at its end.
+    val way = remember(launch.attemptKey) { map?.let { LessonWay.of(it.units, lesson) } }
     val resumeStore = remember(app, viewModelStoreOwner) { app.appSettings.sessionLessonResumeStore() }
     val model: LessonViewModel = viewModel(
         key = "lesson-$level-${lesson.order}",
@@ -2399,9 +2758,17 @@ private fun LessonHost(
     }
     val scope = rememberCoroutineScope()
     var pinyinSheetOpen by remember { mutableStateOf(false) }
+    val halfCard by app.appSettings.lessonHalfCard.collectAsStateWithLifecycle(initialValue = true)
 
     LaunchedEffect(launch.attemptKey) {
-        model.beginAttempt(launch.attemptKey)
+        model.beginAttempt(
+            launch.attemptKey,
+            RhythmStart.of(
+                map, lesson, LocalDate.now(),
+                half = app.appSettings.lessonHalfCard.first(),
+                noPinyinKeyboard = app.appSettings.hasNoPinyinKeyboard(),
+            ),
+        )
     }
     LaunchedEffect(accessChanged, launch.attemptKey) {
         if (accessChanged) model.load()
@@ -2429,6 +2796,7 @@ private fun LessonHost(
         limit = limit,
         pinyin = pinyin,
         showTodayPlanHint = showTodayPlanHint,
+        way = way,
         onAnswerChoice = model::answerChoice,
         onAnswerBuilder = model::answerBuilder,
         onAnswerPairs = model::answerMatchPairs,
@@ -2449,6 +2817,19 @@ private fun LessonHost(
         onContinueAdaptive = model::continueAdaptive,
         onAnswerLearningLoop = model::answerLearningLoop,
         onContinueLearningLoop = model::continueLearningLoop,
+        onSkipListening = model::skipListening,
+        onContinueHalf = model::continueHalf,
+        onReload = model::load,
+        onDrawStroke = model::drawStroke,
+        onSkipWriting = model::skipWriting,
+        onContinueWriting = model::continueWriting,
+        onNoPinyinKeyboard = {
+            model.skipTyping()
+            scope.launch { app.appSettings.setNoPinyinKeyboard() }
+        },
+        onContinueTyping = model::continueTyping,
+        onAnswerBlocks = model::answerBlocks,
+        onPlaySlowAudio = { model.playAudio(it, slow = true) },
         onSpeakLearningLoop = model::speakLearningLoopLine,
         settingsSheet = { guardedExit ->
             if (pinyinSheetOpen) {
@@ -2460,13 +2841,18 @@ private fun LessonHost(
                     },
                     onDismiss = { pinyinSheetOpen = false },
                     onExit = { pinyinSheetOpen = false; guardedExit() },
+                    halfCard = halfCard.takeIf { lessonState.rhythm != null },
+                    onHalfCard = { value ->
+                        model.setHalfCard(value)
+                        scope.launch { app.appSettings.setLessonHalfCard(value) }
+                    },
                 )
             }
         },
         onExit = {
-            val completed = lessonState.outcome is LessonOutcome.Completed
+            val finished = lessonState.outcome as? LessonOutcome.Completed
             model.endAttempt(launch.attemptKey)
-            onExit(completed)
+            onExit(finished != null, finished != null && StreakMoments.isFirstStudy(finished.gamification))
         },
         onAskAssistant = if (assistant != null && assistantEnabled) assistant.ask else null,
     )
@@ -2485,6 +2871,9 @@ internal fun PinyinPicker(
     onPick: (PinyinVisibility) -> Unit,
     onDismiss: () -> Unit,
     onExit: (() -> Unit)? = null,
+    /** The Panda card in the middle of the lesson; null hides the switch. */
+    halfCard: Boolean? = null,
+    onHalfCard: (Boolean) -> Unit = {},
 ) {
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = onExit != null)
     ModalBottomSheet(
@@ -2548,6 +2937,7 @@ internal fun PinyinPicker(
                     }
                 }
             }
+            if (halfCard != null) RhythmHalfSwitch(halfCard, onHalfCard)
             if (onExit != null) {
                 androidx.compose.material3.HorizontalDivider(Modifier.padding(top = PompSpacing.Small), color = PompColors.Divider)
                 androidx.compose.material3.TextButton(
@@ -2620,6 +3010,7 @@ private data class NextPartOffer(
     val level: String,
     val finishedOrder: Int,
     val next: CourseLesson? = null,
+    val chestAsked: Boolean = false,
 )
 
 internal data class DrillLaunch(
@@ -2699,11 +3090,9 @@ private fun OfflineCourseEntry(
     }
     CourseScreen(
         state = courseState,
-        dailyGoal = DailyGoal.DEFAULT,
         limit = LimitGate(),
         onLesson = {},
         onTodayTask = {},
-        onOpenGoal = {},
         onOpenChest = {},
         onChestRewardConsumed = {},
         onRetry = onRetry,

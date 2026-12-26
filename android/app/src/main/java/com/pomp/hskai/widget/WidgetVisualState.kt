@@ -1,9 +1,8 @@
 package com.pomp.hskai.widget
 
+import com.pomp.hskai.core.time.serverInstant
 import java.time.ZonedDateTime
 import java.time.Duration
-import java.time.Instant
-import java.time.LocalDate
 import java.time.LocalTime
 import java.time.temporal.ChronoUnit
 
@@ -58,25 +57,41 @@ data class WidgetVisual(
     val streakSecured: Boolean = false,
     val streakAtRisk: Boolean = false,
     val returnBand: Int = 0,
-    /** Set only from a fresh, bound server projection; legacy visual callers keep atlas poses. */
-    val looksUnlocked: Int? = null,
+    /** Today's lesson is done and the collection has an open scene: the widget draws it ([WidgetScenes]). */
+    val scene: Int? = null,
 )
 
-/** Personal semantics come only from the current authenticated shared projection. */
+/** Personal semantics come only from the authenticated shared projection of the same day. */
 object WidgetVisualResolver {
     val MILESTONE_DAYS = listOf(7, 30, 50, 100, 365)
 
-    fun resolve(session: WidgetSession, now: ZonedDateTime = ZonedDateTime.now()): WidgetVisual {
+    /**
+     * Inside "study time reached": the fractions of the span from the personal
+     * study minute to midnight where WAITING becomes EVENING, LATE, CRITICAL.
+     * Home presence (`app/services/home_presence.py`) schedules its redraws on
+     * the same steps; tests/test_home_presence.py pins the two together.
+     */
+    val URGENCY_STEPS = listOf(0.33, 0.66, 0.85)
+
+    /** The evening's own hours for a streak without today's lesson; the reference's `EVENING_STAGES`. */
+    val EVENING_STAGES = listOf(16 * 60 to WidgetVisualState.WAITING, 20 * 60 to WidgetVisualState.EVENING,
+        22 * 60 to WidgetVisualState.LATE, 23 * 60 to WidgetVisualState.CRITICAL)
+
+    /** Phases in which the learner asked to be left alone, or nothing is known. */
+    val RESTING = setOf("paused", "quiet", "unavailable")
+
+    fun resolve(session: WidgetSession, now: ZonedDateTime): WidgetVisual {
         val access = WidgetStateResolver.resolve(session, now)
-        val personal = WidgetPersonalContext.current(session, now)
+        val snapshot = session.snapshot
+        val personal = WidgetPersonalContext.today(session, now)
             ?.takeIf { access == WidgetAccess.ACTIVE || it.phase in setOf("neutral","quiet","paused","unavailable") }
-        val phase = personal?.phase ?: "neutral"
-        val active = access == WidgetAccess.ACTIVE && personal != null
-        val streak = session.snapshot?.streak?.coerceAtLeast(0) ?: 0
-        val secured = active && (session.snapshot?.streakRecordedToday == true ||
-            personal!!.verifiedTodayXp?.let { it > 0 } == true ||
-            phase == "completed" && personal.reason != "course_completed")
-        val state = when (phase) {
+        val told = personal?.phaseAt(now, snapshot?.rest) ?: "neutral"
+        // Reminders switched off, or a study time nobody knows, do not end a quiet time.
+        val phase = if (told == "neutral") snapshot?.rest?.phase(now) ?: told else told
+        val active = access == WidgetAccess.ACTIVE
+        val streak = snapshot?.streak?.coerceAtLeast(0) ?: 0
+        val secured = active && snapshot!!.studied(personal)
+        val own = when (phase) {
             "completed" -> WidgetVisualState.COMPLETED
             "before_study" -> WidgetVisualState.DAY
             "study_time_reached" -> {
@@ -88,18 +103,24 @@ object WidgetVisualResolver {
                 val elapsed = Duration.between(due, now).toMillis().coerceAtLeast(0).toDouble() / span
                 when {
                     secured || streak == 0 -> WidgetVisualState.WAITING
-                    elapsed >= .85 -> WidgetVisualState.CRITICAL
-                    elapsed >= .66 -> WidgetVisualState.LATE
-                    elapsed >= .33 -> WidgetVisualState.EVENING
+                    elapsed >= URGENCY_STEPS[2] -> WidgetVisualState.CRITICAL
+                    elapsed >= URGENCY_STEPS[1] -> WidgetVisualState.LATE
+                    elapsed >= URGENCY_STEPS[0] -> WidgetVisualState.EVENING
                     else -> WidgetVisualState.WAITING
                 }
             }
             else -> WidgetVisualState.DAY
         }
-        val age = personal?.lastObservedStudyAt?.let {
-            ChronoUnit.DAYS.between(Instant.parse(it).atZone(now.zone).toLocalDate(), now.toLocalDate())
+        // The stronger of the learner's own time and the evening's hours (owner decision 2026-12-24).
+        val open = active && streak > 0 && !secured && phase !in RESTING
+        val minute = now.hour * 60 + now.minute
+        val hours = if (open) EVENING_STAGES.lastOrNull { minute >= it.first }?.second else null
+        val raised = hours != null && hours.urgency > own.urgency
+        val state = if (raised) hours!! else own
+        val age = (personal?.lastObservedStudyAt ?: snapshot?.awaySince)?.let {
+            ChronoUnit.DAYS.between(serverInstant(it).atZone(now.zone).toLocalDate(), now.toLocalDate())
         }
-        val returning = active && !secured && streak == 0 && phase in setOf("before_study", "study_time_reached")
+        val returning = active && !secured && streak == 0 && (phase in STUDY_PHASES || snapshot?.awaySince != null)
         val returnBand = when {
             !returning || age == null -> 0
             age >= 90 -> 3
@@ -110,12 +131,13 @@ object WidgetVisualResolver {
         val special = if (phase == "completed" &&
             (personal?.goalState == "met" || personal?.planCompleted == true) && streak in MILESTONE_DAYS)
             WidgetSpecialState(WidgetSpecialKind.MILESTONE, streak)
-            else if (active) serverSpecial(session.snapshot, secured) else null
+            else if (active) serverSpecial(snapshot, secured) else null
         val tier = when { !active || streak == 0 -> 0; streak <= 2 -> 1; streak < 30 -> 2; else -> 3 }
-        return WidgetVisual(state, lookFor(state, session.epoch, now.toLocalDate(), session.snapshot), special,
-            phase, personal?.reason, tier, secured,
-            active && streak > 0 && !secured && phase == "study_time_reached", returnBand,
-            looksUnlocked = session.snapshot?.looksUnlocked?.takeIf { active })
+        return WidgetVisual(state, variantFor(state, session.epoch, now.toLocalDate().toString()), special,
+            // The evening's hour speaks as a study time that has come.
+            if (raised) "study_time_reached" else phase, personal?.reason, tier, secured,
+            open && state.urgency >= WidgetVisualState.WAITING.urgency, returnBand,
+            scene = if (secured) WidgetScenes.of(now.toLocalDate(), snapshot) else null)
     }
 
     /**
@@ -134,24 +156,8 @@ object WidgetVisualResolver {
         return WidgetSpecialState(kind, facts.specialStreak.coerceAtLeast(0))
     }
 
-    /**
-     * ALR-22: which drawing of [state] to show. Only looks the server counts
-     * as unlocked are in play; the newest one is featured on the day it was
-     * unlocked and the next whenever the widget is in its state. Without the
-     * server's count every drawing stays in play, exactly as [variantFor].
-     */
-    fun lookFor(state: WidgetVisualState, key: String, day: LocalDate, snapshot: WidgetSnapshot?): Int {
-        val unlocked = snapshot?.looksUnlocked
-        val newest = WidgetArt.newestLook(unlocked)
-        val newestDay = snapshot?.newestLookDay?.let { runCatching { LocalDate.parse(it) }.getOrNull() }
-        if (newest != null && newest.first == state && newestDay != null &&
-            (newestDay == day || newestDay == day.minusDays(1))) return newest.second
-        val pool = WidgetArt.unlockedVariants(state, unlocked)
-        return pool[(fnv1a("$key|$day|${state.name}") % pool.size).toInt()]
-    }
-
     /** Legacy caches lack a confirmed binding and can only render neutral art. */
-    fun resolve(snapshot: WidgetSnapshot?, key: String, now: ZonedDateTime = ZonedDateTime.now()): WidgetVisual =
+    fun resolve(snapshot: WidgetSnapshot?, key: String, now: ZonedDateTime): WidgetVisual =
         resolve(WidgetSession(epoch = key, linked = true, snapshot = snapshot), now)
 
     /**

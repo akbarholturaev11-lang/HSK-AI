@@ -13,9 +13,9 @@ class CourseUICatalogGuardTests(unittest.TestCase):
     def test_existing_three_locale_1019_key_contract(self):
         result = review_sources(ROOT)
         self.assertEqual(result["status"], "SOURCE_CONTRACT_VALID_RUNTIME_NOT_TESTED")
-        self.assertEqual(result["message_keys"], 1181)
+        self.assertEqual(result["message_keys"], 1435)
         self.assertEqual(result["locales"], list(LOCALES))
-        self.assertEqual(result["placeholder_keys"], 50)
+        self.assertEqual(result["placeholder_keys"], 86)
         self.assertEqual(len(result["sources"]), 3)
         for locale in LOCALES:
             source = json.loads(
@@ -24,7 +24,14 @@ class CourseUICatalogGuardTests(unittest.TestCase):
             )["messages"]
             actual = {key for key, value in source.items() if signature(value)}
             self.assertEqual(actual, {
-                "trialLeft", "trialLeftHours", "levelUp.cpH",
+                "streakJourney.lessonsLeft", "streakJourney.daysLeft", "streakJourney.card",
+                "streakJourney.more",
+                "stories.yourself", "stories.left", "stories.source",
+                "training.words.one", "training.words.few", "training.words.many", "training.words.other",
+                "training.items.other",
+                "streakJourney.keep", "streakJourney.boost", "streakJourney.clock",
+                "trialLeft", "trialLeftHours", "levelUp.cpH", "proOffer.until", "proOffer.left",
+                "proOffer.watchLeft",
                 "mistakesPage.reviewCount", "mistakesPage.reviewCat",
                 "mistakesPage.progress", "mistakesPage.resCleared",
                 "readyPhrases.count", "downloadPage.version",
@@ -49,7 +56,13 @@ class CourseUICatalogGuardTests(unittest.TestCase):
                 "track.permanent", "track.promoUnlock", "rating.leagueName",
                 "pwaFeedback.title", "pwaProgress.left",
                 "learningLoop.goalExam", "learningLoop.goalTasks", "learningLoop.scope",
-                "learningLoop.wordsChecked",
+                "learningLoop.wordsChecked", "studyTime.cta",
+                "quests.title", "quests.monthGoal", "quests.badge", "quests.weekGoal",
+                "quests.pace", "quests.days", "quests.hours", "quests.minutes",
+                "quests.friendWaits", "quests.friendCalls", "quests.friendGoal",
+                "quests.friendTill", "quests.friendLeft",
+                "friends.nowFriends", "friends.inviteStatus",
+                "optinIphone.step1", "optinIphone.step2",
             })
         self.assertNotIn("HSK AI Pro открыт", str(result))
 

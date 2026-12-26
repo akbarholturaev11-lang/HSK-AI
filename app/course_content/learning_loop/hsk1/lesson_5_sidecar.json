@@ -10,7 +10,7 @@
         "pinyin": "Bú kèqi!",
         "ru": "Не за что!",
         "tj": "Хоҳиш мекунам!",
-        "uz": "Iltimos (muammo yo'q)!",
+        "uz": "Arzimaydi!",
         "zh": "不客气！"
       },
       "required_teaching_refs": [
@@ -50,11 +50,11 @@
       "hsk1.respond_thanks.v1.probe.2",
       "hsk1.respond_thanks.v1.probe.3"
     ],
-    "source_sha": "35d55478956941fe81ee0d6020d67432b5afb4dee257a43e8db43ef10abd33d6",
+    "source_sha": "b9db0d5132801f168b54c5cbe0fc18025fc34ce54ae525170eb1f1ef9b7d66ad",
     "track": "hsk20",
     "version": 1
   },
-  "digest": "52b5a37e087de8f85e8ed3670c98220c7249c00da5986a1a7b8bc52a1d83798a",
+  "digest": "c6d38aade1b0205f0aa018c643a650f66e2fe258c523636b4430cc3a72272a7f",
   "p3_sha": "79550ab004fa6597ec38d6c7a4a252a9d8a3f2b1a8374ff9ab4a472e67164d3c",
-  "review_sha": "35e5f243b93da4c82392d0ab903e256e8148ad86e3c8e947cbf7075a785a98ef"
+  "review_sha": "7210caa8c990d8a1307cda2da51f9831181897c60880e0dae0a752b185f6dc6f"
 }

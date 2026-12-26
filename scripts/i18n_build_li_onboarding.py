@@ -17,12 +17,17 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCALES = ("uz", "ru", "tj")
 NAMESPACE = "li_onboarding"
 # Original demo has 66 copy keys; the HSK 3.0 gate adds 3 and paid-choice CTA 1.
-COPY_COUNT = 70
+COPY_COUNT = 69
 INSTALL_KEYS = ("install.title", "install.description", "install.videoLabel", "install.videoFallback", "install.safariHint", "install.safariTitle", "install.step1", "install.step2", "install.step3", "install.step4", "install.note", "install.continue", "install.close", "install.how", "install.heroAlt", "install.back", "install.authWaitTitle", "install.authWaitSubtitle", "install.authSaveTitle", "install.authSaveSubtitle", "install.guideTitle", "install.copyLink", "install.copied",)
 # Telegram Mini App -> PWA handoff landing (/iphone-pwa/handoff). It shares the
 # install guide with onboarding, so its few strings live in the same catalog.
 HANDOFF_KEYS = ("handoff.signingIn", "handoff.failed", "handoff.signIn", "handoff.accountMismatch", "handoff.switchAccount", "handoff.keepAccount",)
 TRIAL_OFFER_KEYS = tuple("trialOffer." + key for key in ("start", "activated", "begin", "daily", "streak"))
+# E1 and E2 (openspec course-reminder-optin): each copy of a system window goes
+# only to its own platform, and the home-screen widget is Android's.
+OPTIN_KEYS = ("optin.say", "optin.cta")
+OPTIN_IPHONE_KEYS = tuple("optin.ios" + key for key in ("Title", "Text", "Allow", "Deny"))
+OPTIN_ANDROID_KEYS = ("optin.androidText", "optin.androidAllow", "optin.androidDeny", "optin.widgetSay", "optin.widgetCta")
 SHAPES = {
     "LV20": ("beginner", "hsk1", "hsk2", "hsk3", "hsk4"),
     "LV30": ("nhsk1", "nhsk2", "nhsk3"),
@@ -77,6 +82,7 @@ def read_sources(root: Path = ROOT) -> dict[str, dict[str, str]]:
     if len(copy_keys) != COPY_COUNT:
         raise ValueError("Li canonical copy count changed")
     required = set(copy_keys) | set(INSTALL_KEYS) | set(PRO_GOAL_KEYS) | set(HANDOFF_KEYS) | set(TRIAL_OFFER_KEYS)
+    required.update(OPTIN_KEYS, OPTIN_IPHONE_KEYS, OPTIN_ANDROID_KEYS)
     for group, codes in SHAPES.items():
         for code in codes:
             for field in FIELDS[group]:
@@ -98,7 +104,7 @@ def output_files(catalogs: dict[str, dict[str, str]]) -> dict[str, str]:
     copy = {
         lang: {
             key.removeprefix("copy."): value
-            for key, value in source.items() if key.startswith("copy.") or key in INSTALL_KEYS or key in PRO_GOAL_KEYS or key in HANDOFF_KEYS or key in TRIAL_OFFER_KEYS
+            for key, value in source.items() if key.startswith("copy.") or key in INSTALL_KEYS or key in PRO_GOAL_KEYS or key in HANDOFF_KEYS or key in TRIAL_OFFER_KEYS or key in OPTIN_KEYS + OPTIN_IPHONE_KEYS
         }
         for lang, source in catalogs.items()
     }
@@ -123,7 +129,7 @@ def output_files(catalogs: dict[str, dict[str, str]]) -> dict[str, str]:
         "}\n"
     )
     outputs = {OUTPUT: contents}
-    native_copy = {"timeQ", "timeSub", "min", "focusQ", "focusSub", "streakQ", "days", "cont", "back", "ready", "first", "later", "proTitle", "proBody", "proCta", "noCharge", "trialOn", "multiHint", "t1", "t1s", "t2", "t2s", "t3", "t3s"}
+    native_copy = {"timeQ", "timeSub", "min", "focusQ", "focusSub", "streakQ", "days", "cont", "back", "first", "later", "proTitle", "proBody", "proCta", "noCharge", "trialOn", "multiHint", "t1", "t1s", "t2", "t2s", "t3", "t3s"}
     native_copy.update({"accountTitle", "firstTime", "haveAccount", "hello", "intro", "profile", "signupTitle", "signupSub"})
     # Native parity uses the live PWA scenes, not new platform-specific copy.
     native_copy.update({"ask", "askGoal", "askVersion", "levelHint", "goalHint", "versionHint",
@@ -136,6 +142,7 @@ def output_files(catalogs: dict[str, dict[str, str]]) -> dict[str, str]:
         for key, value in sorted(catalogs[lang].items()):
             if not (key.startswith(("LV20.", "LV30.", "GOALS.", "FOCUS.", "TIMES.", "STREAKS.", "proGoal."))
                     or key in set(TRIAL_OFFER_KEYS) - {"trialOffer.start"}
+                    or key in OPTIN_KEYS + OPTIN_ANDROID_KEYS
                     or key in {"copy." + item for item in native_copy}):
                 continue
             name = "li_" + re.sub(r"[^a-z0-9_]", "_", key.lower())

@@ -12,9 +12,8 @@ response that the UI does not use.
 
 from __future__ import annotations
 
-import logging
-import hashlib
 import hmac
+import logging
 from typing import Any, Callable
 
 from fastapi import APIRouter, Request
@@ -22,6 +21,7 @@ from fastapi.responses import JSONResponse
 
 from app.services.course_gamification_service import CourseGamificationService
 from app.services.desktop_auth_service import DesktopAuthError, DesktopAuthService
+from app.services.learner_ref import challenge_ref
 
 
 logger = logging.getLogger(__name__)
@@ -62,30 +62,28 @@ def _timezone_offset(request: Request) -> int | None:
     return offset
 
 
-def challenge_ref(telegram_id: Any, secret: str, *, user_id: Any = None) -> str:
-    """An opaque stand-in for a learner on someone else's leaderboard.
+def rows_without_ids(rows: Any, *, secret: str) -> list[dict[str, Any]]:
+    """Learner rows for the web page: a signed reference instead of the ids."""
 
-    A challenge needs to name its opponent, and the leaderboard deliberately
-    does not carry telegram ids. This is derived from the id and the server's
-    own secret: it identifies a row without revealing who is behind it, and it
-    is only ever resolved against a caller-visible leaderboard/referral row, so
-    it cannot be used to reach a stranger.
-    """
+    return [
+        {key: value for key, value in row.items() if key not in {"telegram_id", "user_id"}}
+        | {"challenge_ref": challenge_ref(row.get("telegram_id"), secret, user_id=row.get("user_id"))}
+        for row in rows or [] if isinstance(row, dict)
+    ]
 
-    try:
-        real_telegram_id = int(telegram_id or 0)
-        canonical = real_telegram_id <= 0
-        identifier = int(user_id or 0) if canonical else real_telegram_id
-    except (TypeError, ValueError):
-        identifier = 0
-    if identifier <= 0 or not secret:
-        return ""
-    digest = hmac.new(
-        str(secret).encode("utf-8"),
-        f"challenge:{'user:' if canonical else ''}{identifier}".encode("utf-8"),
-        hashlib.sha256,
-    ).hexdigest()
-    return digest[:32]
+
+def visible_row(rows: Any, reference: str, *, secret: str) -> dict[str, Any] | None:
+    """The row a reference stands for, only among rows the caller can see."""
+
+    if not reference:
+        return None
+    return next((
+        row for row in rows or [] if isinstance(row, dict)
+        and hmac.compare_digest(
+            challenge_ref(row.get("telegram_id"), secret, user_id=row.get("user_id")).encode("utf-8"),
+            reference.encode("utf-8", "replace"),
+        )
+    ), None)
 
 
 def _public_entry(entry: dict[str, Any], *, secret: str = "") -> dict[str, Any]:

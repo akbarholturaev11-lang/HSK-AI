@@ -10,7 +10,7 @@
         "pinyin": "Bú kèqi!",
         "ru": "Не за что!",
         "tj": "Хоҳиш мекунам!",
-        "uz": "Iltimos (muammo yo'q)!",
+        "uz": "Arzimaydi!",
         "zh": "不客气！"
       },
       "required_teaching_refs": [
@@ -54,7 +54,7 @@
       "tj": "Ба ташаккур бо забони чинӣ чӣ ҷавоб медиҳед?",
       "uz": "Rahmatga xitoycha qanday javob berasiz?"
     },
-    "next_source_sha": "35d55478956941fe81ee0d6020d67432b5afb4dee257a43e8db43ef10abd33d6",
+    "next_source_sha": "b9db0d5132801f168b54c5cbe0fc18025fc34ce54ae525170eb1f1ef9b7d66ad",
     "next_task_id": "hsk1.respond_thanks.v1.mission",
     "probe_task_ids": [
       "hsk1.respond_thanks.v1.probe.0",
@@ -62,11 +62,11 @@
       "hsk1.respond_thanks.v1.probe.2",
       "hsk1.respond_thanks.v1.probe.3"
     ],
-    "source_sha": "ee9cfab358821d5dc96ba6f39a492065edf2f96abf20c175cef383a0b1a70ea4",
+    "source_sha": "4dbb6896c492249e5007a8d05d6b1549ca87f739690f09cae750820f0c928b1a",
     "track": "hsk20",
     "version": 1
   },
-  "digest": "de59ae600735596da13f2a40900b66cdef21026494e7a39df978ac1a70238fdf",
+  "digest": "e51ba442e6f4de7cf208d8dd46b7697963ad07a4ff6c390e0e2a089766be66e9",
   "p3_sha": "79550ab004fa6597ec38d6c7a4a252a9d8a3f2b1a8374ff9ab4a472e67164d3c",
-  "review_sha": "35e5f243b93da4c82392d0ab903e256e8148ad86e3c8e947cbf7075a785a98ef"
+  "review_sha": "7210caa8c990d8a1307cda2da51f9831181897c60880e0dae0a752b185f6dc6f"
 }
