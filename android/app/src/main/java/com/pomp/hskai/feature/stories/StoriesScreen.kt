@@ -121,7 +121,6 @@ import com.pomp.hskai.core.design.components.DarkSystemBars
 import com.pomp.hskai.core.design.components.HskMoment
 import com.pomp.hskai.core.design.components.rememberHskCues
 import com.pomp.hskai.core.network.MediaUrl
-import com.pomp.hskai.data.api.StoryCardDto
 import com.pomp.hskai.data.api.StoryLineDto
 import com.pomp.hskai.data.api.StoryPartDto
 import com.pomp.hskai.feature.assistant.AssistantHidden
@@ -200,7 +199,7 @@ fun StoriesScreen(
     val swipe = rememberStorySwipe(state, actions::other)
     // The picture a swipe brings is on the phone before the finger moves.
     LaunchedEffect(state.picture, state.card?.series) {
-        if (state.picture && state.hasOther) MediaUrl.story(state.beside(1)?.poster)?.let {
+        if (state.picture) MediaUrl.story(state.beside(1)?.poster)?.let {
             context.imageLoader.enqueue(ImageRequest.Builder(context).data(it).build())
         }
     }
@@ -214,9 +213,10 @@ fun StoriesScreen(
         val top = bars.calculateTopPadding()
         val bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
         fun known(ratio: Float?) = ratio?.takeIf { it > 0f } ?: DEFAULT_RATIO
-        val ratio = known(state.part?.ratio ?: state.card?.ratio)
+        val ratio = known(if (state.none) null else state.part?.ratio ?: state.card?.ratio)
         val page = remember(swipe) { swipe.fingers { back() } }.graphicsLayer { translationY = swipe.at }
-        val coming = swipe.coming.takeIf { it != 0 }?.let(state::beside)
+        val turns = swipe.coming != 0
+        val coming = if (turns) state.beside(swipe.coming) else null
         val behind = if (state.sheet == null) Modifier else Modifier.clearAndSetSemantics {}
         if (wide) {
             val picture = minOf(across * 0.56f, tall * DEFAULT_RATIO)
@@ -225,21 +225,21 @@ fun StoriesScreen(
             fun height(ratio: Float) = minOf(picture / ratio, tall)
             Row(Modifier.align(Alignment.Center).width(width).fillMaxHeight().then(behind).then(page)) {
                 Box(Modifier.width(picture).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    StoryPicture(state, at, loadedTo, screen, actions, onBack, (top - (tall - height(ratio)) / 2).coerceAtLeast(0.dp),
+                    StoryPicture(state, scale, at, loadedTo, screen, actions, onBack, (top - (tall - height(ratio)) / 2).coerceAtLeast(0.dp),
                         Modifier.fillMaxWidth().height(height(ratio)))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    StoryLow(state, scale, actions, swipe::go, onOpenTraining, { proOpen = true }, limit, top, bottom, Modifier.weight(1f))
-                    if (state.panel == null) AskBar(bottom) { if (!state.loading) actions.askLine() }
+                    StoryLow(state, scale, actions, swipe::go, { proOpen = true }, limit, top, bottom, Modifier.weight(1f))
+                    if (state.panel == null && !state.none) AskBar(bottom) { if (!state.loading) actions.askLine() }
                 }
             }
-            if (coming != null) Row(Modifier.align(Alignment.Center).width(width).fillMaxHeight().beside(swipe)) {
+            if (turns) Row(Modifier.align(Alignment.Center).width(width).fillMaxHeight().beside(swipe)) {
                 Box(Modifier.width(picture).fillMaxHeight(), contentAlignment = Alignment.Center) {
-                    Poster(coming, Modifier.fillMaxWidth().height(height(known(coming.ratio))))
+                    Coming(coming, state, scale, top, Modifier.fillMaxWidth().height(height(known(coming?.card?.ratio))))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    Low(Modifier.weight(1f)) { Bones(scale, top) }
-                    AskBar(bottom) {}
+                    Low(Modifier.weight(1f)) { if (coming != null) Bones(scale, top) }
+                    if (coming != null) AskBar(bottom) {}
                 }
             }
             StorySheets(state, scale, actions, tall, maxOf(20.dp, tall * 0.06f) + top, 0.94f,
@@ -247,15 +247,15 @@ fun StoriesScreen(
         } else {
             val width = minOf(across, maxOf(480.dp, tall * 0.56f))
             fun height(ratio: Float) = minOf(width / ratio, tall * 0.42f) + top
-            if (coming != null) Column(Modifier.align(Alignment.Center).width(width).fillMaxHeight().beside(swipe)) {
-                Poster(coming, Modifier.fillMaxWidth().height(height(known(coming.ratio))))
-                Low(Modifier.weight(1f)) { Bones(scale, 0.dp) }
-                AskBar(bottom) {}
+            if (turns) Column(Modifier.align(Alignment.Center).width(width).fillMaxHeight().beside(swipe)) {
+                Coming(coming, state, scale, top, Modifier.fillMaxWidth().height(height(known(coming?.card?.ratio))))
+                Low(Modifier.weight(1f)) { if (coming != null) Bones(scale, 0.dp) }
+                if (coming != null) AskBar(bottom) {}
             }
             Column(Modifier.align(Alignment.Center).width(width).fillMaxHeight().then(behind).then(page)) {
-                StoryPicture(state, at, loadedTo, screen, actions, onBack, top, Modifier.fillMaxWidth().height(height(ratio)))
-                StoryLow(state, scale, actions, swipe::go, onOpenTraining, { proOpen = true }, limit, 0.dp, bottom, Modifier.weight(1f))
-                if (state.panel == null) AskBar(bottom) { if (!state.loading) actions.askLine() }
+                StoryPicture(state, scale, at, loadedTo, screen, actions, onBack, top, Modifier.fillMaxWidth().height(height(ratio)))
+                StoryLow(state, scale, actions, swipe::go, { proOpen = true }, limit, 0.dp, bottom, Modifier.weight(1f))
+                if (state.panel == null && !state.none) AskBar(bottom) { if (!state.loading) actions.askLine() }
             }
             StorySheets(state, scale, actions, tall, maxOf(56.dp, tall * 0.09f) + top,
                 maxOf(0.72f, minOf(0.9f, 480.dp / tall)), Modifier.align(Alignment.BottomCenter).width(width))
@@ -284,9 +284,25 @@ private const val DEFAULT_RATIO = 1.184f
 private fun Modifier.beside(swipe: StorySwipe) = graphicsLayer { translationY = swipe.at + swipe.coming * swipe.page }.clearAndSetSemantics {}
 
 @Composable
-private fun Poster(card: StoryCardDto, modifier: Modifier) {
+private fun Coming(stop: StoryStop?, state: StoriesUiState, scale: StoryScale, top: Dp, modifier: Modifier) {
     Box(modifier.background(LentaColors.Frame)) {
-        AsyncImage(model = MediaUrl.story(card.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+        if (stop == null) NothingNew(state, scale, top) {}
+        else AsyncImage(model = MediaUrl.story(stop.poster), contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+    }
+}
+
+/** In the place of the film: nothing new is left, and under it the way to what is there. */
+@Composable
+private fun NothingNew(state: StoriesUiState, scale: StoryScale, top: Dp, onRound: (Boolean) -> Unit) {
+    Column(
+        Modifier.fillMaxSize().padding(start = 20.dp, end = 20.dp, top = top + 62.dp, bottom = 12.dp)
+            .semantics { liveRegion = LiveRegionMode.Polite }.testTag("stories-none"),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(scale.dp(11), Alignment.CenterVertically),
+    ) {
+        EndTitle(stringResource(R.string.hsk_course_stories_nomore), scale)
+        if (state.unfinished) EndButton(stringResource(R.string.hsk_course_stories_next), scale) { onRound(false) }
+        if (state.watched) EndButton(stringResource(R.string.hsk_course_stories_again), scale, quiet = state.unfinished) { onRound(true) }
     }
 }
 
@@ -295,6 +311,7 @@ private fun Poster(card: StoryCardDto, modifier: Modifier) {
 @Composable
 private fun StoryPicture(
     state: StoriesUiState,
+    scale: StoryScale,
     at: StateFlow<Float>,
     loadedTo: StateFlow<Float>,
     screen: Player?,
@@ -307,8 +324,8 @@ private fun StoryPicture(
     val act by rememberUpdatedState(actions)
     // With a screen reader the buttons stay: it reaches only what is there.
     val reader = remember { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
-    val name = listOfNotNull(state.card?.title, state.part?.part?.toString()).joinToString(" · ")
-    val poster = MediaUrl.story(state.part?.poster ?: state.card?.poster)
+    val name = if (state.none) "" else listOfNotNull(state.card?.title, state.part?.part?.toString()).joinToString(" · ")
+    val poster = if (state.none) null else MediaUrl.story(state.part?.poster ?: state.card?.poster)
     val play = stringResource(if (state.ended) R.string.hsk_course_repeat else R.string.hsk_course_stories_play)
     val another = stringResource(R.string.hsk_course_stories_other)
     Box(
@@ -323,17 +340,17 @@ private fun StoryPicture(
             AsyncImage(model = poster, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }
         // The name is for a screen reader only: the picture itself stays clean.
-        Box(Modifier.matchParentSize().semantics {
+        if (!state.none) Box(Modifier.matchParentSize().semantics {
             contentDescription = name
             onClick { act.playOrStop(); true }
             // A screen reader keeps swipes for itself.
-            if (state.hasOther) customActions = listOf(CustomAccessibilityAction(another) { act.other(1); true })
+            if (state.may(1)) customActions = listOf(CustomAccessibilityAction(another) { act.other(1); true })
         })
         if (state.loading && poster == null) Shine(Modifier.matchParentSize())
         if (state.slow) {
             CircularProgressIndicator(Modifier.align(Alignment.Center).size(44.dp), color = Color.White, strokeWidth = 4.dp)
         }
-        AnimatedVisibility(state.buttons || reader, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
+        AnimatedVisibility(state.buttons || state.none || reader, enter = fadeIn(tween(180)), exit = fadeOut(tween(180))) {
             Box(
                 Modifier.fillMaxSize().background(
                     Brush.verticalGradient(0f to Color(0x77000000), 0.36f to Color.Transparent, 0.74f to Color.Transparent, 1f to Color(0x44000000)),
@@ -341,7 +358,7 @@ private fun StoryPicture(
             ) {
                 OverButton(Icons.Filled.ArrowBackIosNew, stringResource(R.string.hsk_common_action_back),
                     Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = top + 12.dp), onBack)
-                OverButton(Icons.Filled.MoreVert, stringResource(R.string.hsk_course_voice_page_settings),
+                if (!state.none) OverButton(Icons.Filled.MoreVert, stringResource(R.string.hsk_course_voice_page_settings),
                     Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = top + 12.dp), actions::openSettings)
                 if (!state.loading && !state.slow && state.part?.video != null) Box(
                     // No card behind it: a soft shadow keeps it seen on a bright film.
@@ -360,7 +377,8 @@ private fun StoryPicture(
                 }
             }
         }
-        StoryBar(at, loadedTo, state.part?.seconds ?: 0f, Modifier.align(Alignment.BottomStart))
+        if (state.none) NothingNew(state, scale, top, actions::round)
+        else StoryBar(at, loadedTo, state.part?.seconds ?: 0f, Modifier.align(Alignment.BottomStart))
     }
 }
 
@@ -409,7 +427,6 @@ private fun StoryLow(
     scale: StoryScale,
     actions: StoriesActions,
     onOther: (Int) -> Unit,
-    onOpenTraining: () -> Unit,
     onPro: () -> Unit,
     limit: LimitGate,
     top: Dp,
@@ -425,7 +442,7 @@ private fun StoryLow(
                 part != null -> StoryText(part, state, scale, top, actions)
             }
         }
-        state.panel?.let { StoryEnd(it, state, scale, actions, onOther, onOpenTraining, onPro, limit, top, bottom) }
+        state.panel?.let { StoryEnd(it, state, scale, actions, onOther, onPro, limit, top, bottom) }
     }
 }
 
@@ -632,7 +649,6 @@ private fun BoxScope.StoryEnd(
     scale: StoryScale,
     actions: StoriesActions,
     onOther: (Int) -> Unit,
-    onOpenTraining: () -> Unit,
     onPro: () -> Unit,
     limit: LimitGate,
     top: Dp,
@@ -668,10 +684,9 @@ private fun BoxScope.StoryEnd(
                     scale,
                 )
                 if (next != null) EndButton(stringResource(R.string.hsk_course_stories_next), scale, onClick = actions::next)
-                if (state.hasOther) other()
-                else if (next == null) EndButton(stringResource(R.string.hsk_course_nav_training), scale, quiet = true, onClick = onOpenTraining)
+                if (state.another) other()
                 val left = panel.left ?: 0
-                if (left > 0 && (next != null || state.hasOther)) {
+                if (left > 0) {
                     EndText(stringResource(R.string.hsk_course_stories_left).replace("{n}", left.toString()), scale)
                 }
             }

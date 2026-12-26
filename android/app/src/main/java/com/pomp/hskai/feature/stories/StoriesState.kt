@@ -22,6 +22,9 @@ data class StoryConnection(val online: Boolean = true, val saving: Boolean = fal
 
 enum class StoryMark { NEW, DUE, KNOWN }
 
+/** A part a swipe can bring. */
+data class StoryStop(val card: StoryCardDto, val part: Int, val poster: String?)
+
 data class StoriesUiState(
     /** The series, in the order of the first feed. */
     val series: List<StoryCardDto> = emptyList(),
@@ -50,14 +53,50 @@ data class StoriesUiState(
     val empty: Boolean = false,
     /** The switch was closed meanwhile: the old tabs come back. */
     val closed: Boolean = false,
+    /** Nothing new is left: the place of the film says so. */
+    val none: Boolean = false,
+    /** The round of the watched films. */
+    val again: Boolean = false,
+    /** What this round has shown. */
+    val seen: Set<Pair<String, Int>> = emptySet(),
+    /** The parts in the order they were shown, and the one on the screen. */
+    val trail: List<Pair<String, Int>> = emptyList(),
+    val spot: Int = -1,
+    val posters: Map<Pair<String, Int>, String> = emptyMap(),
 ) {
-    val hasOther: Boolean get() = series.size > 1
+    val at: Int get() = series.indexOfFirst { it.series == card?.series }
 
-    /** 1: the following series, -1: the one before; the last is followed by the first. */
-    fun beside(step: Int): StoryCardDto? {
-        val at = series.indexOfFirst { it.series == card?.series }
-        return series.getOrNull(Math.floorMod(at + step, series.size.coerceAtLeast(1)))
+    /**
+     * What comes after a series in the order of the feed: another one at its own next part, so parts come in
+     * their order and a watched one does not come back; in the round of the watched ones, each from its first.
+     */
+    fun pick(after: Int): StoryStop? = (1..series.size).firstNotNullOfOrNull { step ->
+        val card = series[Math.floorMod(after + step, series.size)]
+        val part = if (again) card.done.firstOrNull() else card.next
+        part?.takeIf { (card.series to it) !in seen }?.let { stop(card, it) }
     }
+
+    private fun stop(card: StoryCardDto, part: Int) = StoryStop(card, part, posters[card.series to part] ?: card.poster)
+
+    /** Up (1): what was there after this part already, or a new one. Down (-1): the part before this one. */
+    fun beside(step: Int): StoryStop? {
+        val been = trail.getOrNull(spot + step) ?: return if (step > 0) pick(at) else null
+        return series.firstOrNull { it.series == been.first }?.let { stop(it, been.second) }
+    }
+
+    /** Up there is always something: at last the page that nothing new is left. */
+    fun may(step: Int): Boolean = if (step > 0) !none && series.isNotEmpty() else trail.getOrNull(spot - 1) != null
+
+    /** Another series waits, for the button at the end of a part. */
+    val another: Boolean get() = pick(at).let { it != null && it.card.series != card?.series }
+
+    /** What can be gone on with, and what can be watched once more. */
+    val unfinished: Boolean get() = series.any { it.next != null }
+    val watched: Boolean get() = series.any { it.done.isNotEmpty() }
+
+    fun shown(part: Pair<String, Int>): StoriesUiState =
+        if (trail.getOrNull(spot) == part) copy(seen = seen + part)
+        else (trail.take(spot + 1) + part).let { copy(seen = seen + part, trail = it, spot = it.lastIndex) }
 
     fun mark(word: String): StoryMark = marks[word] ?: StoryMark.KNOWN
 }
@@ -139,8 +178,11 @@ interface StoriesActions {
     /** A tap on a line, beside its words. */
     fun playFrom(line: Int)
 
-    /** Another series: 1 the following one, -1 the one before. */
+    /** A swipe: 1 brings another series, -1 the part that was there before. */
     fun other(step: Int = 1)
+
+    /** Nothing new is left: goes on with what is not finished, or shows the watched films [again]. */
+    fun round(again: Boolean)
     fun openWord(word: String, line: Int)
     fun askLine()
     fun openSettings()

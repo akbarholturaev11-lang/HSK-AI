@@ -151,7 +151,8 @@ data class StoryCheckDto(
 data class StoryFinishRequest(
     @SerialName("series") val series: String,
     @SerialName("part") val part: Int,
-    @SerialName("answer") val answer: Int,
+    /** Null: the part was watched to its end and its question left without an answer. */
+    @SerialName("answer") val answer: Int?,
     /** How often each word was opened; sent once, with the end of the part. */
     @SerialName("lookups") val lookups: Map<String, Int>,
 )

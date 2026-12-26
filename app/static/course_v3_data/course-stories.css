@@ -36,6 +36,10 @@ position:relative;width:var(--w);height:var(--h);margin:0 auto;overflow:hidden;b
 .le-over .le-pp{width:88px;height:88px;left:50%;top:50%;margin:-44px;background:radial-gradient(#0008,#0000004d 45%,transparent 70%)}.le-pp svg{width:52px}
 .le-pp .le-a{margin-left:4px}.le-pp .le-b,.le-pp .le-c,.le-done .le-pp .le-a,.le:not(.le-paused) .le-pp .le-a{display:none}.le-done .le-pp .le-c{display:block}.le:not(.le-paused) .le-pp .le-b{display:block}
 .le-loading .le-pp,.le-slow .le-pp,.le-shut .le-pp{visibility:hidden}
+/* nothing new is left: the place of the video says so, with its buttons under it */
+.le-none .le-over{opacity:1;pointer-events:auto}.le-none .le-pp,.le-none .le-dots,.le-none .le-bar{visibility:hidden}.le-none .le-ask{display:none}
+.le-no{position:absolute;inset:calc(62px + var(--safe-t)) 20px 12px;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:calc(var(--k)*11);text-align:center;outline:0;cursor:default}
+.le-no h2{font-size:calc(var(--k)*22);line-height:1.2;font-weight:700;text-wrap:balance;margin-bottom:calc(var(--k)*5)}
 .le-bar{position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(#fff6,#fff6) 0/var(--here,0) 100% no-repeat,#0006}.le-bar i{display:block;height:100%;width:0;background:var(--go)}
 /* ---------- the text ---------- */
 .le-low{position:relative;overflow:hidden;background:linear-gradient(#111d2a,#3b2430 62%,#24161d)}

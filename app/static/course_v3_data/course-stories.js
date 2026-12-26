@@ -44,6 +44,9 @@
   var chosen = "";            // its series, also while the part is still on its way
   var turn = 0;               // grows with every change of the part; an older answer is dropped
   var places = {};            // where a part was left
+  var ended = {};             // what was watched to its end here, also before the server has heard of it
+  var seen = {}, again = false; // what this round has shown; the round of the watched parts
+  var trail = [], spot = -1;  // the parts in the order they were shown, and the one on the screen
   var sheet = "", resume = false, returnTo = null, word = "", talk = 0;
   var frame = 0, overTimer = 0, slowTimer = 0, lightTimer = 0, waitTimer = 0, touchedAt = 0, here = false;
   var unsent = [], sending = null, resend = 0; // answers on their way to the server
@@ -116,7 +119,7 @@
       + '<div class="le-pic"><video playsinline webkit-playsinline preload="auto" tabindex="-1"></video><i class="le-spin" aria-hidden="true"></i>'
       + '<div class="le-over">' + button("le-back", "back", common("action.back")) + button("le-dots", "dots", say("voicePage.settings"))
       + '<button type="button" class="le-pp" aria-label="' + esc(say("stories.play")) + '"><span class="le-a">' + svg("play") + '</span><span class="le-b">' + svg("stop") + '</span><span class="le-c">' + svg("replay") + "</span></button></div>"
-      + '<div class="le-bar" aria-hidden="true"><i></i></div></div>'
+      + '<div class="le-bar" aria-hidden="true"><i></i></div><div class="le-last"></div></div>'
       + '<div class="le-low">' + HILLS + '<div class="le-text"></div><div class="le-end" role="group" tabindex="-1" hidden></div></div>'
       + ask_bar() + '</div><div class="le-come" aria-hidden="true" inert hidden></div>'
       + '<div class="le-dim"></div>'
@@ -131,7 +134,7 @@
       + '<button type="button" class="le-all le-more" aria-expanded="false" aria-label="' + esc(say("stories.part")) + '">…</button></span></div>'
       + '<div class="le-pick le-parts" role="group" aria-labelledby="le-parts" hidden></div><p class="le-credit"></p></section></div>';
     var q = function (selector) { return box.querySelector(selector); };
-    el = { le: q(".le"), main: q(".le-main"), pic: q(".le-pic"), video: q("video"), come: q(".le-come"), over: q(".le-over"), bar: q(".le-bar i"),
+    el = { le: q(".le"), main: q(".le-main"), pic: q(".le-pic"), video: q("video"), come: q(".le-come"), over: q(".le-over"), bar: q(".le-bar i"), last: q(".le-last"),
       text: q(".le-text"), end: q(".le-end"), dim: q(".le-dim"), word: q(".le-word"), ai: q(".le-ai"), set: q(".le-set") };
     wire(q);
     show_look();
@@ -150,17 +153,22 @@
   function key(series, part) { return series + ":" + part; }
   function learn(answer) {
     answer.series.forEach(function (card) {
-      if (!cards[card.series]) order.push(card.series);
+      if (order.indexOf(card.series) < 0) order.push(card.series);
       cards[card.series] = Object.assign(cards[card.series] || {}, card); // the part on the screen holds the same card
+      reckon(cards[card.series]);
     });
     answer.parts.forEach(function (layer) { layers[key(layer.series, layer.part)] = layer; });
     answer.saved.forEach(function (one) { saved[one] = true; });
     answer.new.forEach(function (one) { marks[one] = "new"; });
     answer.due.forEach(function (one) { marks[one] = "due"; });
-    unsent.forEach(function (one) { behind(one.body); });
     left = answer.limit.remaining;
     var host = answer.series.length ? new URL(answer.series[0].poster, root.location.href).origin : look.host;
     if (host !== look.host) { look.host = host; keep(); }
+  }
+  /* What is watched and which part comes next, with what the server has not heard yet. */
+  function reckon(card) {
+    card.done = card.parts.filter(function (n) { return card.done.indexOf(n) >= 0 || ended[key(card.series, n)]; });
+    card.next = card.parts.filter(function (n) { return card.done.indexOf(n) < 0; })[0] || null;
   }
   /* The way to the media host is made while the feed is asked for: on a slow line that is a second. */
   function meet() {
@@ -177,9 +185,13 @@
     var mine = clear(card);
     post("feed", series ? Object.assign({ series: series }, part ? { part: part } : {}) : {}).then(function (answer) {
       if (mine !== turn) return;
+      if (!series) { order = []; seen = {}; again = false; }
       learn(answer);
       if (!answer.parts.length) { empty(); return; }
-      put(answer.parts[0]);
+      var first = answer.parts[0], to = series ? { card: cards[first.series], part: first.part } : pick(-1);
+      if (!to) { chosen = first.series; none(); return; }
+      if (to.card.series !== first.series || to.part !== first.part) { open(to.card.series, to.part, playing); return; }
+      put(first);
       if (playing) play();
     }).catch(function (error) {
       if (mine !== turn) return;
@@ -187,6 +199,11 @@
       report("load_failed", error);
       trouble(say("stories.failed"), function () { open(series, part, true); });
     });
+  }
+  /* The screen waits for a part, or has none left. */
+  function state(name) {
+    ["le-loading", "le-none"].forEach(function (one) { el.le.classList.toggle(one, one === name); });
+    el.last.innerHTML = name === "le-none" ? nothing() : "";
   }
   function clear(card) {
     leavePlace();
@@ -199,7 +216,7 @@
     el.video.poster = card ? card.poster : "";
     el.bar.style.width = "0";
     shape(card);
-    el.le.classList.add("le-loading");
+    state("le-loading");
     el.text.setAttribute("aria-busy", "true");
     el.text.innerHTML = '<span class="le-wait" role="status">' + esc(common("state.loading")) + "</span>" + BONES;
     return turn;
@@ -219,7 +236,8 @@
     quiet();
     close(true);
     panel("");
-    el.le.classList.remove("le-loading");
+    state("");
+    shown(layer);
     var card = cards[layer.series], place = places[key(layer.series, layer.part)] || 0;
     chosen = layer.series;
     cur = { layer: layer, card: card, line: -1, lookups: {}, begun: null, check: null, ahead: false, at: place, until: 0, light: thin(), stood: 0 };
@@ -286,6 +304,7 @@
   function shape(one) { if (one) el.le.style.setProperty("--r", one.ratio); }
   function leavePlace() {
     if (!cur || !el) return;
+    settle();
     var at = el.video.ended ? 0 : el.video.currentTime || cur.at;
     places[key(cur.layer.series, cur.layer.part)] = at;
   }
@@ -362,7 +381,8 @@
   function ahead() {
     var card = cur.card, mine = turn, next = card.parts[card.parts.indexOf(cur.layer.part) + 1];
     cur.ahead = true;
-    if (order.length > 1) new root.Image().src = beside(1).poster;
+    var to = beside(1);
+    if (to) new root.Image().src = poster(to);
     if (!next) return;
     var known = layers[key(card.series, next)];
     (known && known.video ? Promise.resolve() : post("feed", { series: card.series, part: cur.layer.part }).then(learn)).then(function () {
@@ -407,10 +427,17 @@
   /* The part is behind: known here before the server has heard of it. */
   function behind(body) {
     var card = cards[body.series];
+    ended[key(body.series, body.part)] = true;
     if (!card) return null;
-    card.next = card.parts[card.parts.indexOf(body.part) + 1] || null;
-    if (card.done.indexOf(body.part) < 0) card.done.push(body.part);
-    return card.next;
+    reckon(card);
+    return card.parts[card.parts.indexOf(body.part) + 1] || null;
+  }
+  /* A part watched to its end is watched, also when its question is left without an answer. */
+  function settle() {
+    if (!cur || !cur.owed) return;
+    cur.owed = false;
+    unsent.push({ body: { series: cur.layer.series, part: cur.layer.part, lookups: cur.lookups } });
+    send_again();
   }
   /* Tells the server that the part has started, once. Its answer brings the question of the end. */
   function begin() {
@@ -427,7 +454,7 @@
         if (part !== cur) return;
         part.begun = null; // no network: asked again at the end of the part; the limit: on the next visit
         if (refused(error)) { limit(error.answer); return; }
-        if (error.code === "story_part_order") { layers = {}; open(part.layer.series, 0, true); }
+        if (error.code === "story_part_order") { layers = {}; ended = {}; open(part.layer.series, 0, true); }
       });
     }
     return part.begun;
@@ -481,7 +508,10 @@
   }
   function act(cls, text) { return '<button type="button" class="le-act' + (cls ? " " + cls : "") + '">' + esc(text) + "</button>"; }
   function on(selector, handler) { var one = el.end.querySelector(selector); if (one) one.onclick = handler; }
-  function another() { return order.length > 1 ? act("le-alt le-to-other", say("stories.other")) : ""; }
+  function another() {
+    var to = pick(order.indexOf(chosen));
+    return to && to.card.series !== chosen ? act("le-alt le-to-other", say("stories.other")) : "";
+  }
   function focus_end() {
     var head = el.end.querySelector("h2,.le-big");
     el.end.setAttribute("aria-label", head ? head.textContent : "");
@@ -503,7 +533,12 @@
     replay(true);
     over(true);
     panel('<i class="le-spin" aria-hidden="true"></i>');
-    begin().then(function () { if (part === cur) quiz(); }).catch(function (error) {
+    begin().then(function () {
+      if (part !== cur) return;
+      part.owed = part.card.done.indexOf(part.layer.part) < 0;
+      behind({ series: part.layer.series, part: part.layer.part });
+      quiz();
+    }).catch(function (error) {
       if (part === cur && !refused(error)) trouble(say("subscriptionPage.networkError"), over_end);
     });
   }
@@ -523,6 +558,7 @@
       root.haptic(right ? "ok" : "no");
       if (right) root.momentCue("set");
       var next = behind(body);
+      part.owed = false;
       unsent.push({ body: body });
       send_again();
       // The right answer stays long enough to be read after a mistake.
@@ -530,13 +566,13 @@
     };
   }
   function more(next) {
-    var part = cur;
+    var part = cur, others = another();
+    if (!next && !others) { none(); return; }
     panel("<h2>" + esc(next ? part.layer.end : part.card.parts.length > 1 ? say("stories.finished") : part.card.title) + "</h2>"
-      + (next ? act("le-go", say("stories.next")) : "") + (another() || (next ? "" : act("le-to-hub", say("nav.training"))))
-      + (left > 0 && (next || order.length > 1) ? "<p>" + esc(say("stories.left", { n: left })) + "</p>" : ""));
+      + (next ? act("le-go", say("stories.next")) : "") + others
+      + (left > 0 ? "<p>" + esc(say("stories.left", { n: left })) + "</p>" : ""));
     on(".le-go", function () { open(part.layer.series, next, true); });
     on(".le-to-other", function () { other(1); });
-    on(".le-to-hub", function () { root.App.show("voice"); });
     focus_end();
   }
   function limit(answer) {
@@ -560,9 +596,63 @@
       return done.length ? [one, done[done.length - 1]] : null;
     }).filter(Boolean)[0] || null;
   }
-  function beside(step) { return cards[order[(order.indexOf(chosen) + step + order.length) % order.length]]; }
 
   /* ---------- up and down turn the page to another series, under the finger, as in a feed of short films ---------- */
+  /* What comes after a series in the order of the feed: another one at its own next part, so parts come in their
+     order and a watched one does not come back; in the round of the watched ones, each from its first. */
+  function pick(at) {
+    for (var i = 1; i <= order.length; i++) {
+      var card = cards[order[(at + i) % order.length]], part = again ? card.done[0] : card.next;
+      if (part && !seen[key(card.series, part)]) return { card: card, part: part };
+    }
+    return null;
+  }
+  /* Up: what was there after this part already, or a new one. Down: the part before this one. */
+  function beside(step) {
+    var one = trail[spot + step];
+    return one ? { card: cards[one[0]], part: one[1] } : step > 0 ? pick(order.indexOf(chosen)) : null;
+  }
+  function may(step) { return step > 0 ? !el.le.classList.contains("le-none") : !!trail[spot - 1]; }
+  function shown(layer) {
+    var one = trail[spot];
+    seen[key(layer.series, layer.part)] = true;
+    if (one && one[0] === layer.series && one[1] === layer.part) return;
+    trail = trail.slice(0, spot + 1);
+    spot = trail.push([layer.series, layer.part]) - 1;
+  }
+  function poster(to) { return (layers[key(to.card.series, to.part)] || to.card).poster; }
+  /* Nothing new is left: the place of the video says so, with the way to what is there (the owner, 2026-12-27). */
+  function nothing() {
+    var on = order.some(function (one) { return cards[one].next; }), back = order.some(function (one) { return cards[one].done.length; });
+    return '<div class="le-no" tabindex="-1"><h2>' + esc(say("stories.nomore")) + "</h2>" + (on ? act("le-go", say("stories.next")) : "")
+      + (back ? act((on ? "le-alt " : "") + "le-again", say("stories.again")) : "") + "</div>";
+  }
+  function none() {
+    leavePlace();
+    cur = null;
+    turn += 1;
+    quiet();
+    close(true);
+    panel("");
+    film(null);
+    spot = trail.length;
+    el.video.poster = "";
+    el.bar.style.width = "0";
+    el.le.style.removeProperty("--r");
+    state("le-none");
+    el.text.removeAttribute("aria-busy");
+    el.text.innerHTML = "";
+    [[".le-go", false], [".le-again", true]].forEach(function (one) {
+      var button = el.last.querySelector(one[0]);
+      if (button) button.onclick = function () {
+        seen = {}; again = one[1];
+        // The watched ones begin with the next series, so the film seen last is not the first again.
+        var to = pick(order.indexOf(chosen) - (again ? 0 : 1));
+        open(to.card.series, to.part, true);
+      };
+    });
+    if (here) el.last.firstChild.focus({ preventScroll: true });
+  }
   function shift(by, slowly) {
     el.main.style.transition = el.come.style.transition = slowly ? "transform " + TURN_MS + "ms ease-out" : "none";
     el.main.style.transform = "translateY(" + by + "px)";
@@ -570,11 +660,12 @@
   }
   /* The page that comes: its picture and an empty text. */
   function coming(step) {
-    var card = beside(step);
     if (!el.come.hidden && el.side === step) return;
+    var to = beside(step);
     el.side = step;
-    el.come.style.setProperty("--r", card.ratio);
-    el.come.innerHTML = '<div class="le-pic"><img alt="" src="' + esc(card.poster) + '"></div><div class="le-low">' + HILLS + '<div class="le-text">' + BONES + "</div></div>" + ask_bar();
+    if (to) el.come.style.setProperty("--r", to.card.ratio); else el.come.style.removeProperty("--r");
+    el.come.innerHTML = '<div class="le-pic">' + (to ? '<img alt="" src="' + esc(poster(to)) + '">' : nothing()) + '</div><div class="le-low">' + HILLS
+      + (to ? '<div class="le-text">' + BONES + "</div></div>" + ask_bar() : "</div>");
     el.come.hidden = false;
   }
   function still() {
@@ -584,15 +675,20 @@
     el.main.style.transition = el.main.style.transform = "";
   }
   function other(step) {
-    if (order.length < 2 || turning) return;
-    var card = beside(step), mine = el;
-    if (calm()) { open(card.series, 0, true); return; }
+    if (!order.length || turning || !may(step)) return;
+    var mine = el;
+    function go() {
+      var to = beside(step);
+      if (trail[spot + step]) spot += step;
+      if (to) open(to.card.series, to.part, true); else none();
+    }
+    if (calm()) { go(); return; }
     turning = true;
     if (el.come.hidden || el.side !== step) { coming(step); shift(0); void el.main.offsetWidth; }
     shift(-step * el.le.offsetHeight, true);
     setTimeout(function () {
       if (el !== mine) return;
-      if (here) open(card.series, 0, true);
+      if (here) go();
       el.main.style.transition = "none";
       el.main.style.transform = "";
       setTimeout(function () { if (el === mine) still(); }, 80); // the page under it is drawn by then
@@ -600,7 +696,7 @@
   }
   function grab(event) {
     var one = event.touches[0], in_end = !el.end.hidden && el.end.contains(event.target);
-    pull = event.touches.length === 1 && !turning && !sheet && order.length > 1
+    pull = event.touches.length === 1 && !turning && !sheet && order.length
       ? { x: one.clientX, y: one.clientY, by: 0, speed: 0, at: Date.now(), box: in_end ? el.end : el.text.contains(event.target) ? el.text : null } : null;
   }
   function drag(event) {
@@ -616,9 +712,11 @@
       y = 0;
     }
     if (event.cancelable) event.preventDefault();
+    if (y && !may(y < 0 ? 1 : -1)) y = 0;
     pull.speed = (y - pull.by) / Math.max(1, now - pull.at);
     pull.by = y; pull.at = now;
-    if (calm() || !y) return;
+    if (calm()) return;
+    if (!y) { if (!el.come.hidden) shift(0); return; }
     coming(y < 0 ? 1 : -1);
     shift(y);
   }
@@ -960,7 +1058,7 @@
       else if (one.classList.contains("le-all") && !el.set.querySelector(".le-more").hidden) all_parts(el.set.querySelector(".le-parts").hidden);
     });
   }
-  doc.addEventListener("visibilitychange", function () { if (here && el && doc.hidden) { resume = false; quiet(); over(true); } });
+  doc.addEventListener("visibilitychange", function () { if (here && el && doc.hidden) { settle(); resume = false; quiet(); over(true); } });
   doc.addEventListener("keydown", function (event) {
     if (!here || !el || root.NavBack.blocked()) return;
     var top = root.NavBack.top(), free = !top && !event.target.closest("button,input,.le-text");
@@ -1006,12 +1104,13 @@
       drawnFor = who;
       clearTimeout(resend);
       unsent = []; pull = null; turning = false;
-      cards = {}; order = []; layers = {}; marks = {}; saved = {}; places = {}; cur = null; chosen = sheet = ""; left = null;
+      cards = {}; order = []; layers = {}; marks = {}; saved = {}; places = {}; ended = {}; seen = {}; trail = []; spot = -1; cur = null; chosen = sheet = ""; left = null;
       drop();
       meet();
       build(box);
       open("", 0, true);
-    } else if (cur && !cur.layer.video && (el.end.hidden || root.serverNow() > cur.until)) spent();
+    } else if (el.le.classList.contains("le-none")) open("", 0, true); // perhaps there is something new by now
+    else if (cur && !cur.layer.video && (el.end.hidden || root.serverNow() > cur.until)) spent();
     else if (cur && el.end.hidden) play();
     root.NavBack.sync();
   }
@@ -1019,6 +1118,7 @@
     if (!here) return;
     around(false);
     if (!el) return;
+    settle();
     close(true);
     quiet();
     yield_line();

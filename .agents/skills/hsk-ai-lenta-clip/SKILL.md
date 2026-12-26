@@ -37,7 +37,8 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
    Keep the entire timeline, main picture, episode titles, credits and original sound.
    Look at the posters. More film for an existing series uses the next numbers. If replacing a previously shortened
    edition would change the meaning of existing part numbers, publish a full edition under a new series id and
-   retain the old progress unchanged.
+   retain the old progress unchanged. Write `"replaced_by": "<the new id>"` into the old file, so the same scenes do
+   not come twice; its records stay.
 4. Edit `app/course_content/stories/my-series.json`:
    - correct what was misheard and where words were split wrongly: read the line, then the frames around it;
    - `zh` and `title`;

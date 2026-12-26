@@ -76,7 +76,7 @@ async def stories_metrics(db, *, since, now, platform=None):
         select(pairs.c.day, pairs.c.later, func.count()).group_by(pairs.c.day, pairs.c.later))).all()
     eligible = sum(learners for *_, learners in came)
     returned = sum(learners for day, again, learners in came if again == day + timedelta(days=1))
-    titles = {one.id: one.zh for one in story_content.published()}
+    titles = story_content.names()
 
     # The window «new section», shown once, and the learners who opened Lenta with its button: nothing
     # else on the course home opens it, the tab says `tab`.

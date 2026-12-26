@@ -21,7 +21,7 @@ import retrofit2.Response
 interface StoriesSource {
     suspend fun feed(language: String, series: String? = null, part: Int? = null): ApiResult<StoriesFeedDto>
     suspend fun start(language: String, series: String, part: Int): ApiResult<StoryStartDto>
-    suspend fun finish(series: String, part: Int, answer: Int, lookups: Map<String, Int>): ApiResult<StoryFinishDto>
+    suspend fun finish(series: String, part: Int, answer: Int?, lookups: Map<String, Int>): ApiResult<StoryFinishDto>
     suspend fun save(word: String, saved: Boolean): ApiResult<SavedWordsDto>
     suspend fun ask(question: StoryAskRequest): ApiResult<StoryAskDto>
 }
@@ -46,7 +46,7 @@ class StoriesRepository(
     override suspend fun start(language: String, series: String, part: Int) =
         signedIn({ it.ok }) { api.start(it, StoryStartRequest(language, channel, series, part)) }
 
-    override suspend fun finish(series: String, part: Int, answer: Int, lookups: Map<String, Int>) =
+    override suspend fun finish(series: String, part: Int, answer: Int?, lookups: Map<String, Int>) =
         signedIn({ it.ok }) { api.finish(it, StoryFinishRequest(series, part, answer, lookups)) }
 
     override suspend fun savedWords() = signedIn({ it.ok }) { api.words(it, SavedWordsRequest()) }

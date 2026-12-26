@@ -911,6 +911,7 @@
     <string name="hsk_course_stories_limit" formatted="false">Новые части на сегодня закончились</string>
     <string name="hsk_course_stories_new" formatted="false">новое слово</string>
     <string name="hsk_course_stories_next" formatted="false">Смотреть дальше</string>
+    <string name="hsk_course_stories_nomore" formatted="false">Новых видео пока нет</string>
     <string name="hsk_course_stories_none" formatted="false">Готовим первый сериал</string>
     <string name="hsk_course_stories_other" formatted="false">Другое видео</string>
     <string name="hsk_course_stories_part" formatted="false">Часть</string>

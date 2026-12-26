@@ -911,6 +911,7 @@
     <string name="hsk_course_stories_limit" formatted="false">Қисмҳои нави имрӯза тамом шуданд</string>
     <string name="hsk_course_stories_new" formatted="false">калимаи нав</string>
     <string name="hsk_course_stories_next" formatted="false">Дидани давомаш</string>
+    <string name="hsk_course_stories_nomore" formatted="false">Ҳоло видеои нав нест</string>
     <string name="hsk_course_stories_none" formatted="false">Сериали аввал омода мешавад</string>
     <string name="hsk_course_stories_other" formatted="false">Видеои дигар</string>
     <string name="hsk_course_stories_part" formatted="false">Қисм</string>

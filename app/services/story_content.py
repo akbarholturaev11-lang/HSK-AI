@@ -115,6 +115,7 @@ class Series(_Model):
     title: Text
     source: Source = Source()
     hidden: bool = False
+    replaced_by: str = ""  # the whole film under another name: nobody gets this shorter copy, its records stay
     parts: list[Part]
 
     @property
@@ -228,13 +229,23 @@ def load(path: Path) -> Series:
     return Series.model_validate_json(path.read_text(encoding="utf-8"))
 
 
+def everything() -> list[Series]:
+    return [load(path) for path in sorted(ROOT.glob("*.json"))]
+
+
+@lru_cache(maxsize=1)
+def names() -> dict[str, str]:
+    """The Chinese name of every series, also of those that nobody gets any more."""
+    return {one.id: one.zh for one in everything()}
+
+
 @lru_cache(maxsize=2)
 def published(preview: bool = False) -> tuple[Series, ...]:
     """Every series a learner may see. A file changes only with a release of the server.
 
     ``preview``: also the hidden parts that have their media, for the accounts that check them on a real phone.
     """
-    series = [load(path) for path in sorted(ROOT.glob("*.json"))]
+    series = [one for one in everything() if not one.replaced_by]
     if preview:
         series = [one.model_copy(update={"hidden": False, "parts": [
             part.model_copy(update={"hidden": not part.video}) for part in one.parts]}) for one in series]

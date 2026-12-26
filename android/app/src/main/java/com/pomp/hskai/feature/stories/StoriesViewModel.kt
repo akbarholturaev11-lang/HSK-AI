@@ -79,6 +79,9 @@ class StoriesViewModel(
         var ended = false
         var opensAt = 0L
 
+        /** Watched to the end, and the server has not heard of it yet. */
+        var owed = false
+
         /** The address the player has now. */
         var url: String? = null
     }
@@ -103,6 +106,9 @@ class StoriesViewModel(
     private val scope: CoroutineScope get() = viewModelScope
     private val parts = mutableMapOf<String, StoryPartDto>()
     private val places = mutableMapOf<String, Float>()
+
+    /** What was watched to its end here, also before the server has heard of it. */
+    private val behind = mutableSetOf<String>()
     private var left: Int? = null
     private var cur: Playing? = null
 
@@ -141,7 +147,8 @@ class StoriesViewModel(
             part == null -> scope.launch {
                 val look = tools.readLook()
                 _state.update { it.copy(look = look, empty = false, closed = false) }
-                if (here && cur == null) open(_state.value.card?.series, null)
+                // With nothing new left it is asked again: perhaps there is something by now.
+                if (here && cur == null) open(_state.value.card?.series.takeUnless { _state.value.none }, null)
             }
             part.video == null && (_state.value.panel == null || AppClock.now() > part.opensAt) -> { show(part); spent() }
             else -> {
@@ -161,6 +168,7 @@ class StoriesViewModel(
         cur = null
         parts.clear()
         places.clear()
+        behind.clear()
         _state.update { StoriesUiState(look = it.look) }
     }
 
@@ -180,6 +188,7 @@ class StoriesViewModel(
     /** The app is hidden: the part waits with its buttons. */
     fun hide() {
         if (!here) return
+        settle()
         resume = false
         quiet()
         buttons(true)
@@ -203,14 +212,23 @@ class StoriesViewModel(
         left = answer.limit.remaining
         _state.update { state ->
             val fresh = answer.series.associateBy { it.series }
-            val learned = state.copy(
+            state.copy(
                 series = state.series.map { fresh[it.series] ?: it } + answer.series.filter { new -> state.series.none { it.series == new.series } },
                 card = state.card?.let { fresh[it.series] ?: it },
+                posters = state.posters + answer.parts.filter { it.poster.isNotEmpty() }.associate { (it.series to it.part) to it.poster },
                 saved = state.saved + answer.saved,
                 marks = state.marks + answer.new.associateWith { StoryMark.NEW } + answer.due.associateWith { StoryMark.DUE },
-            )
-            unsent.fold(learned) { known, one -> known.behind(one) }
+            ).reckoned()
         }
+    }
+
+    /** What is watched and which part comes next, with what the server has not heard yet. */
+    private fun StoriesUiState.reckoned(): StoriesUiState {
+        fun StoryCardDto.now(): StoryCardDto {
+            val watched = parts.filter { it in done || key(series, it) in behind }
+            return copy(done = watched, next = parts.firstOrNull { it !in watched })
+        }
+        return copy(series = series.map { it.now() }, card = card?.now())
     }
 
     /** Opens a part: at once when it is already here, otherwise behind its picture and an empty text. */
@@ -228,13 +246,21 @@ class StoriesViewModel(
             if (mine != turn) return@launch
             when (result) {
                 is ApiResult.Success -> {
+                    if (series == null) _state.update { it.copy(series = emptyList(), seen = emptySet(), again = false) }
                     learn(result.value)
                     val first = result.value.parts.firstOrNull()
-                    if (first == null) {
-                        _state.update { it.copy(loading = false, empty = true) }
-                    } else {
-                        put(first)
-                        play()
+                    val to = _state.value.pick(-1)
+                    when {
+                        first == null -> _state.update { it.copy(loading = false, empty = true) }
+                        series == null && to == null -> {
+                            _state.update { it.copy(card = card(first.series)) }
+                            none()
+                        }
+                        series == null && to != null && (to.card.series != first.series || to.part != first.part) -> open(to.card.series, to.part)
+                        else -> {
+                            put(first)
+                            play()
+                        }
                     }
                 }
                 is ApiResult.Failure -> {
@@ -259,8 +285,21 @@ class StoriesViewModel(
         player?.open(null, 0f)
         _at.value = 0f
         _loadedTo.value = 0f
-        _state.update { it.copy(card = card ?: it.card, part = null, loading = true, picture = false, ended = false, panel = null, buttons = true) }
+        _state.update { it.copy(card = card ?: it.card, part = null, loading = true, none = false, picture = false, ended = false, panel = null, buttons = true) }
         return turn
+    }
+
+    /** Nothing new is left: the place of the film says so, with the way to what is there (the owner, 2026-12-27). */
+    private fun none() {
+        clear(null)
+        _state.update { it.copy(loading = false, none = true, spot = it.trail.size) }
+    }
+
+    /** Goes on with the series that was there; the watched ones begin with the next one, so the last film is not the first again. */
+    override fun round(again: Boolean) {
+        _state.update { it.copy(seen = emptySet(), again = again) }
+        val to = _state.value.let { it.pick(if (again) it.at else it.at - 1) } ?: return
+        open(to.card.series, to.part)
     }
 
     // ---------- one part ----------
@@ -274,7 +313,7 @@ class StoriesViewModel(
         val playing = Playing(part, place, thin())
         cur = playing
         _state.update {
-            it.copy(card = card(part.series), part = part, loading = false, picture = false, ended = false, panel = null, line = 0, word = -1, empty = false)
+            it.shown(part.series to part.part).copy(card = card(part.series), part = part, loading = false, none = false, picture = false, ended = false, panel = null, line = 0, word = -1, empty = false)
         }
         show(playing)
         buttons(true)
@@ -304,6 +343,7 @@ class StoriesViewModel(
 
     private fun keepPlace() {
         val part = cur ?: return
+        settle()
         if (player != null) places[part.key] = if (part.ended) 0f else part.at
     }
 
@@ -469,6 +509,7 @@ class StoriesViewModel(
         if (error is ApiError.LimitReached) limit(part, error)
         else if (error.isCode("story_part_order")) {
             parts.clear()
+            behind.clear()
             open(part.part.series, null)
         }
     }
@@ -566,7 +607,7 @@ class StoriesViewModel(
         quiet()
         buttons(true)
         _state.update {
-            it.copy(loading = false, panel = StoryPanel.Trouble(title, !tools.connection().online, it.hasOther && it.part != null, again))
+            it.copy(loading = false, panel = StoryPanel.Trouble(title, !tools.connection().online, it.another && it.part != null, again))
         }
     }
 
@@ -584,7 +625,11 @@ class StoriesViewModel(
             val result = begin(part).await()
             if (part !== cur) return@launch
             when (result) {
-                is ApiResult.Success -> _state.update { it.copy(panel = StoryPanel.Check(result.value.word, result.value.options, result.value.right)) }
+                is ApiResult.Success -> {
+                    part.owed = part.part.part !in card(part.part.series)?.done.orEmpty()
+                    behind += part.key
+                    _state.update { it.reckoned().copy(panel = StoryPanel.Check(result.value.word, result.value.options, result.value.right)) }
+                }
                 is ApiResult.Failure -> if (result.error.isTrouble()) {
                     trouble(R.string.hsk_course_subscription_page_network_error) { finished(part) }
                 }
@@ -597,25 +642,30 @@ class StoriesViewModel(
         val check = _state.value.panel as? StoryPanel.Check ?: return
         if (check.chosen != null) return
         // Judged here at once; the server hears of it behind, and the learner goes on.
+        part.owed = false
         unsent += Answer(part.part.series, part.part.part, option, part.lookups.toMap())
-        _state.update { it.behind(unsent.last()).copy(panel = check.copy(chosen = option)) }
+        _state.update { it.copy(panel = check.copy(chosen = option)) }
         sendAnswers()
         scope.launch {
             // The right answer stays long enough to be read after a mistake.
             delay(if (check.right == option) RIGHT_MILLIS else WRONG_MILLIS)
-            if (part === cur) _state.update { it.copy(panel = StoryPanel.More(it.card?.next, left)) }
+            if (part !== cur) return@launch
+            val state = _state.value
+            val next = state.card?.parts?.let { it.getOrNull(it.indexOf(part.part.part) + 1) }
+            if (next == null && !state.another) none() else _state.update { it.copy(panel = StoryPanel.More(next, left)) }
         }
     }
 
-    private class Answer(val series: String, val part: Int, val option: Int, val lookups: Map<String, Int>) {
-        var told = false
+    /** A part watched to its end is watched, also when its question is left without an answer. */
+    private fun settle() {
+        val part = cur?.takeIf { it.owed } ?: return
+        part.owed = false
+        unsent += Answer(part.part.series, part.part.part, null, part.lookups.toMap())
+        sendAnswers()
     }
 
-    /** The part is behind: known here before the server has heard of it. */
-    private fun StoriesUiState.behind(answer: Answer): StoriesUiState {
-        fun StoryCardDto.after() = if (series != answer.series) this
-            else copy(next = parts.getOrNull(parts.indexOf(answer.part) + 1), done = (done + answer.part).distinct())
-        return copy(series = series.map { it.after() }, card = card?.after())
+    private class Answer(val series: String, val part: Int, val option: Int?, val lookups: Map<String, Int>) {
+        var told = false
     }
 
     /** Sends the answers one after another; the error that stopped it, or null when the server has them all. */
@@ -650,13 +700,13 @@ class StoriesViewModel(
         open(cur?.part?.series, next)
     }
 
-    /** Another series: 1 the following one, -1 the one before. */
     override fun other(step: Int) {
         val state = _state.value
-        if (!state.hasOther) return
-        val card = state.beside(step) ?: return
+        if (!state.may(step)) return
+        val to = state.beside(step)
         closeSheet(silent = true)
-        open(card.series, null)
+        if (state.trail.getOrNull(state.spot + step) != null) _state.update { it.copy(spot = it.spot + step) }
+        if (to != null) open(to.card.series, to.part) else none()
     }
 
     private fun limit(part: Playing, error: ApiError.LimitReached) {

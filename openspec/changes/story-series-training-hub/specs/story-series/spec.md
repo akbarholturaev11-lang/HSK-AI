@@ -8,7 +8,7 @@ Short serial videos teach Chinese through a story a learner wants to continue: e
 
 ### Requirement: The feed opens where the learner stopped
 
-The feed SHALL open on the next unfinished part of the series the learner watches. Without one it SHALL open on a series of the learner's level and track. A swipe up or down SHALL turn the whole page to another series and SHALL follow the finger; a text that can still scroll that way SHALL scroll instead. The main button at the end of a part SHALL lead to the next part of the same series.
+The feed SHALL open on the next unfinished part of the series the learner watches. Without one it SHALL open on a series of the learner's level and track. A swipe SHALL turn the whole page and SHALL follow the finger; a text that can still scroll that way SHALL scroll instead. The next video SHALL be another series at its own next part, the one before SHALL be the part shown before. The main button at the end of a part SHALL lead to the next part of the same series.
 
 #### Scenario: Return on the next day
 
@@ -75,6 +75,30 @@ A word and the current line SHALL open the same help sheet: compact at first, ri
 
 - **WHEN** a typed question fails
 - **THEN** the sheet says so and keeps the question, and the part can go on
+
+### Requirement: A watched video does not come back by itself
+
+The parts of a series SHALL come in their order. A part watched to its end SHALL count as watched, also when its question is left without an answer, and also before the server has heard of it. The feed and a swipe SHALL NOT bring a watched part. When nothing new is left, the place of the video SHALL say so, with a button under it that shows the watched parts again; that button SHALL stay there. A film SHALL be in the feed once, also when it was brought out in two editions.
+
+#### Scenario: A swipe after three films
+
+- **WHEN** the learner has finished part 1 of one series and turns the page twice in a feed of two series
+- **THEN** the other series comes at its own next part, and after it part 2 of the first one
+
+#### Scenario: Nothing new is left
+
+- **WHEN** the learner turns the page behind the last unwatched video, or opens Lenta with everything watched
+- **THEN** the place of the video says that there are no new videos for now, and «watch again» under it starts the first watched series from its beginning
+
+#### Scenario: A series is not finished
+
+- **WHEN** every series was shown in this visit and one of them still has parts
+- **THEN** the same place also offers to go on watching it
+
+#### Scenario: The learner goes back
+
+- **WHEN** the learner turns the page down
+- **THEN** the part that was there before comes back, and nothing moves before the first one
 
 ### Requirement: Every part ends with one check
 

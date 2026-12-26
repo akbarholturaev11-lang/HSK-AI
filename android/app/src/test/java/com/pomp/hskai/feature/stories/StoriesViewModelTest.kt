@@ -83,17 +83,17 @@ class StoriesViewModelTest {
     private inner class FakeSource : StoriesSource {
         val feeds = mutableListOf<Pair<String?, Int?>>()
         val starts = mutableListOf<Int>()
-        val finishes = mutableListOf<Triple<Int, Int, Map<String, Int>>>()
+        val finishes = mutableListOf<Triple<Int, Int?, Map<String, Int>>>()
         val asked = mutableListOf<StoryAskRequest>()
         val stars = mutableListOf<Pair<String, Boolean>>()
         var feed: (String?, Int?) -> ApiResult<StoriesFeedDto> = { series, part -> ApiResult.Success(feedOf(series, part)) }
         var start: (Int) -> ApiResult<StoryStartDto> = { ApiResult.Success(started()) }
-        var finish: (Int) -> ApiResult<StoryFinishDto> = { ApiResult.Success(StoryFinishDto(ok = true, correct = it == 1, right = 1, next = 2)) }
+        var finish: (Int?) -> ApiResult<StoryFinishDto> = { ApiResult.Success(StoryFinishDto(ok = true, correct = it == 1, right = 1, next = 2)) }
         var save: ApiResult<SavedWordsDto> = ApiResult.Success(SavedWordsDto(ok = true))
         var answers = ArrayDeque<ApiResult<StoryAskDto>>()
         override suspend fun feed(language: String, series: String?, part: Int?): ApiResult<StoriesFeedDto> { feeds += series to part; return feed(series, part) }
         override suspend fun start(language: String, series: String, part: Int): ApiResult<StoryStartDto> { starts += part; return start(part) }
-        override suspend fun finish(series: String, part: Int, answer: Int, lookups: Map<String, Int>): ApiResult<StoryFinishDto> {
+        override suspend fun finish(series: String, part: Int, answer: Int?, lookups: Map<String, Int>): ApiResult<StoryFinishDto> {
             finishes += Triple(part, answer, lookups.toMap())
             return finish(answer)
         }
@@ -274,7 +274,7 @@ class StoriesViewModelTest {
         model.online()
         advanceTimeBy(9_000)
         val sent = source.finishes.size
-        assertTrue(source.finishes.all { it == Triple(1, 1, emptyMap<String, Int>()) })
+        assertTrue(source.finishes.all { it == Triple<Int, Int?, Map<String, Int>>(1, 1, emptyMap()) })
         ended(model)
         assertEquals(listOf(1, 2), source.starts)
         assertEquals("sent until it has arrived", sent, source.finishes.size)
@@ -521,11 +521,112 @@ class StoriesViewModelTest {
         val model = entered()
         model.other(-1)
         runCurrent()
+        assertEquals("nothing was there before the first one", "a", model.state.value.part?.series)
+        model.other(1)
+        runCurrent()
         assertEquals("b", model.state.value.part?.series)
         model.changeLook { it.copy(slow = true) }
         assertEquals(0.75f, player.speed)
         runCurrent()
         assertTrue(look.slow)
+        model.leave()
+    }
+
+    /** A server that knows which parts of its films are watched. */
+    private fun films(vararg parts: Pair<String, Int>, watched: Set<Pair<String, Int>> = emptySet()) {
+        source.feed = { series, number ->
+            val all = parts.map { (id, count) ->
+                val done = (1..count).filter { id to it in watched }
+                StoryCardDto(id, id, (1..count).firstOrNull { it !in done }, (1..count).toList(), done)
+            }.sortedBy { it.series != series && it.next == null }
+            val first = all.firstOrNull { it.series == series } ?: all.first()
+            val from = number ?: first.next ?: 1
+            ApiResult.Success(StoriesFeedDto(ok = true, limit = StoriesLimitDto(null), series = listOf(first) + (all - first),
+                parts = listOf(part(first.series, from), part(first.series, from + 1)).filter { it.part <= first.parts.size }))
+        }
+    }
+
+    private fun StoriesViewModel.shows() = state.value.let { if (it.none) null else it.part?.series to it.part?.part }
+
+    private fun TestScope.swipe(model: StoriesViewModel, step: Int) {
+        model.other(step)
+        runCurrent()
+    }
+
+    @Test
+    fun `a swipe brings the next part of another series and never a watched one`() = runTest(dispatcher) {
+        films("a" to 3, "b" to 2, "c" to 1, watched = setOf("b" to 1, "c" to 1))
+        val model = entered()
+        ended(model)
+        model.answer(1)
+        advanceTimeBy(900)
+        swipe(model, 1)
+        assertEquals("its own next part", "b" to 2, model.shows())
+        swipe(model, 1)
+        assertEquals("nothing of the watched one; the first goes on", "a" to 2, model.shows())
+        ended(model)
+        swipe(model, 1)
+        assertEquals("watched to its end, also without an answer", listOf(1 to 1, 2 to null), source.finishes.map { it.first to it.second })
+        assertEquals("a" to 3, model.shows())
+        swipe(model, -1)
+        assertEquals("back the way the learner came", "a" to 2, model.shows())
+        swipe(model, -1)
+        assertEquals("b" to 2, model.shows())
+        swipe(model, 1)
+        swipe(model, 1)
+        assertEquals("a" to 3, model.shows())
+        model.leave()
+    }
+
+    @Test
+    fun `the place of the film says that nothing new is left`() = runTest(dispatcher) {
+        films("a" to 2, "b" to 1, watched = setOf("a" to 1, "a" to 2))
+        val model = entered()
+        assertEquals("b" to 1, model.shows())
+        swipe(model, 1)
+        assertNull(model.shows())
+        assertNull("nothing plays behind it", player.url)
+        assertTrue(model.state.value.unfinished && model.state.value.watched)
+        assertFalse("there is nothing after it", model.state.value.may(1))
+        swipe(model, -1)
+        assertEquals("b" to 1, model.shows())
+        swipe(model, 1)
+        model.round(again = false)
+        runCurrent()
+        assertEquals("b" to 1, model.shows())
+        ended(model)
+        model.answer(1)
+        advanceTimeBy(900)
+        assertNull("after the last question of the last film", model.shows())
+        assertFalse(model.state.value.unfinished)
+        model.round(again = true)
+        runCurrent()
+        assertEquals("from the beginning", "a" to 1, model.shows())
+        ended(model)
+        model.answer(1)
+        advanceTimeBy(900)
+        model.next()
+        runCurrent()
+        assertEquals("a watched film goes on in its order too", "a" to 2, model.shows())
+        swipe(model, 1)
+        assertEquals("b" to 1, model.shows())
+        swipe(model, 1)
+        assertNull(model.shows())
+        model.leave()
+    }
+
+    @Test
+    fun `with everything watched it says so at once and asks again on the next visit`() = runTest(dispatcher) {
+        films("a" to 1, watched = setOf("a" to 1))
+        val model = entered()
+        assertNull(model.shows())
+        assertTrue(player.opened.isEmpty())
+        model.leave()
+        films("a" to 1, "new" to 2, watched = setOf("a" to 1))
+        model.enter()
+        runCurrent()
+        assertEquals("new" to 1, model.shows())
+        assertTrue(player.playing)
         model.leave()
     }
 

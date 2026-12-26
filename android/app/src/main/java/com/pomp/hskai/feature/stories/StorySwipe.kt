@@ -37,16 +37,16 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * The finger of Lenta. Up and down turns the whole page to another series and
- * follows the finger, as a feed of short films does; sideways leaves.
+ * The finger of Lenta. Up turns the whole page to another series, down to the
+ * part that was there before; it follows the finger, as a feed of short films does; sideways leaves.
  *
  * The text scrolls first: only a movement that starts at its edge turns the page.
  */
 @Stable
 internal class StorySwipe(
     private val scope: CoroutineScope,
-    private val series: () -> String?,
-    private val hasOther: () -> Boolean,
+    private val shown: () -> Any?,
+    private val may: (Int) -> Boolean,
     private val other: (Int) -> Unit,
 ) {
     /** Where the page stands, in pixels. Written at once: a quick flick ends before the next frame. */
@@ -64,9 +64,11 @@ internal class StorySwipe(
     val coming: Int by derivedStateOf { -sign(at).toInt() }
 
     fun drag(by: Float) {
-        if (turning || !hasOther()) return
+        if (turning) return
+        val to = (at + by).coerceIn(if (may(1)) -page else 0f, if (may(-1)) page else 0f)
+        if (to == at) return
         settling?.cancel()
-        at = (at + by).coerceIn(-page, page)
+        at = to
     }
 
     fun release(speed: Float, near: Float, fast: Float) {
@@ -80,15 +82,15 @@ internal class StorySwipe(
 
     /** Turns the page; the old one leaves the screen only when the new one is there. */
     fun go(step: Int) {
-        if (turning || !hasOther()) return
+        if (turning || !may(step)) return
         turning = true
         settling?.cancel()
         scope.launch {
             try {
-                val before = series()
+                val before = shown()
                 settle(-step * page, TURN_MILLIS)
                 other(step)
-                withTimeoutOrNull(WAITS_MILLIS) { snapshotFlow(series).first { it != before } }
+                withTimeoutOrNull(WAITS_MILLIS) { snapshotFlow(shown).first { it != before } }
             } finally {
                 turning = false
                 at = 0f
@@ -108,7 +110,7 @@ internal class StorySwipe(
         override fun onPostScroll(consumed: Offset, available: Offset, source: NestedScrollSource): Offset {
             if (source != NestedScrollSource.UserInput) return Offset.Zero
             if (consumed.y != 0f) scrolled = true
-            if (scrolled || available.y == 0f || !hasOther()) return Offset.Zero
+            if (scrolled || available.y == 0f || !may(-sign(available.y).toInt())) return Offset.Zero
             drag(available.y)
             return Offset(0f, available.y)
         }
@@ -161,5 +163,5 @@ internal fun rememberStorySwipe(state: StoriesUiState, other: (Int) -> Unit): St
     val now by rememberUpdatedState(state)
     val turn by rememberUpdatedState(other)
     val scope = rememberCoroutineScope()
-    return remember { StorySwipe(scope, { now.card?.series }, { now.hasOther }, { turn(it) }) }
+    return remember { StorySwipe(scope, { listOf(now.card?.series, now.part?.part, now.none) }, { now.may(it) }, { turn(it) }) }
 }

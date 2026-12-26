@@ -26,6 +26,7 @@ The only checklist of this change. A box means verified evidence. Stage 5 runs b
 - [x] 3.4 Budgets of `design.md` 6. Verify: `measure_pwa_lab.py` before and after; a CI check for sizes. Done 2026-12-26: 17 KB of 25 (`tests/test_stories_web_assets.py`). Course launch, Chromium, 390 px, slow link and processor, nine cold runs each: 4.40 s before, 4.47 s after, first paint 0.53 s both; the 3 KB more are texts and the hooks of the page. The start of a video is measured on the real media host (5.2).
 
 - [x] 3.5 The owner's first look (2026-12-26): the page turns under the finger, the parts wait behind their dots, no cards behind the signs, answers one under another and judged at once, the keyboard, the skeleton. Verify: the same browser tests, a moved and a lowered page included. Done 2026-12-26 on both hosts; a real iPhone comes with 6.1.
+- [x] 3.6 The order of the videos (owner, 2026-12-27): a swipe brings another series at its own next part and never a watched one; «go on watching» stays in the series; behind the last one the place of the video says so, with the button to watch again; the shorter copy of 新邻居 leaves the feed. Verify: browser tests on both hosts and the same rules in `StoriesViewModelTest`/`StoriesScreenTest`. Done 2026-12-27; real phones come with 6.1.
 
 ## 4. Android, Direct and Play
 

@@ -238,8 +238,9 @@ class Lenta(Course):
         }""", [where, x0, y0, x1, y1, hold])
 
     def series(self, series, part=1):
-        """The page has turned and stands."""
-        self.wait(f"document.querySelector('.le video').src.endsWith('/{series}/{part}.mp4') && document.querySelector('.le-come').hidden")
+        """The page has turned and stands. The video itself may play from the device."""
+        self.wait(f"document.querySelector('.le video').poster.endsWith('/{series}/{part}.webp') && document.querySelector('.le video').src"
+                  " && document.querySelector('.le-come').hidden && !document.querySelector('.le-loading')")
 
     def page_at(self):
         return self.page.evaluate("[document.querySelector('.le-main').getBoundingClientRect().top, document.querySelector('.le-come').hidden]")
@@ -249,6 +250,10 @@ class Lenta(Course):
         self.page.mouse.move(5, 5)
         self.page.locator(".le-pic").hover(position={"x": 60, "y": 150})
         self.page.locator(".le-over.on").wait_for()
+
+    def buttons_stay(self):
+        self.page.wait_for_timeout(2600)
+        assert self.page.locator(".le-back").is_visible() and self.page.locator(".le-last button").last.is_visible()
 
     def spy(self):
         self.page.evaluate("""() => { window.told = []; const report = HskDiag.report;
@@ -595,9 +600,13 @@ def test_swipes(lenta):
     assert src(it).endswith(f"/{FIRE}/1.mp4") and it.screen()[0] == "stories" and it.page_at() == [0, True]
     page.locator(".le-text").evaluate("one => { one.scrollTop = 0 }")
     it.drag(200, 500, 205, 700, ".le-text")
-    it.series(MOON)
+    page.wait_for_timeout(NEVER)
+    assert src(it).endswith(f"/{FIRE}/1.mp4") and it.page_at() == [0, True], "nothing was there before the first one"
     page.locator(".le-text").evaluate("one => { one.scrollTop = one.scrollHeight }")
     it.drag(200, 700, 205, 500, ".le-text")
+    it.series(MOON)
+    page.locator(".le-text").evaluate("one => { one.scrollTop = 0 }")
+    it.drag(200, 500, 205, 700, ".le-text")
     it.series(FIRE)
     it.playing()
     it.drag(150, 600, 320, 610, ".le-text")  # sideways from anywhere: back to where the learner was
@@ -626,8 +635,124 @@ def test_the_page_follows_the_finger(lenta):
     it.series(MOON)
     it.playing()
     assert it.page_at() == [0, True]
-    it.drag(200, 500, 203, 450)  # thrown
+    it.drag(200, 450, 203, 500)  # thrown
     it.series(FIRE)
+
+
+def last(it):
+    """The place of the video says that nothing new is left; the names of its buttons."""
+    it.wait("document.querySelector('.le-none .le-last h2') && document.querySelector('.le-come').hidden")
+    box, words = it.page.locator(".le-pic").bounding_box(), it.page.locator(".le-last .le-no")
+    assert words.locator("h2").inner_text() == text(it.lang, "stories.nomore")
+    for one in [words.locator("h2"), *words.locator("button").all()]:
+        at = one.bounding_box()
+        assert at["y"] >= box["y"] and at["y"] + at["height"] <= box["y"] + box["height"], "in the place of the video"
+    assert it.page.evaluate("!document.querySelector('.le video').getAttribute('src')")
+    assert not it.page.locator(".le-ask:visible, .le-pp:visible, .le-ln, .le-end:visible").count()
+    return words.locator("button").all_inner_texts()
+
+
+def up(it):
+    it.drag(200, 250, 205, 120)
+
+
+def down(it):
+    it.drag(200, 120, 205, 250)
+
+
+def test_a_swipe_brings_the_next_part_of_another_series_and_never_a_watched_one(lenta):
+    it = lenta(left=None, parts=((FIRE, 3), (MOON, 2), ("easy-tea", 1)), done=[(MOON, 1), ("easy-tea", 1)])
+    page = it.enter()
+    it.playing()
+    it.to_end()
+    it.answer()
+    page.locator(".le-go").wait_for()
+    up(it)
+    it.series(MOON, 2)  # its own next part, not the watched first one
+    it.playing()
+    up(it)
+    it.series(FIRE, 2)  # nothing of the watched series; the first one goes on behind the part watched just now
+    it.playing()
+    it.to_end()
+    up(it)  # the question is left without an answer, and the part is watched all the same
+    it.series(FIRE, 3)
+    page.wait_for_timeout(NEVER)
+    assert it.answers == [1, None] and (FIRE, 2) in it.finished
+    down(it)
+    it.series(FIRE, 2)  # back the way the learner came
+    down(it)
+    it.series(MOON, 2)
+    up(it)
+    it.series(FIRE, 2)
+    up(it)
+    it.series(FIRE, 3)
+
+
+@pytest.mark.parametrize("lang", ["uz", "ru", "tj"])
+def test_nothing_new_is_left(lenta, lang):
+    it = lenta(left=None, lang=lang, parts=((FIRE, 2), (MOON, 1)), done=[(FIRE, 1), (FIRE, 2)], motion="no-preference")
+    page = it.enter()
+    it.playing()
+    assert src(it).endswith(f"/{MOON}/1.mp4")
+    it.drag(200, 500, 203, 300, hold=True)  # under the finger the page says it already
+    assert page.locator(".le-come h2").inner_text() == text(lang, "stories.nomore")
+    it.shot("last-coming")
+    page.evaluate("lift()")
+    assert last(it) == [text(lang, "stories.next"), text(lang, "stories.again")]
+    it.shot("last-with-more")
+    up(it)
+    page.wait_for_timeout(NEVER)
+    assert it.page_at() == [0, True] and page.locator(".le-none").count() == 1, "there is nothing after it"
+    down(it)
+    it.series(MOON, 1)
+    up(it)
+    last(it)
+    page.locator(".le-last .le-go").click()
+    it.playing()
+    assert src(it).endswith(f"/{MOON}/1.mp4")
+    it.to_end()
+    it.answer()
+    assert last(it) == [text(lang, "stories.again")], "after the last question of the last film"
+    it.shot("last")
+    it.buttons_stay()
+    page.locator(".le-last .le-again").click()
+    it.series(FIRE, 1)  # from the beginning
+    it.playing()
+    it.to_end()
+    it.answer()
+    page.locator(".le-go").click()
+    it.series(FIRE, 2)  # a watched film goes on in its order too
+    up(it)
+    it.series(MOON, 1)
+    up(it)
+    assert last(it) == [text(lang, "stories.again")]
+
+
+def test_everything_was_watched_before(lenta):
+    it = lenta(parts=((FIRE, 2), (MOON, 1)), done=[(FIRE, 1), (FIRE, 2), (MOON, 1)])
+    it.tab("stories")
+    assert last(it) == [text("uz", "stories.again")]
+    assert it.commands == ["feed"] and not it.films
+    it.page.locator(".le-back").click()
+    it.wait("SCREEN === 'course'")
+    it.parts["new-film"] = 2  # a film comes out meanwhile
+    it.tab("stories")
+    it.playing()
+    assert src(it).endswith("/new-film/1.mp4") and it.commands == ["feed", "feed", "feed"]
+
+
+def test_a_late_answer_of_the_server_does_not_bring_a_watched_part_back(lenta):
+    it = lenta(left=None, parts=((FIRE, 2), (MOON, 1)))
+    page = it.enter()
+    it.fails["finish"] = [None] * 9
+    it.to_end()
+    up(it)
+    it.series(MOON, 1)  # its feed still calls the first film unwatched
+    it.playing()
+    assert (FIRE, 1) not in it.finished
+    up(it)
+    it.series(FIRE, 2)
+    page.locator(".le-ln").first.wait_for()
 
 
 def test_the_settings_stay_on_the_device(lenta):
@@ -671,15 +796,11 @@ def test_a_single_clip_and_a_wide_one(lenta):
     box = page.locator(".le-pic").bounding_box()
     assert abs(box["width"] / box["height"] - 720 / 404) < 0.03, "the whole picture, and the rest is text"
     it.shot("wide-clip")
-    it.drag(200, 200, 205, 60)
+    down(it)
     it.to_end()
     it.answer()
-    page.locator(".le-to-hub").wait_for()
-    assert page.locator(".le-end h2").inner_text() == NAMES[MOON][1]["uz"]
-    assert page.locator(".le-go, .le-to-other, .le-end p").count() == 0, "nothing more to promise"
-    it.shot("last")
-    page.locator(".le-to-hub").click()
-    page.locator("#s-voice .tn-hub").wait_for()
+    assert last(it) == [text("uz", "stories.again")], "nothing more to promise"
+    it.shot("wide-last")
 
 
 # ---------------------------------------------------------------- when something is missing

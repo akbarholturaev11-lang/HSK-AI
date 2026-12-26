@@ -911,6 +911,7 @@
     <string name="hsk_course_stories_limit" formatted="false">Bugungi yangi qismlar tugadi</string>
     <string name="hsk_course_stories_new" formatted="false">yangi so\'z</string>
     <string name="hsk_course_stories_next" formatted="false">Davomini ko\'rish</string>
+    <string name="hsk_course_stories_nomore" formatted="false">Yangi videolar hozircha qolmadi</string>
     <string name="hsk_course_stories_none" formatted="false">Birinchi serial tayyorlanmoqda</string>
     <string name="hsk_course_stories_other" formatted="false">Boshqa video</string>
     <string name="hsk_course_stories_part" formatted="false">Qism</string>

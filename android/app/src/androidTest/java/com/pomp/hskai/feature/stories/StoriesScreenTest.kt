@@ -60,7 +60,10 @@ class StoriesScreenTest {
             "toString" -> "actions"
             else -> {
                 asked += (listOf(method.name) + args.orEmpty().joinToString(",").ifEmpty { null }).filterNotNull().joinToString(":")
-                if (method.name == "other") state = state.copy(card = state.beside(args[0] as Int))
+                if (method.name == "other") state = state.beside(args[0] as Int).let { to ->
+                    if (to == null) state.copy(none = true, part = null, spot = state.trail.size)
+                    else state.copy(spot = state.spot + args[0] as Int).shown(to.card.series to to.part).copy(card = to.card, none = false)
+                }
                 null
             }
         }
@@ -77,7 +80,8 @@ class StoriesScreenTest {
         chars = mapOf("想" to StoryCharDto(parts = listOf(listOf("心", "xīn", "yurak")), hint = "yurakda")),
     )
     private val card = StoryCardDto("cafe", "Kafe", next = 2, parts = listOf(1, 2, 3), done = listOf(1))
-    private var state by mutableStateOf(StoriesUiState(series = listOf(card, card.copy(series = "b")), card = card, part = part, rolling = true, picture = true))
+    private var state by mutableStateOf(StoriesUiState(series = listOf(card, card.copy(series = "b")), card = card, part = part, rolling = true, picture = true)
+        .shown("cafe" to 1))
 
     private fun text(id: Int) = context.getString(id)
 
@@ -169,14 +173,33 @@ class StoriesScreenTest {
         compose.onNodeWithText("Javob", useUnmergedTree = true).assertIsDisplayed()
     }
 
-    @Test fun aLoneSeriesHasNowhereToTurn() {
-        state = state.copy(series = listOf(card))
-        show()
-        val stands = compose.onNodeWithTag("stories-picture").getUnclippedBoundsInRoot().top
-        compose.onNodeWithTag("stories-picture").performTouchInput { swipeUp() }
+    @Test fun afterTheLastFilmThePlaceOfThePictureSaysSo() {
+        val done = card.copy(next = null, done = listOf(1, 2, 3))
+        state = state.copy(series = listOf(done), card = done)
+        show(modifier = Modifier.size(320.dp, 568.dp))
+        val picture = compose.onNodeWithTag("stories-picture")
+        val stands = picture.getUnclippedBoundsInRoot().top
+        picture.performTouchInput { swipeDown() } // Nothing was there before.
         compose.waitForIdle()
         assertEquals(emptyList<String>(), asked)
-        assertEquals(stands, compose.onNodeWithTag("stories-picture").getUnclippedBoundsInRoot().top)
+        picture.performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        assertEquals(listOf("other:1"), asked)
+        val place = picture.getUnclippedBoundsInRoot()
+        assertEquals(stands, place.top)
+        compose.onNodeWithText(text(R.string.hsk_course_stories_nomore)).assertIsDisplayed()
+        val button = compose.onNodeWithText(text(R.string.hsk_course_stories_again))
+        assertTrue("in the place of the film", button.getUnclippedBoundsInRoot().bottom <= place.bottom)
+        compose.onNodeWithText(text(R.string.hsk_course_stories_next)).assertDoesNotExist()
+        listOf("stories-ask", "stories-play", "stories-text").forEach { compose.onNodeWithTag(it).assertDoesNotExist() }
+        button.performClick()
+        assertEquals("round:true", asked.last())
+        picture.performTouchInput { swipeUp() }
+        compose.waitForIdle()
+        assertEquals("there is nothing after it", "round:true", asked.last())
+        state = state.copy(series = listOf(card), card = card)
+        compose.onNodeWithText(text(R.string.hsk_course_stories_next)).performClick()
+        assertEquals("round:false", asked.last())
     }
 
     @Test fun thePartsStayBehindTheirDotsAndOnlyTheOpenOnesAnswer() {
