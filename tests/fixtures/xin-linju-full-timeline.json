@@ -76,11 +76,7 @@
   ],
   [
    676.08,
-   706.24
-  ],
-  [
-   706.24,
-   780.051156
+   692.0
   ]
  ],
  "subtitle_mask": {
@@ -100,5 +96,27 @@
     691.64
    ]
   ]
- }
+ },
+ "retired_credit_only_parts": [
+  20
+ ],
+ "ending_media": [
+  {
+   "key": "xin-linju-full/19-067c524e720e.mp4",
+   "sha256": "067c524e720e2e96ac5483229b15793e759a9e3316558663e3f90084406c3481",
+   "size": 1229554
+  },
+  {
+   "key": "xin-linju-full/19-40ba1aa56626.mp4",
+   "sha256": "40ba1aa566265a93991090dbbadff2e87ba3908e3dd4d0e1c201960d76fd126a",
+   "size": 332173
+  },
+  {
+   "key": "xin-linju-full/19-3bc4d8172b14.webp",
+   "sha256": "3bc4d8172b14ee689469b48152d476a3d0622625e73a07b0c60b8d91c30aaa3f",
+   "size": 18670
+  }
+ ],
+ "story_end": 692.0,
+ "ending_credits_excluded": true
 }
