@@ -1151,7 +1151,8 @@ def test_nothing_saved_yet_and_another_account(lenta):
     assert text("uz", "dictionaryPage.savedEmptySub") in page.locator("#list .empty").inner_text()
     it.saved = ["热"]
     it.page.evaluate("RESOURCE.close(); window.localUserScope = () => 'another'")
-    it.fails["words"] = [(401, "story_auth_required")]
+    # A page that is still loading asks again at its load: this account is refused every time.
+    it.fails["words"] = [(401, "story_auth_required")] * 3
     it.page.locator("#m-dict").click()
     page.locator("#saved-only").wait_for(state="hidden")
     assert page.locator("#list .row").count() > 3, "the first account's list is gone"
