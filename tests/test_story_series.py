@@ -33,6 +33,8 @@ from app.services.assistant_service import AssistantError
 from app.services.course_access_policy_service import COURSE_ACCESS_POLICY_KEY
 from app.services.course_word_mastery_service import local_today
 from app.services.entitlements.limits_config import ENTITLEMENT_LIMITS_KEY
+from app.services.miniapp_hint_service import CHANGE_HINT_STORIES, MiniAppHintService
+from app.services.practice_section_opens import record_practice_open
 from app.services.story_series_service import StoryError, StorySeriesService
 from tests.test_story_content import demo
 
@@ -517,7 +519,64 @@ class StoryRules:
         self.assertEqual((await self.ask(id=two))["text"], "Javob.")
 
 
+    # ------------------------------------------------------------ the window «new section»
+
+    async def window(self, uid, *, now=None, **changes):
+        async with self.sessions() as db:
+            hints = await MiniAppHintService(db).hints_for(await db.get(User, uid), now=now, settings_obj=settings(**changes))
+        return next((hint for hint in hints if hint["key"] == CHANGE_HINT_STORIES), None)
+
+    async def close(self, uid, client="course_v3"):
+        async with self.sessions() as db:
+            self.assertTrue(await MiniAppHintService(db).dismiss(await db.get(User, uid), CHANGE_HINT_STORIES, client=client))
+            await db.commit()
+
+    async def joined(self, uid, **ago):
+        await self.change(uid, created_at=datetime.now(timezone.utc) - timedelta(**ago))
+
+    async def test_lenta_is_shown_once_as_a_new_section(self):
+        self.assertIsNone(await self.window(ALI))  # the first day belongs to the first lesson
+        await self.joined(ALI, days=2)
+        shown = await self.window(ALI)
+        self.assertEqual((shown["section"], shown["title"], shown["action"], shown["image"]),
+                         ("stories", "Yangi bo‘lim: Lenta", "Sinab ko‘rish", f"{MEDIA}/{FIRE}/1-0123456789ab.webp"))
+        for language, title, action in (("ru", "Новый раздел: Лента", "Попробовать"), ("tj", "Бахши нав: Лента", "Санҷида дидан")):
+            await self.change(ALI, language=language)
+            shown = await self.window(ALI)
+            self.assertEqual((shown["title"], shown["action"]), (title, action))
+        await self.close(ALI)
+        # Once for the account, on every device and for good.
+        self.assertIsNone(await self.window(ALI, now=datetime.now(timezone.utc) + timedelta(days=400)))
+
+    async def test_nobody_is_called_to_a_lenta_that_is_closed_empty_or_known(self):
+        for uid in (ALI, BEK):
+            await self.joined(uid, days=2)
+        self.assertIsNone(await self.window(ALI, COURSE_STORIES_ENABLED=False))
+        self.assertIsNone(await self.window(ALI, COURSE_STORIES_MEDIA_URL=""))
+        await self.change(ALI, level="hsk1")  # no series for this level
+        self.assertIsNone(await self.window(ALI))
+        await self.change(ALI, level="hsk2")
+        await self.call(ALI, "start", series=FIRE, part=1)  # found it without the window
+        self.assertIsNone(await self.window(ALI))
+        # An account on the list checks the window before everybody, although it has watched.
+        self.assertIsNotNone(await self.window(ALI, COURSE_STORIES_ENABLED=False, COURSE_STORIES_ALLOWLIST=str(ALI)))
+        self.assertIsNone(await self.window(BEK, COURSE_STORIES_ENABLED=False, COURSE_STORIES_ALLOWLIST=str(ALI)))
+        await self.change(BEK, status="blocked")
+        self.assertIsNone(await self.window(BEK))
+
     # ------------------------------------------------------------ the owner's numbers
+
+    async def test_admin_sees_how_many_the_window_brought(self):
+        await self.watch(ALI, 1)
+        self.assertEqual((await self.admin())[0]["window"], {"seen": 0, "opened": 0, "percent": None})
+        await self.close(ALI)
+        await self.close(BEK, client="android")
+        async with self.sessions() as db, db.begin():
+            for uid, client, entry in ((ALI, "telegram", "course"), (BEK, "android", "tab")):
+                await record_practice_open(db, user=await db.get(User, uid), client=client, section="stories",
+                                           entry=entry, opening_id=uuid4().hex)
+        self.assertEqual((await self.admin())[0]["window"], {"seen": 2, "opened": 1, "percent": 50.0})
+        self.assertEqual((await self.admin("telegram"))[0]["window"], {"seen": 1, "opened": 1, "percent": 100.0})
 
     async def admin(self, platform="overall", days=30):
         async with self.sessions() as db:

@@ -3079,7 +3079,7 @@ async def _course_v3_map_for_user(
 
     # Mayda tushuntirish blokchalari. Ro'yxat bo'sh bo'lishi — normal
     # holat; maslahat hech qachon oqimni to'xtatmaydi.
-    data["hints"] = await MiniAppHintService(session).hints_for(user)
+    data["hints"] = await MiniAppHintService(session).hints_for(user, settings_obj=settings)
 
     # Browser source attribution is fixed until a verified Smart/deep-link
     # handoff exists. Do not let a caller spoof Smart study or payment funnels.

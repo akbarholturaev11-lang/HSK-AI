@@ -40,7 +40,9 @@ class BotCatalogTests(unittest.TestCase):
         # The Telegram message for Google Play learners (owner, 2026-12-26).
         play_note_keys = {"play_limit_note", "play_limit_note_button",
                           "play_limit_note_trial", "play_limit_note_trial_button"}
-        extensions = {partner_rejected_key} | app_feedback_keys | play_note_keys
+        # The window that shows Lenta as a new section (owner, 2026-12-26).
+        window_keys = {f"hint_new_stories_{part}" for part in ("title", "body", "action")}
+        extensions = {partner_rejected_key} | app_feedback_keys | play_note_keys | window_keys
         for name, value in tables.items():
             frozen = ({"uz": {key: text for key, text in value["uz"].items()
                               if key not in extensions},
@@ -53,9 +55,9 @@ class BotCatalogTests(unittest.TestCase):
                                     separators=(",", ":")).encode()
             self.assertEqual(hashlib.sha256(serialized).hexdigest(), expected[name])
         self.assertTrue(all(partner_rejected_key in texts for texts in TEXTS.values()))
-        self.assertTrue(all(app_feedback_keys | play_note_keys <= set(texts) for texts in TEXTS.values()))
+        self.assertTrue(all(app_feedback_keys | play_note_keys | window_keys <= set(texts) for texts in TEXTS.values()))
         self.assertEqual({locale: len(values) for locale, values in TEXTS.items()},
-                         {"uz": 285, "ru": 285, "tj": 285})
+                         {"uz": 288, "ru": 288, "tj": 288})
         self.assertEqual({locale: len(values) for locale, values in COURSE_I18N.items()},
                          {"uz": 92, "ru": 92, "tj": 92})
 

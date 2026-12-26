@@ -140,6 +140,7 @@ import com.pomp.hskai.feature.dictionary.DictionaryScreen
 import com.pomp.hskai.feature.dictionary.DictionaryViewModel
 import com.pomp.hskai.feature.foundation.FoundationActivity
 import com.pomp.hskai.data.api.YearReviewDto
+import com.pomp.hskai.data.api.AndroidHintDto
 import com.pomp.hskai.data.api.AndroidOnboardingStatusDto
 import com.pomp.hskai.feature.onboarding.GuestLiDraft
 import com.pomp.hskai.feature.onboarding.LiGuestEntry
@@ -162,6 +163,8 @@ import com.pomp.hskai.feature.profile.ProfileViewModel
 import com.pomp.hskai.feature.profile.labelRes
 import com.pomp.hskai.feature.offline.OfflineBanner
 import com.pomp.hskai.feature.stories.StoriesHost
+import com.pomp.hskai.feature.stories.StoriesNewsDialog
+import com.pomp.hskai.feature.stories.storiesNews
 import com.pomp.hskai.feature.training.NoStories
 import com.pomp.hskai.feature.training.TrainingHub
 import com.pomp.hskai.feature.voice.VoiceLimitOverlay
@@ -931,6 +934,12 @@ private fun AppRoot(
             var checkoutVisible by rememberSaveable { mutableStateOf(false) }
             var checkoutOrigin by rememberSaveable { mutableStateOf("course_limit") }
             var expirySheetToken by remember(sessionOwner) { mutableStateOf<String?>(null) }
+            // Lenta as a new section: one window, once for the account. It takes this launch's turn
+            // of the HSK 3.0 window and of the ad, so the learner never closes two in a row.
+            var storiesFound by remember(sessionOwner) { mutableStateOf(false) }
+            val storiesNews = hints.storiesNews(courseState.map?.training, found = storiesFound)
+            var storiesNewsOpen by remember(sessionOwner) { mutableStateOf<AndroidHintDto?>(null) }
+            var storiesNewsTurn by remember(sessionOwner) { mutableStateOf(false) }
             // Same-package Direct -> Play updates can restore a saved checkout.
             // Play must render the app immediately and clear that obsolete state.
             LaunchedEffect(Unit) {
@@ -1025,9 +1034,10 @@ private fun AppRoot(
                 courseState.isClaimingHsk30Promo,
                 courseState.hsk30PromoVisible,
                 expirySheetToken,
+                storiesNews,
             ) {
                 if (
-                    !screenCenterAdAsked && expirySheetToken == null &&
+                    !screenCenterAdAsked && expirySheetToken == null && storiesNews == null && !storiesNewsTurn &&
                     adsUnlockedAfterLimit &&
                     !limitOverlayVisible &&
                     courseState.map?.hsk30?.promo?.eligible != true &&
@@ -1319,8 +1329,12 @@ private fun AppRoot(
                 }
                 if (selectedTab != practiceTab) practiceEntry = PracticeEntry.TAB
             }
+            var storiesEntry by remember { mutableStateOf(PracticeEntry.TAB) }
             LaunchedEffect(storiesOpen) {
-                if (storiesOpen) practiceOpened(PracticeSection.STORIES, PracticeEntry.TAB)
+                if (!storiesOpen) return@LaunchedEffect
+                practiceOpened(PracticeSection.STORIES, storiesEntry)
+                storiesEntry = PracticeEntry.TAB
+                storiesFound = true
             }
             // The call opens over the tab. A spent allowance is said before it, as on the AI Voice tab.
             var voiceSpentOpen by remember { mutableStateOf(false) }
@@ -2068,7 +2082,8 @@ private fun AppRoot(
                                     hsk30PromoAllowed = adRequest == null && !limitOverlayVisible &&
                                         !widgetSetupOpen && !widgetPlacedNotice && !studySetupState.visible &&
                                         !languagePickerOpen && !goalPickerOpen && !checkoutVisible &&
-                                        nextPartSheet == null && expirySheetToken == null,
+                                        nextPartSheet == null && expirySheetToken == null &&
+                                        storiesNews == null && !storiesNewsTurn,
                                     expiryNoticeVisible = expiryNoticeVisible,
                                     onUnlockHsk30 = ::openHsk30ContentGate,
                                     onOpenRecap = { key -> recapRequest = key },
@@ -2105,7 +2120,7 @@ private fun AppRoot(
                                     !languagePickerOpen && !goalPickerOpen && !checkoutVisible &&
                                     nextPartSheet == null && pendingNextPart == null &&
                                     expirySheetToken == null && feedbackState.prompt == null &&
-                                    optin?.openSheet == null
+                                    optin?.openSheet == null && storiesNewsOpen == null
                                 val homeMoment = courseState.map?.progress?.moment
                                 val handledAtEntry = rememberHomeMomentHistory(homeMoment?.key, momentIdle)
                                 val idleMoment = courseState.map?.progress?.let { progress ->
@@ -2252,6 +2267,27 @@ private fun AppRoot(
                                             repairClosed = repairOffer.until
                                             if (repaired) courseViewModel.load()
                                         },
+                                    )
+                                }
+                                val newsReady = storiesNews != null && momentIdle && idleMoment == null && returned == null &&
+                                    yearKey == null && recapOffer == null && repairOffer == null
+                                LaunchedEffect(newsReady) {
+                                    val news = storiesNews?.takeIf { newsReady } ?: return@LaunchedEffect
+                                    delay(SCREEN_CENTER_AD_DELAY_MS)
+                                    storiesNewsOpen = news
+                                    storiesNewsTurn = true
+                                    hintsViewModel.dismiss(news.key)
+                                }
+                                storiesNewsOpen?.let { news ->
+                                    StoriesNewsDialog(
+                                        news = news,
+                                        onTry = {
+                                            storiesNewsOpen = null
+                                            storiesEntry = PracticeEntry.COURSE
+                                            storiesFrom = MainTab.COURSE
+                                            requestedTab = MainTab.STORIES
+                                        },
+                                        onDismiss = { storiesNewsOpen = null },
                                     )
                                 }
                                 // ALR-22: the widget scene opened today, once, idle only and after

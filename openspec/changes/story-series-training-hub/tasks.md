@@ -43,6 +43,7 @@ The only checklist of this change. A box means verified evidence. Stage 5 runs b
 ## 6. Opening
 
 - [ ] 6.1 The owner's account on real phones, then testers. Verify: the device report.
+- [x] 6.1a The window «new section» with «Try it» (owner, 2026-12-26), on both web hosts and Android. It is a hint of the course map (`hint_new_stories`), so the server keeps "seen" for the account without a new table; the accounts on the list see it before everybody. Verify: who gets it and who does not; one window at a time; Admin shows seen and opened. Done 2026-12-26: `tests/test_story_series.py`, `tests/e2e/test_training_hub_web.py`, `StoriesNewsRuleTest`, `StoriesNewsTest`.
 - [ ] 6.2 Everybody. Verify: the table of `design.md` 7 with real numbers after four weeks.
 - [ ] 6.3 The old tabs, the ready phrases and the switch are removed, each after the owner's word. Verify: a repository search and all client tests.
 

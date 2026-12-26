@@ -1385,6 +1385,7 @@
     "ui.admin_pwa.analyticsStoriesFirst": "1-қисмни охиригача кўрганлар",
     "ui.admin_pwa.analyticsStoriesContinued": "Ундан кейин 2-қисмни очганлар",
     "ui.admin_pwa.analyticsStoriesNextDay": "Кейинги куни янги қисм очганлар",
+    "ui.admin_pwa.analyticsStoriesWindow": "«Янги бўлим» ойнасини кўрганлар / ундан Лентани очганлар",
     "ui.admin_pwa.analyticsStoriesSeries": "Сериал",
     "ui.admin_pwa.analyticsReviews": "Такрорлар",
     "ui.admin_pwa.analyticsRecall": "Тўғри эслаш",

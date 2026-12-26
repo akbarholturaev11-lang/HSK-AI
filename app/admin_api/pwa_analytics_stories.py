@@ -6,11 +6,16 @@ from sqlalchemy.orm import aliased
 
 from app.admin_api.pwa_analytics_learning import ratio
 from app.admin_api.pwa_metrics import _window
+from app.db.models.course_miniapp_event import CourseMiniAppEvent as Event
 from app.db.models.story_series import StoryPartProgress as Row
 from app.services import story_content
+from app.services.miniapp_hint_service import CHANGE_HINT_STORIES, HINT_DEDUPE_PREFIX, HINT_EVENT_NAME
+from app.services.practice_section_opens import EVENT_NAME as OPENED, SOURCES as OPENED_FROM
 
 PLATFORMS = ('telegram', 'iphone_pwa', 'android')
 SERIES_LIMIT = 20
+# The clients as the record of a seen window names them (`MiniAppHintService.dismiss`).
+SEEN_ON = {'telegram': 'course_v3', 'iphone_pwa': 'course_v3_pwa', 'android': 'android'}
 
 
 async def stories_metrics(db, *, since, now, platform=None):
@@ -59,11 +64,24 @@ async def stories_metrics(db, *, since, now, platform=None):
     eligible = sum(learners for *_, learners in came)
     returned = sum(learners for day, again, learners in came if again == day + timedelta(days=1))
     titles = {one.id: one.zh for one in story_content.published()}
+
+    # The window «new section», shown once, and the learners who opened Lenta with its button: nothing
+    # else on the course home opens it, the tab says `tab`.
+    async def people(*which):
+        return await db.scalar(select(func.count(func.distinct(Event.user_id))).where(
+            *which, *_window(Event.created_at, since, now))) or 0
+
+    clients_of = (lambda names: list(names.values()) if platform is None else [names.get(platform)])
+    seen = await people(Event.event_name == HINT_EVENT_NAME, Event.source.in_(clients_of(SEEN_ON)),
+                        Event.dedupe_key.startswith(f'{HINT_DEDUPE_PREFIX}{CHANGE_HINT_STORIES}:', autoescape=True))
+    tried = await people(Event.event_name == OPENED, Event.source.in_(clients_of(OPENED_FROM)),
+                         Event.payload_json == '{"section":"stories","entry":"course"}')
     return {
         **everybody,
         'first_part': {'started': started, 'finished': finished, 'percent': ratio(finished, started),
                        'continued': continued, 'continue_percent': ratio(continued, finished)},
         'next_day': {'eligible': eligible, 'returned': returned, 'percent': ratio(returned, eligible)},
+        'window': {'seen': seen, 'opened': tried, 'percent': ratio(tried, seen)},
         'by_platform': [{'key': key, **clients[key]} for key in PLATFORMS if key in clients],
         'by_series': [{'title': titles.get(series, series), 'started': begun,
                        'finish_percent': ratio(ended, begun), 'continue_percent': ratio(onward, ended)}

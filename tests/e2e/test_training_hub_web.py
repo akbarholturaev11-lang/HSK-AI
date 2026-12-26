@@ -379,3 +379,109 @@ def test_both_new_tabs_say_so_above_their_names(browser):  # noqa: F811
         it.shot(f"new-{key}")
         page.wait_for_function("key => !document.querySelector(`#nav [data-ntag=${key}]`)", arg=key)
     it.close()
+
+
+NEWS = {"key": "hint_new_stories", "section": "stories", "title": "Yangi bo‘lim: Lenta", "action": "Sinab ko‘rish",
+        "body": "Qisqa serial videolar bilan xitoycha o‘rganing. Tushunmagan so‘zni bossangiz, ma’nosi va talaffuzi chiqadi.",
+        "image": "https://media.hskai.app/fire-mountain/1-0123456789ab.webp"}
+
+
+class News(Course):
+    """The account that has not seen Lenta yet: the server sends the window with the hints of the map."""
+    hints = [NEWS]
+
+    def __init__(self, browser, host, **kwargs):  # noqa: F811
+        self.closed = []
+        super().__init__(browser, host, training={"stories": 1}, **kwargs)
+
+    def map(self):
+        return {**super().map(), "hints": self.hints}
+
+    def serve(self, route):
+        path = urlsplit(route.request.url).path
+        if path.endswith("/hints/dismiss"):
+            self.closed.append(json.loads(route.request.post_data)["hint"])
+            route.fulfill(json={"ok": True, "saved": True})
+        elif path == urlsplit(NEWS["image"]).path:
+            route.fulfill(path=STATIC / "assets/hsk30-course-books.jpg")
+        else:
+            super().serve(route)
+
+
+@pytest.fixture(params=list(quests.PATHS))
+def news(request, browser):  # noqa: F811
+    made = []
+
+    def make(**kwargs):
+        made.append(News(browser, request.param, **kwargs))
+        return made[-1]
+
+    yield make
+    for item in made:
+        item.close()
+
+
+@pytest.mark.parametrize("width", [320, 390])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_lenta_is_shown_once_as_a_new_section_and_its_button_opens_it(news, width, theme):
+    it = news(width=width, theme=theme)
+    page = it.page
+    window = page.locator("#sheet.on .tn-news")
+    window.wait_for()
+    page.wait_for_timeout(300)
+    it.shot(f"news-{width}-{theme}")
+    assert window.locator("h2").inner_text() == NEWS["title"] and window.locator("p").inner_text() == NEWS["body"]
+    card, picture, go = (page.locator(one).bounding_box() for one in ("#sheet .si", ".tn-news-pic", ".tn-news .hsk30-promo-action"))
+    height = page.viewport_size["height"]
+    assert abs(card["y"] + card["height"] / 2 - height / 2) < 12 and card["y"] > 0, "in the middle"
+    assert abs(picture["y"] - card["y"]) <= 1 and abs(picture["width"] - card["width"]) <= 2
+    assert go["y"] > picture["y"] + picture["height"] and card["y"] + card["height"] - go["y"] - go["height"] < 40, "the button is last"
+    assert page.locator("#sheet .si").evaluate("e => e.scrollHeight <= e.clientHeight + 1"), "nothing to scroll"
+    assert [box for box in page.locator("#sheet .si button:visible").all() if min(box.bounding_box()["width"], box.bounding_box()["height"]) < 44] == []
+    assert it.closed == [NEWS["key"]], "seen is written when it is shown"
+    page.get_by_role("button", name=NEWS["action"]).click()
+    page.wait_for_function("SCREEN === 'stories'")
+    assert not page.locator("#sheet.on").count()
+    page.wait_for_function("() => true")
+    assert it.opened_sections == [("stories", "course")]
+    page.evaluate("App.show('course')")
+    page.wait_for_timeout(1500)
+    assert not page.locator("#sheet .tn-news:visible").count() and it.closed == [NEWS["key"]]
+
+
+def test_the_window_can_be_closed_and_does_not_come_back(news):
+    it = news()
+    page = it.page
+    page.locator("#sheet.on .tn-news-x").click()
+    page.wait_for_function("() => !document.querySelector('#sheet').classList.contains('on')")
+    assert it.screen()[0] == "course" and it.opened_sections == []
+    for tab in ("rating", "course"):
+        it.tab(tab)
+    page.wait_for_timeout(1500)
+    assert not page.locator("#sheet.on").count() and it.closed == [NEWS["key"]]
+
+
+def test_whoever_finds_lenta_alone_gets_neither_the_window_nor_a_block_over_the_film(news):
+    it = news()
+    page = it.page
+    page.locator("#sheet.on .tn-news").wait_for()
+    it.closed.clear()
+    it.go("tab=stories")
+    page.wait_for_function("SCREEN === 'stories'")
+    assert page.locator("#hint-float").evaluate("e => e.childElementCount") == 0
+    page.evaluate("App.show('course')")
+    page.wait_for_timeout(1500)
+    assert not page.locator("#sheet.on").count() and it.closed == []
+
+
+def test_no_window_without_a_series_and_a_lost_picture_leaves_the_card_whole(news):
+    it = news()
+    page = it.page
+    page.locator("#sheet.on .tn-news").wait_for()
+    page.eval_on_selector(".tn-news-pic img", "e => e.dispatchEvent(new Event('error'))")
+    assert not page.locator(".tn-news-pic img").count() and page.locator(".tn-news-pic").bounding_box()["height"] > 150
+    it.training = {"stories": 0}
+    it.closed.clear()
+    it.go("again=1")
+    page.wait_for_timeout(1500)
+    assert not page.locator("#sheet.on").count() and it.closed == []

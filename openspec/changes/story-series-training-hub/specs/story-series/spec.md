@@ -169,6 +169,25 @@ A new part SHALL be hidden from learners until it is complete and opened by its 
 - **WHEN** a part is published and not yet opened
 - **THEN** a checking account can play it on a real phone, and no other account receives it
 
+### Requirement: Lenta is shown once as a new section
+
+A learner who can open Lenta and has not watched it SHALL get one window in the middle of the course home: a film's picture, the name, one sentence and, last, one button that opens Lenta. It SHALL come once for the account on every device, never on the account's first day, never without a series for the learner's level, and never beside another window. It SHALL be closable without opening Lenta.
+
+#### Scenario: Lenta is opened for everybody
+
+- **WHEN** a learner with a series for the level opens the course after the switch
+- **THEN** the window is shown, its button opens Lenta, and the opening is counted as made from the course
+
+#### Scenario: A second device
+
+- **WHEN** the window was seen in the Mini App and the learner opens the Android app
+- **THEN** it does not come again
+
+#### Scenario: Lenta was found without it
+
+- **WHEN** the learner started a part before the window came
+- **THEN** no window is shown
+
 ### Requirement: Saved words belong to the account
 
 A saved word SHALL appear in the dictionary under «Saved» on every device of the account and SHALL be deleted with it. Saving SHALL NOT change the review schedule, XP or Mistakes. Reaching the limit of saved words SHALL be said.
