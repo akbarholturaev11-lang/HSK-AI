@@ -207,6 +207,7 @@ async function main() {
     ["distribution_handoff", "restore_failed", "pwa_handoff"],
     ["story_series", "load_failed", "stories"],
     ["story_series", "save_unconfirmed", "stories"],
+    ["feedback", "save_unconfirmed", "feedback"],
   ]) {
     assert.equal(signals.diag.report(feature, failure, site, 502), true);
     const event = signals.queue().events.at(-1).event;

@@ -177,6 +177,28 @@ class StoriesViewModelTest {
     }
 
     @Test
+    fun `at the end the sign plays the part once more`() = runTest(dispatcher) {
+        val model = entered()
+        filmAt(1f)
+        model.playOrStop()
+        assertFalse("a stop in the middle goes on from there", model.state.value.ended)
+        model.playOrStop()
+        ended(model)
+        assertTrue(model.state.value.ended)
+        model.playOrStop()
+        assertFalse(model.state.value.ended)
+        assertEquals(0f, player.at, 0.001f)
+        assertTrue(player.playing)
+        ended(model)
+        model.answer(1)
+        advanceTimeBy(5_000)
+        model.next()
+        runCurrent()
+        assertFalse("the next part begins", model.state.value.ended)
+        model.leave()
+    }
+
+    @Test
     fun `the text follows the film`() = runTest(dispatcher) {
         val model = entered()
         filmAt(1.5f)

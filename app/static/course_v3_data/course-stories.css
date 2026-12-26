@@ -34,7 +34,7 @@ position:relative;width:var(--w);height:var(--h);margin:0 auto;overflow:hidden;b
 .le-over .le-back,.le-over .le-dots{background:#1b0f0cb8}
 .le-over .le-back{left:12px;top:calc(12px + var(--safe-t))}.le-over .le-dots{right:12px;top:calc(12px + var(--safe-t))}
 .le-over .le-pp{width:88px;height:88px;left:50%;top:50%;margin:-44px;background:radial-gradient(#0008,#0000004d 45%,transparent 70%)}.le-pp svg{width:52px}
-.le-pp .le-a{margin-left:4px}.le-pp .le-b,.le:not(.le-paused) .le-pp .le-a{display:none}.le:not(.le-paused) .le-pp .le-b{display:block}
+.le-pp .le-a{margin-left:4px}.le-pp .le-b,.le-pp .le-c,.le-done .le-pp .le-a,.le:not(.le-paused) .le-pp .le-a{display:none}.le-done .le-pp .le-c{display:block}.le:not(.le-paused) .le-pp .le-b{display:block}
 .le-loading .le-pp,.le-slow .le-pp,.le-shut .le-pp{visibility:hidden}
 .le-bar{position:absolute;left:0;right:0;bottom:0;height:4px;background:linear-gradient(#fff6,#fff6) 0/var(--here,0) 100% no-repeat,#0006}.le-bar i{display:block;height:100%;width:0;background:var(--go)}
 /* ---------- the text ---------- */
@@ -72,7 +72,7 @@ position:relative;width:var(--w);height:var(--h);margin:0 auto;overflow:hidden;b
 .le-opts{display:grid;gap:8px}
 .le .le-opts button,.le .le-act{min-height:max(44px,calc(var(--k)*52));border-radius:17px;background:#fff;color:#211D17;font-weight:700;font-size:16px;line-height:1.2;text-align:center;padding:5px 8px;flex:none;overflow-wrap:anywhere}
 /* one under another, as in a lesson */
-.le .le-opts button{text-align:left;padding:5px 16px;border-radius:14px}
+.le .le-opts button{padding:5px 16px;border-radius:14px}
 .le .le-opts .ok{background:#2FA06A;color:#06170e}.le .le-opts .no{background:#6b3f3a;color:#ffe3dc}
 .le .le-act{width:100%;background:#D93C33;color:#fff}.le .le-act.le-alt{background:#ffffff22}
 /* ---------- the sheets ---------- */

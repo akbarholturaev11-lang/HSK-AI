@@ -120,9 +120,15 @@ Flow `story_series`, read from `story_part_progress`; sections `stories` and `vo
 
 `hub` starts to count Trenirovka and `voice` becomes a card of it; Admin names the date of the change, old rows are not rewritten.
 
+What learners say: `bot_feedbacks.topic = 'stories'`, written by the existing feedback on every client and left out of its ordinary numbers; the panel «Лента» counts the good and bad sides by `submitted_platform`.
+
+How the new look is received: the first start with `COURSE_STORIES_ENABLED` keeps the moment in `bot_settings.course_stories_opened_at`. The panel «Янги кўриниш: олдин ва кейин» then compares equal whole days (whole weeks from the first one on, four at most) from records that exist already. It is Overall only: one account may use several clients, and before the change the same tabs did not exist. It is a comparison in time, not a controlled test, so a first small difference proves nothing.
+
 ### 8. Monitoring Impact
 
 Feature `story_series`, one `ROUTE_MAP` line per route, existing codes only: `load_failed` (feed; media after 10 s without data while online), `save_unconfirmed` (finish), `api_5xx`, crashes. A report carries the series and part, never words or answers. Trenirovka itself adds no failure of its own: every tool keeps its feature.
+
+The existing feature `feedback` tells of an answer that never reached the server after the learner was thanked: `save_unconfirmed` from the client, once, after its last attempt and only with a network; `server_exception` from the route.
 
 ### 9. Content
 

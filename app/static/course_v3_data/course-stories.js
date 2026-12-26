@@ -22,6 +22,7 @@
     dots: '<g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></g>',
     play: '<path d="M6 4v16l13-8z" fill="currentColor"/>',
     stop: '<path d="M7 5v14M17 5v14" stroke-width="5"/>',
+    replay: '<path d="M5 13a7 7 0 1 0 7-7H7M10.5 2.5L7 6l3.5 3.5" stroke-width="2.4"/>',
     spark: '<path d="M11 4c.6 5 2 6.4 7 7c-5 .6-6.4 2-7 7c-.6-5-2-6.4-7-7c5-.6 6.4-2 7-7zM19 3v4M17 5h4"/>',
     sound: '<path d="M15 8a5 5 0 0 1 0 8M17.7 5a9 9 0 0 1 0 14M6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5A.8.8 0 0 1 11 5v14a.8.8 0 0 1-1.5.5z"/>',
     x: '<path d="M18 6L6 18M6 6l12 12"/>',
@@ -114,7 +115,7 @@
     box.innerHTML = '<div class="le" lang="' + (root.LANG === "tj" ? "tg" : root.LANG) + '"><h1 class="le-name">' + esc(say("nav.stories")) + '</h1><div class="le-main">'
       + '<div class="le-pic"><video playsinline webkit-playsinline preload="auto" tabindex="-1"></video><i class="le-spin" aria-hidden="true"></i>'
       + '<div class="le-over">' + button("le-back", "back", common("action.back")) + button("le-dots", "dots", say("voicePage.settings"))
-      + '<button type="button" class="le-pp" aria-label="' + esc(say("stories.play")) + '"><span class="le-a">' + svg("play") + '</span><span class="le-b">' + svg("stop") + "</span></button></div>"
+      + '<button type="button" class="le-pp" aria-label="' + esc(say("stories.play")) + '"><span class="le-a">' + svg("play") + '</span><span class="le-b">' + svg("stop") + '</span><span class="le-c">' + svg("replay") + "</span></button></div>"
       + '<div class="le-bar" aria-hidden="true"><i></i></div></div>'
       + '<div class="le-low">' + HILLS + '<div class="le-text"></div><div class="le-end" role="group" tabindex="-1" hidden></div></div>'
       + ask_bar() + '</div><div class="le-come" aria-hidden="true" inert hidden></div>'
@@ -247,6 +248,7 @@
     var old = held, whole = layer && spare && spare.key === key(layer.series, layer.part) ? spare.url : "";
     held = whole;
     if (whole) spare = null; else if (layer) drop();
+    replay(false);
     if (layer && layer.video) el.video.src = whole || (cur.light ? layer.light : layer.video);
     else el.video.removeAttribute("src");
     el.video.load();
@@ -291,12 +293,18 @@
     if (!cur || !here || sheet || !cur.layer.video || !el.video.paused) return;
     panel("");
     if (el.video.ended) el.video.currentTime = 0;
+    replay(false);
     var mine = turn, going = el.video.play();
     wait_for_picture();
     if (going) going.catch(function (error) {
       // The phone wants a tap first: the play sign stays on the picture.
       if (mine === turn && error && error.name === "NotAllowedError") { quiet(); over(true); }
     });
+  }
+  /* At the end of a part the sign says «once more». */
+  function replay(on) {
+    el.le.classList.toggle("le-done", on);
+    el.over.querySelector(".le-pp").setAttribute("aria-label", on ? root.courseMessage("repeat", "") : say("stories.play"));
   }
   /* Everything stops, with the buttons over the picture. */
   function quiet() {
@@ -492,6 +500,7 @@
   function over_end() {
     var part = cur;
     quiet();
+    replay(true);
     over(true);
     panel('<i class="le-spin" aria-hidden="true"></i>');
     begin().then(function () { if (part === cur) quiz(); }).catch(function (error) {

@@ -24,6 +24,7 @@ from app.db.models.user import User
 from app.services import story_content
 from app.services.entitlements.limits_config import ENTITLEMENT_LIMITS_KEY
 from tests import test_analytics_platform_chain as platforms
+from tests import test_story_feedback as feedback
 from tests import test_story_series as rules
 from tests.monitoring_chain import PG_URL, pg_sessions
 from tests.test_story_series import ALI, BEK, FIRE, MEDIA, StoryError, film
@@ -124,6 +125,52 @@ class StoryPostgresTests(rules.StoryRules, unittest.IsolatedAsyncioTestCase):
             review("story")
 
         async with self.engine.connect() as connection:
+            await connection.run_sync(run)
+            await connection.rollback()
+
+
+@needs_postgres
+class StoryFeedbackPostgresTests(feedback.FeedbackRules, unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        context = pg_sessions(PG_URL, users=())
+        self.sessions = await context.__aenter__()
+        self.addAsyncCleanup(context.__aexit__, None, None, None)
+        await self.seed()
+
+    async def test_leaving_lenta_twice_at_one_moment_opens_one_question(self):
+        await self.watched()
+        found = await asyncio.gather(*(self.ask() for _ in range(3)))
+        self.assertEqual(sum(one is not None for one in found), 1)
+        self.assertEqual(len(await self.records()), 1)
+
+    async def test_the_migration_adds_and_takes_away_only_the_topic(self):
+        spec = importlib.util.spec_from_file_location("feedback_topic_0184", MIGRATION.with_name("0184_feedback_topic.py"))
+        migration = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(migration)
+        await self.watched()
+        await self.ask()
+        await self.practised()
+        await self.change(feedback.BotFeedback, 1, prompted_at=feedback.ago(days=3))
+        await self.change(feedback.StoryPartProgress, (feedback.ALI, "fire", 3), started_at=feedback.ago(days=20))
+        await self.ask("practice", topics=())
+
+        def run(connection):
+            def shape():
+                return {(one["name"], str(one["type"]), one["nullable"]) for one in inspect(connection).get_columns("bot_feedbacks")}
+
+            def topics():
+                return connection.execute(text("SELECT topic FROM bot_feedbacks ORDER BY id")).scalars().all()
+
+            before = shape()
+            self.assertEqual(topics(), ["stories", None])
+            with Operations.context(MigrationContext.configure(connection)):
+                migration.downgrade()
+                self.assertEqual(before - shape(), {("topic", "VARCHAR(16)", True)})
+                migration.upgrade()
+                migration.upgrade()  # a QA runner that created the latest metadata first
+            self.assertEqual((shape(), topics()), (before, [None]))
+
+        async with self.sessions.kw["bind"].connect() as connection:
             await connection.run_sync(run)
             await connection.rollback()
 

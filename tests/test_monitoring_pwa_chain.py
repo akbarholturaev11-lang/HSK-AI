@@ -30,6 +30,7 @@ class PwaMonitoringChainTests(unittest.IsolatedAsyncioTestCase):
         ("voice_practice", "live_session_failed", "live_response_invalid"),
         ("friends", "save_unconfirmed", "friends"),
         ("story_series", "save_unconfirmed", "stories"),
+        ("feedback", "save_unconfirmed", "feedback"),
     )
 
     async def test_pwa_priority_failures_reach_inbox_as_verified_browser_owner(self):

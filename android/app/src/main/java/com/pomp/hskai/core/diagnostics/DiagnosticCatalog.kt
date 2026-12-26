@@ -23,6 +23,7 @@ enum class DiagFeature(val code: String) {
     NOTIFICATIONS(code = "notifications"),
     STORY_SERIES(code = "story_series"),
     FRIENDS(code = "friends"),
+    FEEDBACK(code = "feedback"),
 }
 
 enum class DiagFailure(val code: String) {
@@ -52,6 +53,7 @@ enum class DiagSite(val code: String) {
     STORIES(code = "stories"),
     STORIES_MEDIA(code = "stories_media"),
     FRIENDS(code = "friends"),
+    FEEDBACK(code = "feedback"),
 
     // Process, crash buckets and self-checks
     APP(code = "app"),

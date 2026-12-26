@@ -13,6 +13,7 @@ from sqlalchemy import func, select
 
 from app.db.models.course_word_mastery import WORD_MASTERY_SKILLS, CourseWordMastery
 from app.db.models.story_series import StoryPartProgress
+from app.repositories.bot_setting_repo import BotSettingRepository
 from app.services import story_content
 from app.services.course_v3_word_index import normalize_level
 from app.services.course_mistake_service import CourseMistakeService
@@ -23,6 +24,15 @@ from app.services.user_access_state_service import UserAccessState, UserAccessSt
 logger = logging.getLogger(__name__)
 
 FIRST_DAY = timedelta(days=1)  # it belongs to the first lesson
+OPENED_AT = "course_stories_opened_at"
+
+
+async def remember_opening(session, settings_obj, *, now: datetime | None = None) -> None:
+    """Keeps the day Lenta and Trenirovka opened for everybody: Admin compares the time before it with the time after.
+    Written once, at the first start with the open switch; a pause later does not move it."""
+    store = BotSettingRepository(session)
+    if getattr(settings_obj, "COURSE_STORIES_ENABLED", False) is True and await store.get(OPENED_AT) is None:
+        await store.set(OPENED_AT, (now or datetime.now(timezone.utc)).isoformat())
 
 
 def is_listed(settings_obj, user) -> bool:

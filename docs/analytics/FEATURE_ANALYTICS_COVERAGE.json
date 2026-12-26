@@ -3304,11 +3304,11 @@
         },
         "telegram": {
           "status": "partial",
-          "reason": "The signed Mini App route starts the part with platform telegram; no web screen calls it before stage 3 of story-series-training-hub."
+          "reason": "The signed Mini App route starts the part with platform telegram after five seconds of a part, only while the course map has `training`."
         },
         "iphone_pwa": {
           "status": "partial",
-          "reason": "The PWA session route starts the part with platform iphone_pwa; no web screen calls it before stage 3 of story-series-training-hub."
+          "reason": "The PWA session route starts the part with platform iphone_pwa after five seconds of a part, only while the course map has `training`."
         },
         "macos": {
           "status": "not_instrumented",
@@ -3317,6 +3317,36 @@
         "windows": {
           "status": "not_instrumented",
           "reason": "Desktop is frozen and has no Lenta."
+        }
+      }
+    },
+    {
+      "section": "course",
+      "key": "new_look",
+      "kind": "metric",
+      "filters": [
+        "overall"
+      ],
+      "platforms": {
+        "android": {
+          "status": "not_instrumented",
+          "reason": "Compares the days before and after Lenta and Trenirovka opened for everybody, from learner use, lessons, calls, practice and payments that exist already. The learner is one account on every client, so it is counted once, in Overall only."
+        },
+        "telegram": {
+          "status": "not_instrumented",
+          "reason": "Compares the days before and after Lenta and Trenirovka opened for everybody, from learner use, lessons, calls, practice and payments that exist already. The learner is one account on every client, so it is counted once, in Overall only."
+        },
+        "iphone_pwa": {
+          "status": "not_instrumented",
+          "reason": "Compares the days before and after Lenta and Trenirovka opened for everybody, from learner use, lessons, calls, practice and payments that exist already. The learner is one account on every client, so it is counted once, in Overall only."
+        },
+        "macos": {
+          "status": "not_instrumented",
+          "reason": "Compares the days before and after Lenta and Trenirovka opened for everybody, from learner use, lessons, calls, practice and payments that exist already. The learner is one account on every client, so it is counted once, in Overall only."
+        },
+        "windows": {
+          "status": "not_instrumented",
+          "reason": "Compares the days before and after Lenta and Trenirovka opened for everybody, from learner use, lessons, calls, practice and payments that exist already. The learner is one account on every client, so it is counted once, in Overall only."
         }
       }
     }
@@ -4245,15 +4275,15 @@
       "platforms": {
         "android": {
           "status": "partial",
-          "reason": "Android completes canonical BotFeedback, ReleaseFeedbackResponse and native bug-report rows with explicit submitted_platform=android surfaced in Admin notifications and Admin PWA Inbox/Read; V10 Analytics projections remain unscoped by feedback platform."
+          "reason": "Android completes canonical BotFeedback, ReleaseFeedbackResponse and native bug-report rows with explicit submitted_platform=android surfaced in Admin notifications and Admin PWA Inbox/Read; V10 Analytics projections remain unscoped by feedback platform. Answers about Lenta (BotFeedback.topic = stories) are the one part with a measure by client: the Admin Course view counts the good and bad sides by submitted_platform in the panel «Лента» (tests/test_story_series.py); they stay out of the ordinary feedback numbers."
         },
         "telegram": {
           "status": "partial",
-          "reason": "Telegram bot handlers persist submitted_platform=telegram_bot on completed BotFeedback and ReleaseFeedbackResponse rows for Admin notifications and Admin PWA Inbox/Read; separate Feedback analytics remains outside V10 without a Mini App-scoped measure. NXT-019 (2026-12-13): the Mini App course Shake Report posts to the signed POST /api/miniapp/bug-report, which saves the canonical bug-report row with submitted_platform=telegram_miniapp, shown as Mini App in Admin notifications and Inbox; no new analytics event."
+          "reason": "Telegram bot handlers persist submitted_platform=telegram_bot on completed BotFeedback and ReleaseFeedbackResponse rows for Admin notifications and Admin PWA Inbox/Read; separate Feedback analytics remains outside V10 without a Mini App-scoped measure. NXT-019 (2026-12-13): the Mini App course Shake Report posts to the signed POST /api/miniapp/bug-report, which saves the canonical bug-report row with submitted_platform=telegram_miniapp, shown as Mini App in Admin notifications and Inbox; no new analytics event. Answers about Lenta (BotFeedback.topic = stories) are the one part with a measure by client: the Admin Course view counts the good and bad sides by submitted_platform in the panel «Лента» (tests/test_story_series.py); they stay out of the ordinary feedback numbers."
         },
         "iphone_pwa": {
           "status": "partial",
-          "reason": "PWA completes canonical BotFeedback, ReleaseFeedbackResponse and shake bug-report rows with explicit submitted_platform=iphone_pwa surfaced in Admin notifications and Admin PWA Inbox/Read; V10 Analytics projections remain unscoped by feedback platform."
+          "reason": "PWA completes canonical BotFeedback, ReleaseFeedbackResponse and shake bug-report rows with explicit submitted_platform=iphone_pwa surfaced in Admin notifications and Admin PWA Inbox/Read; V10 Analytics projections remain unscoped by feedback platform. Answers about Lenta (BotFeedback.topic = stories) are the one part with a measure by client: the Admin Course view counts the good and bad sides by submitted_platform in the panel «Лента» (tests/test_story_series.py); they stay out of the ordinary feedback numbers."
         },
         "macos": {
           "status": "not_instrumented",
@@ -5294,21 +5324,25 @@
         "id": "feedback",
         "platforms": {
           "android": {
-            "status": "not_instrumented",
-            "reason": "Android reporter records crashes by tab only; no tagged calls for this feature yet."
+            "status": "covered",
+            "reporter": "android/app/src/main/java/com/pomp/hskai/core/diagnostics/DiagnosticReporter.kt",
+            "client_test": "android/app/src/test/java/com/pomp/hskai/feature/feedback/ActivityFeedbackViewModelTest.kt",
+            "chain_test": "tests/test_monitoring_android_chain.py::AndroidMonitoringChainTests::test_android_api_failures_reach_inbox"
           },
           "iphone_pwa": {
-            "status": "not_instrumented",
-            "reason": "No feature-specific learner PWA failure signal is wired for this legacy pair."
+            "status": "covered",
+            "reporter": "app/static/course_v3_data/hsk-diagnostics.js",
+            "client_test": "tests/test_hsk_diagnostics.js",
+            "chain_test": "tests/test_monitoring_pwa_chain.py::PwaMonitoringChainTests::test_pwa_priority_failures_reach_inbox_as_verified_browser_owner"
           },
           "telegram": {
             "status": "not_instrumented",
             "reason": "No feature-specific signed Mini App chain is wired for this legacy pair."
           },
           "server": {
-            "status": "partial",
+            "status": "covered",
             "reporter": "app/services/monitoring/backend.py",
-            "reason": "Backend reporter records route 5xx and unhandled errors; Priority failure-to-Inbox chain evidence pending."
+            "chain_test": "tests/test_monitoring_server_chain.py::ServerMonitoringChainTests::test_a_lost_feedback_answer_reaches_inbox_without_its_words"
           }
         }
       },

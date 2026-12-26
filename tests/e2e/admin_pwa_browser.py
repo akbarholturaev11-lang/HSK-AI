@@ -514,6 +514,12 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
             db.add(StoryPartProgress(user_id=uid,series='fire-mountain',part=part,platform=client,day=asked.date(),check_word='热',
                 started_at=asked+timedelta(minutes=part),finished_at=asked+timedelta(minutes=3) if ended else None,
                 correct=True if ended else None))
+        # What one learner says about Lenta, and the day the new tabs opened for everybody: nine days ago.
+        from app.db.models.bot_setting import BotSetting
+        from app.services.course_training_hub import OPENED_AT
+        db.add(BotFeedback(user_id=1,topic='stories',status='completed',language='uz',liked_code='stories_story',disliked_code='stories_fast',
+            submitted_platform='android',completed_at=asked))
+        db.add(BotSetting(key=OPENED_AT,value=(datetime.now(timezone.utc)-timedelta(days=9)).isoformat()))
         db.add(SubscriptionEntryEvent(user_id=1,telegram_id=1001,source='android_course_limit',client='android',
                                       created_at=datetime.now(timezone.utc)-timedelta(hours=2)))
         await db.execute(update(AdminPwaSession).values(revoked_at=__import__('datetime').datetime.now(__import__('datetime').timezone.utc)))
@@ -1185,7 +1191,15 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
                         await expect(stories.locator('table').first.locator('tbody tr').nth(1).locator('td')).to_have_text([labels['analyticsAndroid'],'1','2','50%','100%'])
                         await expect(stories.locator('.stat-info-row',has_text=labels['analyticsStoriesContinued'])).to_contain_text('100%')
                         await expect(stories.locator('table').last.locator('tbody tr td').nth(2)).to_have_text('50%')
+                        await expect(stories.locator('table').nth(1).locator('tbody td')).to_have_text([labels['analyticsStories_liked_story'],'1'])
+                        await expect(stories.locator('table').nth(2).locator('tbody td')).to_have_text([labels['analyticsStories_disliked_fast'],'1'])
                         await stories.screenshot(path=str(output/f'stories-{width}.png'))
+                        look=page.locator('.analytics-panel',has=page.locator('h2',has_text=labels['analyticsNewLook']))
+                        await expect(look.locator('.stat-info-row',has_text=labels['analyticsNewLookCompared'])).to_contain_text('7')
+                        await expect(look.locator('table').first.locator('tbody tr')).to_have_count(7)
+                        await expect(look.locator('table').first.locator('tbody tr').first.locator('td').first).to_have_text(labels['analyticsNewLook_per_day'])
+                        await expect(look.locator('table').last.locator('tbody tr td:first-child')).to_have_text([labels['analyticsNewLook_hub'],labels['analyticsNewLook_stories']])
+                        await look.screenshot(path=str(output/f'new-look-{width}.png'))
                         practice=page.locator('.analytics-panel',has=page.locator('h2',has_text=labels['analyticsPracticeSections']))
                         await expect(practice.locator('tbody tr')).to_have_count(12)  # nine of Practice, Quests, Friends and Lenta
                         await expect(practice.locator('tbody tr').nth(0).locator('td')).to_have_text([labels['analyticsPracticehub'],'2','2','0','—'])

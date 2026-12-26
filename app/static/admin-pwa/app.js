@@ -676,7 +676,14 @@ function categorizedStatsView(){
     const st=m.stories;
     if(!scopedOut('stories','analyticsStories')){
       const client={android:'analyticsAndroid',telegram:'analyticsTelegram',iphone_pwa:'analyticsIphonePwa'};
-      body+=analyticPanel('analyticsStories',st?analyticTable(['platform','analyticsPracticeLearners','analyticsStoriesStarted','analyticsStoriesFinished','analyticsStoriesRight'],st.by_platform.map(r=>[t(client[r.key]),number(r.learners),number(r.started),percent(r.finish_percent),percent(r.right_percent)]))+analyticRows([['analyticsStoriesFirst',percent(st.first_part.percent)],['analyticsStoriesContinued',percent(st.first_part.continue_percent)],['analyticsStoriesNextDay',percent(st.next_day.percent)],['analyticsStoriesWindow',`${number(st.window.seen)} / ${number(st.window.opened)}`]])+analyticTable(['analyticsStoriesSeries','analyticsPracticeLearners','analyticsStoriesFirst','analyticsStoriesContinued'],st.by_series.map(r=>[r.title,number(r.started),percent(r.finish_percent),percent(r.continue_percent)])):stateBlock('stories'),'analyticsStoriesNote');
+      body+=analyticPanel('analyticsStories',st?analyticTable(['platform','analyticsPracticeLearners','analyticsStoriesStarted','analyticsStoriesFinished','analyticsStoriesRight'],st.by_platform.map(r=>[t(client[r.key]),number(r.learners),number(r.started),percent(r.finish_percent),percent(r.right_percent)]))+analyticRows([['analyticsStoriesFirst',percent(st.first_part.percent)],['analyticsStoriesContinued',percent(st.first_part.continue_percent)],['analyticsStoriesNextDay',percent(st.next_day.percent)],['analyticsStoriesWindow',`${number(st.window.seen)} / ${number(st.window.opened)}`],['analyticsStoriesSaid',number(st.feedback.learners)]])+['liked','disliked'].filter(key=>st.feedback[key].length).map(key=>analyticTable(['analyticsStories_'+key,'analyticsPracticeLearners'],st.feedback[key].map(r=>[t('analyticsStories_'+key+'_'+r.code),number(r.learners)]))).join('')+analyticTable(['analyticsStoriesSeries','analyticsPracticeLearners','analyticsStoriesFirst','analyticsStoriesContinued'],st.by_series.map(r=>[r.title,number(r.started),percent(r.finish_percent),percent(r.continue_percent)])):stateBlock('stories'),'analyticsStoriesNote');
+    }
+    // Lenta and Trenirovka opened for everybody: equal days before and after, over every client; Overall only.
+    const look=m.new_look;
+    if(!scopedOut('new_look','analyticsNewLook')){
+      const change=(a,b)=>typeof a==='number'&&typeof b==='number'&&a>0?(b>=a?'+':'−')+Math.abs(Math.round(100*(b-a)/a))+'%':'—';
+      const side=(key,show)=>[t('analyticsNewLook_'+key),show(look.before[key]),show(look.after[key]),change(look.before[key],look.after[key])];
+      body+=analyticPanel('analyticsNewLook',look?analyticRows([['analyticsNewLookOpened',dateOnly(look.opened_at)],['analyticsNewLookCompared',number(look.days)]])+(look.after?analyticTable(['analyticsMetric','analyticsNewLookBefore','analyticsNewLookAfter','analyticsNewLookChange'],[side('per_day',number),side('days_each',number),side('lesson_percent',percent),side('lessons_each',number),side('practice_percent',percent),side('call_percent',percent),side('buyer_percent',percent)])+analyticTable(['analyticsPracticeSection','analyticsPracticeLearners','analyticsPercent','analyticsPracticeReturned'],look.sections.map(r=>[t('analyticsNewLook_'+r.key),number(r.learners),percent(r.percent),percent(r.returned_percent)])):''):stateBlock('new_look'),'analyticsNewLookNote');
     }
     const featureRows=(m.features||[]).map(r=>[t('analyticsFeature'+r.key),number(r.paid),number(r.free),...(den?[percent(den.paid?100*r.paid/den.paid:null),percent(den.free?100*r.free/den.free:null)]:[])]);
     body+=analyticPanel('analyticsFeatureUse',(m.features?analyticTable(['analyticsFeature','analyticsPaidNow','analyticsFreeNow',...(den?['analyticsPaidRate','analyticsFreeRate']:[])],featureRows):stateBlock('features'))+sinceLine(m,'features')+sinceLine(m,'features_lessons','analyticsFeaturelessons'),'analyticsFeaturesNote');
@@ -4385,6 +4392,7 @@ function diagnosticReopened(row){
     ?[t('diagReopened'),date(row.reopened_at),row.reopened_version].filter(Boolean).join(' · '):'';
 }
 function inboxKind(row){
+  if(row.source==='bot'&&row.feedback_parts?.topic==='stories')return t('inboxStoriesFeedbackTitle');
   if(row.source==='diagnostic')return diagnosticTitle(row);
   if(row.source==='technical'&&Object.prototype.hasOwnProperty.call(technicalDescriptions,row.technical_code))
     return t('inboxTechOnboardingTitle');
@@ -4504,7 +4512,7 @@ function inboxDetails(row) {
   const parts=row.feedback_parts||{};
   const paid=source==='bot'&&parts.paid===true;
   const kindIcon=icon(source==='android'?'device':source==='payment'?'credit':source==='technical'?'settings':'send');
-  const botTitleKey=paid?'inboxPaidFeedbackTitle':row.platform==='android'?'inboxAndroidFeedbackTitle':row.platform==='iphone_pwa'?'inboxPwaFeedbackTitle':'inboxBotFeedbackTitle';
+  const botTitleKey=paid?'inboxPaidFeedbackTitle':parts.topic==='stories'?'inboxStoriesFeedbackTitle':row.platform==='android'?'inboxAndroidFeedbackTitle':row.platform==='iphone_pwa'?'inboxPwaFeedbackTitle':'inboxBotFeedbackTitle';
   const title=source==='bot'?t(botTitleKey):inboxKind(row);
   const userId=Number.isSafeInteger(row.user_id)&&row.user_id>0?row.user_id:null;
   const info=source==='bot'||source==='release';

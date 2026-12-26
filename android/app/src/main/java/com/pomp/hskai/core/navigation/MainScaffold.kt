@@ -54,6 +54,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -78,7 +79,8 @@ enum class MainTab(val labelRes: Int, val icon: ImageVector) {
     PROFILE(R.string.hsk_common_navigation_profile, Icons.Filled.Person),
     ;
 
-    val isCentre: Boolean get() = this == VOICE
+    /** The call has a raised red button; Trenirovka in its place is a tab like the others. */
+    fun raised(training: Boolean): Boolean = this == VOICE && !training
 
     /**
      * Where this tab leads while Trenirovka is open or closed for the account:
@@ -183,6 +185,8 @@ fun MainScaffold(
     // The crash record names the feature in front, never the screen's content.
     SideEffect { DiagnosticContext.feature = selectedTab.diagnosticFeature }
     val density = LocalDensity.current
+    // The longest name of the bar gets more room only where it needs it: a narrow phone or large letters.
+    val tight = LocalConfiguration.current.screenWidthDp < 390 || density.fontScale > 1f
     val gestureInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
     // The bar floats, so no layout hands out its height — it is measured. The
@@ -253,13 +257,12 @@ fun MainScaffold(
                                 tabs.forEach { tab ->
                                     val hub = training && tab == MainTab.VOICE
                                     NavItem(
-                                        tab = tab,
+                                        raised = tab.raised(training),
                                         label = stringResource(if (hub) R.string.hsk_course_nav_training else tab.labelRes),
                                         icon = if (hub) NavIcons.Barbell else tab.icon,
                                         selected = selectedTab == tab,
                                         onClick = { onTabSelected(tab) },
-                                        // The longest name of the bar, on the narrowest phones too.
-                                        modifier = Modifier.weight(if (hub) 1.3f else 1f),
+                                        modifier = Modifier.weight(if (hub && tight) 1.3f else 1f),
                                     )
                                 }
                             }
@@ -273,7 +276,7 @@ fun MainScaffold(
 
 @Composable
 private fun NavItem(
-    tab: MainTab,
+    raised: Boolean,
     label: String,
     icon: ImageVector,
     selected: Boolean,
@@ -296,7 +299,7 @@ private fun NavItem(
     )
     val itemShape = PompShapes.Medium
     val selectedBackground by animateColorAsState(
-        targetValue = if (selected && !tab.isCentre) {
+        targetValue = if (selected && !raised) {
             PompColors.CinnabarSoft.copy(alpha = if (PompColors.IsDark) 0.72f else 0.78f)
         } else {
             PompColors.CinnabarSoft.copy(alpha = 0f)
@@ -308,14 +311,14 @@ private fun NavItem(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val centreScale by animateFloatAsState(
-        targetValue = if (pressed && tab.isCentre) 0.94f else 1f,
+        targetValue = if (pressed && raised) 0.94f else 1f,
         animationSpec = spring(stiffness = 700f, dampingRatio = 0.82f),
         label = "nav-centre-scale",
     )
 
     Column(
         modifier = modifier
-            .then(if (tab.isCentre) Modifier.offset(y = (-2).dp) else Modifier)
+            .then(if (raised) Modifier.offset(y = (-2).dp) else Modifier)
             .padding(horizontal = 2.dp)
             .clip(itemShape)
             .background(selectedBackground)
@@ -326,11 +329,11 @@ private fun NavItem(
                 role = Role.Tab,
                 onClick = onClick,
             )
-            .padding(vertical = if (tab.isCentre) 0.dp else 7.dp),
+            .padding(vertical = if (raised) 0.dp else 7.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.Center,
     ) {
-        if (tab.isCentre) {
+        if (raised) {
             Surface(
                 modifier = Modifier
                     .size(48.dp)
@@ -373,6 +376,7 @@ private fun NavItem(
                 style = MaterialTheme.typography.labelSmall,
                 fontSize = 11.sp,
                 color = labelTint,
+                letterSpacing = 0.sp,
                 maxLines = 1,
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 3.dp),

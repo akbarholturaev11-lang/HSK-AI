@@ -75,6 +75,10 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pomp.hskai.core.auth.AuthRepository
 import com.pomp.hskai.core.auth.AuthState
+import com.pomp.hskai.core.diagnostics.DiagFailure
+import com.pomp.hskai.core.diagnostics.DiagFeature
+import com.pomp.hskai.core.diagnostics.DiagSite
+import com.pomp.hskai.core.diagnostics.Diagnostics
 import com.pomp.hskai.core.network.ApiError
 import com.pomp.hskai.core.auth.authActivity
 import com.pomp.hskai.core.design.PompColors
@@ -544,7 +548,10 @@ private fun AppRoot(
                 factory = object : androidx.lifecycle.ViewModelProvider.Factory {
                     @Suppress("UNCHECKED_CAST")
                     override fun <T : androidx.lifecycle.ViewModel> create(modelClass: Class<T>): T =
-                        com.pomp.hskai.feature.feedback.ActivityFeedbackViewModel(app.activityFeedbackRepository) as T
+                        com.pomp.hskai.feature.feedback.ActivityFeedbackViewModel(app.activityFeedbackRepository, lost = {
+                            Diagnostics.report(Diagnostics.scope(), DiagFeature.FEEDBACK,
+                                DiagFailure.SAVE_UNCONFIRMED, DiagSite.FEEDBACK)
+                        }) as T
                 })
             val feedbackState by activityFeedback.state.collectAsStateWithLifecycle()
             val courseViewModel: CourseViewModel = viewModel(
@@ -1229,6 +1236,7 @@ private fun AppRoot(
                     // Trenirovka holds both: the question is about the call when there was one.
                     practiceTab -> activityFeedback.prepare(if (training != null && callWasOpen) "voice" else "practice", currentLevel)
                     MainTab.VOICE -> activityFeedback.prepare("voice", currentLevel)
+                    MainTab.STORIES -> activityFeedback.prepare("stories", currentLevel)
                     else -> Unit
                 }
                 if (previous == MainTab.VOICE) callWasOpen = false
@@ -1240,8 +1248,9 @@ private fun AppRoot(
                     activityFeedback.prepare("foundation", currentLevel)
                 }
             }
-            LaunchedEffect(feedbackState.completed) {
-                if (feedbackState.completed) { profileViewModel.load(); courseViewModel.load() }
+            val feedbackDelivered by activityFeedback.delivered.collectAsStateWithLifecycle()
+            LaunchedEffect(feedbackDelivered) {
+                if (feedbackDelivered > 0) { profileViewModel.load(); courseViewModel.load() }
             }
             if (openLesson == null && adRequest == null && !checkoutVisible && nextPartSheet == null)
                 com.pomp.hskai.feature.feedback.ActivityFeedbackDialog(feedbackState, activityFeedback::answer,

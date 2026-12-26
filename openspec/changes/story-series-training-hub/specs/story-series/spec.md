@@ -48,6 +48,15 @@ The series screen SHALL cover the tab bar and SHALL NOT put text over the pictur
 - **WHEN** the learner swipes sideways over the text or the picture
 - **THEN** the part stops, its place is kept, and the previous screen with its tab bar is shown
 
+### Requirement: The sign on the picture says what it does
+
+The sign in the middle SHALL be stop while the part plays, play while it stands, and «once more» when it has ended. «Once more» SHALL play the part from its beginning. No text SHALL be added to the sign.
+
+#### Scenario: The part has ended
+
+- **WHEN** a part reaches its end and the learner touches the sign on the picture
+- **THEN** the sign was «once more», and the same part plays from its beginning without costing another part
+
 ### Requirement: Help is ready before it is asked
 
 A word and the current line SHALL open the same help sheet: compact at first, risen when a question is asked, always with a strip of the picture on top. Ready questions SHALL be answered from checked data in the learner's language, without an AI call and without a limit. A typed question SHALL use the learner's existing AI text limit. While a phone's keyboard is open, the head of the sheet and its field SHALL both be seen.
@@ -69,7 +78,7 @@ A word and the current line SHALL open the same help sheet: compact at first, ri
 
 ### Requirement: Every part ends with one check
 
-A finished part SHALL show one question about its words before the way to the next part. The answers SHALL stand one under another. The client SHALL say at once whether an answer is right, without waiting for the server, and SHALL send it behind, again until it has arrived; the start of the next part SHALL wait for it. The server SHALL grade the answer itself and SHALL count only the first one. Only that answer SHALL be able to change the review schedule of a word.
+A finished part SHALL show one question about its words before the way to the next part. The answers SHALL stand one under another with their text in the middle. The client SHALL say at once whether an answer is right, without waiting for the server, and SHALL send it behind, again until it has arrived; the start of the next part SHALL wait for it. The server SHALL grade the answer itself and SHALL count only the first one. Only that answer SHALL be able to change the review schedule of a word.
 
 #### Scenario: A lookup is not a mistake
 
@@ -140,6 +149,29 @@ Admin SHALL show reach, finish, continuation, return and first-answer results by
 
 - **WHEN** a part receives no data for 10 seconds while the device is online
 - **THEN** the learner can retry or go to another series, and one grouped failure appears in the Inbox
+
+### Requirement: Learners say what is good and bad about Lenta
+
+The existing feedback SHALL ask about Lenta with its two questions, one good and one bad side, and with answers of Lenta's own: in the bot's chat for a Telegram learner, in the existing window on the PWA and Android. The last answer of both questions SHALL let the learner write. The window SHALL have one way out on each screen: close on the first one, back after it. The answers SHALL be kept with their topic, apart from the numbers of the ordinary feedback, and shown in Admin by client.
+
+#### Scenario: Three parts are watched
+
+- **WHEN** a learner on Android finishes the third part and leaves Lenta
+- **THEN** the existing window asks what was good and what was bad about Lenta, and Admin counts the answer under Android
+
+#### Scenario: An answer without a connection
+
+- **WHEN** the learner answers and the server cannot be reached
+- **THEN** the thanks are shown at once, and the answer is sent again behind the learner's back
+
+### Requirement: Lenta is asked about rarely and in time
+
+The question SHALL come to a learner who finished three parts, or who tried Lenta between one and fourteen days ago. It SHALL be asked at most twice and answered once for the account. A learner SHALL get at most one feedback question of any kind a day.
+
+#### Scenario: The ordinary question of the same day
+
+- **WHEN** the ordinary feedback was asked today
+- **THEN** Lenta is not asked about until another day
 
 ### Requirement: Only a complete part can be published
 

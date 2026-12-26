@@ -132,6 +132,10 @@ class TrainingHubTest {
         tab(R.string.hsk_course_nav_stories).assertIsDisplayed()
         tab(R.string.hsk_course_nav_training).assertIsDisplayed()
         tab(R.string.hsk_common_navigation_practice).assertDoesNotExist()
+        // Trenirovka stands in the row like the others, without the raised red button of the call.
+        val (lenta, hub, rating) = listOf(R.string.hsk_course_nav_stories, R.string.hsk_course_nav_training, R.string.hsk_common_navigation_rating)
+            .map { tab(it).fetchSemanticsNode().boundsInRoot }
+        assertEquals(listOf(lenta.top, lenta.bottom, lenta.top, lenta.bottom), listOf(hub.top, hub.bottom, rating.top, rating.bottom))
         training = null
         compose.waitForIdle()
         tab(R.string.hsk_common_navigation_practice).assertIsDisplayed()

@@ -226,7 +226,7 @@ def _bug_report_image(data_url: str) -> bytes | None:
 
 class AndroidActivityFeedbackContext(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["lesson", "foundation", "practice", "voice"]
+    kind: Literal["lesson", "foundation", "practice", "voice", "stories"]
     level: Literal["hsk1", "hsk2", "hsk3", "hsk4", "nhsk1", "nhsk2", "nhsk3"]
     lesson_id: int | None = Field(default=None, ge=1, le=500)
 
@@ -235,6 +235,8 @@ class AndroidActivityFeedbackPrepare(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: AndroidActivityFeedbackContext
     presentation: Literal["bot"] = "bot"
+    # The parts of the app this client can ask about with their own questions.
+    topics: list[Literal["stories"]] = Field(default_factory=list, max_length=4)
 
 
 class AndroidActivityFeedbackSubmit(BaseModel):
@@ -2343,19 +2345,21 @@ def create_android_features_router(
 
     @router.post("/api/v3/android/feedback/prepare")
     async def android_activity_feedback_prepare(request: Request):
-        from app.services.activity_feedback_service import ActivityFeedbackError, ActivityFeedbackService
+        from app.services.activity_feedback_service import ActivityFeedbackError, ActivityFeedbackService, feedback_failed
         try:
             data = await _validated_payload(request, AndroidActivityFeedbackPrepare)
             async with session_factory() as db:
                 actor = await _user(db, request)
-                payload = await ActivityFeedbackService(db).prepare(actor.id, data)
+                payload = await ActivityFeedbackService(db, settings_obj).prepare(actor.id, data)
             return JSONResponse({"ok": True, "ordinary": payload}, headers={"Cache-Control": "no-store"})
         except (DesktopAuthError, AndroidFeatureError, ActivityFeedbackError) as exc:
             return _error_response(exc)
+        except Exception:
+            return _error_response(feedback_failed("v3_android_feedback_prepare"))
 
     @router.post("/api/v3/android/feedback/submit")
     async def android_activity_feedback_submit(request: Request):
-        from app.services.activity_feedback_service import ActivityFeedbackError, ActivityFeedbackService
+        from app.services.activity_feedback_service import ActivityFeedbackError, ActivityFeedbackService, feedback_failed
         try:
             data = await _validated_payload(request, AndroidActivityFeedbackSubmit)
             async with session_factory() as db:
@@ -2374,5 +2378,7 @@ def create_android_features_router(
                                 headers={"Cache-Control": "no-store"})
         except (DesktopAuthError, AndroidFeatureError, ActivityFeedbackError) as exc:
             return _error_response(exc)
+        except Exception:
+            return _error_response(feedback_failed("v3_android_feedback_submit"))
 
     return router

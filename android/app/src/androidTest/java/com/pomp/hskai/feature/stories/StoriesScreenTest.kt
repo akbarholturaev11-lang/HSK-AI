@@ -8,6 +8,7 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -105,6 +106,13 @@ class StoriesScreenTest {
         compose.onNodeWithContentDescription(text(R.string.hsk_course_voice_page_settings)).performClick()
         compose.onNodeWithTag("stories-play").performClick()
         assertEquals(listOf("openWord:想,0", "askLine", "openSettings", "playOrStop"), asked)
+    }
+
+    @Test fun atTheEndTheSignOffersThePartOnceMore() {
+        show()
+        compose.onNodeWithTag("stories-play").assertContentDescriptionEquals(text(R.string.hsk_course_stories_play))
+        state = state.copy(rolling = false, ended = true)
+        compose.onNodeWithTag("stories-play").assertContentDescriptionEquals(text(R.string.hsk_course_repeat))
     }
 
     @Test fun thePageFollowsTheFingerToAnotherSeriesAndSidewaysOut() {

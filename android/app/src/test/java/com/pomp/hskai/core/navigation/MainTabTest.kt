@@ -40,6 +40,12 @@ class MainTabTest {
     }
 
     @Test
+    fun `only the call has a raised button`() {
+        assertEquals(listOf(MainTab.VOICE), MainTab.visible(training = false).filter { it.raised(training = false) })
+        assertEquals(emptyList<MainTab>(), MainTab.visible(training = true).filter { it.raised(training = true) })
+    }
+
+    @Test
     fun `a crash in Lenta is told as Lenta`() = assertEquals(DiagFeature.STORY_SERIES, MainTab.STORIES.diagnosticFeature)
 
     @Test

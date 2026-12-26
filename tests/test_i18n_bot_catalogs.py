@@ -42,7 +42,11 @@ class BotCatalogTests(unittest.TestCase):
                           "play_limit_note_trial", "play_limit_note_trial_button"}
         # The window that shows Lenta as a new section (owner, 2026-12-26).
         window_keys = {f"hint_new_stories_{part}" for part in ("title", "body", "action")}
-        extensions = {partner_rejected_key} | app_feedback_keys | play_note_keys | window_keys
+        # The existing feedback asks about Lenta too (owner, 2026-12-26).
+        topic_keys = {key for key in TEXTS["uz"] if key.startswith(
+            ("feedback_stories_", "feedback_like_stories_", "feedback_dislike_stories_"))}
+        self.assertEqual(len(topic_keys), 18)
+        extensions = {partner_rejected_key} | app_feedback_keys | play_note_keys | window_keys | topic_keys
         for name, value in tables.items():
             frozen = ({"uz": {key: text for key, text in value["uz"].items()
                               if key not in extensions},
@@ -55,9 +59,9 @@ class BotCatalogTests(unittest.TestCase):
                                     separators=(",", ":")).encode()
             self.assertEqual(hashlib.sha256(serialized).hexdigest(), expected[name])
         self.assertTrue(all(partner_rejected_key in texts for texts in TEXTS.values()))
-        self.assertTrue(all(app_feedback_keys | play_note_keys | window_keys <= set(texts) for texts in TEXTS.values()))
+        self.assertTrue(all(app_feedback_keys | play_note_keys | window_keys | topic_keys <= set(texts) for texts in TEXTS.values()))
         self.assertEqual({locale: len(values) for locale, values in TEXTS.items()},
-                         {"uz": 288, "ru": 288, "tj": 288})
+                         {"uz": 306, "ru": 306, "tj": 306})
         self.assertEqual({locale: len(values) for locale, values in COURSE_I18N.items()},
                          {"uz": 92, "ru": 92, "tj": 92})
 

@@ -30,6 +30,8 @@ data class StoriesUiState(
     val part: StoryPartDto? = null,
     val loading: Boolean = false,
     val rolling: Boolean = false,
+    /** The part is at its end: the sign over the picture plays it once more. */
+    val ended: Boolean = false,
     /** It stands and waits for the picture. */
     val slow: Boolean = false,
     /** The film shows its own first picture; until then the poster is there. */

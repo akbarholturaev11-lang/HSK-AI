@@ -114,6 +114,7 @@ jobs:
           tests/test_story_content.py
           tests/test_story_series.py
           tests/test_story_series_postgres.py
+          tests/test_story_feedback.py
           tests/test_learning_loop_content.py
           tests/test_course_lesson_plan_service.py
           tests/test_tts_service.py

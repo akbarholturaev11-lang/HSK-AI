@@ -10,6 +10,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from app.bot.keyboards.feedback import feedback_topic_choices
 from app.services import story_content
 from tests.e2e import test_course_quests_web as quests
 from tests.e2e.test_course_quests_web import browser  # noqa: F401
@@ -46,6 +47,7 @@ class Lenta(Course):
         self.ask_steps = ["processing", "done"]
         self.films, self.credit = [], "HSK AI · own drawing"  # the videos the page has asked for
         self.blobs = []
+        self.feedback, self.asks = [], False
         kwargs.setdefault("training", {"stories": stories, "recognition": 12})
         super().__init__(browser, host, **kwargs)
 
@@ -140,6 +142,17 @@ class Lenta(Course):
                 return
             answer = getattr(self, command)({**body, "language": self.lang})
             route.fulfill(status=200 if answer["ok"] else 403, json=answer)
+        elif "/pwa/feedback/ordinary/" in url.path:
+            step, body = url.path.rsplit("/", 1)[-1], json.loads(route.request.post_data)
+            self.feedback.append((step, body))
+            bot = {key.removeprefix("texts."): said for key, said in json.loads((quests.STATIC.parents[1] /
+                   f"localization/ui/{self.lang}/bot.json").read_text(encoding="utf-8"))["messages"].items()}
+            self.feedback_texts = bot
+            route.fulfill(json={"ok": True, "ordinary": {
+                "feedback_id": 7, "presentation": "bot", "paid": False, "topic": "stories", "prompt": bot["feedback_stories_liked_q"],
+                "questions": {"liked": bot["feedback_stories_liked_q"], "disliked": bot["feedback_stories_disliked_q"]},
+                "choices": feedback_topic_choices("stories", self.lang, paid=False),
+                "dismiss_label": "×"} if self.asks else None} if step == "prepare" else {"ok": True})
         elif "course-stories" in url.path and not self.module_ok:
             route.abort()
         elif url.path.startswith("/audio/words/") or url.path == "/api/v3/tts":
@@ -287,6 +300,7 @@ def test_a_part_from_the_tab_to_the_next_one(lenta, lang):
     options = page.locator(".le-end .le-opts button")
     assert page.locator(".le-big").inner_text() == "热" and page.locator(".le-end p").inner_text() == text(lang, "stories.which")
     assert options.count() == 3
+    assert options.evaluate_all("all => all.map(one => getComputedStyle(one).textAlign)") == ["center"] * 3
     it.shot("check")
     it.answer(0)
     page.locator(".le-opts .no").wait_for()
@@ -482,6 +496,68 @@ def test_leaving_and_coming_back(lenta):
     page.evaluate("renderAll()")
     page.wait_for_timeout(NEVER)
     assert it.paused(), "and does not start what the learner has stopped"
+
+
+def test_at_the_end_the_sign_plays_the_part_once_more(lenta):
+    it = lenta()
+    page = it.enter()
+    it.playing()
+
+    def sign():
+        return page.evaluate("[...document.querySelectorAll('.le-pp span')].filter(one => getComputedStyle(one).display !== 'none').map(one => one.className).join()")
+    assert sign() == "le-b"
+    it.buttons()
+    page.locator(".le-pp").click()
+    assert (sign(), page.locator(".le-pp").get_attribute("aria-label")) == ("le-a", text("uz", "stories.play"))
+    page.locator(".le-pp").click()
+    it.to_end()
+    assert (sign(), page.locator(".le-pp").get_attribute("aria-label")) == ("le-c", text("uz", "repeat"))
+    it.shot("again")
+    page.locator(".le-pp").click()
+    it.playing()
+    assert page.evaluate("document.querySelector('.le video').currentTime") < 5 and page.locator(".le-end").is_hidden()
+    assert (sign(), page.locator(".le-pp").get_attribute("aria-label")) == ("le-b", text("uz", "stories.play"))
+    it.to_end()
+    it.answer(1)
+    page.locator(".le-go").click()
+    it.playing()
+    assert sign() == "le-b"
+
+
+def test_leaving_lenta_asks_what_was_good_and_bad_in_the_existing_dialog(lenta):
+    it = lenta()
+    it.asks = True
+    page = it.enter()
+    it.playing()
+    it.buttons()
+    page.locator(".le-back").click()
+    dialog = page.locator("#hsk-pwa-feedback-root .hsk-pwa-feedback-card")
+    if it.host == "telegram":  # there the bot asks in the chat
+        page.wait_for_timeout(1500)
+        assert it.feedback == [] and dialog.count() == 0
+        return
+    dialog.wait_for()
+    said, close, back = it.feedback_texts, dialog.locator(".hsk-pwa-feedback-close"), dialog.locator(".hsk-pwa-feedback-navback")
+    assert it.feedback == [("prepare", {"context": {"kind": "stories", "level": it.feedback[0][1]["context"]["level"]}, "presentation": "bot", "topics": ["stories"]})]
+    assert said["feedback_stories_liked_q"] in dialog.inner_text() and dialog.locator('[role="radio"]').count() == 8
+    assert (close.is_visible(), back.is_visible()) == (True, False), "one way out in the header"
+    it.shot("feedback-liked")
+    dialog.get_by_text(said["feedback_like_stories_story"]).click()
+    dialog.get_by_text(said["feedback_stories_disliked_q"]).wait_for()
+    assert (close.is_visible(), back.is_visible()) == (False, True) and dialog.locator('[role="radio"]').count() == 10
+    it.shot("feedback-disliked")
+    page.set_viewport_size({"width": 320, "height": 568})  # on the smallest phone every answer can be reached
+    own = dialog.get_by_text(said["feedback_dislike_other"])
+    own.scroll_into_view_if_needed()
+    it.shot("feedback-320")
+    own.click()
+    dialog.locator("textarea").fill("Ovozi past")
+    it.shot("feedback-own-words")
+    page.locator("#hsk-pwa-feedback-submit").click()
+    page.locator('.hsk-pwa-feedback-card[data-stage="sent"]').wait_for()  # the thanks do not wait for the server
+    page.wait_for_function("() => document.querySelector('#hsk-pwa-feedback-root').hidden")
+    step, body = it.feedback[-1]
+    assert step == "submit" and (body["liked_code"], body["disliked_code"], body["disliked_detail_text"]) == ("story", "other", "Ovozi past")
 
 
 def test_a_late_event_does_not_hide_the_buttons_of_a_stopped_part(lenta):

@@ -44,6 +44,8 @@ The only checklist of this change. A box means verified evidence. Stage 5 runs b
 
 - [ ] 6.1 The owner's account on real phones, then testers. Verify: the device report.
 - [x] 6.1a The window «new section» with «Try it» (owner, 2026-12-26), on both web hosts and Android. It is a hint of the course map (`hint_new_stories`), so the server keeps "seen" for the account without a new table; the accounts on the list see it before everybody. Verify: who gets it and who does not; one window at a time; Admin shows seen and opened. Done 2026-12-26: `tests/test_story_series.py`, `tests/e2e/test_training_hub_web.py`, `StoriesNewsRuleTest`, `StoriesNewsTest`.
+- [x] 6.1b Before the opening (owner, 2026-12-26): Trenirovka stands equal with the other tabs; the existing feedback asks about Lenta; its answers go out behind the learner; a part that has ended shows «once more». Verify: both web hosts and Android; the rules on PostgreSQL, three requests at once and the migration included. Done 2026-12-26: `tests/test_story_feedback.py`, `tests/test_story_series_postgres.py`, `tests/test_pwa_feedback_ui.js`, `tests/e2e/test_stories_web.py`, `tests/e2e/test_training_hub_web.py`, `ActivityFeedbackViewModelTest`, `StoriesViewModelTest`, `MainTabTest`.
+- [x] 6.1c The panel «before and after» and the answers about Lenta in Admin. Verify: route-to-Admin test on PostgreSQL; the panel in a browser. Done 2026-12-26: `tests/test_story_series.py`, `tests/e2e/admin_pwa_browser.py`. It has no numbers until 6.2.
 - [ ] 6.2 Everybody. Verify: the table of `design.md` 7 with real numbers after four weeks.
 - [ ] 6.3 The old tabs, the ready phrases and the switch are removed, each after the owner's word. Verify: a repository search and all client tests.
 

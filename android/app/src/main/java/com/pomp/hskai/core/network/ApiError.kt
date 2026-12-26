@@ -183,6 +183,11 @@ sealed interface ApiError {
 
                 "saved_words_full" -> R.string.hsk_course_stories_full
 
+                // A feedback the server will not take, however often it is sent: nobody waits for it.
+                "feedback_already_completed",
+                "feedback_not_available",
+                "feedback_state_changed",
+                "pwa_request_invalid",
                 // Lenta reads these itself and says them in its own words.
                 "stories_closed",
                 "story_part_order",

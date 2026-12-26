@@ -104,6 +104,33 @@ def test_the_page_of_the_approved_mock(course, lang):
     it.shot("hub")
 
 
+TAB = """tab => { const b = document.querySelector(`#nav [data-s="${tab}"]`), i = b.querySelector('.ti'), n = b.querySelector('[data-i]'),
+    at = e => { const r = e.getBoundingClientRect(); return [r.top, r.width, r.height].map(Math.round) }, c = getComputedStyle(b);
+    return {button: at(b), sign: at(i)[0], name: at(n)[0], cut: n.getBoundingClientRect().width > b.clientWidth, colours: [i, n].map(e => getComputedStyle(e).color),
+            back: c.backgroundImage + c.backgroundColor, shadow: c.boxShadow, letters: getComputedStyle(n).font} }"""
+
+
+@pytest.mark.parametrize("width", [320, 390])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_trenirovka_is_a_tab_like_the_others(course, width, theme):
+    """No raised red button: it stands, and is chosen, exactly like its neighbours."""
+    it = course(lang="ru", width=width, theme=theme)
+    page = it.page
+    page.add_style_tag(content="#nav, #nav * { transition: none !important }")
+    tabs = ["stories", "voice", "rating"]
+    idle = [page.evaluate(TAB, tab) for tab in tabs]
+    assert idle[0] == idle[1] == idle[2] and not idle[1]["cut"]
+    it.shot(f"tabs-{width}-{theme}")
+    chosen = []
+    for tab in tabs:
+        it.tab(tab)
+        chosen.append(page.evaluate(TAB, tab))
+    assert chosen[0] == chosen[1] == chosen[2] != idle[0]
+    # The next launch shows it so before the map arrives; a closed switch gives the call its red button back.
+    page.evaluate("() => { MAP.training = null; syncTabs() }")
+    assert page.locator("#nav .center .fab").bounding_box()["height"] >= 55
+
+
 @pytest.mark.parametrize("width", [320, 360, 430])
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_the_six_cards_fit_one_screen(course, width, theme):
@@ -146,10 +173,10 @@ def test_a_wide_screen_gives_the_cards_the_stage_beside_the_rail(course, size, t
         .filter(t => t.scrollWidth > t.clientWidth + 1 || t.getBoundingClientRect().right > t.closest('button').getBoundingClientRect().right)
         .map(t => t.textContent)""") == []
     assert page.evaluate("getComputedStyle(document.querySelector('#s-voice')).backgroundColor") != "rgb(0, 0, 0)"
-    # Its own sign in the rail, in the colour of its name, and the "New" label beside the rail.
-    sign, name = page.evaluate("""() => ['.fab svg', '.lbl'].map(q => { const e = document.querySelector('#nav .center ' + q);
-        return [getComputedStyle(e).color, e.getBoundingClientRect().width] })""")
-    assert sign[0] == name[0] and sign[1] >= 20
+    # Its own sign in the rail, like the sign of every tab, and the "New" label beside the rail.
+    signs = page.evaluate("""() => ['stories', 'voice'].map(tab => { const b = document.querySelector(`#nav [data-s="${tab}"]`);
+        return [b.offsetHeight, b.querySelector('svg').getBoundingClientRect().width, getComputedStyle(b.querySelector('[data-i]')).fontSize] })""")
+    assert signs[0] == signs[1] and signs[0][1] >= 20
     assert page.evaluate("[...document.querySelectorAll('#nav .hsk-ntag')].every(e => e.getBoundingClientRect().left >= document.querySelector('#nav').getBoundingClientRect().right - 8)")
     it.shot(f"wide-{size[0]}-{theme}")
     it.tab("stories")

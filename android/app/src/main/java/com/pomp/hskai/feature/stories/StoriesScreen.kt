@@ -59,6 +59,7 @@ import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Replay
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -308,7 +309,7 @@ private fun StoryPicture(
     val reader = remember { context.getSystemService(AccessibilityManager::class.java)?.isTouchExplorationEnabled == true }
     val name = listOfNotNull(state.card?.title, state.part?.part?.toString()).joinToString(" · ")
     val poster = MediaUrl.story(state.part?.poster ?: state.card?.poster)
-    val play = stringResource(R.string.hsk_course_stories_play)
+    val play = stringResource(if (state.ended) R.string.hsk_course_repeat else R.string.hsk_course_stories_play)
     val another = stringResource(R.string.hsk_course_stories_other)
     Box(
         modifier
@@ -349,7 +350,14 @@ private fun StoryPicture(
                         .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = actions::playOrStop)
                         .semantics { contentDescription = play }.testTag("stories-play"),
                     contentAlignment = Alignment.Center,
-                ) { Icon(if (state.rolling) Icons.Filled.Pause else Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(56.dp)) }
+                ) {
+                    val sign = when {
+                        state.rolling -> Icons.Filled.Pause
+                        state.ended -> Icons.Filled.Replay
+                        else -> Icons.Filled.PlayArrow
+                    }
+                    Icon(sign, null, tint = Color.White, modifier = Modifier.size(56.dp))
+                }
             }
         }
         StoryBar(at, loadedTo, state.part?.seconds ?: 0f, Modifier.align(Alignment.BottomStart))
@@ -700,8 +708,8 @@ internal fun Options(options: List<String>, right: Int?, chosen: Int?, scale: St
                 Modifier.fillMaxWidth().clip(RoundedCornerShape(14.dp)).background(back)
                     .clickable(enabled = chosen == null, role = Role.Button) { onAnswer(index) }
                     .heightIn(min = maxOf(48.dp, scale.dp(52))).padding(horizontal = 16.dp, vertical = 5.dp),
-                contentAlignment = Alignment.CenterStart,
-            ) { Text(option, color = front, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold) }
+                contentAlignment = Alignment.Center,
+            ) { Text(option, color = front, fontSize = 16.sp, lineHeight = 19.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center) }
         }
     }
 }

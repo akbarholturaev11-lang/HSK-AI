@@ -259,7 +259,7 @@ class StoriesViewModel(
         player?.open(null, 0f)
         _at.value = 0f
         _loadedTo.value = 0f
-        _state.update { it.copy(card = card ?: it.card, part = null, loading = true, picture = false, panel = null, buttons = true) }
+        _state.update { it.copy(card = card ?: it.card, part = null, loading = true, picture = false, ended = false, panel = null, buttons = true) }
         return turn
     }
 
@@ -274,7 +274,7 @@ class StoriesViewModel(
         val playing = Playing(part, place, thin())
         cur = playing
         _state.update {
-            it.copy(card = card(part.series), part = part, loading = false, picture = false, panel = null, line = 0, word = -1, empty = false)
+            it.copy(card = card(part.series), part = part, loading = false, picture = false, ended = false, panel = null, line = 0, word = -1, empty = false)
         }
         show(playing)
         buttons(true)
@@ -311,7 +311,7 @@ class StoriesViewModel(
         val part = cur ?: return
         val player = player ?: return
         if (!here || _state.value.sheet != null || part.url == null) return
-        _state.update { it.copy(panel = null) }
+        _state.update { it.copy(panel = null, ended = false) }
         if (part.ended) {
             part.ended = false
             part.at = 0f
@@ -579,7 +579,7 @@ class StoriesViewModel(
     private fun finished(part: Playing) {
         quiet()
         buttons(true)
-        _state.update { it.copy(panel = StoryPanel.Wait) }
+        _state.update { it.copy(ended = true, panel = StoryPanel.Wait) }
         scope.launch {
             val result = begin(part).await()
             if (part !== cur) return@launch
