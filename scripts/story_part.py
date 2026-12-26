@@ -7,8 +7,9 @@
     python3 scripts/story_part.py publish my-series all
     python3 scripts/story_part.py show    my-series all
 
-``split`` hears the whole film, finds scene changes, and partitions its entire timeline without gaps.
-The agent may move a shared boundary between sentences, while preserving every source scene and its original sound.
+``split`` hears the whole film, finds scene changes, and partitions its reviewed story timeline without gaps.
+The agent may move a shared boundary between sentences, while preserving every narrative scene and its original sound.
+Inspect and explicitly pass --story-end to both split and make when the source has closing credits; never make credits a part.
 ``make`` cuts every part of the plan and writes its lines, words and pinyin into
 ``app/course_content/stories/my-series.json``, hidden. The agent then writes the translations, ready questions and
 the check. ``check`` names what is missing. ``publish`` gives the media names with their content hash, uploads them,
@@ -30,6 +31,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import math
 import os
 import re
 import shutil
@@ -177,10 +179,12 @@ def cut(raw: Path, video: Path, poster: Path, start: float, end: float, *, crop=
     width, height, _ = _facts(raw)
     look, _ = picture(width, height, crop, whole)
     video.parent.mkdir(parents=True, exist_ok=True)
-    _run("ffmpeg", "-v", "error", "-y", "-ss", str(start), "-t", str(round(end - start, 3)), "-i", str(raw),
+    # Cut the filtered output, not the input packet stream. The latter can abort FFmpeg 7 at source EOF
+    # when audio and picture end on different packet boundaries (ffmpeg_filter.c best_input assertion).
+    _run("ffmpeg", "-v", "error", "-y", "-ss", str(start), "-i", str(raw),
          "-filter_complex", f"[0:v:0]{look},fps={FPS},setsar=1,format=yuv420p[v];"
          "[0:a:0]loudnorm=I=-17:TP=-1.5:LRA=11,aresample=44100[a]", "-map", "[v]", "-map", "[a]", "-map_metadata", "-1",
-         "-c:v", "libx264", "-preset", "slow", "-profile:v", "main", "-crf", "26", "-maxrate", "620k", "-bufsize", "1240k",
+         "-t", str(round(end - start, 3)), "-c:v", "libx264", "-preset", "slow", "-profile:v", "main", "-crf", "26", "-maxrate", "620k", "-bufsize", "1240k",
          "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(video))
     still = poster.with_suffix(".png")
     _run("ffmpeg", "-v", "error", "-y", "-ss", str((end - start) / 3 if poster_at is None else poster_at), "-i", str(video),
@@ -319,7 +323,7 @@ def _border(low: float, high: float, wanted: float, cuts: list[float]) -> float:
 
 
 def plan(lines: list[Heard], cuts: list[float], seconds: float, levels: list[str] = ()) -> list[dict]:
-    """Partition the entire source, including music, titles and silence.
+    """Partition the reviewed narrative interval, including its music, titles and silence.
 
     Levels describe the learning materials. They never remove source content.
     Prefer pauses between recognised lines and scene changes for the boundaries.
@@ -543,9 +547,23 @@ def _part(text: str) -> int:
     return 0 if text == "all" else int(text)
 
 
+def reviewed_story_end(source_seconds: float, requested: float | None) -> float:
+    """An explicitly inspected endpoint; never infer a credit boundary from difficulty or silence."""
+    end = source_seconds if requested is None else requested
+    if not math.isfinite(end) or not 0 < end <= source_seconds:
+        raise SystemExit(f"--story-end must be within the source (0, {source_seconds}]")
+    return end
+
+
 def _split(args) -> int:
-    lines, seconds = hear(args.raw), _facts(args.raw)[2]
-    chosen = plan(lines, scenes(args.raw), seconds, args.level or [])
+    source_seconds = _facts(args.raw)[2]
+    seconds = reviewed_story_end(source_seconds, args.story_end)
+    lines = hear(args.raw)
+    if seconds < source_seconds:
+        if any(line.at < seconds < line.to for line in lines):
+            raise SystemExit("--story-end intersects a recognised line; inspect and preserve final dialogue before choosing the boundary")
+        lines = [line for line in lines if line.at < seconds]
+    chosen = plan(lines, [cut for cut in scenes(args.raw) if cut <= seconds], seconds, args.level or [])
     print(tell(chosen, lines, seconds))
     if not chosen:
         print("no part: the source has no duration")
@@ -562,7 +580,7 @@ def _split(args) -> int:
 
 
 def coverage_problems(chosen: list[dict], seconds: float) -> list[str]:
-    """Refuse a plan that loses, repeats or reorders any source interval."""
+    """Refuse a plan that loses, repeats or reorders any interval before the reviewed story endpoint."""
     if not chosen:
         return ["timeline: no parts"]
     at = 0.0
@@ -577,7 +595,7 @@ def coverage_problems(chosen: list[dict], seconds: float) -> list[str]:
 def _make(args) -> int:
     folder, path = args.out / "work" / args.series, content.ROOT / f"{args.series}.json"
     chosen = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
-    found = coverage_problems(chosen, _facts(args.raw)[2])
+    found = coverage_problems(chosen, reviewed_story_end(_facts(args.raw)[2], args.story_end))
     if found:
         raise SystemExit("\n".join(found))
     first, wrong = args.first or (len(content.load(path).parts) + 1 if path.is_file() else 1), 0
@@ -657,6 +675,8 @@ def main(argv=None) -> int:
             one.add_argument("raw", type=Path)
         if name_ in ("split", "make", "draft"):
             one.add_argument("--level", action="append", choices=content.LEVELS)
+        if name_ in ("split", "make"):
+            one.add_argument("--story-end", type=_seconds, help="inspected final narrative frame time, before post-story credits")
         if name_ in ("make", "cut"):
             one.add_argument("--crop", metavar="W:H:X:Y")
             one.add_argument("--whole", action="store_true", help="keep the whole picture, on a blurred copy of itself")

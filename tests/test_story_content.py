@@ -135,17 +135,23 @@ class PublishedTests(unittest.TestCase):
             for part in series.shown:
                 self.assertEqual(content.problems(series, part), [], (path.name, part.n))
 
-    def test_the_full_owner_film_keeps_the_opening_every_scene_and_the_credits(self):
+    def test_the_full_owner_story_keeps_opening_and_every_scene_but_excludes_credits(self):
         series = content.load(content.ROOT / "xin-linju-full.json")
         manifest = json.loads((Path(__file__).parent / "fixtures/xin-linju-full-timeline.json").read_text())
         ranges = manifest["ranges"]
         self.assertEqual(len(manifest["sha256"]), 64)
+        self.assertEqual(len(series.parts), 19)
+        self.assertEqual(len(series.shown), 19)
         self.assertEqual(len(series.parts), len(ranges))
+        self.assertEqual(manifest["retired_credit_only_parts"], [20])
+        self.assertTrue(manifest["ending_credits_excluded"])
         self.assertEqual(ranges[0][0], 0)
-        self.assertAlmostEqual(ranges[-1][1], manifest["seconds"], places=3)
+        self.assertAlmostEqual(ranges[-1][1], manifest["story_end"], places=3)
+        self.assertEqual(manifest["story_end"], 692.0)
+        self.assertGreater(manifest["seconds"], manifest["story_end"])
         for before, after in zip(ranges, ranges[1:]):
             self.assertEqual(before[1], after[0])
-        self.assertAlmostEqual(sum(b-a for a,b in ranges), manifest["seconds"], places=3)
+        self.assertAlmostEqual(sum(b-a for a,b in ranges), manifest["story_end"], places=3)
         for part, (start, end) in zip(series.parts, ranges):
             self.assertAlmostEqual(part.seconds, end-start, delta=.12)
             self.assertEqual(part.height, 576, "the whole 600x480 source frame is kept")
@@ -153,9 +159,16 @@ class PublishedTests(unittest.TestCase):
         self.assertIn("冬眠假期刚刚结束", series.parts[0].lines[0].zh)
         self.assertTrue(any("笨蛋" in line.zh for part in series.parts for line in part.lines))
         self.assertTrue(any("子弹" in line.zh for part in series.parts for line in part.lines))
-        self.assertTrue(any("片头曲" in line.zh for line in series.parts[-1].lines))
-        self.assertTrue(all("Titrdagi" in line.tr.uz or "Ekrandagi" in line.tr.uz
-                            for line in series.parts[-1].lines))
+        last = series.parts[-1]
+        self.assertEqual(last.n, 19)
+        self.assertEqual(last.lines[-1].zh, "就是，就是。")
+        self.assertEqual([last.video, last.light, last.poster],
+                         [row["key"] for row in manifest["ending_media"]])
+        self.assertTrue(last.end.gaps())
+        self.assertFalse(any("Titrdagi" in line.tr.uz for p in series.shown for line in p.lines))
+        # Even the canary must not expose retired credits; progress IDs 1..19 remain unchanged.
+        old = next(item for item in content.published(True) if item.id == series.id)
+        self.assertEqual([part.n for part in old.shown], list(range(1, 20)))
 
     def test_one_field_hides_a_part_or_a_series(self):
         series = demo()
@@ -327,6 +340,16 @@ class PlanTests(unittest.TestCase):
         self.assertNotIn("left out", story_part.tell(chosen, [*self.TALK, *quiet], 260))
         self.assertEqual(story_part.plan([], [], 0), [])
 
+    def test_reviewed_end_must_be_within_source(self):
+        self.assertEqual(story_part.reviewed_story_end(80, None), 80)
+        self.assertEqual(story_part.reviewed_story_end(80, 65), 65)
+        for bad in (0, -1, 80.001, float("nan"), float("inf")):
+            with self.assertRaises(SystemExit):
+                story_part.reviewed_story_end(80, bad)
+        cut = [{"from": 0, "to": 30}, {"from": 30, "to": 65}]
+        self.assertEqual(story_part.coverage_problems(cut, 65), [])
+        self.assertTrue(story_part.coverage_problems(cut, 80))
+
     def test_make_refuses_gaps_overlaps_reordering_and_a_missing_end(self):
         self.assertEqual(story_part.coverage_problems([{"from": 0, "to": 35}, {"from": 35, "to": 70}], 70), [])
         for rows in ([], [{"from": 1, "to": 70}], [{"from": 0, "to": 69}],
@@ -441,6 +464,22 @@ class CommandTests(unittest.TestCase):
         work = self.folder / "out/work/long-film"
         self.assertEqual(sorted(one.name for one in work.iterdir()), ["1-light.mp4", "1.mp4", "1.webp", "plan.json"])
         self.assertEqual(self.run_it("check", part="all", name="long-film")[0], 1)  # the agent's texts are missing
+
+    def test_split_excludes_post_story_credits_and_make_requires_same_endpoint(self):
+        lines = [story_part.Heard(3, 4, "你好！"), story_part.Heard(20, 22, "再见！"),
+                 story_part.Heard(28, 30, "片尾曲")]
+        with patch.object(story_part, "_facts", return_value=(640, 360, 32)), \
+             patch.object(story_part, "hear", return_value=lines), \
+             patch.object(story_part, "scenes", return_value=[]):
+            code, _ = self.run_it("split", "film.mp4", "--story-end", "24", part=None, name="story-only")
+            self.assertEqual(code, 0)
+            selected = json.loads((self.folder / "out/work/story-only/plan.json").read_text())
+            self.assertEqual(selected[-1]["to"], 24)
+            self.assertEqual([line for part in selected for line in part["lines"]], ["你好！", "再见！"])
+            with self.assertRaises(SystemExit):
+                self.run_it("make", "film.mp4", "--level", "hsk2", part=None, name="story-only")
+            with self.assertRaises(SystemExit):
+                self.run_it("split", "film.mp4", "--story-end", "21", part=None, name="crosses-speech")
 
     def test_a_clip_without_sound_is_refused(self):
         silent = self.clip("360x640", "-filter:a", "volume=0")
