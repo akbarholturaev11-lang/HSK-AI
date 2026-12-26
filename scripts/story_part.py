@@ -7,8 +7,8 @@
     python3 scripts/story_part.py publish my-series all
     python3 scripts/story_part.py show    my-series all
 
-``split`` hears the whole film, finds where the picture changes, and writes a plan: the parts with the most talk,
-feeling and movement, each cut between two sentences. The agent reads it and may move a time or take a part out.
+``split`` hears the whole film, finds scene changes, and partitions its entire timeline without gaps.
+The agent may move a shared boundary between sentences, while preserving every source scene and its original sound.
 ``make`` cuts every part of the plan and writes its lines, words and pinyin into
 ``app/course_content/stories/my-series.json``, hidden. The agent then writes the translations, ready questions and
 the check. ``check`` names what is missing. ``publish`` gives the media names with their content hash, uploads them,
@@ -181,7 +181,7 @@ def cut(raw: Path, video: Path, poster: Path, start: float, end: float, *, crop=
          "-filter_complex", f"[0:v:0]{look},fps={FPS},setsar=1,format=yuv420p[v];"
          "[0:a:0]loudnorm=I=-17:TP=-1.5:LRA=11,aresample=44100[a]", "-map", "[v]", "-map", "[a]", "-map_metadata", "-1",
          "-c:v", "libx264", "-preset", "slow", "-profile:v", "main", "-crf", "26", "-maxrate", "620k", "-bufsize", "1240k",
-         "-g", str(FPS * 2), "-c:a", "aac", "-ac", "1", "-b:a", "64k", "-movflags", "+faststart", str(video))
+         "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(video))
     still = poster.with_suffix(".png")
     _run("ffmpeg", "-v", "error", "-y", "-ss", str((end - start) / 3 if poster_at is None else poster_at), "-i", str(video),
          "-frames:v", "1", str(still))
@@ -201,10 +201,15 @@ def light_of(video: Path) -> Path:
 def lighten(video: Path) -> Path:
     """The same part for a slow connection, about 150 kbit/s."""
     light = light_of(video)
-    _run("ffmpeg", "-v", "error", "-y", "-i", str(video), "-map_metadata", "-1",
-         "-vf", f"scale={LIGHT_WIDTH}:-2:flags=lanczos", "-c:v", "libx264", "-preset", "slow", "-profile:v", "main",
-         "-pix_fmt", "yuv420p", "-crf", "32", "-maxrate", "120k", "-bufsize", "240k", "-g", str(FPS * 2),
-         "-c:a", "aac", "-ac", "1", "-b:a", "32k", "-movflags", "+faststart", str(light))
+    def encode(crf: str, rate: str, buffer: str) -> None:
+        _run("ffmpeg", "-v", "error", "-y", "-i", str(video), "-map_metadata", "-1",
+             "-vf", f"scale={LIGHT_WIDTH}:-2:flags=lanczos", "-c:v", "libx264", "-preset", "slow", "-profile:v", "main",
+             "-pix_fmt", "yuv420p", "-crf", crf, "-maxrate", rate, "-bufsize", buffer, "-g", str(FPS * 2),
+             "-c:a", "aac", "-b:a", "48k", "-movflags", "+faststart", str(light))
+    encode("32", "120k", "240k")
+    if light.stat().st_size > MAX_LIGHT_BYTES_A_SECOND * _facts(light)[2]:
+        # Stereo and MP4 overhead can tip a lively scene over the mobile budget.
+        encode("34", "100k", "160k")
     return light
 
 
@@ -298,7 +303,6 @@ def words(line: str) -> list[str]:
 
 BEST = (25.0, 45.0)     # seconds of a part
 ALLOWED = (18.0, 52.0)
-DULL = 0.3              # a stretch below it is left out
 
 
 def scenes(video: Path) -> list[float]:
@@ -315,50 +319,40 @@ def _border(low: float, high: float, wanted: float, cuts: list[float]) -> float:
 
 
 def plan(lines: list[Heard], cuts: list[float], seconds: float, levels: list[str] = ()) -> list[dict]:
-    """The best parts of a film, in their order.
+    """Partition the entire source, including music, titles and silence.
 
-    A part is a row of whole lines. It is worth its seconds times its interest: talk that fills it, feelings and
-    laughter, questions and exclamations, changes of the picture, and a last line that leaves a question open.
-    The parts are chosen together, so a good one is not cut in two for a better neighbour.
+    Levels describe the learning materials. They never remove source content.
+    Prefer pauses between recognised lines and scene changes for the boundaries.
     """
-    split = [[word for word in words(one.text) if not content.PUNCTUATION.fullmatch(word)] for one in lines]
-    lively = [one.mood not in ("neutral", "emo_unknown", "") or one.sound in ("laughter", "applause", "cry") for one in lines]
-    asking = [one.text.rstrip("”》").endswith(("？", "！", "…", "?", "!")) for one in lines]
-
-    def part(first: int, last: int) -> dict | None:
-        before, after = lines[first - 1].to if first else 0.0, lines[last + 1].at if last + 1 < len(lines) else seconds
-        start = _border(max(before + 0.05, lines[first].at - 2.5), max(before + 0.05, lines[first].at - 0.1), lines[first].at - 0.6, cuts)
-        end = _border(min(lines[last].to + 0.1, after), min(lines[last].to + 2.5, max(after - 0.1, lines[last].to)), lines[last].to + 0.9, cuts)
-        size, inside, count = end - start, range(first, last + 1), last - first + 1
-        if not ALLOWED[0] <= size <= ALLOWED[1] or count not in content.LINES:
-            return None
-        said = {word for n in inside for word in split[n]}
-        new = {level: sum(content.is_new(word, level) for word in said) / max(1, len(said)) for level in levels}
-        if any(share > content.NEW_SHARE for share in new.values()):
-            return None
-        talk = min(1.0, sum(lines[n].to - lines[n].at for n in inside) / size / 0.5)
-        moves = min(1.0, sum(start < one < end for one in cuts) / (size / 6))
-        interest = (0.4 * talk + 0.25 * sum(lively[n] for n in inside) / count + 0.2 * sum(asking[n] for n in inside) / count
-                    + 0.15 * moves)
-        length = 1.0 if BEST[0] <= size <= BEST[1] else 0.8
-        return {"from": start, "to": end, "interest": round(interest, 2), "open_end": asking[last],
-                "value": size * (interest - DULL) * length + (4 if asking[last] else 0), "lines": [lines[n].text for n in inside]}
-
-    best: list[tuple[float, list[dict]]] = [(0.0, [])]  # for the first n lines
-    for end in range(1, len(lines) + 1):
-        found = best[end - 1]
-        for start in range(end - 1, -1, -1):
-            if lines[end - 1].to - lines[start].at > ALLOWED[1]:
-                break
-            one = part(start, end - 1)
-            if one and best[start][0] + one["value"] > found[0]:
-                found = (best[start][0] + one["value"], [*best[start][1], one])
-        best.append(found)
-    return [{key: value for key, value in one.items() if key != "value"} for one in best[-1][1]]
+    if seconds <= 0:
+        return []
+    target = sum(BEST) / 2
+    boundaries = [0.0]
+    while seconds - boundaries[-1] > BEST[1]:
+        start = boundaries[-1]
+        low, high = start + BEST[0], min(start + BEST[1], seconds - content.SECONDS[0])
+        pauses = []
+        previous = start
+        for line in sorted(lines, key=lambda row: row.at):
+            if line.to <= start:
+                continue
+            left, right = max(low, previous), min(high, line.at)
+            if left <= right:
+                pauses.append(_border(left, right, start + target, cuts))
+            previous = max(previous, line.to)
+        if max(low, previous) <= high:
+            pauses.append(_border(max(low, previous), high, start + target, cuts))
+        # An unusually long uninterrupted utterance still keeps all its frames.
+        boundary = min(pauses, key=lambda at: abs(at - start - target)) if pauses else start + target
+        boundaries.append(round(boundary, 2))
+    boundaries.append(seconds)
+    return [{"from": start, "to": end,
+             "lines": [line.text for line in lines if start <= line.at < end]}
+            for start, end in zip(boundaries, boundaries[1:])]
 
 
 def tell(chosen: list[dict], lines: list[Heard], seconds: float) -> str:
-    """The plan and what it leaves out, for the agent to read."""
+    """The full timeline, with any unexpected gap made explicit."""
     out, at = [], 0.0
     clock = lambda one: f"{int(one // 60)}:{one % 60:04.1f}"  # noqa: E731
     for n, one in enumerate([*chosen, {"from": seconds, "to": seconds}], 1):
@@ -366,8 +360,8 @@ def tell(chosen: list[dict], lines: list[Heard], seconds: float) -> str:
         if lost or one["from"] - at > 5:
             out.append(f"   left out {clock(at)}-{clock(one['from'])}: {' '.join(lost) or 'nobody speaks'}")
         if "lines" in one:
-            out.append(f"{n}. {clock(one['from'])}-{clock(one['to'])}  {one['to'] - one['from']:.0f} s, interest {one['interest']}"
-                       f"{', open end' if one['open_end'] else ''}\n   {' '.join(one['lines'])}")
+            out.append(f"{n}. {clock(one['from'])}-{clock(one['to'])}  {one['to'] - one['from']:.1f} s\n"
+                       f"   {' '.join(one['lines'])}")
         at = one["to"]
     return "\n".join(out)
 
@@ -458,8 +452,8 @@ def _film_problems(facts: dict, what: str, width: int, most: int) -> list[str]:
         found.append(f"{what}: not fast start (ffmpeg -movflags +faststart)")
     if facts["sound"] is None:
         found.append(f"{what}: no sound")
-    elif facts["sound"] != ("aac", 1):
-        found.append(f"{what}: sound {facts['sound'][0]} with {facts['sound'][1]} channels, needs aac mono")
+    elif facts["sound"] not in (("aac", 1), ("aac", 2)):
+        found.append(f"{what}: sound {facts['sound'][0]} with {facts['sound'][1]} channels, needs aac mono or stereo")
     elif not LOUDNESS[0] <= facts["loudness"] <= LOUDNESS[1]:
         found.append(f"{what}: sound {facts['loudness']} LUFS, needs {LOUDNESS[0]} to {LOUDNESS[1]}")
     return found
@@ -554,7 +548,7 @@ def _split(args) -> int:
     chosen = plan(lines, scenes(args.raw), seconds, args.level or [])
     print(tell(chosen, lines, seconds))
     if not chosen:
-        print("no part: too little speech, or too hard for the level")
+        print("no part: the source has no duration")
         return 1
     file = args.out / "work" / args.series / "plan.json"
     file.parent.mkdir(parents=True, exist_ok=True)
@@ -562,18 +556,34 @@ def _split(args) -> int:
     texts = "".join(line for one in chosen for line in one["lines"])
     said = {word for word in words(texts) if not content.PUNCTUATION.fullmatch(word)}
     print("new words by level: " + ", ".join(
-        f"{level} {sum(content.is_new(word, level) for word in said) / len(said):.0%}" for level in content.LEVELS))
+        f"{level} {sum(content.is_new(word, level) for word in said) / max(1, len(said)):.0%}" for level in content.LEVELS))
     print(f"{len(chosen)} parts, {sum(one['to'] - one['from'] for one in chosen):.0f} of {seconds:.0f} seconds: {file}")
     return 0
+
+
+def coverage_problems(chosen: list[dict], seconds: float) -> list[str]:
+    """Refuse a plan that loses, repeats or reorders any source interval."""
+    if not chosen:
+        return ["timeline: no parts"]
+    at = 0.0
+    for number, one in enumerate(chosen, 1):
+        start, end = float(one["from"]), float(one["to"])
+        if abs(start-at) > 0.001 or not start < end:
+            return [f"timeline: part {number} must continue at {at}, got {start}-{end}"]
+        at = end
+    return [] if abs(at-seconds) <= 0.001 else [f"timeline: ends at {at}, source ends at {seconds}"]
 
 
 def _make(args) -> int:
     folder, path = args.out / "work" / args.series, content.ROOT / f"{args.series}.json"
     chosen = json.loads((folder / "plan.json").read_text(encoding="utf-8"))
+    found = coverage_problems(chosen, _facts(args.raw)[2])
+    if found:
+        raise SystemExit("\n".join(found))
     first, wrong = args.first or (len(content.load(path).parts) + 1 if path.is_file() else 1), 0
     for number, one in enumerate(chosen, first):
         video = folder / f"{number}.mp4"
-        cut(args.raw, video, video.with_suffix(".webp"), one["from"], one["to"], crop=args.crop, whole=args.whole)
+        cut(args.raw, video, video.with_suffix(".webp"), one["from"], one["to"], crop=args.crop, whole=args.whole or not args.crop)
         found = media_problems(measure(video, video.with_suffix(".webp")))
         series = draft(path, number, video, args.level)
         part = next(item for item in series.parts if item.n == number)

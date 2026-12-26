@@ -25,7 +25,6 @@ PARTS = 60
 SECONDS = (10, 75)
 WIDTH, HEIGHTS = 720, (404, 608)  # from 16:9 to almost square, so the text always has its half of a phone
 LINES = range(2, 21)
-NEW_SHARE = 0.5  # more than that is a clip for a higher level
 READY_QUESTIONS = range(1, 4)
 CHECK_WORDS = range(3, 6)
 OPTIONS = 3
@@ -200,10 +199,6 @@ def problems(series: Series, part: Part) -> list[str]:
             found.append(f"{place}: no pinyin")
         translated(f"{place}, short meaning", row.g)
         translated(f"{place}, meaning", row.m)
-    for level in series.levels:
-        if new_share(part, level) > NEW_SHARE:
-            found.append(f"words: {new_share(part, level):.0%} are new for {level}, at most {NEW_SHARE:.0%}")
-
     if len(part.check) not in CHECK_WORDS or len(set(part.check)) != len(part.check):
         found.append(f"check: {CHECK_WORDS.start}-{CHECK_WORDS.stop - 1} different words")
     for word in part.check:
