@@ -1,0 +1,184 @@
+{
+  "sha256": "090145dbb154937d39b543e28795918e4c18739cf1263b6e9b80c373466c5027",
+  "seconds": 330.048435,
+  "source_size": [
+    1280,
+    720
+  ],
+  "source_has_burned_subtitles": false,
+  "ranges": [
+    [
+      0.0,
+      35.04
+    ],
+    [
+      35.04,
+      76.48
+    ],
+    [
+      76.48,
+      112.0
+    ],
+    [
+      112.0,
+      154.16
+    ],
+    [
+      154.16,
+      190.43
+    ],
+    [
+      190.43,
+      229.22
+    ],
+    [
+      229.22,
+      264.01
+    ],
+    [
+      264.01,
+      302.11
+    ],
+    [
+      302.11,
+      330.048435
+    ]
+  ],
+  "objects": [
+    {
+      "key": "mimimishki-star/1-4c5d3883c6d9.mp4",
+      "sha256": "4c5d3883c6d9d35e32fc4a6315d181f81df2901eb854eee459879d0a7e572bb6",
+      "size": 2670694
+    },
+    {
+      "key": "mimimishki-star/1-b1bcf22b3b26.mp4",
+      "sha256": "b1bcf22b3b26209769dd5632f117614624a71a9f5ff7bb73d42d7ef1a5b0040e",
+      "size": 766535
+    },
+    {
+      "key": "mimimishki-star/1-d763e629ed1c.webp",
+      "sha256": "d763e629ed1cd68681df079076bd607d4be0e6796df7e3db884078d681ba2ee5",
+      "size": 13840
+    },
+    {
+      "key": "mimimishki-star/2-5482f4614ff7.mp4",
+      "sha256": "5482f4614ff7112970bf62840a7ae769049904a500599ed2cfd60c55de4bf681",
+      "size": 2353802
+    },
+    {
+      "key": "mimimishki-star/2-9185a887174c.mp4",
+      "sha256": "9185a887174c686556733cd309be9eb823880d3723be1e0bd26519d643ca59a3",
+      "size": 751875
+    },
+    {
+      "key": "mimimishki-star/2-2a66a66049d1.webp",
+      "sha256": "2a66a66049d17b1812d0d4c1be5b85e2a67d9502f3635eb69cc0d833457bea6b",
+      "size": 12460
+    },
+    {
+      "key": "mimimishki-star/3-aaff0314b41b.mp4",
+      "sha256": "aaff0314b41bb42648ab180d250621a7ac3e12579eedd851525ec75b5c99ee9b",
+      "size": 1682357
+    },
+    {
+      "key": "mimimishki-star/3-1db60ff64538.mp4",
+      "sha256": "1db60ff6453883c782ff26ecf2f770cbf3ce0499da874e09b0354e8bc6684f59",
+      "size": 590380
+    },
+    {
+      "key": "mimimishki-star/3-2da25f14ba4f.webp",
+      "sha256": "2da25f14ba4fdd98fd36f36b4f2dc493800e9d5cc6bd58c1d7b198b1b6616fa3",
+      "size": 19668
+    },
+    {
+      "key": "mimimishki-star/4-fda10cc57e58.mp4",
+      "sha256": "fda10cc57e585257cf247206fe4c9788513724cd1c2a918eb7b572cda5daad9e",
+      "size": 2220138
+    },
+    {
+      "key": "mimimishki-star/4-58cd7e57586f.mp4",
+      "sha256": "58cd7e57586fa5a1b164dd356774366620d97fadcbefef10a8768a8e4616ebaf",
+      "size": 738450
+    },
+    {
+      "key": "mimimishki-star/4-ad1861aa7647.webp",
+      "sha256": "ad1861aa7647425e22725cb0590764311dbd756933440c9f768db71e59b20dcb",
+      "size": 12060
+    },
+    {
+      "key": "mimimishki-star/5-6687cecee89e.mp4",
+      "sha256": "6687cecee89e77412ae5b7ebf5dccd90d6ad7ea502606d001c463a0812c6a5f1",
+      "size": 2350959
+    },
+    {
+      "key": "mimimishki-star/5-bad861d48455.mp4",
+      "sha256": "bad861d484556bd389a35ad3047c01b31f20ab43242f18580b8ffdcb3f047628",
+      "size": 790750
+    },
+    {
+      "key": "mimimishki-star/5-dbe1c1a8c1ea.webp",
+      "sha256": "dbe1c1a8c1ea209f892d641044c5291f84b6f6d6691e87c15ecb28ee43fc6836",
+      "size": 31140
+    },
+    {
+      "key": "mimimishki-star/6-3630ed7eb6d4.mp4",
+      "sha256": "3630ed7eb6d4eaa1b6135adf298388aaa0ff7df82c2647ff6907c4e039f53ff3",
+      "size": 2199620
+    },
+    {
+      "key": "mimimishki-star/6-76912beeb2ec.mp4",
+      "sha256": "76912beeb2ec701671a7ce0e7e765a71cdfe52988780c6b407c7d45e71ae0391",
+      "size": 784687
+    },
+    {
+      "key": "mimimishki-star/6-fc6d03615a5e.webp",
+      "sha256": "fc6d03615a5e3b880f09225b5abd54b475f7df14d7f44f626cb67bb1372ae01b",
+      "size": 24390
+    },
+    {
+      "key": "mimimishki-star/7-8b758a67d5ae.mp4",
+      "sha256": "8b758a67d5ae09b6a0336245bea1ab01f8fe57fd30c33e1a7f74d6c8478bbdef",
+      "size": 1652741
+    },
+    {
+      "key": "mimimishki-star/7-0ab09c1d09b3.mp4",
+      "sha256": "0ab09c1d09b3ac05b421fef6df3bc93201e5b859e07002cd8b82dc3004a431fe",
+      "size": 612604
+    },
+    {
+      "key": "mimimishki-star/7-845950aabad8.webp",
+      "sha256": "845950aabad8c526f810465e5a254a90a1ad2acbefbc73bc39f0c7e485b028a0",
+      "size": 17604
+    },
+    {
+      "key": "mimimishki-star/8-72335c2caff5.mp4",
+      "sha256": "72335c2caff5afc7901296311ca80b721080ed8e65154ccc83396b89efc5598c",
+      "size": 2350530
+    },
+    {
+      "key": "mimimishki-star/8-ffe44e9a07de.mp4",
+      "sha256": "ffe44e9a07de3addb4c5dafe3730f81f22384dfbffbdd3bdb1b9b55da878801f",
+      "size": 752916
+    },
+    {
+      "key": "mimimishki-star/8-384b5368c861.webp",
+      "sha256": "384b5368c861b77cb7a905c052b07771c5869c5b02d4fb7e87829d6196208011",
+      "size": 15006
+    },
+    {
+      "key": "mimimishki-star/9-90b6230d28b2.mp4",
+      "sha256": "90b6230d28b20fc735c043c770b8bd1ed07ba3b394fe32db7d7c9a39478a141c",
+      "size": 1390894
+    },
+    {
+      "key": "mimimishki-star/9-ff7afa5c35f2.mp4",
+      "sha256": "ff7afa5c35f2ed761a17cc7c869ff111fccefd51af9fe75b060f5a269ad252e0",
+      "size": 489163
+    },
+    {
+      "key": "mimimishki-star/9-339d398af91a.webp",
+      "sha256": "339d398af91a5574d24e7e19bdb8437ef9f7de18b702597476e0d6e27736e8c1",
+      "size": 22338
+    }
+  ]
+}
