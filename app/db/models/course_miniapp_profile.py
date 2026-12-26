@@ -10,6 +10,7 @@ from sqlalchemy import (
     Integer,
     String,
     Text,
+    true,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -24,7 +25,8 @@ class CourseMiniAppProfile(Base):
             name="goal",
         ),
         CheckConstraint("daily_minutes IN (5, 10, 15, 20, 30)", name="daily_minutes"),
-        CheckConstraint("streak_target_days IS NULL OR streak_target_days IN (7, 14, 30, 50)", name="streak_target_days"),
+        CheckConstraint("streak_target_days IS NULL OR streak_target_days IN "
+                        "(7, 14, 30, 50, 75, 100, 150, 200, 250, 300, 365)", name="streak_target_days"),
         # ALR-05: the reserve of streak freezes.
         CheckConstraint("streak_freezes >= 0 AND streak_freezes <= 2", name="streak_freezes"),
         CheckConstraint(
@@ -84,6 +86,11 @@ class CourseMiniAppProfile(Base):
     # Master switch for the motivational reminders. Default ON; the user turns it
     # off from the Mini App profile (with a warning). See MotivationReminderService.
     notifications_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    # Course friends: off hides the learner from friends and stops requests.
+    friends_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    # A week studied with a friend, and the reminder that friend may send.
+    friend_quests_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
+    friend_reminders_enabled: Mapped[bool] = mapped_column(Boolean, default=True, server_default=true(), nullable=False)
 
     # App profile customisation is deliberately separate from Telegram identity
     # data. Telegram can refresh users.full_name/users.username at any time;

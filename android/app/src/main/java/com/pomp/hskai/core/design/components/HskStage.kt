@@ -1,5 +1,6 @@
 package com.pomp.hskai.core.design.components
 
+import android.os.Build
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.BorderStroke
@@ -13,6 +14,8 @@ import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -20,6 +23,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBars
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -27,23 +31,29 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Outline
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathOperation
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.lerp
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.Density
@@ -66,6 +76,47 @@ import com.pomp.hskai.core.design.PompTextStyles
  * same layout, for the reason the cast moved (`HskCharacters.kt`): two copies
  * of one screen style drift apart the moment one of them is retouched.
  */
+
+/**
+ * One look for every lesson, practice and test card (server `card_shell`).
+ *
+ * False draws the previous cards. A screen reads it once per lesson, so a
+ * switch changed on the server never repaints an open lesson.
+ */
+internal val LocalCardShell = staticCompositionLocalOf { false }
+
+/** Keeps the look a session opened with; a new [session] reads the switch again. */
+@Composable
+internal fun HoldCardShell(session: Any?, content: @Composable () -> Unit) {
+    val live = LocalCardShell.current
+    val held = remember(session) { live }
+    CompositionLocalProvider(LocalCardShell provides held, content = content)
+}
+
+/** The web's `max-height` steps: under the first a card's Panda, lines and answers give up height, under the second its sound buttons do too. */
+internal val ShellShort = 700.dp
+internal val ShellShortest = 640.dp
+
+/**
+ * What the web calls the viewport's height: the window without the system bars.
+ * From Android 15 on [screenHeightDp] counts the bars as well, so they come off here.
+ */
+internal fun shellHeight(screenHeightDp: Int, barsDp: Float, sdk: Int): Dp =
+    (if (sdk >= Build.VERSION_CODES.VANILLA_ICE_CREAM) screenHeightDp - barsDp else screenHeightDp.toFloat()).dp
+
+/** The height a card has on this phone, for the steps above. */
+@Composable
+internal fun shellHeight(): Dp {
+    val bars = WindowInsets.systemBars.asPaddingValues()
+    return shellHeight(
+        LocalConfiguration.current.screenHeightDp,
+        (bars.calculateTopPadding() + bars.calculateBottomPadding()).value,
+        Build.VERSION.SDK_INT,
+    )
+}
+
+/** Jade under white text: 4.6:1, where the brand jade gives 3.3:1. */
+internal val ShellJade = Color(0xFF248557)
 
 /** Which side the bubble's tail points to: at the coach beside it, or down at the coach under it. */
 internal enum class HskBubbleTail { Start, Bottom }
@@ -150,7 +201,7 @@ internal fun HskSpeechBubble(
 
 /** The instruction, as the screen's heading. */
 @Composable
-internal fun HskStageHeading(text: String, modifier: Modifier = Modifier) {
+internal fun HskStageHeading(text: String, modifier: Modifier = Modifier, /** False inside a column that is already padded. */ inset: Boolean = true) {
     if (text.isBlank()) return
     Text(
         text = text,
@@ -158,7 +209,7 @@ internal fun HskStageHeading(text: String, modifier: Modifier = Modifier) {
         lineHeight = 28.sp,
         fontWeight = FontWeight.Bold,
         color = PompColors.Ink,
-        modifier = modifier.fillMaxWidth().padding(start = 16.dp, end = 16.dp, top = 14.dp),
+        modifier = modifier.fillMaxWidth().then(if (inset) Modifier.padding(start = 16.dp, end = 16.dp, top = 14.dp) else Modifier),
     )
 }
 
@@ -193,7 +244,8 @@ internal fun HskStageCoach(
     ) {
         if (showCharacter) {
             HskCharacterStage(
-                character = character,
+                // One Panda everywhere in the shared shell.
+                character = if (LocalCardShell.current) HskCharacter.Panda else character,
                 mood = mood,
                 reaction = reaction,
                 reactionKey = reactionKey,
@@ -243,6 +295,11 @@ internal fun HskDepthButton(
 ) {
     val shape = PompShapes.Medium
     val live = enabled || loading
+    // The shared shell writes white on the red and the (one step darker) jade
+    // button, as the web does; amber keeps its dark ink, white would not read.
+    val shell = LocalCardShell.current && !PompColors.IsDark
+    val fill = if (shell && color == PompColors.Jade) ShellJade else color
+    val ink = if (shell && (fill == ShellJade || fill == PompColors.Cinnabar)) Color.White else contentColor
     Box(modifier = modifier.fillMaxWidth().padding(bottom = if (live) 4.dp else 0.dp)) {
         if (live) {
             Box(
@@ -250,17 +307,17 @@ internal fun HskDepthButton(
                     .matchParentSize()
                     .offset(y = 4.dp)
                     .clip(shape)
-                    .background(lerp(color, Color.Black, 0.22f)),
+                    .background(lerp(fill, Color.Black, 0.22f)),
             )
         }
         Surface(
             onClick = onClick,
             enabled = enabled && !loading,
-            color = if (live) color else PompColors.Divider,
+            color = if (live) fill else PompColors.Divider,
             shape = shape,
             modifier = Modifier.fillMaxWidth(),
         ) {
-            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().height(52.dp)) {
+            Box(contentAlignment = Alignment.Center, modifier = Modifier.fillMaxWidth().then(if (LocalCardShell.current) Modifier.heightIn(min = 54.dp).padding(horizontal = 12.dp, vertical = 6.dp) else Modifier.height(52.dp))) {
                 if (loading) {
                     HskBrandLoader(compact = true)
                 } else {
@@ -269,7 +326,7 @@ internal fun HskDepthButton(
                         fontSize = 16.sp,
                         fontWeight = FontWeight.Bold,
                         letterSpacing = 1.sp,
-                        color = if (live) contentColor else PompColors.InkDisabled,
+                        color = if (live) ink else if (LocalCardShell.current) PompColors.InkSecondary else PompColors.InkDisabled,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -283,7 +340,12 @@ internal fun HskDepthButton(
  * so it reads as a filled tube rather than a flat stripe.
  */
 @Composable
-internal fun HskStageProgress(progress: Float, modifier: Modifier = Modifier) {
+internal fun HskStageProgress(
+    progress: Float,
+    modifier: Modifier = Modifier,
+    /** 0–3: how warm the run of correct answers makes the bar. */
+    heat: Int = 0,
+) {
     val animated by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 300),
@@ -297,7 +359,7 @@ internal fun HskStageProgress(progress: Float, modifier: Modifier = Modifier) {
                 .fillMaxWidth(animated)
                 .fillMaxHeight()
                 .clip(RoundedCornerShape(8.dp))
-                .background(PompColors.Cinnabar),
+                .background(hskHeatBrush(heat)),
         ) {
             if (animated > 0.06f) {
                 Box(
@@ -311,6 +373,14 @@ internal fun HskStageProgress(progress: Float, modifier: Modifier = Modifier) {
             }
         }
     }
+}
+
+/** The web's `.fpbar[data-heat]` colours: gold, flame, burning. */
+private fun hskHeatBrush(heat: Int): Brush = when (heat) {
+    1 -> SolidColor(Color(0xFFF2B01E))
+    2 -> SolidColor(Color(0xFFFF7A1A))
+    3 -> Brush.horizontalGradient(0f to Color(0xFFFFC93C), 0.55f to Color(0xFFFF7A1A), 1f to Color(0xFFE0342B))
+    else -> SolidColor(PompColors.Cinnabar)
 }
 
 /** How an answer is lit. */
@@ -341,7 +411,7 @@ internal fun HskAnswerOption(
     enabled: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
-    minHeight: Dp = 58.dp,
+    minHeight: Dp = if (LocalCardShell.current && shellHeight() < ShellShort) 50.dp else 58.dp,
     hanziSize: TextUnit = 24.sp,
 ) {
     val border = when (state) {
@@ -395,7 +465,11 @@ internal fun HskAnswerOption(
                 Text(
                     text = text,
                     style = if (text.hasHanzi()) {
-                        PompTextStyles.hanziMedium.copy(fontSize = hanziSize, lineHeight = hanziSize * 1.34f)
+                        PompTextStyles.hanziMedium.copy(
+                            fontSize = hanziSize,
+                            lineHeight = hanziSize * 1.34f,
+                            fontFamily = if (LocalCardShell.current) FontFamily.SansSerif else PompTextStyles.hanziMedium.fontFamily,
+                        )
                     } else {
                         MaterialTheme.typography.titleMedium.copy(fontSize = 17.sp)
                     },

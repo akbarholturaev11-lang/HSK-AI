@@ -71,6 +71,8 @@ jobs:
         run: |
           node tests/test_pwa_navigation_preload.js
           node tests/test_pwa_push_worker.js
+      - name: Protect Live Voice playback and reconnect
+        run: node --test tests/test_voice_live_audio.mjs
       - name: Detect code paths for behavior regressions
         id: scope
         shell: bash
@@ -121,6 +123,12 @@ jobs:
               tests/e2e/test_pwa_inbox_states.py
               tests/e2e/test_pwa_layer_cover.py
               tests/e2e/test_learner_flat_utility_icons.py
+              tests/e2e/test_card_shell.py
+              tests/e2e/test_result_scenes.py
+              tests/e2e/test_ending_status_strip.py
+              tests/e2e/test_lesson_rhythm.py
+              tests/e2e/test_course_friends_web.py
+              tests/e2e/test_new_label.py
           - suite: learning
             files: >-
               tests/e2e/test_pwa_learning_parity.py
@@ -129,6 +137,7 @@ jobs:
               tests/e2e/test_pwa_installed_trial.py
               tests/e2e/test_pwa_practice_entry.py
               tests/e2e/test_miniapp_practice_voice_layer.py
+              tests/e2e/test_practice_section_opens.py
               tests/e2e/test_pwa_pro_sheet.py
               tests/e2e/test_pwa_checkout_cover.py
               tests/e2e/test_pwa_pull_refresh.py
@@ -155,7 +164,7 @@ jobs:
     # The production-renderer browser checks below require Playwright's
     # supported image plus the backend dependencies installed by this job.
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -180,3 +189,8 @@ jobs:
         run: |
           python -m pytest -q tests/e2e/test_pwa_course_runtime_delivery.py
           PWA_E2E_ENGINE=webkit python -m pytest -q tests/e2e/test_pwa_course_runtime_delivery.py
+      # These two play the server's own rules, so they need the backend's dependencies.
+      - name: Verify the reminder and widget asks in both web engines
+        run: |
+          python -m pytest -q tests/e2e/test_pwa_optin.py tests/e2e/test_li_onboarding_optin.py
+          PWA_E2E_ENGINE=webkit python -m pytest -q tests/e2e/test_pwa_optin.py tests/e2e/test_li_onboarding_optin.py

@@ -44,6 +44,8 @@ class CourseTodayService:
         self.session = session
         self.access = CourseMiniAppAccessService(session)
         self.signals = LearningSignalsService(session)
+        # Known once the plan is built: a free practice is left today.
+        self.practice_open: bool | None = None
 
     async def _access_view(self, user, *, level, current_part, is_paid, access_policy) -> dict:
         """Har vazifa hozir ochiqmi: open / ad / locked.
@@ -60,7 +62,8 @@ class CourseTodayService:
         # Training tests and mistake review share the same entitlement action.
         # Reading it twice would repeat policy/usage DB checks on every map load.
         practice_status = await self.access.daily_status(user, PRACTICE_FEATURE)
-        practice_access = ACCESS_OPEN if practice_status.get("allowed") else ACCESS_LOCKED
+        self.practice_open = bool(practice_status.get("allowed"))
+        practice_access = ACCESS_OPEN if self.practice_open else ACCESS_LOCKED
         view[PRACTICE_FEATURE] = practice_access
         view["mistake_review"] = practice_access
 
@@ -85,6 +88,18 @@ class CourseTodayService:
         except (TypeError, ValueError):
             return None
         return tasks if isinstance(tasks, list) else None
+
+    @staticmethod
+    def _previous_tasks(profile, local_day: str) -> list[dict]:
+        """Oldingi KUNGI reja. Shu kunning o'zida qayta qurilsa — bo'sh."""
+        key = str(getattr(profile, "daily_plan_key", "") or "")
+        if not key or key.rpartition(":")[2] == local_day:
+            return []
+        try:
+            tasks = json.loads(getattr(profile, "daily_plan_json", None) or "[]")
+        except (TypeError, ValueError):
+            return []
+        return [task for task in tasks if isinstance(task, dict)] if isinstance(tasks, list) else []
 
     async def payload(
         self,
@@ -114,7 +129,10 @@ class CourseTodayService:
                 # Kuniga ATIGI bir marta: shundan keyin task identity'si
                 # muzlaydi va kun davomida o'zgarmaydi.
                 seed = f"{getattr(user, 'id', 0)}|{signals.local_day}"
-                tasks = DailyPlanService.build(signals, access=access, seed=seed)
+                tasks = DailyPlanService.build(
+                    signals, access=access, seed=seed,
+                    previous=self._previous_tasks(profile, signals.local_day),
+                )
                 profile.daily_plan_key = key
                 profile.daily_plan_json = json.dumps(tasks, ensure_ascii=False)
             view = DailyPlanService.hydrate(tasks, signals, access=access)

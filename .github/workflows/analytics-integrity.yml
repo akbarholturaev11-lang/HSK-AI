@@ -99,11 +99,21 @@ jobs:
           tests/test_course_knowledge_collection_adapters.py
           tests/test_course_learning_loop_results.py
           tests/test_course_learning_loop_result_adapters.py
+          tests/test_course_friends_service.py
+          tests/test_course_friends_postgres.py
+          tests/test_course_friend_quests.py
+          tests/test_course_friend_quests_postgres.py
           tests/test_course_word_mastery_service.py
           tests/test_course_review_evidence.py
           tests/test_course_review_evidence_postgres.py
           tests/test_learner_lifecycle.py
           tests/test_learner_lifecycle_postgres.py
+          tests/test_practice_section_opens.py
+          tests/test_practice_section_opens_postgres.py
+          tests/test_course_training_hub.py
+          tests/test_story_content.py
+          tests/test_story_series.py
+          tests/test_story_series_postgres.py
           tests/test_learning_loop_content.py
           tests/test_course_lesson_plan_service.py
           tests/test_tts_service.py
@@ -111,6 +121,8 @@ jobs:
           tests/test_learning_loop_content_chain.py
           tests/test_monitoring_android_chain.py
           tests/test_monitoring_pwa_chain.py
+          tests/test_course_quests_service.py
+          tests/test_course_quests_postgres.py
           tests/test_monitoring_admin_inbox.py
           tests/test_monitoring_push.py
           tests/test_monitoring_telegram_chain.py

@@ -26,8 +26,18 @@ progress va Voice/AI sarfi saqlanadi. Oynani yopish kutilayotgan so‘rovni beko
 
 Direct APK’da Pro va alohida HSK 3.0 xaridi mavjud chek/admin oqimi bilan
 `users.id`ga yoziladi. Referral kodi yangi hisob yaratilishidan oldin qabul
-qilinadi; bonus va chegirmaning mavjud shartlari saqlanadi. Play hozircha
-xaridsiz, shu hisobdagi kirish holatini o‘qiydi. Universal o‘zgarishlarni
+qilinadi; bonus va chegirmaning mavjud shartlari saqlanadi. Play o‘zida hozircha
+xaridsiz, shu hisobdagi kirish holatini o‘qiydi. Limit oynasida server
+`pro_in_browser` bersa (alohida kalit `play_button` + TJ/UZ/RU/CN vaqt zonasi),
+`Kirishni tekshirish` o‘rnida `Pro olish` turadi va telefon brauzerida shu
+hisob bilan obuna oynasi ochiladi; kalit yopiq bo‘lsa ekran avvalgidek.
+Kunning oxirgi bepul darsidan keyin server Telegrami ulangan Play o‘quvchisiga 3 kunda ko‘pi bilan
+bitta xabar yuboradi (`play_limit_note.py`, kalit `play_telegram`); ilova bu haqda hech narsa bilmaydi.
+Direct’da shu limitda server `offer` bersa `ProOfferSheet` chiqadi, bermasa
+avvalgi to‘lov oynasi. Javobda `video` bo‘lsa, `Rolik ko‘rish: +1 dars` tugmasi `RestoreVideo` ni ochadi va
+server bitta darsni qaytaradi (faqat Direct). Qoida faqat serverda: `app/services/pro_offer.py`. Kurs sarlavhasidagi kunlik
+maqsad aylanasi olib tashlangan; o‘rnida server `lesson_limit.icon` bersa toj
+(`LimitCrown`) turadi va shu oynani ochadi, Play’da esa qolgan darslar sonini aytadi. Universal o‘zgarishlarni
 `main`/production’ga chiqarish hali bloklangan; qabul shartlari
 `docs/UNIVERSAL_NATIVE_ACCOUNTS.md`da.
 
@@ -36,7 +46,7 @@ xaridsiz, shu hisobdagi kirish holatini o‘qiydi. Universal o‘zgarishlarni
 | | `direct` | `play` |
 |---|---|---|
 | Kanal | bot, sayt, Telegram | Google Play |
-| Tashqi to'lov yo'li | bor | **yo'q** |
+| Ilova ichida tashqi to'lov | bor | **yo'q** |
 | O'zini yangilash | bor | **yo'q** |
 
 Farq runtime flag emas, **alohida source set**: `src/direct/` va `src/play/`.
@@ -80,7 +90,7 @@ build'da ekanini bilmay chaqiradi.
   bo‘lsa ko‘rsatadi; u Telegram `file_id`ning o‘zi bilan link yasamaydi va
   URL albatta R2 bo‘lishi shart emas. Backendning stable route’i
   `/downloads/android`; joriy release manbasi `ANDROID_RELEASE_CHECKLIST.md`da.
-- Yangi (PR #247, hali live emas) Android update policy: Admin PWA sozlamasidagi 1–4 tanlov haqiqatan **e’lon qilingan release** sonidir, `versionCode` farqi emas. Direct R2 `android/latest.json` ichidagi `published_version_codes` tarixidan oladi va avvalgi APK installerini saqlaydi. Play esa Google Play Developer API’ning production track ma’lumotidan faqat tasdiqlangan release’larni R2’dagi alohida `android/play-releases.json`ga mirror qiladi (`android-play-release-mirror.yml`, opt-in). Play Core faqat Google Play orqali hozirgi qurilmaga mavjud yangi versiyani tasdiqlasa Immediate Update ochiladi. Eski tarix yetarli bo‘lmasa yoki Play sync yoqilmagan bo‘lsa, noto‘g‘ri lock qilinmaydi. Yangi qoida faqat yangilangan Android binary’dagi mijozlarda ishlaydi.
+- Android update policy (PR #247; Direct'da jonli, Play tarixi mirror'i o‘chiq, 2026-12-26): Admin PWA sozlamasidagi 1–4 tanlov haqiqatan **e’lon qilingan release** sonidir, `versionCode` farqi emas. Direct R2 `android/latest.json` ichidagi `published_version_codes` tarixidan oladi va avvalgi APK installerini saqlaydi. Play esa Google Play Developer API’ning production track ma’lumotidan faqat tasdiqlangan release’larni R2’dagi alohida `android/play-releases.json`ga mirror qiladi (`android-play-release-mirror.yml`, opt-in). Play Core faqat Google Play orqali hozirgi qurilmaga mavjud yangi versiyani tasdiqlasa Immediate Update ochiladi. Eski tarix yetarli bo‘lmasa yoki Play sync yoqilmagan bo‘lsa, noto‘g‘ri lock qilinmaydi. Yangi qoida faqat yangilangan Android binary’dagi mijozlarda ishlaydi.
 - Yangi (Learning Loop, OpenSpec 3.4, hali release qilinmagan; production rejimi OFF):
   ilova xarita, dars va yakun so‘rovlarida `learning_loop_v1` capability’ni
   e’lon qiladi. Server `ab` rejimida darsga bitta sahna yoki missiya qo‘shadi;
@@ -101,9 +111,13 @@ build'da ekanini bilmay chaqiradi.
   va live holat uchun `ANDROID_RELEASE_CHECKLIST.md`ga qarang — eski Actions
   natijalari, signing secret’lar yoki production sozlamalari bu faylda
   current fact sifatida saqlanmaydi.
-- Play flavor va Play release contract kodi repoda bor. Play Console account,
-  listing va tarqatilgan release holati tashqi tizimda; source code buni
-  tasdiqlamaydi.
+- Google Play: ilova hammaga ochiq (production), 2026-12-26 da ochiq sahifada
+  1.7.35 turgan edi. Hozirgi versiyani sahifadan o‘qing:
+  `play.google.com/store/apps/details?id=com.pomp.hskai`. Chiqarish yo‘li
+  `ANDROID_RELEASE_CHECKLIST.md`da.
+- Android 8–11 da 1.7.36 gacha Direct ilova o‘zini yangilay olmaydi
+  (`UpdateDownload.mayExpedite`, 1.7.38 da tuzatilgan). Majburiy yangilash
+  bunday telefonni qulflaydi; chiqish yo‘li botdagi `/android` fayli.
 
 
 ## 3. Tarixiy ochiq masalalar — avval qayta tekshiring
@@ -381,6 +395,15 @@ Play vitals berilmagan. Intake rejimi `MONITORING_MODE=all`.
 | Statik tekshiruvlar | `android/tools/check_*.py` — **Gradle'dan oldin ishga tushiring** |
 | Import qolib ketishi | `check_unresolved_references.py` — chaqirilgan nom import qilinganini tekshiradi |
 | Server tomoni | `app/api/android_*.py`, `app/services/android_*.py` |
+| Bosh ekran: 2×1/4×2 seriya vidjeti va holat ikonkasi | `widget/HomePresence*.kt`, `widget/LauncherIcons.kt`; kontrakt `docs/smart-reminders/panda-widgets-icons/HOME_PRESENCE_CONTRACT.md`; ikonka server ruxsat ro‘yxati bilan, odatiy holatda o‘chiq. Haqiqiy activity `AppActivity`; `.MainActivity` endi faqat launcher aliasi, ichki intentlar unga yo‘naltirilmaydi |
+| Vazifalar (yopiq, OpenSpec `course-quests-hub`) | `feature/course/Quest*.kt`, sandiq kartada: `TodayPlanCard.kt`. Faqat kurs xaritasida `quests` kelsa ko‘rinadi |
+| Do‘stlar (yopiq, OpenSpec `course-friends`) | `feature/rating/Friends*.kt`, `data/api/FriendsDto.kt`. Faqat kurs xaritasida `friends: true` kelsa ko‘rinadi. `https://hskai.app/i/<kod>` ilovada ochilishi uchun serverda `ANDROID_APP_LINK_SHA256` kerak |
+| Eslatma so‘rovlari (yopiq, OpenSpec `course-reminder-optin`) | `feature/optin/*`, `core/notify/ReminderPermission.kt`, tasma uchun `MainScaffold` dagi `topBand`. Faqat kurs xaritasida yoki dars yakunida `optin` kelsa ko‘rinadi; u kelsa, kirgandan keyingi avtomatik tizim oynasi ochilmaydi |
+| Onboardingdagi ikki so‘rov (yopiq, o‘sha OpenSpec) | `feature/onboarding/LiOnboardingAsks.kt`: eslatma va vidjet, «necha daqiqa» bilan «urg‘u» orasida. Hisobsiz berilgan javob telefonda saqlanadi (`KeptReports`), kirgandan keyin serverga aytiladi. Vidjet so‘rovi bitta joyda: `widget/WidgetPin.kt`; chizilgan telefon va vidjet: `feature/optin/DrawnPhone.kt` |
+| Vidjet Pandalari: 20 ta sahna, «Vidjetga yangi Panda ochildi» oynasi va to‘plam sahifasi (OpenSpec `widget-panda-collection`) | Raqam va qoidalar: `widget/WidgetScenes.kt`; ekranlar: `feature/optin/WidgetSceneScreens.kt`; vidjetda chizish: `HskAiSmartWidget.WidgetContent` (`visual.scene`). Rasmlar `scripts/sync_panda_pose_drawables.mjs` dan chiqadi, qo‘lda tahrirlanmaydi |
+| Dars yakunidagi vidjet taklifi va Sozlamalardagi karta (yopiq, o‘sha OpenSpec) | `feature/optin/WidgetOffers.kt`; dars oxirida `LessonCompletionCelebration`, so‘rovdan keyin. Ochiq bo‘lsa, har kungi vidjet oynasi chiqmaydi (`opensByItself`). Qo‘yilgan va olib tashlangan vidjet: `widget/WidgetInstallations.kt` |
+| Seriya taymeri: kechki eslatma kartasi (20:00 dan) va vidjetlarning oxirgi soati (23:00 dan) (yopiq, OpenSpec `streak-countdown`) | Bitta qoida: `core/notify/StreakCountdown.kt`. Karta: `StreakCardViews.kt`, `StreakCardWorker.kt`, `StudyNotifications.followStreakReminder`; holati eslatmaning o‘zida turadi, shuning uchun surib yopilgani qaytmaydi. Vidjet: `widget/LastHourViews.kt`, `presence_last_hour_*.xml`. Rasmlar `scripts/streak_countdown_art.mjs` dan chiqadi. Haqiqiy telefonda hali ko‘rilmagan |
+| Vidjetlar kunni o‘zi hisoblaydi: yarim tun, internetsiz kun, kechki soatlar, xato telefon soati | Vaqt faqat `core/time/ServerClock.kt` dan (server vaqti + telefon yoqilganidan beri o‘tgan vaqt), telefon soati o‘qilmaydi. Yarim tun: `widget/WidgetDay.kt` = `app/services/home_presence.py` `roll`. Kechki soatlar 16/20/22/23:00: `WidgetVisualResolver.EVENING_STAGES`. Ikkalasi `home_presence_v1.json` testlari bilan bog‘langan. Haqiqiy telefonda hali ko‘rilmagan |
 | Rang palitrasi | Mini App bilan bir xil bo'lishi shart, `check_palette_matches_miniapp.py` tekshiradi |
 | Offline lug'at | `android/app/src/main/assets/` — so'zlar `hsk-words.js`, chiziqlar `strokes/`, misollar `hsk-examples.json`, qismlar `hanzi-parts.json`, ovoz `audio/words/`. Generatorlar `build_stroke_assets.py`, `build_dictionary_insights.py`, `build_word_audio.py`; tekshiruv `check_stroke_assets.py`, `check_dictionary_assets.py` (3.22) |
 

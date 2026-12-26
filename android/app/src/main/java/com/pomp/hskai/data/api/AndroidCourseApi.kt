@@ -85,6 +85,18 @@ interface AndroidCourseApi {
         @Header("Authorization") authorization: String,
     ): Response<RewardChestOpenResponse>
 
+    @POST("api/v3/android/quests/chest")
+    suspend fun openQuestChest(
+        @Header("Authorization") authorization: String,
+        @Body body: QuestChestRequest,
+    ): Response<QuestChestResponse>
+
+    @POST("api/v3/android/quests/friend")
+    suspend fun questFriend(
+        @Header("Authorization") authorization: String,
+        @Body body: QuestFriendRequest,
+    ): Response<QuestFriendResponse>
+
     @GET("api/v3/android/dictionary")
     suspend fun dictionary(
         @Header("Authorization") authorization: String,

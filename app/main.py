@@ -31,8 +31,10 @@ from app.admin_api.pwa_bootstrap import create_admin_pwa_bootstrap_router
 from app.admin_api.pwa_google_transport import create_admin_pwa_google_router
 from app.admin_api.pwa_enrollment_transport import create_admin_pwa_completion_router
 from app.admin_api.pwa_webauthn_transport import create_admin_pwa_webauthn_router
+from app.admin_api.pwa_passkey_management import create_admin_pwa_passkey_management_router
 from app.admin_api.pwa_webauthn_login_transport import create_admin_pwa_passkey_login_router
 from app.admin_api.pwa_step_up_transport import create_admin_pwa_step_up_router
+from app.admin_api.pwa_shop_bridge import create_admin_pwa_shop_bridge_router
 from app.admin_api.pwa_payment_review_transport import create_admin_pwa_payment_review_router
 from app.admin_api.pwa_payment_outbox import dispatch_payment_review
 from app.admin_api.pwa_analytics_cache import AdminPwaAnalyticsReader
@@ -90,6 +92,7 @@ from app.api.desktop_download import create_desktop_download_router
 from app.api.desktop_subscription import create_desktop_subscription_router
 from app.api.desktop_practice import create_desktop_practice_router
 from app.api.admin_entitlements import create_admin_entitlements_router
+from app.api.limit_restore import create_limit_restore_router
 from app.api.miniapp_ads import create_miniapp_ads_router
 from app.api.miniapp_entitlements import (
     COURSE_AD_GATE_FEATURES,
@@ -107,9 +110,15 @@ from app.services.trial_reminder_service import TrialReminderService
 from app.services.entitlements.shadow import EntitlementShadowService
 from app.api.miniapp_practice import create_miniapp_practice_router
 from app.api.course_adaptive import create_course_adaptive_router
+from app.api.shop_learner import create_shop_learner_router
 from app.api.course_exercise_receipts import create_course_exercise_receipts_router
+from app.api.course_friends import create_course_friends_router
+from app.api.course_quests import create_course_quests_router
+from app.api.friend_link import create_friend_link_router
+from app.api.story_series import create_story_series_router
+from app.services.course_friends_service import add_rating_refs, is_open as friends_open
 from app.api.miniapp_preferences import create_miniapp_preferences_router
-from app.api.desktop_rating import create_desktop_rating_router
+from app.api.desktop_rating import challenge_ref, create_desktop_rating_router, rows_without_ids, visible_row
 from app.api.desktop_referral import create_desktop_referral_router
 from app.api.desktop_update import create_desktop_update_router
 from app.api.android_update import create_android_update_router
@@ -121,11 +130,7 @@ from app.services.smart_reminder_followup import SmartReminderFollowupShadow
 from app.services.smart_reminder_runtime import registered_runtime, android_delivery, build_rules_runtime
 from app.services.smart_reminder_analysis import SmartReminderAnalysisObserver
 from app.api.app_downloads import create_app_downloads_router
-from app.public_site.app_downloads_render import (
-    downloads_section,
-    download_pwa_href,
-    structured_data as app_downloads_structured_data,
-)
+from app.public_site.download_page import render_download_page
 from app.public_site.render import attribution, public_origin
 from app.services.app_downloads_service import app_download_status
 from app.api.desktop_voice import create_desktop_voice_router
@@ -179,6 +184,8 @@ from app.services.course_miniapp_analytics_service import CourseMiniAppAnalytics
 from app.services.app_promo_decision_service import AppPromoDecisionService
 from app.services.user_device_inventory_service import UserDeviceInventoryService
 from app.services.course_notification_service import CourseNotificationService
+from app.services import pro_offer
+from app.services.limit_restore import phone_place
 from app.services.entitlements.lesson_access import LessonAccessService
 from app.services.entitlements.state import EntitlementState, access_expires_at, resolve_state
 from app.services.android_analytics_service import AndroidAnalyticsService
@@ -283,7 +290,6 @@ from app.services.payment_qr_code_service import (
     SUBSCRIPTION_QR_SCOPE,
 )
 from app.bot.keyboards.promo_button import encode_promo_button_config
-from app.services.help_settings_service import HELP_LANGS, HELP_VIDEO_FIELDS, normalize_help_url
 from app.services.support_contact_service import (
     ADMIN_CONTACT_KEY,
     admin_contact_url,
@@ -328,10 +334,15 @@ from app.repositories.course_lesson_repo import CourseLessonRepository
 from app.repositories.course_progress_repo import CourseProgressRepository
 from app.repositories.course_pilot_event_repo import CoursePilotEventRepository
 from app.services.course_miniapp_profile_service import CourseMiniAppProfileService
+from app.services import course_optin, course_training_hub
+from app.services.course_quests_service import CourseQuestsService
 from app.services.course_today_service import CourseTodayService
+from app.services.course_lesson_plan_service import card_shell_fields
+from app.services.course_moments import run_view
 from app.bot.keyboards.subscription_churn import subscription_expired_offer_keyboard
 from app.bot.keyboards.course import homework_retry_keyboard
 from app.bot.keyboards.subscription import subscription_miniapp_keyboard
+from app.services import learner_zone
 from app.bot.utils.i18n import t
 from app.bot.utils.trial_value_flow import send_trial_quiz_value_teaser
 from app.bot.utils.menu_bar import send_menu_bar
@@ -364,6 +375,10 @@ lava_runtime = LavaRuntime(
     on_approved=_lava_on_approved,
 )
 _study_ai_tasks = set()
+
+
+def _challenge_ref_secret() -> str:
+    return settings.DESKTOP_AUTH_SIGNING_SECRET or settings.BOT_TOKEN
 
 
 def _positive_int(value) -> int | None:
@@ -661,6 +676,11 @@ async def _desktop_auth_retention_scheduler() -> None:
             # inside and never skips the cleanups below.
             from app.services.course_review_evidence import cleanup_review_evidence_retention
             await cleanup_review_evidence_retention(async_session_maker)
+            # Old friend requests keep 30 days; same isolation as above.
+            from app.services.course_friends_service import cleanup_friends_retention, protect_children
+            await cleanup_friends_retention(async_session_maker)
+            # The age rule of Friends; reads nothing while Friends is closed.
+            await protect_children(async_session_maker, bot, settings)
             if getattr(settings, "ADMIN_PWA_ENABLED", False):
                 # Required 30-day private screenshot deletion; bounded to at
                 # most 1000 expired reports per hour, independent of Push.
@@ -825,8 +845,10 @@ app.include_router(create_admin_pwa_bootstrap_router(settings_obj=settings, sess
 app.include_router(create_admin_pwa_google_router(settings_obj=settings, session_factory=async_session_maker))
 app.include_router(create_admin_pwa_completion_router(settings_obj=settings, session_factory=async_session_maker))
 app.include_router(create_admin_pwa_webauthn_router(settings_obj=settings, session_factory=async_session_maker))
+app.include_router(create_admin_pwa_passkey_management_router(settings_obj=settings, session_factory=async_session_maker))
 app.include_router(create_admin_pwa_passkey_login_router(settings_obj=settings, session_factory=async_session_maker))
 app.include_router(create_admin_pwa_step_up_router(settings_obj=settings, session_factory=async_session_maker))
+app.include_router(create_admin_pwa_shop_bridge_router(settings_obj=settings, session_factory=async_session_maker))
 
 
 async def _dispatch_admin_pwa_payment_review(review_id):
@@ -1051,8 +1073,31 @@ app.include_router(
         settings_obj=settings,
     )
 )
+# P7 HSK AI ⇄ Shop learner bridge (§11.3/§11.4): OFF until SHOP_P7_* is valid.
+app.include_router(create_shop_learner_router(
+    session_factory=async_session_maker, settings_obj=settings,
+))
+# One lesson back for a watched video: OFF until the owner turns it on in the admin.
+app.include_router(create_limit_restore_router(
+    session_factory=async_session_maker, settings_obj=settings,
+))
 # Default-OFF neutral receipts, separate from official results and XP.
 app.include_router(create_course_exercise_receipts_router(
+    session_factory=async_session_maker, settings_obj=settings,
+))
+# Quests: closed until COURSE_QUESTS_ENABLED (or a tester's user id).
+app.include_router(create_course_quests_router(
+    session_factory=async_session_maker, settings_obj=settings, bot=bot,
+))
+# Course friends: closed until COURSE_FRIENDS_ENABLED (or a tester's user id).
+app.include_router(create_course_friends_router(
+    session_factory=async_session_maker, settings_obj=settings,
+))
+app.include_router(create_friend_link_router(
+    session_factory=async_session_maker, settings_obj=settings,
+))
+# Lenta: closed until COURSE_STORIES_ENABLED (or a tester's user id).
+app.include_router(create_story_series_router(
     session_factory=async_session_maker, settings_obj=settings,
 ))
 # Bepul limit darvozalari. `app/main.py` dan ajratildi, chunki bu yerdagi
@@ -1356,17 +1401,6 @@ async def _admin_miniapp_management_payload(session) -> dict:
     ]
     audio_repo = CourseAudioRepository(session)
 
-    help_links = []
-    for field in HELP_VIDEO_FIELDS:
-        for lang in HELP_LANGS:
-            help_links.append({
-                "key": field.key,
-                "label": field.label,
-                "icon": field.icon,
-                "lang": lang,
-                "value": normalize_help_url(await setting_repo.get(field.setting_key(lang))),
-            })
-
     recent_ads = []
     for item in await ad_repo.list_recent(limit=8):
         recent_ads.append({
@@ -1569,7 +1603,7 @@ async def _admin_miniapp_management_payload(session) -> dict:
         },
         "help": {
             "admin_contact": admin_contact_url(await setting_repo.get(ADMIN_CONTACT_KEY)) or (await setting_repo.get(ADMIN_CONTACT_KEY) or ""),
-            "links": help_links,
+            "links": [],  # Compatibility with cached legacy UI; tutorials retired.
         },
         "portfolio": {
             "summary": {
@@ -1834,18 +1868,9 @@ async def _admin_referral_meta(session, user) -> dict:
 
 async def _admin_course_streaks(session, user_ids, *, now: datetime) -> dict[int, int]:
     """ALR-06: the course streak each learner sees, read-only (no profile is created)."""
-    ids = [int(value) for value in user_ids if value]
-    if not ids:
-        return {}
-    profiles = (
-        await session.execute(
-            select(CourseMiniAppProfile).where(CourseMiniAppProfile.user_id.in_(ids))
-        )
-    ).scalars().all()
-    return {
-        int(profile.user_id): CourseGamificationService.visible_streak_now(profile, now)
-        for profile in profiles
-    }
+    return await CourseGamificationService.visible_streaks_for_users(
+        session, user_ids, now=now,
+    )
 
 
 async def _admin_user_payload(session, user) -> dict:
@@ -2323,38 +2348,8 @@ async def miniapp_voice_live_worklet():
     return static_asset_response("app/static/voice-live-worklet.js", media_type="application/javascript")
 
 
-APP_DOWNLOADS_MARKER = "<!--APP-DOWNLOADS-->"
-
-
-def _absolute_download_seo_urls(html: str, origin: str) -> str:
-    """Make static download metadata canonical on the configured public origin."""
-
-    return (
-        html.replace(
-            '<link rel="canonical" href="/download">',
-            f'<link rel="canonical" href="{origin}/download">',
-        )
-        .replace(
-            '<link rel="alternate" hreflang="ru" href="/download">',
-            f'<link rel="alternate" hreflang="ru" href="{origin}/download">',
-        )
-        .replace(
-            '<meta property="og:url" content="/download">',
-            f'<meta property="og:url" content="{origin}/download">',
-        )
-        .replace(
-            '<meta property="og:image" content="/assets/hsk-ai-cover.webp">',
-            f'<meta property="og:image" content="{origin}/assets/hsk-ai-cover.webp">',
-        )
-        .replace(
-            '<meta name="twitter:image" content="/assets/hsk-ai-cover.webp">',
-            f'<meta name="twitter:image" content="{origin}/assets/hsk-ai-cover.webp">',
-        )
-    )
-
-
-async def _rendered_downloads_page(query_params=None) -> Response:
-    """The download page with the release facts already in the HTML.
+async def _rendered_downloads_page(page_path: str = "/download", query_params=None) -> Response:
+    """The download page in its language, with the release facts in the HTML.
 
     The page decides what to offer by fetching its status and rewriting the
     DOM. A search or AI crawler runs none of that, so it would read
@@ -2374,20 +2369,10 @@ async def _rendered_downloads_page(query_params=None) -> Response:
             session_factory=async_session_maker,
             settings_obj=settings,
         )
-        origin = public_origin(settings)
-        html = _absolute_download_seo_urls(html, origin)
-        # Existing static footer and no-JS platform list share one safe PWA
-        # handoff. Canonical and structured-data URLs remain query-free.
-        pwa_href = html_escape(download_pwa_href(query_params), quote=True)
-        html = html.replace('href="/iphone-pwa"', f'href="{pwa_href}"')
-        section = downloads_section(status, origin=origin, language="ru",
-                                    query_params=query_params)
-        schema = app_downloads_structured_data(
-            status, origin=origin, page_url="/download"
+        html = render_download_page(
+            html, status, path=page_path, origin=public_origin(settings),
+            query_params=query_params,
         )
-        html = html.replace(APP_DOWNLOADS_MARKER, section, 1)
-        if schema:
-            html = html.replace("</head>", schema + "</head>", 1)
         return HTMLResponse(content=html, headers=DESKTOP_DOWNLOAD_HTML_HEADERS)
     except Exception:
         logger.exception("Download page could not be rendered; serving it plain")
@@ -2395,6 +2380,8 @@ async def _rendered_downloads_page(query_params=None) -> Response:
 
 
 @app.api_route("/download", methods=["GET", "HEAD"])
+@app.api_route("/uz/download/", methods=["GET", "HEAD"])
+@app.api_route("/tj/download/", methods=["GET", "HEAD"])
 @app.api_route("/apps", methods=["GET", "HEAD"])
 @app.api_route("/desktop-download.html", methods=["GET", "HEAD"])
 @app.api_route("/desktop-download", methods=["GET", "HEAD"])
@@ -2406,7 +2393,7 @@ async def desktop_download_page(request: Request):
         tags = attribution(request.query_params)
         record_event("landing_view", request.url.path, tags)
         await record_attributed_source_visit(request, async_session_maker)
-    return await _rendered_downloads_page(request.query_params)
+    return await _rendered_downloads_page(request.url.path, request.query_params)
 
 
 @app.get("/desktop-download-page.css")
@@ -2522,6 +2509,16 @@ COURSE_CHARACTER_ASSETS = {
     "hsk-study-preparing.js": "application/javascript",
     # Learning Loop scene backdrops (place only; loaded once, after the lesson).
     "hsk-scene-settings.js": "application/javascript",
+    # The shared card shell; clients load it only when the map sends `card_shell`.
+    "hsk-lesson-shell.css": "text/css",
+    "hsk-lesson-shell.js": "application/javascript",
+    "hsk-lesson-rhythm.js": "application/javascript",
+    # A character drawn in a lesson; asked for only when a lesson brings one.
+    "hsk-writing-card.css": "text/css",
+    "hsk-writing-card.js": "application/javascript",
+    "hsk-panda-scenes.js": "application/javascript",
+    "hsk-panda-results.js": "application/javascript",
+    "hsk-result.js": "application/javascript",
 }
 
 
@@ -2534,6 +2531,17 @@ async def course_character_asset(filename: str):
         f"app/static/assets/characters/{filename}",
         media_type,
     )
+
+
+@app.get("/assets/landscape/{filename}")
+async def course_landscape_asset(filename: str):
+    """The paintings and the title font of the wide course screen."""
+    import re
+    if re.fullmatch(r"(?:pagoda|lake|wall)-(?:day|ink|night|nightink)\.svg", filename):
+        return static_asset_response(f"app/static/assets/landscape/{filename}", "image/svg+xml")
+    if filename == "hsk-brush-titles.woff2":
+        return static_asset_response(f"app/static/assets/landscape/{filename}", "font/woff2")
+    return JSONResponse(status_code=404, content={"error": "not_found"})
 
 
 @app.get("/assets/startup/{filename}")
@@ -2638,11 +2646,44 @@ async def course_v3_data_file(filename: str):
         "iphone-pwa-fx.js": "application/javascript",
         # ALR-15: once-only full-screen moments shared by Telegram and the PWA.
         "course-moments.js": "application/javascript",
+        # The sounds of the small moments, loaded on demand by course-v3.html.
+        "hsk-cues.js": "application/javascript",
+        # Course friends: loaded by course-v3.html only for learners who have it.
+        "course-friends.js": "application/javascript",
+        "course-friends.css": "text/css",
+        # Trenirovka: loaded by course-v3.html only for learners who have it.
+        "course-training.js": "application/javascript",
+        "course-training.css": "text/css",
+        "course-stories.js": "application/javascript",
+        "course-stories.css": "text/css",
         "iphone-pwa-refresh.js": "application/javascript",
         "iphone-pwa-invite.js": "application/javascript",
         "iphone-pwa-progress.js": "application/javascript",
         "iphone-pwa-progress.css": "text/css",
+        # Quests: loaded by course-v3.html only for learners who have it.
+        "course-quests.js": "application/javascript",
+        "course-quests.css": "text/css",
+        # The wide course screen: loaded by course-v3.html only from 900px on.
+        "course-landscape.js": "application/javascript",
+        "course-landscape.css": "text/css",
+        "course-wide-tabs.css": "text/css",
+        "course-wide-practice.css": "text/css",
+        "course-wide-voice.css": "text/css",
+        "course-wide-lesson.js": "application/javascript",
+        "course-wide-lesson.css": "text/css",
+        # Sign-in and onboarding on a wide screen.
+        "course-wide-entry.js": "application/javascript",
+        "course-wide-entry.css": "text/css",
+        # The Pro offer at a limit: loaded only when a refusal carries it.
+        "hsk-pro-offer.js": "application/javascript",
+        "hsk-pro-offer.css": "text/css",
+        # The streak journey: loaded by course-v3.html only for learners who have it.
+        "course-streak.js": "application/javascript",
+        "course-streak.css": "text/css",
         "iphone-pwa-perf.js": "application/javascript",
+        # Reminder asks: loaded by course-v3.html only in the installed iPhone app.
+        "iphone-pwa-optin.js": "application/javascript",
+        "iphone-pwa-optin.css": "text/css",
         "desktop-download.css": "text/css",
         "desktop-download.js": "application/javascript",
         "profile-carousel.css": "text/css",
@@ -2848,6 +2889,8 @@ async def _course_v3_map_for_user(
                     "error": hsk30_access.reason,
                     "level": target_band,
                     "hsk30_access": hsk30_access.payload(),
+                    # Which tabs to draw; the lock is on the tools, not on the tab.
+                    **({"training": {}} if course_training_hub.is_open(settings, user) else {}),
                     **expiry,
                     **({"user": {"language": resolved_lang}} if expiry.get("pro_expiry_notice") else {}),
                 },
@@ -2882,12 +2925,14 @@ async def _course_v3_map_for_user(
     profile_svc = CourseMiniAppProfileService(session)
     profile = await profile_svc.get_or_create(user.id)
     tz_raw = request.query_params.get("tz")
+    phone_offset = None
     if tz_raw is not None:
         try:
-            offset_minutes = max(-720, min(840, int(tz_raw)))
+            phone_offset = max(-720, min(840, int(tz_raw)))
         except (TypeError, ValueError):
             pass
         else:
+            offset_minutes = learner_zone.learner_offset(request, phone_offset, settings)
             profile.timezone_offset_minutes = offset_minutes
             # Eslatmalar ham shu zonada yuborilsin — foydalanuvchidan
             # vaqt zonasini so'ramaymiz, telefon aytganini olamiz.
@@ -2914,6 +2959,7 @@ async def _course_v3_map_for_user(
     initials = "".join(p[:1].upper() for p in display_name.split()[:2]) or "阿"
 
     data["authenticated"] = True
+    data.update(learner_zone.map_fields(request, phone_offset, settings))
     data["smart_preferences_available"] = await automatic_timezone_initialization_allowed(session, user.id, settings)
     data["bot_username"] = bot_username_value()
     data["level"] = resolved_level
@@ -2933,6 +2979,8 @@ async def _course_v3_map_for_user(
         # ALR-05: the freeze reserve, covered days this week and the Pro repair.
         "streak_freezes": gamification.get("streak_freezes"),
         "streak_repair": gamification.get("streak_repair"),
+        # ALR-33/34/35: winning a streak back, goals after 50 days, the return; None while closed.
+        "streak_journey": gamification.get("streak_journey"),
         # ALR-15: a pending once-only moment (e.g. a streak started by voice or the bot).
         # ALR-19/30: otherwise the year in review or the month's recap, once;
         # ``recap_badge`` keeps it on the course map for the rest of its window.
@@ -2980,6 +3028,11 @@ async def _course_v3_map_for_user(
         "enabled": bool(getattr(profile, "notifications_enabled", True)),
     }
     data["notifications"] = await CourseNotificationService(session).list_for_user(user)
+    if friends_open(settings, user):
+        data["friends"] = True
+    if course_training_hub.is_open(settings, user):
+        data["training"] = {"stories": course_training_hub.series(settings, user), **await course_training_hub.payload(
+            session, user, local_date=gamification["local_date"], site="v3_course_map")}
     data["admin_contact"] = admin_contact_url(await BotSettingRepository(session).get(ADMIN_CONTACT_KEY))
     access_policy = await CourseAccessPolicyService(session).get_policy()
     data["access_policy"] = access_policy.public_payload()
@@ -2988,7 +3041,10 @@ async def _course_v3_map_for_user(
     # shunda Desktop/Android map javobi ayni blokni kod o'zgartirmasdan
     # oladi. Reja qurilmasa (xato) blok umuman qo'shilmaydi va ekran
     # bugungidek qoladi.
-    today = await CourseTodayService(session).payload(
+    quests = CourseQuestsService(session, settings)
+    await quests.keep_last_plan(user, profile=profile, progress=progress)
+    today_service = CourseTodayService(session)
+    today = await today_service.payload(
         user,
         profile=profile,
         progress=progress,
@@ -2998,10 +3054,27 @@ async def _course_v3_map_for_user(
     )
     if today:
         data["today"] = today
+        # Quests adds only chests to this same plan; absent = today's app.
+        quests_view = await quests.payload(user, profile=profile, today=today)
+        if quests_view:
+            data["quests"] = quests_view
+    if default_source != "course_v3":
+        # Only the installed web app has a system permission; Telegram has none.
+        optin = await course_optin.safely(session, course_optin.home(
+            session, user, profile, settings, channel="pwa"), "v3_pwa_map")
+        if optin is not None:
+            data["optin"] = optin
+    data.update(card_shell_fields(settings, user.id, run=run_view(profile, gamification.get("local_date"))))
 
     _apply_course_v3_progress_marks(data, completed=completed)
     await LessonAccessService(session).apply_map(
         data, user, level=resolved_level, completed=completed
+    )
+    await pro_offer.attach_lessons(
+        session, settings, user, data["lesson_limit"],
+        client=pro_offer.PWA if default_source == "pwa_course_v3" else pro_offer.TELEGRAM,
+        practice_open=today_service.practice_open,
+        country=phone_place(request, settings),
     )
 
     # Mayda tushuntirish blokchalari. Ro'yxat bo'sh bo'lishi — normal
@@ -3146,7 +3219,8 @@ async def v3_invite_payload(request: Request, lang: str = "uz"):
         await user_repo.ensure_referral_code(user)
         active_count = await service.get_trial_activation_progress(user)
         joined_count = await service.referral_repo.count_by_referrer(user)
-        referrals = await service.list_miniapp_referrals(user, timezone_offset_minutes=tz_offset)
+        referrals = await service.list_miniapp_referrals(
+            user, timezone_offset_minutes=learner_zone.learner_offset(request, tz_offset, settings))
         from app.services.referral_service import public_apps_url
         link = public_apps_url(settings, user.referral_code, trial=True)
         full_lang, full_text = await service.build_trial_progress_text(user)
@@ -3167,7 +3241,7 @@ async def v3_invite_payload(request: Request, lang: str = "uz"):
             "joined_count": int(joined_count),
             "active_count": int(active_count),
             "required": REFERRAL_TRIAL_REQUIRED_ACTIVE,
-            "referrals": referrals,
+            "referrals": rows_without_ids(referrals, secret=_challenge_ref_secret()),
         })
 
 
@@ -3528,6 +3602,16 @@ async def _v3_unlock_lesson_for_user(
     )
 
 
+async def _course_v3_optin_at_end(session, user, gamification, snapshot: dict, analytics_client: str) -> dict:
+    """The reminder ask after a finished lesson, for the installed web app only."""
+    if analytics_client != "iphone_pwa":
+        return {}
+    profile = await gamification.profiles.get_or_create(user.id)
+    optin = await course_optin.safely(session, course_optin.lesson_end(
+        session, user, profile, settings, channel="pwa", gamification=snapshot), "v3_pwa_lesson_complete")
+    return {} if optin is None else {"optin": optin}
+
+
 async def _v3_complete_lesson_for_canonical_actor(
     session, user, payload: dict, *, lesson_order: int,
     lesson_session_id: str | None, lesson_mistakes: list[dict],
@@ -3580,7 +3664,7 @@ async def _v3_complete_lesson_for_canonical_actor(
     completed = int(getattr(progress, "completed_lessons_count", 0) or 0)
     gamification = CourseGamificationService(session)
     if lesson_order <= completed:
-        snapshot = await gamification.snapshot(user)
+        snapshot = await gamification.award_repeat(user, level=resolved_level, lesson_order=lesson_order)
         next_level = None
         next_level_pending = None
         if total_parts and lesson_order >= total_parts:
@@ -3588,11 +3672,13 @@ async def _v3_complete_lesson_for_canonical_actor(
                 session,
                 resolved_level,
             )
+        optin = await _course_v3_optin_at_end(session, user, gamification, snapshot, analytics_client)
         await session.commit()
         return JSONResponse(
             content={
                 "ok": True,
-                "duplicate": True,
+                "duplicate": snapshot["duplicate"],
+                **optin,
                 "completed_lesson": lesson_order,
                 "completed_lessons_count": completed,
                 "next_level": next_level,
@@ -3649,6 +3735,8 @@ async def _v3_complete_lesson_for_canonical_actor(
         base_xp=20,
         level=resolved_level,
     )
+    if payload.get("run") is not None:
+        await gamification.record_run(user, snapshot, payload["run"])
 
     rank_after = 0
     rank_up_board = []
@@ -3735,6 +3823,7 @@ async def _v3_complete_lesson_for_canonical_actor(
             lesson_id=getattr(lesson, "id", None),
             lesson_order=lesson_order,
         )
+    optin = await _course_v3_optin_at_end(session, user, gamification, snapshot, analytics_client)
     await session.commit()
     result = {
         "ok": True,
@@ -3747,6 +3836,7 @@ async def _v3_complete_lesson_for_canonical_actor(
         "rank_before": rank_before,
         "rank_after": rank_after,
         "rank_up_board": rank_up_board,
+        **optin,
     }
     if include_learning_result and lesson_order == 1:
         result["learning_result"] = CourseLessonMistakeMaterialService.learning_result(
@@ -3829,7 +3919,7 @@ async def pwa_v3_course_lesson_complete(request: Request):
         if (not isinstance(payload, dict) or
                 set(payload) - {
                     "lesson_id", "lesson_order", "level", "lang",
-                    "session_id", "completion_proof", "mistakes",
+                    "session_id", "completion_proof", "mistakes", "run",
                 }):
             raise ValueError("invalid_lesson_payload")
         lesson_order = int(payload.get("lesson_id") or payload.get("lesson_order") or 0)
@@ -5192,23 +5282,14 @@ async def admin_miniapp_help_save(request: Request):
     except ValueError:
         payload = {}
     target = str(payload.get("target") or "").strip()
+    if target != "admin_contact":
+        return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_help_payload"})
     value = str(payload.get("value") or "").strip()
+    normalized = normalize_admin_contact(value)
+    if normalized and not admin_contact_url(normalized):
+        return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_contact"})
     async with async_session_maker() as session:
-        if target == "admin_contact":
-            normalized = normalize_admin_contact(value)
-            if normalized and not admin_contact_url(normalized):
-                return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_contact"})
-            await BotSettingRepository(session).set(ADMIN_CONTACT_KEY, normalized)
-        else:
-            field_key = str(payload.get("key") or "").strip()
-            lang = str(payload.get("lang") or "").strip()
-            field = next((item for item in HELP_VIDEO_FIELDS if item.key == field_key), None)
-            normalized = normalize_help_url(value)
-            if not field or lang not in HELP_LANGS:
-                return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_help_payload"})
-            if value and not normalized:
-                return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_help_url"})
-            await BotSettingRepository(session).set(field.setting_key(lang), normalized)
+        await BotSettingRepository(session).set(ADMIN_CONTACT_KEY, normalized)
         await session.commit()
     return JSONResponse(content={"ok": True})
 
@@ -5957,7 +6038,8 @@ async def miniapp_onboarding(request: Request):
 
     payload = await request.json()
     try:
-        timezone_offset = int(payload.get("timezone_offset_minutes") or 0)
+        timezone_offset = learner_zone.learner_offset(
+            request, int(payload.get("timezone_offset_minutes") or 0), settings)
         async with async_session_maker() as session:
             result = await CourseMiniAppOnboardingService(session).complete(
                 telegram_id,
@@ -6307,9 +6389,11 @@ async def miniapp_gamification(request: Request):
             except (TypeError, ValueError):
                 tz_offset = None
         result = await CourseGamificationService(session).leaderboard(
-            user, timezone_offset_minutes=tz_offset
+            user, timezone_offset_minutes=learner_zone.learner_offset(request, tz_offset, settings)
         )
         await session.commit()
+        add_rating_refs(result, user, settings)
+    result["leaderboard"] = rows_without_ids(result["leaderboard"], secret=_challenge_ref_secret())
     return {"ok": True, **result}
 
 
@@ -6371,13 +6455,32 @@ async def miniapp_challenge_create(request: Request):
         payload = await request.json()
     except ValueError:
         return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_challenge_payload"})
-    opponent_telegram_id = _positive_int(payload.get("opponent_telegram_id"))
-    if not opponent_telegram_id:
+    if not isinstance(payload, dict):
+        return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_challenge_payload"})
+    # The page names a learner by the signed reference of a row it was shown.
+    # `opponent_telegram_id` stays for pages opened before that change. Either
+    # way the opponent must be in the caller's own league or invited friends.
+    secret = _challenge_ref_secret()
+    reference = str(payload.get("opponent_ref") or "")[:64]
+    if not reference:
+        reference = challenge_ref(_positive_int(payload.get("opponent_telegram_id")), secret)
+    if not reference:
         return JSONResponse(status_code=400, content={"ok": False, "error": "invalid_challenge_opponent"})
     async with async_session_maker() as session:
+        user_repo = UserRepository(session)
+        user = await user_repo.get_by_telegram_id(telegram_id)
+        if not user:
+            return JSONResponse(status_code=404, content={"ok": False, "error": "access_start_first"})
+        board = await CourseGamificationService(session).leaderboard(user)
+        row = visible_row(board["leaderboard"], reference, secret=secret) or visible_row(
+            await ReferralService(session).list_miniapp_referrals(user), reference, secret=secret,
+        )
+        if not row:
+            return JSONResponse(status_code=400, content={"ok": False, "error": "challenge_user_not_found"})
+        opponent = _positive_int(row.get("telegram_id")) or await user_repo.get_by_user_id(int(row["user_id"]))
         result = await CourseChallengeService(session).create(
             telegram_id,
-            opponent_telegram_id=opponent_telegram_id,
+            opponent_telegram_id=opponent,
             level=str(payload.get("level") or ""),
             lang=str(payload.get("lang") or ""),
             bot=bot,
@@ -6553,7 +6656,7 @@ async def subscription_miniapp_overview(request: Request):
 
     payload = await request.json()
     async with async_session_maker() as session:
-        result = await SubscriptionMiniAppService(session).overview(
+        result = await SubscriptionMiniAppService(session, client="telegram").overview(
             telegram_id,
             bot=bot,
             mode=str(payload.get("mode") or ""),
@@ -6631,7 +6734,7 @@ async def subscription_miniapp_overview(request: Request):
 _MINIAPP_INLINE_PRO_SOURCES = frozenset({
     "v3_locked_lesson", "v3_pronunciation_limit", "v3_recognition_limit",
     "v3_memorize_limit", "v3_test_limit", "v3_mistake_review",
-    "v3_voice_limit", "v3_qa_limit",
+    "v3_voice_limit", "v3_qa_limit", "v3_lesson_icon", "v3_story_limit",
 })
 
 
@@ -6732,7 +6835,7 @@ async def subscription_miniapp_discount_start(request: Request):
         return {"ok": False, "error": "invalid_telegram_init_data"}
 
     async with async_session_maker() as session:
-        return await SubscriptionMiniAppService(session).start_discount(telegram_id, bot=bot)
+        return await SubscriptionMiniAppService(session, client="telegram").start_discount(telegram_id, bot=bot)
 
 
 @app.post("/api/subscription-miniapp/quote")
@@ -6746,7 +6849,7 @@ async def subscription_miniapp_quote(request: Request):
 
     payload = await request.json()
     async with async_session_maker() as session:
-        result = await SubscriptionMiniAppService(session).quote(
+        result = await SubscriptionMiniAppService(session, client="telegram").quote(
             telegram_id=telegram_id,
             plan_type=str(payload.get("plan_type") or ""),
             payment_method=str(payload.get("payment_method") or ""),
@@ -6866,7 +6969,7 @@ async def subscription_miniapp_submit(request: Request):
     attempt_id = _checkout_attempt_id(payload.get("attempt_id"))
     async with async_session_maker() as session:
         try:
-            result = await SubscriptionMiniAppService(session).submit(
+            result = await SubscriptionMiniAppService(session, client="telegram").submit(
                 telegram_id=telegram_id,
                 plan_type=str(payload.get("plan_type") or ""),
                 payment_method=str(payload.get("payment_method") or ""),
@@ -6947,6 +7050,7 @@ async def subscription_miniapp_submit(request: Request):
 @app.post("/api/miniapp/event")
 async def miniapp_event(request: Request):
     from app.services.course_miniapp_analytics_service import ATTRIBUTED_CLIENT_EVENTS
+    from app.services.practice_section_opens import EVENT_NAME as PRACTICE_OPEN_EVENT, record_practice_open
 
     if request.headers.get("X-HSK-Diagnostic") == "diag.v1":
         from app.services.monitoring import catalog, miniapp as diagnostics
@@ -7060,6 +7164,16 @@ async def miniapp_event(request: Request):
 
         if event == "v2_lesson_completed":
             return {"ok": False, "error": "course_lesson_flow_required"}
+
+        if event == PRACTICE_OPEN_EVENT:
+            result = await record_practice_open(
+                session, user=await UserRepository(session).get_by_telegram_id(telegram_id),
+                client="telegram", section=payload.get("section"), entry=payload.get("entry"),
+                opening_id=payload.get("event_id"),
+            )
+            if result.get("ok"):
+                await session.commit()
+            return result
 
         if event == "foundation_completed":
             user = await UserRepository(session).get_by_telegram_id(telegram_id)

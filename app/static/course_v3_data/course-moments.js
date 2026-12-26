@@ -16,7 +16,8 @@
 (function (root) {
   "use strict";
 
-  var GOALS = [7, 14, 30, 50];
+  /* The first four are everybody's; the rest belongs to the streak journey (course-streak.js). */
+  var GOALS = [7, 14, 30, 50, 75, 100, 150, 200, 250, 300, 365];
   var SWIPE_PX = 56;
   var TYPE_MS = 42;
   var KEY = /^ignite:(\d{4})-(\d{2})-(\d{2})$/;
@@ -29,6 +30,7 @@
   /* ALR-05: a freeze kept the streak; decided by the award like the ignition. */
   var FREEZE_KEY = /^freeze-used:\d{4}-\d{2}-\d{2}$/;
   var ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
+  var CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 
   var COPY = {
     uz: {
@@ -245,6 +247,25 @@
     ".mo-opt[aria-checked=true]{border-color:#3F8EC0;background:#1B2B33;color:#49C0F8}",
     ".mo-opt[aria-checked=true] small{color:#49C0F8}",
     ".mo-opt:disabled{opacity:.6}",
+    /* ALR-31: tomorrow's study time on the first-day screen, and the choice. */
+    "#mo-time{flex-shrink:0;align-self:center;position:relative;z-index:2;display:inline-flex;align-items:center;gap:7px;min-height:44px;margin:0 0 8px;padding:0 18px;border:0;background:none;color:#AFB8C1;font-family:inherit;font-size:15px;font-weight:700}",
+    ".mo-nocta #mo-time{visibility:hidden}",
+    "#mo-ts{position:absolute;inset:0;z-index:6;display:flex;align-items:flex-end;background:rgba(0,0,0,.55);animation:moFade .2s both}",
+    "#mo-ts .mo-ts-box{width:100%;max-height:calc(100% - var(--safe-t,0px) - 12px);overflow-y:auto;box-sizing:border-box;padding:22px 20px calc(14px + var(--safe-b,0px));border-radius:24px 24px 0 0;background:#131F24;animation:moRise .28s cubic-bezier(.2,.9,.3,1) both}",
+    "#mo-ts h2{margin:0 0 16px;font-size:23px;line-height:1.25;font-weight:800;text-align:center;color:#F1F7FB}",
+    "#mo-ts .st-list{display:flex;flex-direction:column;gap:12px;max-width:360px;margin:0 auto}#mo-ts .mo-opt{min-height:52px;padding:12px 18px;cursor:pointer}",
+    "#mo-ts .mo-opt.on{border-color:#3F8EC0;background:#1B2B33;color:#49C0F8}#mo-ts .mo-opt.on small{color:#49C0F8}",
+    "#mo-ts .st-own input{color-scheme:dark}#mo-ts .st-err{min-height:20px;margin-top:8px;font-size:14px;color:#FF7A7A;text-align:center}",
+    "#mo-ts .st-save{display:block;width:100%;min-height:52px;margin-top:6px;border:0;border-radius:16px;background:#E04A40;color:#160C09;font-family:inherit;font-size:16px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;box-shadow:0 4px 0 #A8332C}",
+    "#mo-ts .st-save:disabled{background:#37464F;color:#52656D;box-shadow:none}",
+    "#mo-ts .st-auto{display:block;min-height:44px;margin:8px auto 0;padding:0 18px;border:0;background:none;color:#AFB8C1;font-family:inherit;font-size:15px;font-weight:700}",
+    /* The kept time lands on the button; the clock beside it turns once. */
+    ".mo-timed .lu-cta.mo-kept{animation:moKept .45s ease-out}#mo-time.kept path{transform-origin:12px 12px;animation:moClock .6s cubic-bezier(.3,.9,.4,1)}@keyframes moKept{0%{transform:scale(.94)}45%{transform:scale(1.05)}100%{transform:none}}@keyframes moClock{0%{transform:rotate(0)}100%{transform:rotate(360deg)}}",
+    ".levelup.mo-timed .lu-stage{min-height:0}.levelup.mo-mode.mo-timed .lu-cta{padding-left:8px;padding-right:8px;white-space:nowrap}",
+    "@media (max-width:359px){.mo-week{gap:4px}.levelup.mo-mode.mo-timed .lu-cta{font-size:15px;letter-spacing:.02em}}",
+    /* A small phone or a short WebView: the flame gives its room to the button. */
+    "@media (max-height:640px){.mo-timed .mo{padding-top:8px}.mo-timed .mo.lit .mo-hero{margin-top:4px;margin-bottom:-60px;transform:scale(.7);transform-origin:50% 0}.mo-timed .mo-week{margin-top:12px}#mo-ts .mo-ts-box{padding-top:16px}#mo-ts h2{margin-bottom:12px;font-size:21px}#mo-ts .st-list{gap:8px}#mo-ts .mo-opt{min-height:48px;padding:8px 18px}}",
+    "@keyframes moFade{0%{opacity:0}100%{opacity:1}}@keyframes moRise{0%{transform:translateY(60px)}100%{transform:none}}",
     ".mo-err{min-height:20px;margin-top:10px;font-size:14px;color:#FF7A7A;text-align:center}",
     ".mo-later{display:none;margin-top:2px;padding:8px 16px;border:0;background:none;color:#AFB8C1;font-family:inherit;font-size:15px;font-weight:700}",
     ".mo-goal.failed .mo-later,.mo-goal.mo-next .mo-later{display:inline-block}",
@@ -282,7 +303,9 @@
     ".mo-lv .mo-yr-pd{width:190px;height:200px;margin-top:30px}",
     "#mo-beat{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 14px);z-index:10050;transform:translateX(-50%);display:flex;align-items:center;gap:10px;max-width:calc(100% - 32px);padding:10px 16px;border-radius:16px;background:#131F24;border:2px solid #37464F;color:#F1F7FB;font-weight:800;font-size:15px;box-shadow:0 6px 18px rgba(0,0,0,.28);animation:moUp .3s ease-out both}",
     "#mo-beat small{font-size:13px;font-weight:800;color:#FFC800;white-space:nowrap}",
-    "@media (prefers-reduced-motion:reduce){.mo *,#mo-share,#mo-beat,.mo-st *,.rcb{animation:none!important;transition:none!important}}",
+    "@media (prefers-reduced-motion:reduce){.mo *,#mo-share,#mo-beat,#mo-ts,#mo-ts *,.lu-cta.mo-kept,#mo-time path,.mo-st *,.rcb{animation:none!important;transition:none!important}"
+      /* the flame and the panda are revealed by an animation, so show them as it ends */
+      + ".mo.lit .mo-lit,.mo-pd.in{opacity:1;transform:none}}",
     /* ALR-30: story cards — hybrid (colour and shine on top, white below), the
        canonical Panda centred on a pedestal, changed by a vertical swipe. */
     "#levelup.mo-st-on{background:#fff}#levelup.mo-st-on .lu-rays,#levelup.mo-st-on .lu-sky,#levelup.mo-st-on .lu-cine,#levelup.mo-st-on .lu-panda{display:none}",
@@ -381,7 +404,14 @@
     7: ["#FFC800", "#FF9600", "#FFE99A"],
     14: ["#FF9F1A", "#FF6B2C", "#FFD19A"],
     30: ["#FF4B5C", "#FF8A00", "#FFB27A"],
-    50: ["#E0408A", "#FF4B4B", "#FFB4C2"]
+    50: ["#E0408A", "#FF4B4B", "#FFB4C2"],
+    75: ["#8E5BFF", "#E0408A", "#EBCBFF"],
+    100: ["#3E9BFF", "#8E5BFF", "#D3E6FF"],
+    150: ["#17C3B2", "#3E9BFF", "#CFF7F2"],
+    200: ["#63D471", "#17B3A0", "#E2FBE4"],
+    250: ["#FF5FA2", "#8E5BFF", "#FFD9EA"],
+    300: ["#FFB020", "#E0408A", "#FFEBC2"],
+    365: ["#FFE27A", "#FF9A1F", "#FFFFFF"]
   };
   var HEAT = { 7: 0.15, 14: 0.35, 30: 0.6, 50: 0.9 };
   var SCALE = { 7: 0.84, 14: 0.94, 30: 1.04, 50: 1.14 };
@@ -408,6 +438,11 @@
   function el(id) { return document.getElementById(id); }
   function calm() { try { return typeof root.fxOff === "function" && !!root.fxOff(); } catch (e) { return false; } }
   function haptic(kind) { try { if (typeof root.haptic === "function") root.haptic(kind); } catch (e) {} }
+  /* The shared score (hsk-cues.js) once it is there; until then, and on pages without it, today's plain tones. */
+  function cue(name, kind, seq) {
+    if (root.HSKCues && typeof root.momentCue === "function") root.momentCue(name);
+    else { haptic(kind); if (seq) beep(seq); }
+  }
   function beep(seq) { try { if (typeof root.beep === "function") root.beep(seq); } catch (e) {} }
   function later(fn, ms) {
     var mine = active;
@@ -575,6 +610,98 @@
     ov.classList.add("mo-share");
   }
 
+  /* ALR-31: the first-day screen names tomorrow's study time when the server
+     does not know the learner's time yet. The button keeps it softly (the habit
+     replaces it later); a time picked in the sheet is fixed. */
+  function message(key, fallback) { return typeof root.courseMessage === "function" ? root.courseMessage(key, fallback) : fallback; }
+  function timeOffer(moment) {
+    var offer = moment && moment.study_time;
+    if (!offer || typeof offer !== "object" || typeof root.bindStudyTime !== "function") return null;
+    if (!root.deviceZone() || !message("studyTime.cta", "")) return null;
+    return { clock: CLOCK.test(String(offer.time || "")) ? offer.time : null, picked: false };
+  }
+  function tomorrowText() {
+    var offer = active && active.offer;
+    return offer && offer.clock ? message("studyTime.cta", "").replace("{time}", offer.clock) : copy().tomorrow;
+  }
+  function showTime(on) {
+    var ov = el("levelup"), btn = el("mo-time"), sheet = el("mo-ts");
+    on = !!(on && active && active.offer);
+    if (sheet) sheet.remove();
+    if (ov) ov.classList[on ? "add" : "remove"]("mo-timed");
+    if (!on) { if (btn) btn.remove(); return; }
+    if (!btn) {
+      btn = document.createElement("button");
+      btn.type = "button";
+      btn.id = "mo-time";
+      btn.onclick = function (event) { event.stopPropagation(); openTimeSheet(); };
+      ov.insertBefore(btn, el("lu-cta"));
+    }
+    btn.innerHTML = '<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3.2 2"/></svg>'
+      + "<span>" + esc(message("studyTime.other", "")) + "</span>";
+  }
+  function openTimeSheet() {
+    var ov = el("levelup"), mine = active;
+    if (!mine || !mine.offer || el("mo-ts")) return;
+    haptic("light");
+    var behind = Array.from(ov.children), sheet = document.createElement("div");
+    sheet.id = "mo-ts";
+    sheet.innerHTML = '<div class="mo-ts-box" role="dialog" aria-modal="true" aria-labelledby="mo-ts-h"><h2 id="mo-ts-h" tabindex="-1">'
+      + esc(message("studyTime.title", "")) + "</h2>" + root.studyTimeRows("mo-opt")
+      + '<div class="st-err" role="status"></div><button type="button" class="st-save">' + esc(message("studyTime.save", "")) + "</button>"
+      + '<button type="button" class="st-auto">' + esc(message("studyTime.auto", "")) + "</button></div>";
+    function close() {
+      sheet.remove();
+      behind.forEach(function (node) { node.inert = false; });
+    }
+    behind.forEach(function (node) { node.inert = true; });
+    ov.appendChild(sheet);
+    sheet.addEventListener("click", function (event) {
+      event.stopPropagation();
+      if (event.target === sheet) { close(); el("mo-time").focus({ preventScroll: true }); }
+    });
+    sheet.addEventListener("keydown", function (event) {
+      if (event.key === "Escape") { close(); el("mo-time").focus({ preventScroll: true }); }
+    });
+    root.bindStudyTime(sheet.firstChild, {
+      place: "streak", error: copy().error,
+      selected: mine.offer.picked && mine.offer.clock ? mine.offer.clock : root.nearestStudyTime(mine.offer.clock),
+      saved: function (state) {
+        close();
+        if (active !== mine) return;
+        mine.offer.picked = true;
+        mine.offer.clock = state.mode === "fixed" ? state.time : null;
+        el("lu-cta").textContent = tomorrowText();
+        el("lu-cta").classList.add("mo-kept");
+        el("mo-time").classList.add("kept");
+        setTimeout(function () { ["lu-cta", "mo-time"].forEach(function (id) { if (el(id)) el(id).classList.remove("mo-kept", "kept"); }); }, 700);
+        el("lu-cta").focus({ preventScroll: true });
+      }
+    });
+    sheet.querySelector("h2").focus({ preventScroll: true });
+  }
+  /* The learner has already left the screen, so a lost request is sent once more
+     for the same account; the server keeps a time only once. */
+  function keepTime(clock) {
+    if (typeof root.savePreferences !== "function") return;
+    var scope = typeof root.localUserScope === "function" ? root.localUserScope() : "";
+    var body = { study_time: { mode: "keep", time: clock, timezone: root.deviceZone(), place: "streak" } };
+    root.savePreferences(body).then(function (j) {
+      if (j) return;
+      setTimeout(function () {
+        if (typeof root.localUserScope !== "function" || root.localUserScope() === scope) root.savePreferences(body);
+      }, 4000);
+    });
+  }
+  function seeYou() {
+    if (!active) return;
+    var offer = active.offer;
+    /* Its own request: a refused time must never cost the moment's report. */
+    if (offer && offer.clock && !offer.picked) keepTime(offer.clock);
+    if (active.moment.ask_goal) renderGoal();
+    else finish("close");
+  }
+
   function igniteHtml(c, from, to, label, lit) {
     return '<div class="mo' + (lit ? " lit" : "") + '">'
       + '<div class="mo-say"><div class="mo-bubble" aria-live="polite"></div></div>'
@@ -601,7 +728,7 @@
     ensureStyle();
     markHandled(moment.key);
     pending = null;
-    active = { moment: moment, done: ctx.done, source: ctx.source, lit: false, goal: 0, saving: false };
+    active = { moment: moment, done: ctx.done, source: ctx.source, lit: false, goal: 0, saving: false, offer: timeOffer(moment) };
     report(moment.key, "shown");
     var c = copy();
     ov.classList.remove("cine", "flying", "sales-bridge");
@@ -609,8 +736,9 @@
     hybridOn(false); /* the ignition keeps the dark Duolingo layout */
     stage.innerHTML = igniteHtml(c, 0, 1, c.day, false);
     stage.scrollTop = 0;
-    setCta(c.tomorrow, function () {}, true);
+    setCta(tomorrowText(), function () {}, true);
     ov.classList.add("on");
+    if (typeof root.loadCues === "function") root.loadCues(); // the first touch must already sound
     var hero = stage.querySelector(".mo-hero");
     bindSwipe(stage.querySelector(".mo"), hero);
     hero.addEventListener("click", ignite);
@@ -653,14 +781,16 @@
       if (!active || !box.isConnected) return;
       box.classList.remove("firing");
       box.classList.add("lit");
-      play(box, line, c.tomorrow, moment.ask_goal ? renderGoal : function () { finish("close"); });
+      showEarned(box);
+      showTime(true);
+      play(box, line, tomorrowText(), seeYou);
     }
     if (calm()) {
       light();
       return;
     }
     box.classList.add("firing");
-    haptic("light");
+    cue("kindle", "light");
     setTimeout(light, 360);
   }
 
@@ -668,8 +798,7 @@
      count roll, label, the panda arrives and types its line, the week, then
      share and the button. */
   function play(box, line, ctaLabel, onCta) {
-    haptic("heavy");
-    beep([392, 523, 659, 784]);
+    cue("blaze", "heavy", [392, 523, 659, 784]);
     later(function () { box.querySelector(".mo-count").classList.add("roll"); }, 450);
     later(function () { box.querySelector(".mo-label").classList.add("in"); }, 650);
     later(arrive, 950);
@@ -691,7 +820,7 @@
       box.querySelector(".mo-week").classList.add("in");
       later(function () {
         var dot = box.querySelector(".mo-dot.today");
-        if (dot) { dot.classList.add("on", "pop"); haptic("light"); beep([784, 1046]); }
+        if (dot) { dot.classList.add("on", "pop"); cue("today", "light", [784, 1046]); }
         later(finishIgnite, 450);
       }, 300);
     }
@@ -707,7 +836,7 @@
     var c = copy();
     /* After a goal is reached the streak is already longer than one day, so
        «n times» would not be true; the next goal keeps the plain headline. */
-    if (active && active.moment && active.moment.kind === "goal_reached") return "<span>" + esc(c.pick) + "</span>";
+    if (active && active.moment && active.moment.kind === "goal_reached") return "<span>" + (active.pick || esc(c.pick)) + "</span>";
     /* Duolingo's headline shape, honest numbers: the goal is asked only on a
        streak's first day, so reaching n days makes the streak n times longer. */
     return "<span>" + (n ? fill(c.goalIs, { n: Number(n) }) : esc(c.pick)) + "</span>";
@@ -718,9 +847,10 @@
     var c = copy(), moment = active.moment, stage = el("lu-stage");
     var xp = (moment.goal && moment.goal.xp) || {};
     var offered = moment.goal && moment.goal.choices && moment.goal.choices.length
-      ? GOALS.filter(function (n) { return moment.goal.choices.indexOf(n) >= 0; }) : GOALS;
+      ? GOALS.filter(function (n) { return moment.goal.choices.indexOf(n) >= 0; }) : GOALS.slice(0, 4);
     var current = moment.goal && offered.indexOf(moment.goal.current) >= 0 ? moment.goal.current : 0;
     showShare(false);
+    showTime(false);
     hybridOn(false); /* the goal step keeps the dark Duolingo layout */
     var embers = [[38, "#FF9600", 0], [70, "#FF4B4B", 0.8], [226, "#FFC800", 1.4], [252, "#FF4B4B", 0.4]].map(function (e) {
       return '<i class="mo-ember-fall" style="left:' + e[0] + "px;background:" + e[1] + ";animation-delay:" + e[2] + 's"></i>';
@@ -761,9 +891,9 @@
     box.querySelector(".mo-title").innerHTML = goalTitle(n);
     var mid = box.querySelector(".mid");
     mid.innerHTML = flameSvg(FLAMES[n]);
-    mid.style.setProperty("--mo-scale", SCALE[n]);
-    mid.style.transform = "scale(" + SCALE[n] + ")";
-    el("levelup").style.setProperty("--mo-heat", HEAT[n]);
+    mid.style.setProperty("--mo-scale", SCALE[n] || 1.14);
+    mid.style.transform = "scale(" + (SCALE[n] || 1.14) + ")";
+    el("levelup").style.setProperty("--mo-heat", HEAT[n] || 0.9);
     box.querySelector(".mo-err").textContent = "";
     el("lu-cta").disabled = false;
     if (!quiet) haptic("light");
@@ -797,6 +927,7 @@
   function cleanup() {
     var ov = el("levelup"), cta = el("lu-cta");
     showShare(false);
+    showTime(false);
     if (ov) {
       ov.classList.remove("mo-mode", "mo-nocta", "mo-yr-on", "mo-hy-on");
       ov.style.removeProperty("--mo-heat");
@@ -821,6 +952,45 @@
     if (root.NavBack && root.NavBack.sync) root.NavBack.sync();
   }
 
+  /* The colour at the very top of the stage, for the strip above the page
+     (courseStrip in course-v3.html). It is read from the screen that is drawn:
+     the scene of an ending, a flame, a card or a level, else the stage itself. */
+  function rgba(text) {
+    var n = (/rgba?\(([^)]*)\)/.exec(text) || ["", "0,0,0,0"])[1].split(",").map(Number);
+    return n.length < 4 ? n.concat(1) : n;
+  }
+  function mix(from, to, part) { return from.map(function (value, i) { return value + (to[i] - value) * part; }); }
+  /* The colour of a gradient that starts at the top edge, `part` of its way down. */
+  function shade(image, part) {
+    var stops = [], at = 1, find = /(rgba?\([^)]*\))(?: ([\d.]+)%)?/g, stop;
+    if (!/^(?:linear-gradient\((?:180deg, )?rgb|radial-gradient\([^,(]*at 50% 0(?:px|%)?, )/.test(image)) return null;
+    while ((stop = find.exec(image))) stops.push([rgba(stop[1]), stop[2] === undefined ? (stops.length ? 1 : 0) : stop[2] / 100]);
+    while (at < stops.length - 1 && stops[at][1] < part) at++;
+    return mix(stops[at - 1][0], stops[at][0], Math.min(1, (part - stops[at - 1][1]) / (stops[at][1] - stops[at - 1][1] || 1)));
+  }
+  function paint(css, below, part) {
+    if (css.display === "none") return below;
+    return [rgba(css.backgroundColor), shade(css.backgroundImage, part || 0)].reduce(function (under, layer) {
+      return layer ? mix(under, layer.slice(0, 3), layer[3] * Number(css.opacity)) : under;
+    }, below);
+  }
+  function top() {
+    var ov = el("levelup"), stage = el("lu-stage"), scene = stage && stage.querySelector(".rs-top,.mo-st-hero");
+    if (!ov || !ov.classList.contains("on")) return "";
+    var colour = paint(root.getComputedStyle(ov, "::before"), paint(root.getComputedStyle(ov), [255, 255, 255]));
+    if (scene && stage.scrollTop < scene.offsetHeight) colour = paint(root.getComputedStyle(scene), colour, stage.scrollTop / scene.offsetHeight);
+    return "#" + colour.map(function (value) { return ("0" + Math.round(value).toString(16)).slice(-2); }).join("").toUpperCase();
+  }
+  function watchTop() {
+    var ov = el("levelup"), stage = el("lu-stage"), tell = function () { if (root.courseStrip) root.courseStrip(); };
+    if (!ov || !stage || !root.MutationObserver) return;
+    var eye = new root.MutationObserver(tell);
+    eye.observe(ov, { attributes: true, attributeFilter: ["class", "style"] });
+    eye.observe(stage, { childList: true });
+    ov.addEventListener("transitionend", function (event) { if (event.target === ov) tell(); });
+    stage.addEventListener("scroll", tell, { passive: true });
+  }
+
   /* ALR-16b: the streak label in the course's own plural forms. */
   /* ALR-29 (owner 2026-12-15): the congratulation screens' hybrid hero.
      Colour by meaning (the story palette): growth jade, reward gold,
@@ -832,7 +1002,8 @@
     level: ["violet", "rig", "fist"], xp: ["gold", "rig", "trophy"], daily: ["flame", "rig", "streak"],
     freeze: ["ice", "rig", "surprise"], reached: ["gold", "rig", "trophy"], record: ["violet", "rig", "fist"],
     repair: ["flame", "guide", "think"], repaired: ["flame", "rig", "streak"], chest: ["gold", "rig", "gift"],
-    chestFreeze: ["ice", "rig", "gift"], levelUp: ["indigo", "guide", "cheer"]
+    chestFreeze: ["ice", "rig", "gift"], levelUp: ["indigo", "guide", "cheer"], learned: ["violet", "guide", "read"],
+    climb: ["indigo", "rig", "fist"]
   };
   var HY_RIG = { streak: ["correct", "streak"], gift: ["correct", "gift"] };
   function hyPanda(spec) {
@@ -848,19 +1019,19 @@
   }
   function hero(name) {
     ensureStyle();
-    var spec = HY[name] || HY.lesson, P = ST_PAL[spec[0]];
+    var own = name && name.pal ? name : null, spec = own ? null : HY[name] || HY.lesson, P = own ? own.pal : ST_PAL[spec[0]];
     return {
       vars: "--st-top:" + P.top + ";--st-mid:" + P.mid + ";--st-deep:" + P.deep + ";--st-ped:" + P.ped + ";--st-ink:" + P.ink + ";--st-soft:" + P.soft,
       calm: calm(),
       html: '<div class="mo-hy-top" aria-hidden="true"><div class="mo-st-hero"><div class="mo-st-rays"></div><div class="mo-st-glow"></div>'
         + '<i class="mo-st-sp s1"></i><i class="mo-st-sp s2"></i><i class="mo-st-sp s3"></i><i class="mo-st-sp s4"></i>'
-        + '<div class="mo-st-ped"></div><div class="mo-st-pd">' + hyPanda(spec) + "</div></div></div>"
+        + '<div class="mo-st-ped"></div><div class="mo-st-pd">' + (own ? own.panda : hyPanda(spec)) + "</div></div></div>"
     };
   }
   function hybridOn(on) {
     var ov = el("levelup");
     if (!ov) return;
-    if (on) ov.classList.add("mo-hy-on");
+    if (on) { ensureStyle(); ov.classList.add("mo-hy-on"); }
     else ov.classList.remove("mo-hy-on");
   }
   /* A lit streak screen: count, label, the Panda's short line and the week. */
@@ -875,12 +1046,11 @@
   /* The lit sequence of the hybrid layout: count roll, label, line, week,
      today's dot, then share and the button. Reduced motion shows it at once. */
   function playLit(box, ctaLabel, onCta) {
-    haptic("heavy");
-    beep([392, 523, 659, 784]);
+    cue("blaze", "heavy", [392, 523, 659, 784]);
     function show(sel) { var n = box.querySelector(sel); if (n) n.classList.add(sel === ".mo-count" ? "roll" : "in"); }
     function today() {
       var dot = box.querySelector(".mo-dot.today");
-      if (dot) { dot.classList.add("on", "pop"); haptic("light"); beep([784, 1046]); }
+      if (dot) { dot.classList.add("on", "pop"); cue("today", "light", [784, 1046]); }
     }
     function ready() {
       el("levelup").classList.remove("mo-nocta");
@@ -910,18 +1080,65 @@
     return [c.d0, c.d1, c.d2b, c.d3][n % 4];
   }
 
-  function renderDaily(streak, next) {
+  /* Where a streak screen leads: the lesson result's own path, or `then` when
+     no result screen is open under it (Starter 0). */
+  function leave(next, then) {
+    return function () {
+      if (typeof then === "function") { closeOverlay(); then(); }
+      else if (next === "checkpoint" || next === "next") root.App.openCheckpointNext();
+      else root.App.closeLevelUp();
+    };
+  }
+
+  /* The streak journey (course-streak.js, openspec/changes/course-streak-journey)
+     draws its own steps on this stage. It is on the page only for a learner whose
+     map has `streak_journey`; without it every screen here is as it was. */
+  var WON_KEY = /^earnback-done:\d{4}-\d{2}-\d{2}$/;
+  function journey() { return root.HskStreak && root.HskStreak.shown() ? root.HskStreak : null; }
+  function validWon(moment) {
+    return !!(moment && moment.kind === "earnback_done" && typeof moment.key === "string" && WON_KEY.test(moment.key)
+      && Number(moment.streak) > 0);
+  }
+  function wonBack() {
+    if (validWon(pending) && !isHandled(pending.key)) return pending;
+    var fromMap = root.MAP && root.MAP.progress && root.MAP.progress.moment;
+    return validWon(fromMap) && !isHandled(fromMap.key) ? fromMap : null;
+  }
+  /* After the day's own screen: how much is left until the lost streak is back. */
+  function onward(next, then, streak) {
+    var go = leave(next, then);
+    return function () { if (!(streak.journey && journey() && journey().earn(ways(next, then), streak))) go(); };
+  }
+  function ways(next, then) {
+    var own = typeof then === "function", go = leave(next, then);
+    /* The button of the step starts a lesson, so a next part that is ready opens; "later" goes to the course. */
+    return { go: go, later: own || next !== "next" ? go : function () { root.App.closeLevelUp(); }, home: !own && !next };
+  }
+  function stageFor(moment, ctx, html, hybrid) {
+    var ov = el("levelup"), stage = el("lu-stage");
+    if (!ov || !stage || !el("lu-cta")) return null;
+    ensureStyle();
+    if (moment.key) { markHandled(moment.key); pending = null; report(moment.key, "shown"); }
+    active = { moment: moment, done: ctx.done, source: ctx.source, lit: true, goal: 0, saving: false, shareText: ctx.shareText, pick: ctx.pick };
+    ov.classList.remove("cine", "flying", "sales-bridge", "mo-nocta");
+    ov.classList.add("mo-mode");
+    showShare(false);
+    hybridOn(hybrid);
+    stage.innerHTML = html;
+    stage.scrollTop = 0;
+    ov.classList.add("on");
+    if (root.NavBack && root.NavBack.sync) root.NavBack.sync();
+    return stage.firstElementChild;
+  }
+
+  function renderDaily(streak, done) {
     var ov = el("levelup"), stage = el("lu-stage"), cta = el("lu-cta");
     if (!ov || !stage || !cta) return false;
-    var n = Number(streak.now), c = copy(), App = root.App, label = dayLabel(n);
+    var n = Number(streak.now), c = copy(), label = dayLabel(n);
     ensureStyle();
     active = {
       moment: { kind: "daily", key: null }, source: streak, lit: true, goal: 0, saving: false,
-      shareText: fill(c.shareDay, { n: n, label: label }),
-      done: function () {
-        if (next === "checkpoint" || next === "next") App.openCheckpointNext();
-        else App.closeLevelUp();
-      }
+      shareText: fill(c.shareDay, { n: n, label: label }), done: done
     };
     ov.classList.remove("cine", "flying", "sales-bridge");
     ov.classList.add("mo-mode", "mo-nocta");
@@ -1016,8 +1233,7 @@
         box.querySelector(".mo-later").remove();
         var pd = box.querySelector(".mo-st-pd");
         if (pd) pd.innerHTML = hyPanda(HY.repaired);
-        haptic("heavy");
-        beep([392, 523, 659, 784]);
+        cue("blaze", "heavy", [392, 523, 659, 784]);
         box.querySelector(".mo-line").textContent = c.repaired;
         setCta(c.back, function () { finish(null); });
       }).catch(function () {
@@ -1045,6 +1261,7 @@
     var ov = el("levelup"), stage = el("lu-stage"), cta = el("lu-cta");
     if (!ov || !stage || !cta) return false;
     var c = copy(), n = Number(moment.streak), label = dayLabel(n), reached = moment.kind === "goal_reached";
+    if (reached && journey() && journey().renew(moment, ctx)) return true;
     var xp = reached ? count(moment.xp) : 0;
     var more = reached && moment.goal && moment.goal.choices && moment.goal.choices.length > 0;
     ensureStyle();
@@ -1526,7 +1743,7 @@
       active = null;
       cleanup();
       var App = root.App, streak = root._pendingStreak;
-      if (streak && streak.extended && Number(streak.now) > 0 && App && App.showStreakScreen) App.showStreakScreen();
+      if (streak && (streak.extended || streak.journey) && Number(streak.now) > 0 && App && App.showStreakScreen) App.showStreakScreen();
       else if (App && App.closeLevelUp) App.closeLevelUp();
     });
     ov.classList.add("on");
@@ -1588,11 +1805,55 @@
     return valid(fromMap) && !isHandled(fromMap.key) ? fromMap : null;
   }
 
+  /* ---------- «Yangi»: a new entry says so twice, then never again (owner, 2026-12-23) ---------- */
+  /* The label slides out from beside the entry and goes back in, once each time the app is opened,
+     and only while the entry itself can be seen. It never takes a tap and is not read aloud. */
+  var FRESH = { times: 2, wait: 900, seen: 900, hold: 1700, tries: 40 }, told = {}, telling = false;
+  function freshStore() { return "hsk_new_label_v1:" + (typeof root.localUserScope === "function" ? root.localUserScope() : "preview"); }
+  function freshCounts() { try { return JSON.parse(root.localStorage.getItem(freshStore())) || {}; } catch (e) { return {}; } }
+  function freshDay() { return new Date().toDateString(); }
+  function freshHtml(key, side) {
+    var word = typeof root.courseMessage === "function" ? root.courseMessage("newLabel", "") : "";
+    if (!word || told[key] === freshDay() || Number(freshCounts()[key]) >= FRESH.times) return "";
+    return '<i class="hsk-ntag' + (side ? " " + side : "") + '" data-ntag="' + esc(key) + '" aria-hidden="true"><b>' + esc(word) + "</b></i>";
+  }
+  function freshInSight(el) {
+    var host = el.closest("button") || el.parentNode, box = host.getBoundingClientRect();
+    var x = box.left + box.width / 2, y = box.top + box.height / 2, top = document.elementFromPoint(x, y);
+    return document.visibilityState === "visible" && !!top && host.contains(top);
+  }
+  function freshWatch(el, tries) {
+    setTimeout(function () {
+      var key = el.dataset.ntag;
+      if (!el.isConnected || !el.getClientRects().length || told[key] === freshDay()) return;
+      if (telling || !freshInSight(el)) { if (tries < FRESH.tries) freshWatch(el, tries + 1); return; }
+      telling = true;
+      el.classList.add("on");
+      setTimeout(function () {
+        /* A screen drawn again at once has taken the label away unseen: the next one tells it. */
+        if (!el.isConnected) { telling = false; return; }
+        var counts = freshCounts();
+        counts[key] = Math.min(FRESH.times, (Number(counts[key]) || 0) + 1);
+        told[key] = freshDay();
+        try { root.localStorage.setItem(freshStore(), JSON.stringify(counts)); } catch (e) {}
+      }, FRESH.seen);
+      setTimeout(function () { el.classList.remove("on"); }, FRESH.hold);
+      setTimeout(function () { telling = false; if (el.isConnected) el.remove(); }, FRESH.hold + 500);
+    }, FRESH.wait);
+  }
+  /* The label's own tiny animation starts whenever it comes on the screen, so no screen has to call. */
+  if (root.document && root.document.addEventListener) root.document.addEventListener("animationstart", function (event) {
+    if (event.animationName === "hskNtagHere") freshWatch(event.target, 0);
+  });
+
+  watchTop();
   root.HSKMoments = {
+    fresh: freshHtml,
+    top: top,
     /* Lesson completion response: remember the server's moment, if any. */
     capture: function (gamification) {
       var moment = gamification && gamification.moment;
-      pending = valid(moment) || validMilestone(moment) || validFreeze(moment) ? moment : null;
+      pending = valid(moment) || validMilestone(moment) || validFreeze(moment) || validWon(moment) ? moment : null;
       earned = gamification && Number(gamification.freeze_earned) === 1 ? 1 : 0;
       /* ALR-21: today's goal reached by this lesson. */
       if (gamification && validBeat(gamification.daily_goal_reached)) {
@@ -1603,45 +1864,30 @@
     levelUp: levelUp,
     /* Called by showStreakScreen. Draws the ignition in place of that day's
        flame screen and keeps its `next` path; false leaves the old screen. */
-    takeOver: function (next, streak) {
+    takeOver: function (next, streak, then) {
       var moment = candidate();
       if (!moment || !streak || Number(streak.now) !== 1) return false;
-      var App = root.App;
-      return render(moment, {
-        source: streak,
-        done: function () {
-          if (next === "checkpoint" || next === "next") App.openCheckpointNext();
-          else App.closeLevelUp();
-        }
-      });
+      return render(moment, { source: streak, done: onward(next, then, streak) });
     },
     /* ALR-16b: every other day the streak grows uses the same layout, lit at
        once, with no swipe and nothing reported to the server. */
-    daily: function (next, streak) {
-      if (!streak || !streak.extended || !(Number(streak.now) > 0)) return false;
-      var App = root.App, reached = milestone();
+    daily: function (next, streak, then) {
+      if (!streak || !(streak.extended || streak.journey) || !(Number(streak.now) > 0)) return false;
+      /* The lesson that won the lost streak back, on a new day or later on the same one. */
+      var won = journey() && wonBack();
+      if (won && Number(won.streak) === Number(streak.now) && journey().regained(won, { source: streak, done: leave(next, then) })) return true;
+      var reached = milestone();
       /* ALR-18: the day the goal is reached or a record is set replaces the day's line. */
       if (reached && Number(reached.streak) === Number(streak.now)) {
-        return renderMilestone(reached, {
-          source: streak,
-          done: function () {
-            if (next === "checkpoint" || next === "next") App.openCheckpointNext();
-            else App.closeLevelUp();
-          }
-        });
+        return renderMilestone(reached, { source: streak, done: onward(next, then, streak) });
       }
       /* ALR-05: the day a freeze kept the streak replaces the day's line. */
       var kept = freezeMoment();
       if (kept && Number(kept.streak) === Number(streak.now)) {
-        return renderFreeze(kept, {
-          source: streak,
-          done: function () {
-            if (next === "checkpoint" || next === "next") App.openCheckpointNext();
-            else App.closeLevelUp();
-          }
-        });
+        return renderFreeze(kept, { source: streak, done: onward(next, then, streak) });
       }
-      return renderDaily(streak, next);
+      if (streak.journey && journey() && journey().earn(ways(next, then), streak)) return true;
+      return !!streak.extended && renderDaily(streak, leave(next, then));
     },
     /* Course home, idle only: a streak started elsewhere (voice, practice,
        the bot) is still marked once. Never during a lesson or a sheet. */
@@ -1655,6 +1901,10 @@
         if (owner !== ledger() || !homeIdle()) return;
         var moment = candidate();
         if (moment) { render(moment, { source: root.MAP && root.MAP.progress, done: closeOverlay }); return; }
+        /* A streak won back elsewhere, then the learner's return after a long pause. */
+        var J = journey(), won = J && wonBack();
+        if (won && J.regained(won, { source: root.MAP.progress, done: closeOverlay })) return;
+        if (J && J.welcome()) return;
         /* ALR-18: a goal reached or a record set elsewhere (voice, practice). */
         var reached = milestone();
         if (reached) { renderMilestone(reached, { source: root.MAP && root.MAP.progress, done: closeOverlay }); return; }
@@ -1669,6 +1919,13 @@
         if (validYear(year) && !isHandled(year.key)) loadYear(year);
         else if (validRecap(year) && !isHandled(year.key)) renderStory("month", year, closeOverlay);
       }
+    },
+    /* For course-streak.js: the stage and its small helpers. */
+    kit: {
+      el: el, calm: calm, cue: cue, haptic: haptic, later: later, report: report, handled: isHandled, handle: markHandled, copy: copy, fill: fill,
+      hero: hero, flame: function (stage) { return flameSvg(FLAMES[stage] || stage); }, label: dayLabel, week: weekHtml, stage: stageFor,
+      button: setCta, share: function (text) { if (text) { var was = active; active = { shareText: text }; share(); active = was; } else showShare(true); },
+      goals: renderGoal, finish: finish, bonus: showEarned, open: function () { return active; }, goalList: GOALS
     },
     /* ALR-10: the path chest's freeze reward, in the learner's language. */
     freezeEarned: function () { return copy().freezeEarned; },
@@ -1693,4 +1950,8 @@
     /* Read-only, for tests: the day's line and label for a streak count. */
     _daily: { line: dailyLine, label: dayLabel }
   };
+  /* A fast verified map can render before this optional script arrives.
+     Use the same idle/owner/once check; if the map is still loading, its
+     normal render will check the home moment when it settles. */
+  if (root.MAP && root.MAP.authenticated === true) root.HSKMoments.home();
 })(window);

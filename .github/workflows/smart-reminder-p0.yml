@@ -13,6 +13,10 @@ on:
       - "tests/test_smart_reminder_android.py"
       - "tests/test_smart_reminder_destination.py"
       - "tests/test_smart_reminder_planner.py"
+      - "tests/test_smart_reminder_platform.py"
+      - "app/services/smart_reminder_platform.py"
+      - "app/services/smart_reminder_reserve.py"
+      - "scripts/smart_platform_choice_report.sql"
       - "tests/test_smart_reminder_runtime.py"
       - "tests/test_smart_reminder_rollout.py"
       - "tests/test_smart_reminder_native_admission.py"
@@ -84,6 +88,8 @@ on:
       - "tests/test_smart_reminder_shadow_queue.py"
       - "tests/test_smart_reminder_coordination.py"
       - "tests/test_smart_widget_context.py"
+      - "tests/test_home_presence.py"
+      - "tests/test_streak_countdown.py"
       - "tests/test_smart_reminder_telegram.py"
       - "tests/test_smart_reminder_telegram_content.py"
       - "tests/e2e/smart_telegram_template_browser.py"
@@ -100,6 +106,8 @@ on:
       - "alembic/versions/0135_smart_reminder_routing.py"
       - "tests/fixtures/smart_widget_context_v1.json"
       - "scripts/export_smart_widget_goldens.py"
+      - "scripts/export_home_presence_goldens.py"
+      - "tests/fixtures/home_presence_v1.json"
       - "android/app/src/main/java/com/pomp/hskai/core/notify/**"
       - "android/app/src/main/java/com/pomp/hskai/data/api/AndroidSmartReminderApi.kt"
       - "android/app/src/test/java/com/pomp/hskai/core/notify/SmartStudyBridgeTest.kt"
@@ -113,6 +121,7 @@ on:
       - "android/app/src/test/java/com/pomp/hskai/widget/**"
       - "android/app/src/test/java/com/pomp/hskai/core/auth/AuthRepositoryTest.kt"
       - "android/app/src/test/resources/smart_widget_context_v1.json"
+      - "android/app/src/test/resources/home_presence_v1.json"
       - "android/app/src/androidTest/java/com/pomp/hskai/widget/**"
       - "localization/android/**"
       - "android/app/src/main/res/**/widget_personal.xml"
@@ -121,10 +130,15 @@ on:
       - "android/app/src/main/res/font/widget_round.ttf"
       - "android/app/src/main/assets/licenses/widget-round-OFL.txt"
       - "android/app/src/main/res/drawable/panda_pose_*.xml"
+      - "scripts/panda_presence_art.mjs"
+      - "scripts/widget_scene_art.mjs"
+      - "scripts/streak_countdown_art.*"
       - "scripts/sync_panda_pose_drawables.mjs"
       - "android/app/src/main/res/drawable/widget_bg_*.xml"
       - "android/app/src/main/res/**/widget_duolingo.xml"
       - "app/services/smart_widget_context*.py"
+      - "app/services/home_presence.py"
+      - "app/services/streak_countdown.py"
       - "app/services/android_course_service.py"
       - "app/api/android_course.py"
       - "tests/test_desktop_course_api.py"
@@ -195,6 +209,10 @@ on:
       - "tests/test_smart_reminder_android.py"
       - "tests/test_smart_reminder_destination.py"
       - "tests/test_smart_reminder_planner.py"
+      - "tests/test_smart_reminder_platform.py"
+      - "app/services/smart_reminder_platform.py"
+      - "app/services/smart_reminder_reserve.py"
+      - "scripts/smart_platform_choice_report.sql"
       - "tests/test_smart_reminder_runtime.py"
       - "tests/test_smart_reminder_rollout.py"
       - "tests/test_smart_reminder_native_admission.py"
@@ -266,6 +284,8 @@ on:
       - "tests/test_smart_reminder_shadow_queue.py"
       - "tests/test_smart_reminder_coordination.py"
       - "tests/test_smart_widget_context.py"
+      - "tests/test_home_presence.py"
+      - "tests/test_streak_countdown.py"
       - "tests/test_smart_reminder_telegram.py"
       - "tests/test_smart_reminder_telegram_content.py"
       - "tests/e2e/smart_telegram_template_browser.py"
@@ -282,6 +302,8 @@ on:
       - "alembic/versions/0135_smart_reminder_routing.py"
       - "tests/fixtures/smart_widget_context_v1.json"
       - "scripts/export_smart_widget_goldens.py"
+      - "scripts/export_home_presence_goldens.py"
+      - "tests/fixtures/home_presence_v1.json"
       - "android/app/src/main/java/com/pomp/hskai/core/notify/**"
       - "android/app/src/main/java/com/pomp/hskai/data/api/AndroidSmartReminderApi.kt"
       - "android/app/src/test/java/com/pomp/hskai/core/notify/SmartStudyBridgeTest.kt"
@@ -295,6 +317,7 @@ on:
       - "android/app/src/test/java/com/pomp/hskai/widget/**"
       - "android/app/src/test/java/com/pomp/hskai/core/auth/AuthRepositoryTest.kt"
       - "android/app/src/test/resources/smart_widget_context_v1.json"
+      - "android/app/src/test/resources/home_presence_v1.json"
       - "android/app/src/androidTest/java/com/pomp/hskai/widget/**"
       - "localization/android/**"
       - "android/app/src/main/res/**/widget_personal.xml"
@@ -303,10 +326,15 @@ on:
       - "android/app/src/main/res/font/widget_round.ttf"
       - "android/app/src/main/assets/licenses/widget-round-OFL.txt"
       - "android/app/src/main/res/drawable/panda_pose_*.xml"
+      - "scripts/panda_presence_art.mjs"
+      - "scripts/widget_scene_art.mjs"
+      - "scripts/streak_countdown_art.*"
       - "scripts/sync_panda_pose_drawables.mjs"
       - "android/app/src/main/res/drawable/widget_bg_*.xml"
       - "android/app/src/main/res/**/widget_duolingo.xml"
       - "app/services/smart_widget_context*.py"
+      - "app/services/home_presence.py"
+      - "app/services/streak_countdown.py"
       - "app/services/android_course_service.py"
       - "app/api/android_course.py"
       - "tests/test_desktop_course_api.py"
@@ -471,6 +499,41 @@ jobs:
       - name: Compile native Smart and widget instrumentation adapters
         run: ./gradlew --no-daemon :app:assembleDirectDebugAndroidTest :app:assemblePlayDebugAndroidTest
 
+  smart-platform-choice:
+    name: Smart platform choice (SQLite and PostgreSQL)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_USER: smart_qa
+          POSTGRES_PASSWORD: synthetic-ci-only
+          POSTGRES_DB: smart_reminder_qa
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U smart_qa -d smart_reminder_qa"
+          --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+      - name: Install repository dependencies
+        run: pip install -r requirements.txt aiosqlite
+      - name: Test the platform choice and the Telegram reserve on both engines
+        env:
+          SMART_REMINDER_TEST_DATABASE_URL: "postgresql+asyncpg://smart_qa:synthetic-ci-only@127.0.0.1:5432/smart_reminder_qa"
+          BOT_TOKEN: "9123456:synthetic-test-only-unusable-secret"
+          DATABASE_URL: "postgresql+asyncpg://qa:qa@127.0.0.1:1/qa"
+          REDIS_URL: "redis://127.0.0.1:1/0"
+          HSK_STAGING_QA_MODE: "1"
+        run: |
+          python -m py_compile app/services/smart_reminder_platform.py app/services/smart_reminder_reserve.py tests/test_smart_reminder_platform.py
+          timeout 15m python -u -m unittest -v tests.test_smart_reminder_platform
+
   smart-storage:
     name: Smart storage migration (SQLite and PostgreSQL)
     runs-on: ubuntu-latest
@@ -548,6 +611,8 @@ jobs:
             tests.test_smart_reminder_shadow_queue \
             tests.test_smart_reminder_coordination \
             tests.test_smart_widget_context \
+            tests.test_home_presence \
+            tests.test_streak_countdown \
             tests.test_smart_reminder_telegram \
             tests.test_smart_reminder_telegram_content \
             tests.test_course_notification_language \
@@ -568,6 +633,7 @@ jobs:
       - name: Validate canonical notification and PWA catalogs
         run: |
           python -m scripts.export_smart_widget_goldens --check
+          python -m scripts.export_home_presence_goldens --check
           python scripts/i18n_build_all_catalogs.py --check
           python scripts/i18n_course_ui_catalog_guard.py --output /tmp/smart-course-ui.json
           python scripts/i18n_ui_adoption_audit.py --output /tmp/smart-ui-adoption.json

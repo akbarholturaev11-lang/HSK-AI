@@ -137,6 +137,9 @@
     <string name="hsk_course_dictionary_page_level_filter" formatted="false">Дараҷа</string>
     <string name="hsk_course_dictionary_page_order" formatted="false">Тартиби навиш</string>
     <string name="hsk_course_dictionary_page_placeholder" formatted="false">Ҷустуҷӯ аз рӯи маъно, пиньин ё иероглиф…</string>
+    <string name="hsk_course_dictionary_page_saved" formatted="false">Нигоҳдошта</string>
+    <string name="hsk_course_dictionary_page_saved_empty" formatted="false">Ҳоло калимаи нигоҳдошта нест</string>
+    <string name="hsk_course_dictionary_page_saved_empty_sub" formatted="false">Дар Лента калимаро пахш карда, ситорачаро интихоб кунед.</string>
     <string name="hsk_course_dictionary_page_show_filters" formatted="false">Намоиши филтрҳо</string>
     <string name="hsk_course_dictionary_page_stroke_count_few" formatted="false">{count} хат</string>
     <string name="hsk_course_dictionary_page_stroke_count_many" formatted="false">{count} хат</string>
@@ -173,6 +176,11 @@
     <string name="hsk_course_download_page_feature_update" formatted="false">Навсозии автоматӣ</string>
     <string name="hsk_course_download_page_footer" formatted="false">Курс дар марказ. AI ҳамчун ёрдамчӣ.</string>
     <string name="hsk_course_download_page_free_download" formatted="false">Боргирии ройгон</string>
+    <string name="hsk_course_download_page_friend_app" formatted="false">Кушодан дар барнома</string>
+    <string name="hsk_course_download_page_friend_code" formatted="false">Рамз барои барнома</string>
+    <string name="hsk_course_download_page_friend_site" formatted="false">Кушодан дар сайт</string>
+    <string name="hsk_course_download_page_friend_telegram" formatted="false">Кушодан дар Telegram</string>
+    <string name="hsk_course_download_page_friend_title" formatted="false">HSK AI доред?</string>
     <string name="hsk_course_download_page_guide_eyebrow" formatted="false">Насб</string>
     <string name="hsk_course_download_page_guide_title" formatted="false">Дар се қадам омода</string>
     <string name="hsk_course_download_page_ios_download" formatted="false">Кушодани HSK AI PWA</string>
@@ -252,6 +260,63 @@
     <string name="hsk_course_foundation_written_form" formatted="false">навишт</string>
     <string name="hsk_course_foundation_zero_title" formatted="false">Асосҳо аз сифр</string>
     <string name="hsk_course_friends" formatted="false">Дӯстон</string>
+    <string name="hsk_course_friends_accept" formatted="false">Қабул кардан</string>
+    <string name="hsk_course_friends_accept_short" formatted="false">Қабул</string>
+    <string name="hsk_course_friends_action_error" formatted="false">Нашуд. Аз нав кӯшиш кунед</string>
+    <string name="hsk_course_friends_add" formatted="false">Илова ба дӯстон</string>
+    <string name="hsk_course_friends_add_short" formatted="false">Илова</string>
+    <string name="hsk_course_friends_age_hint" formatted="false">Барои дӯстон, дигарон намебинанд</string>
+    <string name="hsk_course_friends_age_title" formatted="false">Соли таваллудатон?</string>
+    <string name="hsk_course_friends_asked" formatted="false">Дархост фиристода шуд</string>
+    <string name="hsk_course_friends_asks_you" formatted="false">Мехоҳад бо шумо дӯст шавад</string>
+    <string name="hsk_course_friends_block" formatted="false">Масдуд кардан</string>
+    <string name="hsk_course_friends_block_ask" formatted="false">Масдуд карда шавад?</string>
+    <string name="hsk_course_friends_block_hint" formatted="false">Аз ӯ на дархост меояд, на мубориза, ва ӯ инро намедонад. Рейтинг тағйир намеёбад.</string>
+    <string name="hsk_course_friends_blocked_list" formatted="false">Масдудшудагон</string>
+    <string name="hsk_course_friends_by_invite" formatted="false">Бо даъват</string>
+    <string name="hsk_course_friends_cancel_request" formatted="false">Бекор кардани дархост</string>
+    <string name="hsk_course_friends_code" formatted="false">Рамз</string>
+    <string name="hsk_course_friends_code_own" formatted="false">Ин рамзи шумост</string>
+    <string name="hsk_course_friends_code_title" formatted="false">Рамзи дӯст</string>
+    <string name="hsk_course_friends_code_unknown" formatted="false">Чунин рамз нест</string>
+    <string name="hsk_course_friends_copy_code" formatted="false">Нусхаи рамз</string>
+    <string name="hsk_course_friends_decline" formatted="false">Рад кардан</string>
+    <string name="hsk_course_friends_empty" formatted="false">Ҳоло дӯст нест</string>
+    <string name="hsk_course_friends_empty_hint" formatted="false">Аз рейтинг интихоб кунед ё QR нишон диҳед.</string>
+    <string name="hsk_course_friends_enter_code" formatted="false">Рамз дорам</string>
+    <string name="hsk_course_friends_find" formatted="false">Ёфтан</string>
+    <string name="hsk_course_friends_invite" formatted="false">Даъвати дӯст</string>
+    <string name="hsk_course_friends_invite_status" formatted="false">даъват: {status}</string>
+    <string name="hsk_course_friends_invited_you" formatted="false">Шуморо даъват кардааст</string>
+    <string name="hsk_course_friends_is_friend" formatted="false">Дӯсти шумо</string>
+    <string name="hsk_course_friends_limit_friends" formatted="false">Рӯйхати дӯстон пур аст</string>
+    <string name="hsk_course_friends_limit_requests" formatted="false">Дархостҳои имрӯза тамом шуданд</string>
+    <string name="hsk_course_friends_link_only" formatted="false">Дӯстро бо рамз ё QR илова кунед</string>
+    <string name="hsk_course_friends_load_error" formatted="false">Дӯстон бор нашуданд</string>
+    <string name="hsk_course_friends_more" formatted="false">Боз</string>
+    <string name="hsk_course_friends_no" formatted="false">Не</string>
+    <string name="hsk_course_friends_now_friends" formatted="false">{name} акнун дӯсти шумост</string>
+    <string name="hsk_course_friends_off_hint" formatted="false">Дӯстон шуморо намебинанд, дархост намеояд. Рӯйхат боқӣ мемонад.</string>
+    <string name="hsk_course_friends_off_title" formatted="false">Дӯстон хомӯшанд</string>
+    <string name="hsk_course_friends_open_rating" formatted="false">Кушодани рейтинг</string>
+    <string name="hsk_course_friends_quest_switch_hint" formatted="false">Агар хомӯш кунед, дӯстон шуморо ба вазифа даъват карда наметавонанд.</string>
+    <string name="hsk_course_friends_remind_switch" formatted="false">Ёдоварӣ аз дӯстон</string>
+    <string name="hsk_course_friends_remind_switch_hint" formatted="false">Ёдоварии дарс тағйир намеёбад.</string>
+    <string name="hsk_course_friends_remove" formatted="false">Аз дӯстон хориҷ кардан</string>
+    <string name="hsk_course_friends_remove_ask" formatted="false">Аз дӯстон хориҷ шавад?</string>
+    <string name="hsk_course_friends_remove_hint" formatted="false">Ба ӯ хабар намеравад.</string>
+    <string name="hsk_course_friends_remove_yes" formatted="false">Хориҷ кардан</string>
+    <string name="hsk_course_friends_requests" formatted="false">Дархостҳо</string>
+    <string name="hsk_course_friends_scan_hint" formatted="false">Дӯстатон бо камераи телефон кушояд</string>
+    <string name="hsk_course_friends_sent" formatted="false">Фиристодашуда</string>
+    <string name="hsk_course_friends_share" formatted="false">Фиристодан</string>
+    <string name="hsk_course_friends_studied_today" formatted="false">Имрӯз хонд</string>
+    <string name="hsk_course_friends_switch_hint" formatted="false">Агар хомӯш кунед, дӯстон шуморо намебинанд ва дархост намеояд.</string>
+    <string name="hsk_course_friends_turn_on" formatted="false">Фаъол кардан</string>
+    <string name="hsk_course_friends_unblock" formatted="false">Аз масдудӣ баровардан</string>
+    <string name="hsk_course_friends_waiting" formatted="false">Мунтазири ҷавоб</string>
+    <string name="hsk_course_friends_waiting_show" formatted="false">Дидан, ки кист</string>
+    <string name="hsk_course_friends_week_xp" formatted="false">XP-и ҳафта</string>
     <string name="hsk_course_goal" formatted="false">Ҳадафи рӯзона</string>
     <string name="hsk_course_grammar" formatted="false">Грамматика</string>
     <string name="hsk_course_grammar_tutor_done" formatted="false">Фаҳмидам</string>
@@ -466,7 +531,10 @@
     <string name="hsk_course_nav_mashq" formatted="false">Машқ</string>
     <string name="hsk_course_nav_profile" formatted="false">Профил</string>
     <string name="hsk_course_nav_rating" formatted="false">Рейтинг</string>
+    <string name="hsk_course_nav_stories" formatted="false">Лента</string>
+    <string name="hsk_course_nav_training" formatted="false">Тренировка</string>
     <string name="hsk_course_nav_voice" formatted="false">AI Voice</string>
+    <string name="hsk_course_new_label" formatted="false">Нав</string>
     <string name="hsk_course_new_section_badge" formatted="false">НАВ</string>
     <string name="hsk_course_new_word" formatted="false">Калимаи нав</string>
     <string name="hsk_course_next" formatted="false">Идома</string>
@@ -537,6 +605,31 @@
     <string name="hsk_course_onboarding_notification_payments" formatted="false">Ҳангоми тасдиқ ё рад шудани пардохт хабар медиҳем</string>
     <string name="hsk_course_onboarding_notification_title" formatted="false">Огоҳиномаҳоро фаъол кунед</string>
     <string name="hsk_course_onboarding_notification_updates" formatted="false">Вақте версияи нав барояд, як бор хабар медиҳем</string>
+    <string name="hsk_course_optin_banner" formatted="false">Ёдрасҳои Панда ба шумо намерасанд!</string>
+    <string name="hsk_course_optin_enable" formatted="false">Фаъол кардани ёдрас</string>
+    <string name="hsk_course_optin_freeze_head" formatted="false">Яхкунӣ намонд!</string>
+    <string name="hsk_course_optin_freeze_text" formatted="false">Имрӯз дароед, силсила нигоҳ дошта шавад.</string>
+    <string name="hsk_course_optin_freeze_title" formatted="false">Яхкунӣ тамом шавад, Панда хабар диҳад?</string>
+    <string name="hsk_course_optin_league_head" formatted="false">Ба ҷои 5‑ум фаромадед!</string>
+    <string name="hsk_course_optin_league_text" formatted="false">Бо як дарс баргардонед.</string>
+    <string name="hsk_course_optin_league_title" formatted="false">Ҷои худро дар лига аз даст надиҳед</string>
+    <string name="hsk_course_optin_not_now" formatted="false">Ҳоло не</string>
+    <string name="hsk_course_optin_now" formatted="false">ҳоло</string>
+    <string name="hsk_course_optin_on" formatted="false">Фаъол</string>
+    <string name="hsk_course_optin_sheet_never" formatted="false">Лозим нест</string>
+    <string name="hsk_course_optin_sheet_text" formatted="false">Ёдрас мекунем, то машқро фаромӯш накунед.</string>
+    <string name="hsk_course_optin_sheet_title" formatted="false">Ёдрасро фаъол кунем?</string>
+    <string name="hsk_course_optin_streak_head" formatted="false">Салом, ин Панда! 👋</string>
+    <string name="hsk_course_optin_streak_text" formatted="false">Ба чинӣ тайёред?</string>
+    <string name="hsk_course_optin_streak_title" formatted="false">Бо ёдрас одат мустаҳкам мешавад</string>
+    <string name="hsk_course_optin_widget_add" formatted="false">Илова кардани виҷет</string>
+    <string name="hsk_course_optin_widget_day1" formatted="false">Силсилаатон дар экрани асосӣ бошад!</string>
+    <string name="hsk_course_optin_widget_day2" formatted="false">Панда кӯмак мекунад! Виҷеташро илова кунед</string>
+    <string name="hsk_course_optin_widget_day3" formatted="false">Панда дар экрани асосӣ бошад, оташ хомӯш намешавад!</string>
+    <string name="hsk_course_optin_widget_later" formatted="false">Дертар</string>
+    <string name="hsk_course_optin_widget_new" formatted="false">Нав</string>
+    <string name="hsk_course_optin_widget_quiet" formatted="false">Ёдрасҳо маъқул нестанд? Виҷетро санҷед!</string>
+    <string name="hsk_course_optin_widget_start" formatted="false">Оғоз</string>
     <string name="hsk_course_part_sections_d" formatted="false">Гуфтугӯ</string>
     <string name="hsk_course_part_sections_p" formatted="false">Машқ</string>
     <string name="hsk_course_part_sections_r" formatted="false">Такрор</string>
@@ -570,6 +663,31 @@
     <string name="hsk_course_pro_expiry_limited" formatted="false">АЗ ДАСТ ДОДАНИ ДАСТРАСИИ БЕМАҲДУД</string>
     <string name="hsk_course_pro_expiry_restore" formatted="false">БАРҚАРОР КАРДАНИ PRO</string>
     <string name="hsk_course_pro_expiry_title" formatted="false">Муҳлати обунаи HSK AI Pro ба охир расид.</string>
+    <string name="hsk_course_pro_offer_buy" formatted="false">Гирифтани Pro</string>
+    <string name="hsk_course_pro_offer_fine" formatted="false">Корт лозим нест, худаш тамом мешавад.</string>
+    <string name="hsk_course_pro_offer_free" formatted="false">Ройгон</string>
+    <string name="hsk_course_pro_offer_get" formatted="false">Гирифтан</string>
+    <string name="hsk_course_pro_offer_later" formatted="false">Ройгон идома медиҳам</string>
+    <string name="hsk_course_pro_offer_later_tomorrow" formatted="false">Фардо ройгон идома медиҳам</string>
+    <string name="hsk_course_pro_offer_left" formatted="false">Имрӯз {count} дарси ройгон ҳаст</string>
+    <string name="hsk_course_pro_offer_lesson" formatted="false">Дарсҳои бештар</string>
+    <string name="hsk_course_pro_offer_lessons" formatted="false">Дарсҳо</string>
+    <string name="hsk_course_pro_offer_months" formatted="false">январ|феврал|март|апрел|май|июн|июл|август|сентябр|октябр|ноябр|декабр</string>
+    <string name="hsk_course_pro_offer_opened" formatted="false">Pro кушода шуд</string>
+    <string name="hsk_course_pro_offer_practice" formatted="false">Машқ</string>
+    <string name="hsk_course_pro_offer_start" formatted="false">Ройгон гирифтан</string>
+    <string name="hsk_course_pro_offer_story" formatted="false">Қисмҳои бештар</string>
+    <string name="hsk_course_pro_offer_title" formatted="false">Дарсҳои ройгони имрӯза тамом шуданд</string>
+    <string name="hsk_course_pro_offer_tomorrow" formatted="false">Фардо</string>
+    <string name="hsk_course_pro_offer_until" formatted="false">То {day} {month} аз они шумо</string>
+    <string name="hsk_course_pro_offer_watch" formatted="false">Дидани ролик: +1 дарс</string>
+    <string name="hsk_course_pro_offer_watch_ad" formatted="false">Реклама</string>
+    <string name="hsk_course_pro_offer_watch_close" formatted="false">Пӯшидан</string>
+    <string name="hsk_course_pro_offer_watch_done" formatted="false">1 дарс баргашт</string>
+    <string name="hsk_course_pro_offer_watch_fail" formatted="false">Ролик кушода нашуд. Роҳи дигарро интихоб кунед.</string>
+    <string name="hsk_course_pro_offer_watch_left" formatted="false">Боз {n} сония</string>
+    <string name="hsk_course_pro_offer_watch_link" formatted="false">Дидани маҳсулот</string>
+    <string name="hsk_course_pro_offer_watch_play" formatted="false">Давом додан</string>
     <string name="hsk_course_profile_answers" formatted="false">ҷавоби арзёбишуда</string>
     <string name="hsk_course_profile_free" formatted="false">Ройгон</string>
     <string name="hsk_course_profile_note" formatted="false">Танҳо ҷавобҳои санҷидашуда · маълумоти кӯҳна метавонад нопурра бошад</string>
@@ -661,6 +779,52 @@
     <string name="hsk_course_pwa_settings_section_study" formatted="false">Таҳсил</string>
     <string name="hsk_course_pwa_settings_study_goal" formatted="false">Ҳадафи таҳсил</string>
     <string name="hsk_course_pwa_settings_study_reminders" formatted="false">Ёдраскуниҳои дарс</string>
+    <string name="hsk_course_pwa_settings_study_time" formatted="false">Вақти дарс</string>
+    <string name="hsk_course_quests_badge" formatted="false">Нишони {month}!</string>
+    <string name="hsk_course_quests_days" formatted="false">{n} рӯз</string>
+    <string name="hsk_course_quests_double_earn" formatted="false">Имрӯз дарс гузаред: фардо 2× XP</string>
+    <string name="hsk_course_quests_double_locked" formatted="false">Дарси якуми фардо: 2× XP</string>
+    <string name="hsk_course_quests_double_ready" formatted="false">Дарси якуми имрӯз: 2× XP</string>
+    <string name="hsk_course_quests_double_tomorrow" formatted="false">Фардо дарси якум: 2× XP</string>
+    <string name="hsk_course_quests_friend_began" formatted="false">Вазифа бо дӯст оғоз шуд!</string>
+    <string name="hsk_course_quests_friend_calls" formatted="false">{name} шуморо ба хониши якҷоя даъват мекунад</string>
+    <string name="hsk_course_quests_friend_cancel" formatted="false">Бекор кардани таклиф</string>
+    <string name="hsk_course_quests_friend_done" formatted="false">Якҷоя уддаи кор баромадед!</string>
+    <string name="hsk_course_quests_friend_full" formatted="false">Ҳадаф пур шуд!</string>
+    <string name="hsk_course_quests_friend_goal" formatted="false">Якҷоя {n} XP ҷамъ кунед</string>
+    <string name="hsk_course_quests_friend_left" formatted="false">{name} ҳанӯз нахондааст. Як дарс кофист.</string>
+    <string name="hsk_course_quests_friend_not_now" formatted="false">Ҳоло намешавад</string>
+    <string name="hsk_course_quests_friend_offer" formatted="false">Таклиф кардан</string>
+    <string name="hsk_course_quests_friend_offered" formatted="false">Таклиф фиристода шуд</string>
+    <string name="hsk_course_quests_friend_see" formatted="false">Дидани вазифа</string>
+    <string name="hsk_course_quests_friend_start" formatted="false">Бо дӯст оғоз кардан</string>
+    <string name="hsk_course_quests_friend_till" formatted="false">То охири ҳафта {n} XP</string>
+    <string name="hsk_course_quests_friend_title" formatted="false">Вазифа бо дӯст</string>
+    <string name="hsk_course_quests_friend_waits" formatted="false">{name}: мунтазири ҷавоб</string>
+    <string name="hsk_course_quests_friend_who" formatted="false">Бо кӣ?</string>
+    <string name="hsk_course_quests_friend_your_turn" formatted="false">Акнун шумо як дарс гузаред.</string>
+    <string name="hsk_course_quests_hours" formatted="false">{n} соат</string>
+    <string name="hsk_course_quests_minutes" formatted="false">{n} дақиқа</string>
+    <string name="hsk_course_quests_month_goal" formatted="false">{n} сандуқ кушоед</string>
+    <string name="hsk_course_quests_months" formatted="false">январ|феврал|март|апрел|май|июн|июл|август|сентябр|октябр|ноябр|декабр</string>
+    <string name="hsk_course_quests_nudge" formatted="false">Ёдоварӣ</string>
+    <string name="hsk_course_quests_nudge_later" formatted="false">Ҳоло не</string>
+    <string name="hsk_course_quests_nudge_send" formatted="false">Фиристодан</string>
+    <string name="hsk_course_quests_nudge_sent" formatted="false">Ёдоварӣ фиристода шуд</string>
+    <string name="hsk_course_quests_nudge_title" formatted="false">Ёдоварӣ ба дӯст</string>
+    <string name="hsk_course_quests_open" formatted="false">Кушодани сандуқ</string>
+    <string name="hsk_course_quests_opened" formatted="false">Сандуқ кушода шуд</string>
+    <string name="hsk_course_quests_pace" formatted="false">ҳар рӯз {n} XP</string>
+    <string name="hsk_course_quests_panda" formatted="false">Панда</string>
+    <string name="hsk_course_quests_say_go" formatted="false">Ба пеш!</string>
+    <string name="hsk_course_quests_say_great" formatted="false">Хеле хуб!</string>
+    <string name="hsk_course_quests_say_together" formatted="false">Биёед якҷоя мехонем!</string>
+    <string name="hsk_course_quests_say_waiting" formatted="false">Шуморо интизорам</string>
+    <string name="hsk_course_quests_tile" formatted="false">Вазифа</string>
+    <string name="hsk_course_quests_title" formatted="false">Вазифаҳои {month}</string>
+    <string name="hsk_course_quests_week" formatted="false">Вазифаи ҳафта</string>
+    <string name="hsk_course_quests_week_goal" formatted="false">Бо Панда {n} XP ҷамъ кунед</string>
+    <string name="hsk_course_quests_yesterday" formatted="false">Сандуқи дирӯза</string>
     <string name="hsk_course_rank" formatted="false">ҷой</string>
     <string name="hsk_course_rating_challenge_cooldown" formatted="false">Рақобатро дар 15 дақиқа як бор фиристодан мумкин. Пас аз {minutes} дақиқа кӯшиш кунед.</string>
     <string name="hsk_course_rating_challenge_not_allowed" formatted="false">Ба ин корбар даъват фиристодан мумкин нест</string>
@@ -732,11 +896,85 @@
     <string name="hsk_course_sheet_close_label" formatted="false">Пӯшидан</string>
     <string name="hsk_course_sheet_dialog_label" formatted="false">Муколамаи HSK AI</string>
     <string name="hsk_course_stage" formatted="false">зина</string>
+    <string name="hsk_course_stories_again" formatted="false">Аз нав дидани қисмҳои пешина</string>
+    <string name="hsk_course_stories_ai_failed" formatted="false">AI ҷавоб надод. Саволро аз нав фиристед.</string>
+    <string name="hsk_course_stories_ai_limit" formatted="false">Саволҳои имрӯза ба AI тамом шуданд. Саволҳои тайёр кор мекунанд.</string>
+    <string name="hsk_course_stories_answer_failed" formatted="false">Ҷавоб фиристода нашуд. Боз пахш кунед.</string>
+    <string name="hsk_course_stories_ask" formatted="false">Аз AI пурсед…</string>
+    <string name="hsk_course_stories_due" formatted="false">вақти такрор</string>
+    <string name="hsk_course_stories_explain" formatted="false">Иероглифро шарҳ деҳ</string>
+    <string name="hsk_course_stories_failed" formatted="false">Лента кушода нашуд</string>
+    <string name="hsk_course_stories_finished" formatted="false">Сериал тамом шуд</string>
+    <string name="hsk_course_stories_full" formatted="false">Калимаҳои нигоҳдошта хеле зиёданд. Аввал нолозимашро гиред.</string>
+    <string name="hsk_course_stories_gloss" formatted="false">Маънои калимаҳо</string>
+    <string name="hsk_course_stories_known" formatted="false">калимаи шинос</string>
+    <string name="hsk_course_stories_left" formatted="false">Қисмҳои нави имрӯз: {n}</string>
+    <string name="hsk_course_stories_limit" formatted="false">Қисмҳои нави имрӯза тамом шуданд</string>
+    <string name="hsk_course_stories_new" formatted="false">калимаи нав</string>
+    <string name="hsk_course_stories_next" formatted="false">Дидани давомаш</string>
+    <string name="hsk_course_stories_none" formatted="false">Сериали аввал омода мешавад</string>
+    <string name="hsk_course_stories_other" formatted="false">Видеои дигар</string>
+    <string name="hsk_course_stories_part" formatted="false">Қисм</string>
+    <string name="hsk_course_stories_pinyin" formatted="false">Пиньин</string>
+    <string name="hsk_course_stories_play" formatted="false">Пахш ё таваққуф</string>
+    <string name="hsk_course_stories_pro" formatted="false">Бо Pro ҳозир дидан</string>
+    <string name="hsk_course_stories_remember" formatted="false">Барои дар ёд доштан ёрӣ деҳ</string>
+    <string name="hsk_course_stories_removed" formatted="false">Аз луғат гирифта шуд</string>
+    <string name="hsk_course_stories_save" formatted="false">Дар луғат нигоҳ доштан</string>
+    <string name="hsk_course_stories_save_failed" formatted="false">Калима нигоҳ дошта нашуд. Боз пахш кунед.</string>
+    <string name="hsk_course_stories_saved" formatted="false">Дар луғат нигоҳ дошта шуд</string>
+    <string name="hsk_course_stories_source" formatted="false">Манбаъ: {name}</string>
+    <string name="hsk_course_stories_speed" formatted="false">Суръат</string>
+    <string name="hsk_course_stories_tomorrow" formatted="false">Қисми нав пагоҳ кушода мешавад</string>
+    <string name="hsk_course_stories_translation" formatted="false">Тарҷума</string>
+    <string name="hsk_course_stories_video_failed" formatted="false">Видео кушода нашуд</string>
+    <string name="hsk_course_stories_which" formatted="false">Ин калима чӣ маъно дорад?</string>
+    <string name="hsk_course_stories_yourself" formatted="false">Акнун худатон: маънои {word} кадом аст?</string>
     <string name="hsk_course_streak" formatted="false">рӯз</string>
     <string name="hsk_course_streak_display_cont" formatted="false">Идома</string>
     <string name="hsk_course_streak_display_few" formatted="false">рӯз пайдарпай!</string>
     <string name="hsk_course_streak_display_many" formatted="false">рӯз пайдарпай!</string>
     <string name="hsk_course_streak_display_one" formatted="false">рӯз пайдарпай!</string>
+    <string name="hsk_course_streak_journey_almost" formatted="false">Каме монд!</string>
+    <string name="hsk_course_streak_journey_back" formatted="false">Силсила баргашт!</string>
+    <string name="hsk_course_streak_journey_begin" formatted="false">Силсиларо оғоз кунед!</string>
+    <string name="hsk_course_streak_journey_boost" formatted="false">{n} дақиқа 2× XP!</string>
+    <string name="hsk_course_streak_journey_calendar" formatted="false">Тақвим</string>
+    <string name="hsk_course_streak_journey_card" formatted="false">Силсилаи {n}‑рӯзаро баргардонед!</string>
+    <string name="hsk_course_streak_journey_change" formatted="false">Тағйир додан</string>
+    <string name="hsk_course_streak_journey_choose" formatted="false">Интихоб</string>
+    <string name="hsk_course_streak_journey_clock" formatted="false">{m} дақ {s} с</string>
+    <string name="hsk_course_streak_journey_days_left" formatted="false">{n} рӯз монд</string>
+    <string name="hsk_course_streak_journey_dont" formatted="false">Таслим нашавед!</string>
+    <string name="hsk_course_streak_journey_evolved" formatted="false">Оташ нав шуд!</string>
+    <string name="hsk_course_streak_journey_freeze" formatted="false">Яхкунӣ</string>
+    <string name="hsk_course_streak_journey_goal" formatted="false">Мақсади силсила</string>
+    <string name="hsk_course_streak_journey_keep" formatted="false">Фардо {n} рӯз мешавад!</string>
+    <string name="hsk_course_streak_journey_kept" formatted="false">Рӯзи бо яхкунӣ нигоҳдошта</string>
+    <string name="hsk_course_streak_journey_last_day" formatted="false">имрӯз рӯзи охирин</string>
+    <string name="hsk_course_streak_journey_lessons_left" formatted="false">Боз {n} дарс</string>
+    <string name="hsk_course_streak_journey_lost" formatted="false">рӯзи силсиларо баргардонед!</string>
+    <string name="hsk_course_streak_journey_more" formatted="false">Боз {n} рӯз, оташ нав мешавад!</string>
+    <string name="hsk_course_streak_journey_next" formatted="false">Моҳи оянда</string>
+    <string name="hsk_course_streak_journey_pick" formatted="false">Мақсади нав гузоред!</string>
+    <string name="hsk_course_streak_journey_previous" formatted="false">Моҳи гузашта</string>
+    <string name="hsk_course_streak_journey_record" formatted="false">Силсилаи дарозтарин</string>
+    <string name="hsk_course_streak_journey_returned" formatted="false">Рӯзи баргардонида</string>
+    <string name="hsk_course_streak_journey_start" formatted="false">Оғози дарс</string>
+    <string name="hsk_course_streak_journey_title" formatted="false">Силсила</string>
+    <string name="hsk_course_streak_journey_today" formatted="false">Силсиларо дароз кунед!</string>
+    <string name="hsk_course_streak_journey_year" formatted="false">Расо як сол!</string>
+    <string name="hsk_course_study_time_auto" formatted="false">Панда худаш ёбад</string>
+    <string name="hsk_course_study_time_by_panda" formatted="false">Панда меёбад</string>
+    <string name="hsk_course_study_time_cta" formatted="false">Фардо соати {time}!</string>
+    <string name="hsk_course_study_time_evening" formatted="false">Бегоҳ</string>
+    <string name="hsk_course_study_time_morning" formatted="false">Субҳ</string>
+    <string name="hsk_course_study_time_night" formatted="false">Пеш аз хоб</string>
+    <string name="hsk_course_study_time_noon" formatted="false">Нисфирӯзӣ</string>
+    <string name="hsk_course_study_time_other" formatted="false">Вақти дигар</string>
+    <string name="hsk_course_study_time_own" formatted="false">Вақти дигар…</string>
+    <string name="hsk_course_study_time_save" formatted="false">Ҳамин вақт!</string>
+    <string name="hsk_course_study_time_title" formatted="false">Кай хондан қулай?</string>
     <string name="hsk_course_subscribe" formatted="false">HSK AI Pro ⭐️ гирифтан</string>
     <string name="hsk_course_subscription_nested_benefit0_description" formatted="false">Ба саволҳо ва машқҳо зуд ҷавоб мегиред.</string>
     <string name="hsk_course_subscription_nested_benefit0_title" formatted="false">AI ёрдамчӣ</string>
@@ -1011,15 +1249,25 @@
     <string name="hsk_course_track_test_soon_body" formatted="false">Формати нави имтиҳони HSK 3.0 ҳоло омода мешавад.</string>
     <string name="hsk_course_track_test_soon_title" formatted="false">Тестҳои HSK 3.0</string>
     <string name="hsk_course_track_try_again" formatted="false">Боз кӯшиш кардан</string>
+    <string name="hsk_course_training_dict" formatted="false">Луғат</string>
+    <string name="hsk_course_training_items_other" formatted="false">{n}</string>
+    <string name="hsk_course_training_pron" formatted="false">Талаффуз</string>
+    <string name="hsk_course_training_talk" formatted="false">Гап задан</string>
+    <string name="hsk_course_training_test" formatted="false">Тести HSK</string>
+    <string name="hsk_course_training_voice" formatted="false">Сӯҳбати зинда бо AI</string>
+    <string name="hsk_course_training_words_few" formatted="false">{n} калима</string>
+    <string name="hsk_course_training_words_many" formatted="false">{n} калима</string>
+    <string name="hsk_course_training_words_one" formatted="false">{n} калима</string>
+    <string name="hsk_course_training_words_other" formatted="false">{n} калима</string>
     <string name="hsk_course_trial_active" formatted="false">HSK AI Pro фаъол</string>
     <string name="hsk_course_trial_body" formatted="false">Ҳамаи имкониятҳои асосиро месанҷед. Худкор пул гирифта намешавад.</string>
-    <string name="hsk_course_trial_cta" formatted="false">7 рӯз ройгон санҷидан</string>
+    <string name="hsk_course_trial_cta" formatted="false">Ройгон гирифтан</string>
     <string name="hsk_course_trial_fail" formatted="false">Ҳозир нашуд</string>
     <string name="hsk_course_trial_left" formatted="false">{n} рӯз монд</string>
     <string name="hsk_course_trial_left_hours" formatted="false">Имрӯз тамом мешавад · {n} соат монд</string>
     <string name="hsk_course_trial_left_soon" formatted="false">Имрӯз тамом мешавад · камтар аз 1 соат</string>
-    <string name="hsk_course_trial_on" formatted="false">HSK AI Pro ба 7 рӯз кушода шуд</string>
-    <string name="hsk_course_trial_title" formatted="false">HSK AI Pro — 7 рӯз ройгон</string>
+    <string name="hsk_course_trial_on" formatted="false">HSK AI Pro кушода шуд</string>
+    <string name="hsk_course_trial_title" formatted="false">HSK AI Pro — ройгон</string>
     <string name="hsk_course_trial_used" formatted="false">Шумо аллакай санҷишро истифода бурдед</string>
     <string name="hsk_course_unit" formatted="false">Фасл</string>
     <string name="hsk_course_unlock_btn" formatted="false">HSK AI Pro ⭐️</string>

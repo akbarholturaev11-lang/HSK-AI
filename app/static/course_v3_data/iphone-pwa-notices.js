@@ -216,7 +216,7 @@
   }
   function putMessage(title, body, action, paymentStatus, payment, meta, cta) {
     var isAction = action === "course" || action === "subscription" ||
-      action === "rating" || action === "profile";
+      action === "rating" || action === "profile" || action === "friends" || action === "quests";
     var row = document.createElement(isAction ? "button" : "div");
     row.className = "hsk-pwa-notice-row";
     if (paymentStatus === "approved" || paymentStatus === "rejected") {
@@ -252,6 +252,12 @@
   function navigate(action, payment) {
     if (action === "subscription") {
       openCheckout(payment);
+    } else if (action === "friends") {
+      close();
+      if (window.App && typeof App.openFriends === "function") App.openFriends();
+    } else if (action === "quests") {
+      close();
+      if (typeof window.openQuests === "function") window.openQuests(true);
     } else if (action === "rating" || action === "profile" || action === "course") {
       close();
       if (window.App && typeof App.show === "function") App.show(action);
@@ -305,7 +311,10 @@
       rows.sort(function (a, b) {
         return (Date.parse(b.created_at) || 0) - (Date.parse(a.created_at) || 0);
       }).forEach(function (row) {
-        putMessage(row.title, row.body, row.action, row.paymentStatus, row.payment, row.meta, row.cta);
+        // The stored action is "rating", which apps without Friends open.
+        var friends = row.key === "friend_request" || row.key === "friend_accepted";
+        var quests = /^friend_(quest|nudge)/.test(row.key || "");
+        putMessage(row.title, row.body, friends ? "friends" : quests ? "quests" : row.action, row.paymentStatus, row.payment, row.meta, row.cta);
       });
       if (pending) {
         // A retry keeps what is already shown; the retried feed gets a row below.
@@ -414,15 +423,23 @@
       : !pushSupported() ? t.pushOff
       : !pushState || !pushState.enabled ? t.pushOff
         : Notification.permission === "denied" ? t.pushBlocked
-          : pushState.subscribed ? t.pushEnabled : t.pushOff;
+          : pushOn() ? t.pushEnabled : t.pushOff;
     node.textContent = value;
+  }
+  // On only while this phone really shows them: the server keeps a phone whose
+  // notifications were switched off in iOS settings.
+  function pushOn() {
+    return !!(pushState && pushState.subscribed) && pushSupported() && Notification.permission === "granted";
+  }
+  function pushChanged(failed) {
+    try { window.dispatchEvent(new CustomEvent("hsk-pwa-push-changed", {detail:{failed:failed}})); } catch (_) {}
   }
   function paintPushControl() {
     var t = labels();
     var supported = pushSupported();
     var enabled = !!(pushState && pushState.enabled);
     var denied = supported && Notification.permission === "denied";
-    var subscribed = !!(pushState && pushState.subscribed);
+    var subscribed = pushOn();
     var waiting = pushStatusPending && supported;
     var retry = pushStatusFailed && supported && !waiting;
     pushControl.hidden = activeMode !== "push";
@@ -506,12 +523,26 @@
     if (!response.ok || !data || data.ok !== true) throw new Error("pwa_push_change_rejected");
     return data;
   }
+  // A phone that refused before says "default" again after every start of the
+  // app, and then refuses at once without opening its window. No person answers
+  // a window that fast, so the caller can show the way to iOS settings instead.
+  var NO_WINDOW_MS = 700, refusedUnseen = false;
   async function changePushSubscription() {
+    refusedUnseen = false;
     if (pushBusy || !pushState) return;
+    var askedAt = Date.now();
+    // The learner decides here and now, so an older wait for iOS settings
+    // (iphone-pwa-optin.js) must not switch this phone on again later.
+    try { window.localStorage.removeItem("hsk_pwa_optin_wait"); } catch (_) {}
     // iOS Safari requires the permission request to start in the trusted
     // button gesture; do this before any network/session await.
-    var permissionPromise = !pushState.subscribed && Notification.permission === "default"
-      ? Notification.requestPermission()
+    // What the switch shows is what the tap turns round.
+    var wasOn = pushOn();
+    var permissionPromise = !wasOn && Notification.permission === "default"
+      ? Notification.requestPermission().then(function (answer) {
+          refusedUnseen = answer === "denied" && Date.now() - askedAt < NO_WINDOW_MS;
+          return answer;
+        })
       : Promise.resolve(Notification.permission);
     pushBusy = true;
     paintPushControl();
@@ -519,7 +550,7 @@
     try {
       var actor = await pwaCourseActor();
       if (actorId(actor) !== owner) throw new Error("pwa_actor_changed");
-      if (pushState.subscribed) {
+      if (wasOn) {
         await pushRequest("/api/v3/pwa/push/revoke", "POST",
           {subscription_id: pushState.subscription_id}, actor);
         var currentRegistration = await navigator.serviceWorker.getRegistration("/iphone-pwa/");
@@ -558,7 +589,7 @@
       failed = true;
     } finally {
       pushBusy = false;
-      try { window.dispatchEvent(new CustomEvent("hsk-pwa-push-changed", {detail:{failed:failed}})); } catch (_) {}
+      pushChanged(failed);
       if (activeMode === "push") {
         render();
         if (failed) pushStatus.textContent = labels().pushError;
@@ -630,7 +661,7 @@
   function canInterrupt() {
     if (document.visibilityState === "hidden" || !overlay.hidden) return false;
     // Never obscure lessons, other sheets, onboarding or browser restores.
-    if (document.querySelector("#flow.on,#sheet.on,#paywall.on,#secov.on,#resourceov.on,#tour.on,#upov.on,#writeov.on,#levelup.on,#s-settings.on,#pwa-checkout-layer,#pwa-practice-layer:not([hidden]),#hsk-pwa-feedback-root:not([hidden])")) return false;
+    if (document.querySelector("#flow.on,#sheet.on,#paywall.on,#secov.on,#resourceov.on,#tour.on,#upov.on,#writeov.on,#levelup.on,#s-settings.on,#pwa-checkout-layer,#pwa-practice-layer:not([hidden]),#hsk-pwa-feedback-root:not([hidden]),#hsk-optin,html.qs-open")) return false;
     // A payment alert must never steal the iOS keyboard or a learner's input focus.
     if (document.activeElement && typeof document.activeElement.matches === "function" &&
         document.activeElement.matches('input,textarea,select,[contenteditable="true"]')) return false;
@@ -726,11 +757,15 @@
     catch (_) { return true; }
   }
   function armAutoPushPrompt() {
+    // With an `optin` block the server says when to ask, and iphone-pwa-optin.js
+    // asks from its own button. The system window never opens on a stray tap.
     if (autoPushAsked() || !pushSupported() || Notification.permission !== "default") return;
     refreshPushStatus().then(function () {
       if (!pushState || !pushState.enabled || pushState.subscribed) return;
       function onGesture() {
+        if (!window.MAP) return; // the map says which way of asking is open
         document.removeEventListener("pointerup", onGesture, true);
+        if (window.MAP.optin) return;
         if (autoPushAsked() || Notification.permission !== "default") return;
         if (!pushState || !pushState.enabled || pushState.subscribed) return;
         try { window.localStorage.setItem(AUTO_PUSH_KEY, "1"); } catch (_) { return; }
@@ -742,6 +777,12 @@
   window.addEventListener("load", function () {
     window.setTimeout(armAutoPushPrompt, 2500);
   }, {once:true});
+  // Back from iOS settings, where the permission may have changed.
+  document.addEventListener("visibilitychange", function () {
+    if (document.visibilityState !== "visible" || !pushState || pushBusy) return;
+    paintPushControl();
+    pushChanged(false);
+  });
   window.HskPwaInbox = {open:open,close:close,openPushSettings:openPushSettings,
     back:close,backTarget:function () { return overlay.hidden ? null : panel; },
     refreshPushStatus:refreshPushStatus,updateSettingsPushStatus:updateSettingsPushStatus,
@@ -749,8 +790,10 @@
     pushInfo:function () {
       var supported = !!pushSupported();
       return {supported:supported, enabled:!!(pushState && pushState.enabled),
-        subscribed:!!(pushState && pushState.subscribed), busy:pushBusy,
-        denied:supported && Notification.permission === "denied"};
+        subscribed:pushOn(), busy:pushBusy,
+        denied:supported && Notification.permission === "denied",
+        // The last request was refused by the phone itself, with no window.
+        refusedUnseen:refusedUnseen};
     },
     togglePush:function () { return changePushSubscription(); }};
   // Only the latest actionable rejected receipt may interrupt, once per

@@ -1,6 +1,9 @@
 package com.pomp.hskai.data.api
 
 import com.pomp.hskai.core.i18n.AppLanguage
+import com.pomp.hskai.core.text.ResetTime
+import com.pomp.hskai.core.time.AppClock
+import java.time.Instant
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.JsonElement
@@ -34,6 +37,45 @@ data class CourseLessonLimitDto(
     @SerialName("limit_text") val limitText: String? = null,
     @SerialName("reset_at") val resetAt: String? = null,
     @SerialName("remaining") val remaining: Int? = null,
+    @SerialName("limit") val limit: Int? = null,
+    /** Sent only to a learner whose Pro offer is open; without it the limit window is the previous one. */
+    @SerialName("offer") val offer: ProOfferDto? = null,
+    /** The crown in the course header: this learner's lessons are counted and the place is open. */
+    @SerialName("icon") val icon: Boolean = false,
+)
+
+/**
+ * What the server offers at a limit (`app/services/pro_offer.py`): the free Pro
+ * once, or the price. The app only shows the answer and holds no rule of its own.
+ */
+@Serializable
+data class ProOfferDto(
+    @SerialName("door") val door: String = "",
+    /** `trial`, `price` or `none`. */
+    @SerialName("offer") val offer: String = "",
+    @SerialName("opens_at") val opensAt: String? = null,
+    /** Whether Practice is open to a free learner now. */
+    @SerialName("practice") val practice: Boolean = false,
+    /** Lessons still left today when the learner opened it with the crown; 0 at a limit. */
+    @SerialName("left") val left: Int = 0,
+    /** A video that gives one lesson back. The server names it only to Direct and only at a limit. */
+    @SerialName("video") val video: ProOfferVideoDto? = null,
+) {
+    val isTrial: Boolean get() = offer == "trial"
+
+    /** A map kept from yesterday offers nothing: its lessons are open again. The server's clock says so. */
+    fun isCurrent(now: Instant = Instant.ofEpochMilli(AppClock.now())): Boolean =
+        door.isNotBlank() && (isTrial || offer == "price") &&
+            (left > 0 || ResetTime.instant(opensAt)?.isAfter(now) == true)
+}
+
+@Serializable
+data class ProOfferVideoDto(
+    @SerialName("id") val id: String = "",
+    @SerialName("media_url") val mediaUrl: String = "",
+    @SerialName("link_url") val linkUrl: String? = null,
+    @SerialName("button_text") val buttonText: String? = null,
+    @SerialName("duration_seconds") val durationSeconds: Int = 0,
 )
 
 @Serializable
@@ -46,6 +88,8 @@ data class CourseMapDto(
     @SerialName("notify") val notify: CourseNotifyDto = CourseNotifyDto(),
     @SerialName("study_setup") val studySetup: CourseStudySetupDto? = null,
     @SerialName("today") val today: CourseTodayDto? = null,
+    /** Absent for a learner without Quests, and then nothing about them is shown. */
+    @SerialName("quests") val quests: CourseQuestsDto? = null,
     @SerialName("foundation") val foundation: CourseFoundationDto? = null,
     @SerialName("hsk30") val hsk30: CourseHsk30Dto? = null,
     /**
@@ -68,6 +112,36 @@ data class CourseMapDto(
     @SerialName("pro_expiry_title") val proExpiryTitle: String? = null,
     /** The bot a shared moment links to (`https://t.me/<bot>`), as the Mini App uses. */
     @SerialName("bot_username") val botUsername: String? = null,
+    /** 2 while the shared card shell is switched on for this learner; absent = the previous cards. */
+    @SerialName("card_shell") val cardShell: Int? = null,
+    /** The run of correct answers the next lesson continues; sent with [cardShell]. */
+    @SerialName("run") val run: CourseRunDto? = null,
+    /** Home presence switches; absent from older servers, which keeps the brand icon. */
+    @SerialName("home_presence") val homePresence: HomePresenceDto? = null,
+    /** Only where the phone's own zone is wrong ([com.pomp.hskai.core.time.LearnerZone]). */
+    @SerialName("learner_zone") val learnerZone: String? = null,
+    /** Course friends are open for this learner; without it nothing about them is asked or shown. */
+    @SerialName("friends") val friends: Boolean = false,
+    /** The reminder asks are open for this learner; absent leaves the app as it was. */
+    @SerialName("optin") val optin: CourseOptinDto? = null,
+    /** Google Play only: the limit window's button opens the subscription window in the browser. */
+    @SerialName("pro_in_browser") val proInBrowser: Boolean = false,
+)
+
+/** Today's run of correct answers and the learner's best; [record] only after a lesson that beat it. */
+@Serializable
+data class CourseRunDto(
+    @SerialName("n") val n: Int = 0,
+    @SerialName("best") val best: Int = 0,
+    @SerialName("record") val record: Int = 0,
+)
+
+/** A finished lesson's run, sent only when the course map carried one. */
+@Serializable
+data class CourseRunReportDto(
+    @SerialName("graded") val graded: Int,
+    @SerialName("max") val max: Int,
+    @SerialName("end") val end: Int,
 )
 
 @Serializable
@@ -222,6 +296,7 @@ data class CourseProgressDto(
     @SerialName("league") val league: String = "",
     @SerialName("week_activity_dates") val weekActivityDates: List<String> = emptyList(),
     @SerialName("local_date") val localDate: String? = null,
+    @SerialName("last_activity_date") val lastActivityDate: String? = null,
     @SerialName("week_start") val weekStart: String? = null,
     @SerialName("reward_chest") val rewardChest: RewardChestDto? = null,
     /** ALR-15: a moment still pending, e.g. a streak started in the bot or by voice. */
@@ -236,15 +311,51 @@ data class CourseProgressDto(
     @SerialName("widget_looks") val widgetLooks: WidgetLooksDto? = null,
     /** ALR-22: the widget's special state (new_user, comeback, streak_broken), or null. */
     @SerialName("widget_special") val widgetSpecial: WidgetSpecialDto? = null,
+    /** Home presence: today and the four days before it (studied, freeze, repair or none). */
+    @SerialName("recent_days") val recentDays: List<RecentDayDto> = emptyList(),
+    /** ALR-33 to ALR-35: the streak journey, only for a learner who has it. */
+    @SerialName("streak_journey") val streakJourney: StreakJourneyDto? = null,
 )
 
-/** ALR-22: exact server counts; [newestDay] is when the newest look was unlocked. */
+/** Home presence: one day of the widget calendar, exactly as the server kept it. */
+@Serializable
+data class RecentDayDto(
+    @SerialName("date") val date: String = "",
+    @SerialName("kind") val kind: String = "none",
+)
+
+/** Home presence: what this learner's Android home screen may follow. */
+@Serializable
+data class HomePresenceDto(
+    @SerialName("version") val version: Int = 0,
+    /** The launcher icon may follow the learner's day (server allowlist, default off). */
+    @SerialName("dynamic_icon") val dynamicIcon: Boolean = false,
+    /** The running clock of a streak that ends tonight (server allowlist, default off; never in quiet time). */
+    @SerialName("countdown") val countdown: Boolean = false,
+    /** The server's time at this very answer; the phone carries it on by its time since boot. */
+    @SerialName("server_time_ms") val serverTimeMs: Long = 0,
+    /** Null where this answer did not read it: the last one known stays. */
+    @SerialName("rest") val rest: HomePresenceRestDto? = null,
+)
+
+/** When the learner asked to be left alone: a rest until a moment, and quiet hours (`HH:MM`) of every day. */
+@Serializable
+data class HomePresenceRestDto(
+    @SerialName("pause_until_ms") val pauseUntilMs: Long? = null,
+    @SerialName("quiet_start") val quietStart: String? = null,
+    @SerialName("quiet_end") val quietEnd: String? = null,
+)
+
+/** ALR-22: the widget's Panda collection, exactly as the server keeps it. */
 @Serializable
 data class WidgetLooksDto(
-    @SerialName("unlocked") val unlocked: Int = 0,
     @SerialName("total") val total: Int = 0,
+    /** The open scenes by number, each with its day; null for the days before the dates were kept. */
+    @SerialName("open") val open: Map<String, String?> = emptyMap(),
+    /** The scene opened last and its day. */
+    @SerialName("newest") val newest: Int? = null,
     @SerialName("newest_day") val newestDay: String? = null,
-    /** The once-only unlock screen's report key (`widget-look:<day>`), or null. */
+    /** The once-only unlock screen's report key (`widget-look:<day>:<scene>`), or null. */
     @SerialName("moment_key") val momentKey: String? = null,
 )
 
@@ -298,6 +409,8 @@ data class CourseCompleteRequest(
     @SerialName("mistakes") val mistakes: List<CourseMistakeDto> = emptyList(),
     /** Present only for a lesson an ad opened; the server checks its record. */
     @SerialName("access_ref") val accessRef: String = "",
+    /** Never sent to a server whose map had no `run`: an older one refuses unknown fields. */
+    @SerialName("run") val run: CourseRunReportDto? = null,
 )
 
 @Serializable
@@ -323,6 +436,8 @@ data class CourseCompleteResponse(
     @SerialName("learning_result") private val learningResultPayload: JsonElement? = null,
     /** Learning Loop (3.4): sent only to a client that declared the capability. */
     @SerialName("learning_loop_result") private val learningLoopPayload: JsonElement? = null,
+    /** At most one reminder ask for the end of this lesson. */
+    @SerialName("optin") val optin: LessonOptinDto? = null,
 ) {
     /** Read leniently, like [learningResult]: a bad frame hides only its own lines. */
     val learningLoopResult: LearningLoopResult?

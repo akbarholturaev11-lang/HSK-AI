@@ -102,6 +102,8 @@ interface AndroidFeatureApi {
     @POST("api/v3/android/trial/start")
     suspend fun trialStart(
         @Header("Authorization") authorization: String,
+        /** The Pro offer it started from; null leaves the header out. */
+        @Header("X-HSK-Offer-Door") door: String? = null,
     ): Response<AndroidTrialStartResponse>
 
     @POST("api/v3/android/subscription/open")
@@ -188,6 +190,30 @@ interface AndroidFeatureApi {
         @Header("Authorization") authorization: String,
         @Body body: VoiceMessageRequest,
     ): Response<VoiceMessageResponse>
+
+    @POST("api/v3/android/friends/overview")
+    suspend fun friendsOverview(
+        @Header("Authorization") authorization: String,
+        @Body body: FriendsOverviewRequest,
+    ): Response<FriendsOverviewResponse>
+
+    @POST("api/v3/android/friends/person")
+    suspend fun friendByCode(
+        @Header("Authorization") authorization: String,
+        @Body body: FriendCodeRequest,
+    ): Response<FriendPersonResponse>
+
+    @POST("api/v3/android/friends/action")
+    suspend fun friendAction(
+        @Header("Authorization") authorization: String,
+        @Body body: FriendActionRequest,
+    ): Response<FriendPersonResponse>
+
+    @POST("api/v3/android/friends/settings")
+    suspend fun friendsSettings(
+        @Header("Authorization") authorization: String,
+        @Body body: FriendsSettingsRequest,
+    ): Response<FriendsSettingsResponse>
 
     @GET("api/v3/android/challenges")
     suspend fun challenges(

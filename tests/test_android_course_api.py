@@ -8,8 +8,9 @@ and that the two namespaces cannot contaminate each other.
 
 import json
 import tempfile
+import time as time_module
 import unittest
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
@@ -32,9 +33,10 @@ from app.db.models.course_lessons import CourseLesson
 from app.db.models.course_miniapp_event import CourseMiniAppEvent
 from app.db.models.course_mistake import CourseMistake
 from app.db.models.course_xp_event import CourseXpEvent
+from app.db.models.smart_reminder import SmartReminderPreference
 from app.db.models.user import User
 from app.repositories.course_progress_repo import CourseProgressRepository
-from app.services.android_course_service import AndroidCourseService
+from app.services.android_course_service import AndroidCourseService, with_android_card_count
 from app.repositories.bot_setting_repo import BotSettingRepository
 from app.services.course_access_policy_service import (
     COURSE_ACCESS_MODE_ADS,
@@ -127,7 +129,8 @@ class AndroidCourseNamespaceTests(unittest.TestCase):
         self.assertIn("launchLesson(candidate)", main)
         self.assertIn("widgetOfferHandled", main)
         self.assertIn("widgetPlacedNotice", main)
-        self.assertIn("FoundationActivity::class.java", main)
+        self.assertIn("FoundationActivity.intent(context, map.cardShell)", main)
+        self.assertIn("Intent(context, FoundationActivity::class.java)", foundation)
         self.assertIn(
             "DeepLinkRouter.uriFor(AppDestination.CurrentLesson)",
             foundation,
@@ -235,6 +238,16 @@ class AndroidCourseServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual({"7": 35, "14": 140, "30": 210, "50": 350}, moment["goal"]["xp"])
         self.assertTrue(after["bot_username"])
 
+    async def test_map_says_friends_only_when_they_are_open_for_the_learner(self):
+        async with self.sessions() as session:
+            token = await self._token(session)
+            closed = await AndroidCourseService(session, _settings()).course_map(token)
+            settings = _settings()
+            settings.COURSE_FRIENDS_ALLOWLIST = "1"
+            tester = await AndroidCourseService(session, settings).course_map(token)
+        self.assertNotIn("friends", closed)
+        self.assertIs(tester["friends"], True)
+
     async def test_study_preferences_refuse_an_unknown_streak_goal(self):
         async with self.sessions() as session:
             token = await self._token(session)
@@ -295,20 +308,79 @@ class AndroidCourseServiceTests(unittest.IsolatedAsyncioTestCase):
         async with self.sessions() as session:
             token = await self._token(session)
             profile = await CourseMiniAppProfileService(session).get_or_create(1)
-            course_moments._store(profile, {"widget": {"n": 3, "day": "2026-12-16"}})
+            course_moments._store(profile, {"widget": {"n": 3, "new": 6, "got": {"6": "2026-12-16"}}})
             await session.commit()
             android = AndroidCourseService(session, _settings())
             day = datetime(2026, 12, 16).date()
             with patch.object(CourseGamificationService, "_local_day", return_value=day):
                 before = await android.course_map(token)
                 await android.set_study_preferences(
-                    token, moment=SimpleNamespace(key="widget-look:2026-12-16", action="shown"))
+                    token, moment=SimpleNamespace(key="widget-look:2026-12-16:6", action="shown"))
                 after = await android.course_map(token)
 
-        self.assertEqual({"unlocked": 3, "total": 19, "newest_day": "2026-12-16",
-                          "moment_key": "widget-look:2026-12-16"}, before["progress"]["widget_looks"])
+        self.assertEqual({"unlocked": 3, "total": 20, "open": {"4": None, "5": None, "6": "2026-12-16"},
+                          "newest": 6, "newest_day": "2026-12-16", "moment_key": "widget-look:2026-12-16:6"},
+                         before["progress"]["widget_looks"])
         self.assertIsNone(before["progress"]["widget_special"])
         self.assertIsNone(after["progress"]["widget_looks"]["moment_key"])
+
+    async def test_map_carries_the_card_look_only_while_its_switch_is_on(self):
+        async with self.sessions() as session:
+            token = await self._token(session)
+            settings = _settings()
+            settings.COURSE_CARD_SHELL_ENABLED = True
+            on = await AndroidCourseService(session, settings).course_map(token)
+            settings.COURSE_CARD_SHELL_ROLLOUT_PERCENT = 0
+            off = await AndroidCourseService(session, settings).course_map(token)
+        self.assertEqual(2, on["card_shell"])
+        self.assertEqual({"n": 0, "best": 0}, on["run"])
+        self.assertNotIn("card_shell", off)
+        # Without it an app reports no run, so an older server never sees one.
+        self.assertNotIn("run", off)
+
+    async def test_map_carries_the_home_presence_switch_and_calendar(self):
+        """Home presence: the dynamic icon stays off unless this learner is allowlisted."""
+        async with self.sessions() as session:
+            token = await self._token(session)
+            off = await AndroidCourseService(session, _settings()).course_map(token)
+            listed = SimpleNamespace(**vars(_settings()), ANDROID_DYNAMIC_APP_ICON_ENABLED=True,
+                                     ANDROID_DYNAMIC_APP_ICON_ALLOWED_USERS="7, 1")
+            on = await AndroidCourseService(session, listed).course_map(token)
+            other = SimpleNamespace(**vars(listed) | {"ANDROID_DYNAMIC_APP_ICON_ALLOWED_USERS": "7"})
+            not_listed = await AndroidCourseService(session, other).course_map(token)
+            flag_off = SimpleNamespace(**vars(listed) | {"ANDROID_DYNAMIC_APP_ICON_ENABLED": False,
+                                                         "ANDROID_DYNAMIC_APP_ICON_ALLOWED_USERS": "*"})
+            switched_off = await AndroidCourseService(session, flag_off).course_map(token)
+
+        # The server's own time, so that a phone with a wrong clock still knows the hour.
+        self.assertAlmostEqual(time_module.time() * 1000, off["home_presence"].pop("server_time_ms"), delta=60_000)
+        on["home_presence"].pop("server_time_ms")
+        self.assertEqual({"version": 1, "dynamic_icon": False, "countdown": False, "rest": None}, off["home_presence"])
+        self.assertEqual({"version": 1, "dynamic_icon": True, "countdown": False, "rest": None}, on["home_presence"])
+        self.assertFalse(not_listed["home_presence"]["dynamic_icon"])
+        self.assertFalse(switched_off["home_presence"]["dynamic_icon"])
+        self.assertEqual(5, len(off["progress"]["recent_days"]))
+        self.assertEqual(off["progress"]["local_date"], off["progress"]["recent_days"][-1]["date"])
+
+    async def test_map_opens_the_streak_countdown_only_for_a_listed_learner(self):
+        """Streak countdown: flag and allowlist first, then the learner's own rest and quiet time."""
+        listed = SimpleNamespace(**vars(_settings()), ANDROID_STREAK_COUNTDOWN_ENABLED=True,
+                                 ANDROID_STREAK_COUNTDOWN_ALLOWED_USERS="7, 1")
+        other = SimpleNamespace(**vars(listed) | {"ANDROID_STREAK_COUNTDOWN_ALLOWED_USERS": "7"})
+        async with self.sessions() as session:
+            token = await self._token(session)
+
+            async def countdown(settings):
+                return (await AndroidCourseService(session, settings).course_map(token))["home_presence"]["countdown"]
+
+            self.assertFalse(await countdown(other))
+            self.assertTrue(await countdown(listed))
+            await session.merge(SmartReminderPreference(user_id=1, quiet_start=time(22), quiet_end=time(7)))
+            await session.commit()
+            self.assertFalse(await countdown(listed))
+            # The phone keeps the same quiet time for the whole day.
+            told = (await AndroidCourseService(session, listed).course_map(token))["home_presence"]["rest"]
+            self.assertEqual({"pause_until_ms": None, "quiet_start": "22:00", "quiet_end": "07:00"}, told)
 
     async def test_map_returns_canonical_progress_and_server_access_state(self):
         async with self.sessions() as session:
@@ -317,6 +389,7 @@ class AndroidCourseServiceTests(unittest.IsolatedAsyncioTestCase):
             data = await AndroidCourseService(session, _settings()).course_map(token)
 
         self.assertTrue(data["ok"])
+        self.assertNotIn("card_shell", data)
         self.assertEqual("hsk1", data["level"])
         self.assertEqual(0, data["progress"]["completed"])
         self.assertFalse(data["user"]["is_paid"])
@@ -444,6 +517,33 @@ class AndroidCourseServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("current", opened["status"])
         self.assertTrue(opened["completion_allowed"])
         self.assertNotIn("locked_premium", opened)
+
+    async def test_a_checkpoints_closing_questions_are_in_the_card_total(self):
+        """HSK 1 part 3 is the only lesson with an exit ticket. The app counts its
+        three questions too and refused the whole lesson on any other total."""
+        async with self.sessions() as session:
+            token = await self._token(session)
+            await self._lesson_limit(session, 9)
+            service = AndroidCourseService(session, _settings())
+            for order in (1, 2):
+                await service.complete(token, lesson_order=order, event_id=f"android:ticket{order:030d}")
+            result = await service.lesson(token, lesson_order=3)
+
+        sections = sum(len(section["cards"]) for section in result["lesson"]["sections"])
+        self.assertEqual((11, 3), (sections, len(result["lesson"]["exit_ticket"]["cards"])))
+        self.assertEqual((14, 14), (result["total_cards"], result["preview_card_limit"]))
+        self.assertTrue(result["completion_allowed"])
+
+    def test_every_lesson_tells_android_the_cards_it_parses(self):
+        """The same sum as `CourseContentContractTest` checks against the app's parser."""
+        files = sorted(Path("app/static/course_v3_data").glob("*hsk*/lesson_*.json"))
+        self.assertGreater(len(files), 700)
+        for path in files:
+            lesson = json.loads(path.read_text(encoding="utf-8"))
+            expected = sum(len(section["cards"]) for section in lesson["sections"])
+            expected += len((lesson.get("exit_ticket") or {}).get("cards", []))
+            answer = with_android_card_count({"lesson": lesson, "total_cards": 0})
+            self.assertEqual((expected, expected), (answer["total_cards"], answer["preview_card_limit"]), path)
 
     async def test_utc_plus_zero_timezone_is_stored_not_swallowed(self):
         async with self.sessions() as session:
@@ -1113,6 +1213,7 @@ class AndroidCourseApiTests(unittest.IsolatedAsyncioTestCase):
             ("post", "/api/v3/android/preferences/language", {"language": "uz"}),
             ("post", "/api/v3/android/lesson/unlock", {"lesson_order": 2}),
             ("get", "/api/v3/android/course/year-review", None),
+            ("get", "/api/v3/android/course/streak-month", None),
         ]
         for method, path, body in cases:
             with self.subTest(path=path):
@@ -1305,6 +1406,10 @@ class AndroidCourseApiTests(unittest.IsolatedAsyncioTestCase):
         with patch("app.api.android_course.Hsk30FeatureService.is_enabled", new=AsyncMock(return_value=True)), \
              patch("app.api.android_course.Hsk30FeatureService.live_levels", new=AsyncMock(return_value=("nhsk1",))):
             preview = await self.client.get(path)
+            self.settings.COURSE_REMINDER_OPTIN_ENABLED = True
+            asking = await self.client.get(path)
+            self.settings.COURSE_REMINDER_OPTIN_ENABLED = False
+        self.assertEqual({**preview.json(), "optin": True}, asking.json())
         self.assertEqual("no-store", preview.headers["cache-control"])
         self.assertEqual({
             "ok": True, "li_enabled": True,
@@ -1561,6 +1666,25 @@ class AndroidCourseApiTests(unittest.IsolatedAsyncioTestCase):
                 )
                 self.assertEqual(422, bad.status_code)
 
+    async def test_a_foreign_zone_under_a_hand_set_clock_gets_the_learners_day(self):
+        """OpenSpec `learner-zone`: Moscow is chosen in the phone, its screen shows Tashkent."""
+        headers = await self._bearer()
+
+        async def visit(tz, hours):
+            clock = str(int(time_module.time() * 1000) + hours * 3_600_000)
+            response = await self.client.get(f"/api/v3/android/course/map?tz={tz}",
+                                             headers=headers | {"X-Phone-Clock": clock})
+            self.assertEqual(200, response.status_code)
+            async with self.sessions() as session:
+                profile = await CourseMiniAppProfileService(session).get_or_create(1)
+                return response.json().get("learner_zone"), profile.timezone_offset_minutes
+
+        self.assertEqual((None, 180), await visit(180, 2))
+        self.settings.LEARNER_ZONE_FIX_ENABLED = True
+        self.assertEqual(("Etc/GMT-5", 300), await visit(180, 2))
+        # The learner has set the phone right: its own zone counts again, and the clients are told so.
+        self.assertEqual((None, 300), await visit(300, 0))
+
     async def test_completion_rejects_a_client_supplied_user(self):
         headers = await self._bearer()
         response = await self.client.post(
@@ -1711,6 +1835,36 @@ class AndroidCourseApiTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual("no-store", inside.headers.get("Cache-Control"))
         async with self.sessions() as session:
             self.assertIsNone(await session.scalar(select(CourseMiniAppProfile.moment_state)))
+
+    async def test_the_streak_month_is_the_learners_own_and_closed_by_default(self):
+        from datetime import date
+
+        from app.config import settings as switches
+        from app.services.course_gamification_service import CourseGamificationService
+
+        headers = await self._bearer()
+        async with self.sessions() as session:
+            for user, day in ((1, date(2026, 12, 2)), (2, date(2026, 12, 3))):
+                session.add(CourseXpEvent(user_id=user, activity_type="lesson", activity_ref="month", xp=20,
+                                          activity_date=day, week_start=day))
+            await session.commit()
+        path = "/api/v3/android/course/streak-month"
+        self.assertEqual(404, (await self.client.get(path, headers=headers)).status_code)
+        opened = patch.object(self.settings, "COURSE_STREAK_JOURNEY_ENABLED", True, create=True)
+        with opened, patch.object(switches, "COURSE_STREAK_JOURNEY_ENABLED", True), \
+                patch.object(CourseGamificationService, "_local_day", return_value=date(2026, 12, 21)):
+            for wrong in ("?month=2027-01", "?month=x", "?user_id=2"):
+                self.assertEqual(422, (await self.client.get(path + wrong, headers=headers)).status_code, wrong)
+            response = await self.client.get(path + "?month=2026-12", headers=headers)
+            self.assertEqual((200, ["2026-12-02"]), (response.status_code, response.json()["month"]["studied"]))
+            self.assertEqual("no-store", response.headers.get("Cache-Control"))
+            course = (await self.client.get("/api/v3/android/course/map", headers=headers)).json()
+            self.assertEqual(1, course["progress"]["streak_journey"]["version"])
+            goal = await self.client.post("/api/v3/android/preferences/study", headers=headers, json={"streak_target_days": 75})
+            self.assertEqual((200, 75), (goal.status_code, goal.json().get("streak_target_days")), goal.text)
+        self.assertIsNone((await self.client.get("/api/v3/android/course/map", headers=headers)).json()["progress"]["streak_journey"])
+        self.assertEqual(422, (await self.client.post("/api/v3/android/preferences/study", headers=headers,
+                                                      json={"streak_target_days": 100})).status_code)
 
     async def _completion_mutation_state(self, headers):
         response = await self.client.get("/api/v3/android/course/map", headers=headers)

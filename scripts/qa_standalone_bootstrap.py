@@ -24,7 +24,7 @@ QA_ENVIRONMENT = "qa"
 QA_HOST = "postgres.railway.internal"
 QA_DATABASE = "railway"
 EXPECTED_BASELINE = "0102_payment_review_preview"
-EXPECTED_HEAD = "0173_shop_customer_auth"
+EXPECTED_HEAD = "0183_story_series"
 # These reviewed migrations create tables unconditionally. Defer their DDL
 # until after the empty ORM baseline is stamped; never precreate and then skip
 # their migrations. This list is reviewed alongside EXPECTED_HEAD.
@@ -41,7 +41,7 @@ MIGRATION_CREATED_TABLES = frozenset({
     "smart_reminder_mutations",
     "smart_reminder_preferences", "smart_reminder_consents",
     "smart_reminder_capabilities", "smart_reminder_jobs", "smart_reminder_attempts",
-    "admin_pwa_outbound_jobs", "admin_pwa_outbound_recipients", "admin_pwa_outbound_events", "admin_pwa_payout_proofs", "admin_pwa_campaign_assets",
+    "admin_pwa_outbound_jobs", "admin_pwa_outbound_recipients", "admin_pwa_outbound_events", "admin_pwa_outbound_destination_claims", "admin_pwa_authorities", "admin_pwa_payout_proofs", "admin_pwa_campaign_assets",
     "public_site_traffic_daily", "admin_pwa_sessions", "admin_pwa_approvals",
     "admin_pwa_oauth_attempts", "admin_pwa_enrollment_grants",
     "admin_pwa_credentials", "admin_pwa_registration_challenges",
@@ -56,6 +56,7 @@ MIGRATION_CREATED_TABLES = frozenset({
     "admin_pwa_mcp_audit", "admin_pwa_mcp_quotas",
     "diagnostic_incidents", "diagnostic_receipts",
     "course_adaptive_plans", "course_exercise_receipts", "course_word_review_daily",
+    "course_friendships", "course_friend_quests", "story_part_progress", "user_words",
     "shared_principals", "principal_providers", "principal_conflicts",
     "customer_account_sessions", "customer_authorization_codes", "customer_login_attempts",
 })

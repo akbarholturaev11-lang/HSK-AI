@@ -8,6 +8,7 @@ import android.util.TypedValue
 import android.widget.RemoteViews
 import androidx.glance.appwidget.AndroidRemoteViews
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
@@ -23,10 +24,12 @@ import androidx.glance.ImageProvider
 import androidx.glance.LocalSize
 import androidx.glance.action.clickable
 import androidx.glance.appwidget.GlanceAppWidget
+import androidx.glance.appwidget.GlanceAppWidgetManager
 import androidx.glance.appwidget.GlanceAppWidgetReceiver
 import androidx.glance.appwidget.SizeMode
 import androidx.glance.appwidget.action.actionStartActivity
 import androidx.glance.appwidget.appWidgetBackground
+import androidx.glance.appwidget.compose
 import androidx.glance.appwidget.cornerRadius
 import androidx.glance.appwidget.provideContent
 import androidx.glance.background
@@ -35,50 +38,103 @@ import androidx.glance.text.FontWeight
 import androidx.glance.text.Text
 import androidx.glance.text.TextStyle
 import androidx.glance.unit.ColorProvider
-import androidx.work.ExistingWorkPolicy
-import androidx.work.OneTimeWorkRequestBuilder
-import androidx.work.WorkManager
-import androidx.work.workDataOf
 import com.pomp.hskai.HskAiApplication
 import com.pomp.hskai.R
 import com.pomp.hskai.core.design.PompColors
 import com.pomp.hskai.core.i18n.AppLocale
+import com.pomp.hskai.core.notify.StreakCountdown
 import com.pomp.hskai.core.settings.AppThemeMode
-import java.util.UUID
+import com.pomp.hskai.core.time.PhoneLook
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.withTimeoutOrNull
 
-class HskAiSmartWidget : GlanceAppWidget() {
+class HskAiSmartWidget internal constructor(private val sample: WidgetSample?) : GlanceAppWidget() {
+    constructor() : this(null)
+
     companion object {
         // A running Glance session can ignore an update with unchanged Preferences.
         // Explicit redraws must still re-evaluate expiry, local day and device zone.
-        internal val renderClock = MutableStateFlow(java.time.ZonedDateTime.now())
-        internal fun advanceClock() { renderClock.value = java.time.ZonedDateTime.now() }
+        private val renderClock = MutableStateFlow<PhoneLook?>(null)
+        internal fun advanceClock(context: Context) { renderClock.value = PhoneLook.of(context) }
+
+        /**
+         * Draws a placed widget here and now. Glance's own update asks for a job, and a phone with a dark screen
+         * may hold jobs back until somebody lights it: the last hour's clock would still be running then.
+         */
+        internal suspend fun drawNow(context: Context, id: GlanceId) {
+            val manager = AppWidgetManager.getInstance(context)
+            val number = GlanceAppWidgetManager(context).getAppWidgetId(id)
+            val views = try {
+                withTimeoutOrNull(DRAW_MILLIS) {
+                    HskAiSmartWidget().compose(context, id, manager.getAppWidgetOptions(number))
+                }
+            } catch (stopped: CancellationException) { throw stopped } catch (_: Exception) { null }
+            if (views != null) manager.updateAppWidget(number, views) else HskAiSmartWidget().update(context, id)
+        }
+
+        private const val DRAW_MILLIS = 5_000L
     }
 
     override val sizeMode = SizeMode.Exact
+
+    /** Two by two cells on a common phone. */
+    private val PLACED_SIZE = DpSize(160.dp, 200.dp)
 
     override suspend fun provideGlance(context: Context, id: GlanceId) {
         val app = context.applicationContext as HskAiApplication
         val initial = app.widgetStore.read()
         val initialTheme = app.appSettings.themeMode.first()
-        advanceClock()
+        advanceClock(context)
         provideContent {
-            val session by app.widgetStore.state.collectAsState(initial)
+            val stored by app.widgetStore.state.collectAsState(initial)
             val theme by app.appSettings.themeMode.collectAsState(initialTheme)
-            val now by renderClock.collectAsState()
+            val look by renderClock.collectAsState()
+            val now = stored.now(look ?: PhoneLook.of(context)).drawn(asleep(context))
+            val session = stored.on(now.at)
             val dark = theme == AppThemeMode.DARK || (theme == AppThemeMode.SYSTEM &&
                 context.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK == Configuration.UI_MODE_NIGHT_YES)
-            WidgetContent(
-                context = AppLocale.wrap(context),
-                session = session,
-                access = WidgetStateResolver.resolve(session, now),
-                dark = dark,
-                visual = WidgetVisualResolver.resolve(session, now),
-            )
+            val access = WidgetStateResolver.resolve(session, now.at)
+            // The launcher's «add» window asks for the smallest size the widget may ever have, a strip;
+            // the widget lands as a square, so the window shows that one.
+            CompositionLocalProvider(LocalSize provides if (sample != null) PLACED_SIZE else LocalSize.current) {
+                if (sample != null && sample.replaces(access)) {
+                    WidgetContent(AppLocale.wrap(context), sample.session, WidgetAccess.ACTIVE, dark, sample.visual)
+                    return@CompositionLocalProvider
+                }
+                val visual = WidgetVisualResolver.resolve(session, now.at)
+                WidgetContent(
+                    context = AppLocale.wrap(context),
+                    session = session,
+                    access = access,
+                    dark = dark,
+                    visual = visual,
+                    // One rule with the 2x1 and 4x2 cards, so the three can never tell different things.
+                    lastHour = HomePresence.project(HomePresence.facts(session, access, visual, now, false))
+                        .takeIf(PresenceFrame::countdown)
+                        ?.let { LastHour(it, StreakCountdown.midnightSinceBoot(now)) },
+                )
+            }
         }
     }
+}
+
+/**
+ * The picture a screen has just promised, for the launcher's own «add» window.
+ *
+ * In the onboarding nobody is signed in yet, so the widget itself could only say «link your account» there.
+ * A placed widget never draws it, and a learner's own card always goes before it.
+ */
+internal data class WidgetSample(val scene: Int, val days: Int) {
+    fun replaces(access: WidgetAccess) = access == WidgetAccess.UNLINKED || access == WidgetAccess.STALE
+
+    val session get() = WidgetSession(linked = true, snapshot = WidgetSnapshot(
+        fetchedAtMillis = 0, localDay = "", zoneId = "", level = "", lessonOrder = null, xp = 0, streak = days,
+        dayComplete = true, foundationRequired = false, streakRecordedToday = true))
+
+    val visual get() = WidgetVisual(WidgetVisualState.COMPLETED, variant = 0, streakSecured = true, scene = scene)
 }
 
 internal data class WidgetCopy(val message: String, val counter: String, val streakDescription: String)
@@ -124,6 +180,19 @@ internal fun widgetHeaderViews(context: Context,copy: WidgetCopy,compact: Boolea
     }
 }
 
+/** The flame and the days over a scene, [side] being the shorter side of the widget. */
+private fun sceneCounterViews(context: Context, copy: WidgetCopy, side: Float): RemoteViews =
+    RemoteViews(context.packageName, R.layout.widget_scene_counter).apply {
+        setTextViewText(R.id.widget_scene_days, copy.counter)
+        // A part of the picture: it keeps its place in it at every font size.
+        setTextViewTextSize(R.id.widget_scene_days, TypedValue.COMPLEX_UNIT_DIP, side * SCENE_NUMBER)
+        setContentDescription(R.id.widget_scene_days, copy.streakDescription)
+    }
+
+/** Shares of the widget's side, as in [SceneCard]. */
+private const val SCENE_NUMBER = 0.2f
+private const val SCENE_TOP = 0.055f
+
 /** No scheduling, network calls or access decisions in the view. */
 @Composable
 internal fun WidgetContent(
@@ -131,7 +200,8 @@ internal fun WidgetContent(
     session: WidgetSession,
     access: WidgetAccess,
     dark: Boolean,
-    visual: WidgetVisual = WidgetVisualResolver.resolve(session),
+    visual: WidgetVisual,
+    lastHour: LastHour? = null,
 ) {
     val size = LocalSize.current
     val compact = size.height < 110.dp
@@ -142,6 +212,34 @@ internal fun WidgetContent(
 
     // Every tap goes through CurrentLesson; MainActivity performs the fresh bearer/access check.
     val action = actionStartActivity(WidgetIntents.open(context, "widget"))
+    if (lastHour != null) {
+        Box(modifier = GlanceModifier.fillMaxSize().cornerRadius(20.dp).clickable(action)) {
+            AndroidRemoteViews(LastHourViews.build(context, lastHour, when {
+                compact -> LastHourViews.Size.SMALL
+                wide -> LastHourViews.Size.MEDIUM
+                else -> LastHourViews.Size.SQUARE
+            }, null), modifier = GlanceModifier.fillMaxSize())
+        }
+        return
+    }
+    val scene = visual.scene?.let(WidgetScenes.ART::get)
+    if (scene != null && !compact && !wide) {
+        // Today's lesson is done: one scene of the collection fills the widget, without words.
+        val side = minOf(size.width, size.height)
+        Box(
+            modifier = GlanceModifier.fillMaxSize().appWidgetBackground().cornerRadius(20.dp).clickable(action),
+            contentAlignment = Alignment.TopCenter,
+        ) {
+            Image(provider = ImageProvider(scene), contentDescription = copy.message,
+                modifier = GlanceModifier.fillMaxSize(), contentScale = ContentScale.Crop)
+            Column(modifier = GlanceModifier.fillMaxWidth()) {
+                Spacer(GlanceModifier.height(side * SCENE_TOP))
+                AndroidRemoteViews(sceneCounterViews(context, copy, side.value),
+                    modifier = GlanceModifier.fillMaxWidth().height(side * (SCENE_NUMBER + 0.02f)))
+            }
+        }
+        return
+    }
     val frame = GlanceModifier
         .fillMaxSize()
         .appWidgetBackground()
@@ -151,6 +249,17 @@ internal fun WidgetContent(
 
     // Text and character occupy different cells, never overlapping layers.
     val header = widgetHeaderViews(context,copy,compact,wide,palette)
+    if(scene != null) {
+        // A strip has no room for the scene behind the words, so it stands beside them.
+        Row(modifier=frame,verticalAlignment=Alignment.CenterVertically) {
+            AndroidRemoteViews(header,modifier=GlanceModifier.defaultWeight().fillMaxHeight())
+            val card = minOf(size.height, size.width * 0.5f) - 12.dp
+            Image(provider=ImageProvider(scene),contentDescription=copy.message,
+                modifier=GlanceModifier.size(card).cornerRadius(card * 0.19f),contentScale=ContentScale.Crop)
+            Spacer(GlanceModifier.width(6.dp))
+        }
+        return
+    }
     val panda=WidgetPandaArt.bitmap(context,access,visual)
     if(compact || wide) {
         Row(modifier=frame,verticalAlignment=Alignment.CenterVertically) {
@@ -183,39 +292,27 @@ class HskAiWidgetReceiver : GlanceAppWidgetReceiver() {
     }
 
     override fun onUpdate(context: Context, appWidgetManager: AppWidgetManager, appWidgetIds: IntArray) {
-        HskAiSmartWidget.advanceClock()
-        // Only actual provider IDs mean "pinned". Dispatching a pin request is not success.
-        val prefs = context.getSharedPreferences("widget_installations", Context.MODE_PRIVATE)
+        HskAiSmartWidget.advanceClock(context)
         val actual = appWidgetManager.getAppWidgetIds(android.content.ComponentName(context, javaClass)).toSet()
-        val added = appWidgetIds.filter { it in actual && !prefs.contains(it.toString()) }
-        if (added.isNotEmpty()) placements.update { it + 1 }
-        added.forEach { id ->
-            val eventId = UUID.randomUUID().toString()
-            prefs.edit().putBoolean(id.toString(), true).apply()
-            WorkManager.getInstance(context).enqueueUniqueWork(
-                "widget-pin-$eventId", ExistingWorkPolicy.KEEP,
-                OneTimeWorkRequestBuilder<WidgetRefreshWorker>().setInputData(workDataOf("pin_event_id" to eventId)).build(),
-            )
-        }
+        WidgetInstallations.placed(context, appWidgetIds.filter { it in actual }.map(Int::toString))
         WidgetScheduler.schedule(context)
         super.onUpdate(context, appWidgetManager, appWidgetIds)
     }
 
     override fun onAppWidgetOptionsChanged(context: Context, appWidgetManager: AppWidgetManager,
                                            appWidgetId: Int, newOptions: Bundle) {
-        HskAiSmartWidget.advanceClock()
+        HskAiSmartWidget.advanceClock(context)
         super.onAppWidgetOptionsChanged(context, appWidgetManager, appWidgetId, newOptions)
     }
 
     override fun onDeleted(context: Context, appWidgetIds: IntArray) {
-        val edit = context.getSharedPreferences("widget_installations", Context.MODE_PRIVATE).edit()
-        appWidgetIds.forEach { edit.remove(it.toString()) }
-        edit.apply()
+        WidgetInstallations.removed(context, appWidgetIds.map(Int::toString))
         super.onDeleted(context, appWidgetIds)
     }
 
     override fun onDisabled(context: Context) {
-        WidgetScheduler.cancel(context)
+        // The 2x1/4x2 cards or a following launcher icon still need the refresh.
+        if (!WidgetScheduler.followsLearner(context)) WidgetScheduler.cancel(context)
         super.onDisabled(context)
     }
 }

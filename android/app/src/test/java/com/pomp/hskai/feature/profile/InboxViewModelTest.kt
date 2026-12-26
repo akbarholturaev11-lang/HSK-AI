@@ -72,6 +72,22 @@ class InboxViewModelTest {
         assertNull(vm.state.value.error)
     }
 
+    @Test fun friendNoticesOpenFriendsAndOthersKeepTheirAction() {
+        val feed = AndroidInboxResponse(true, notifications = listOf(
+            InboxNoticeDto(1, key = "friend_request", action = "rating"),
+            InboxNoticeDto(2, key = "friend_accepted", action = "rating"),
+            InboxNoticeDto(3, key = "rating_overtaken", action = "rating"),
+        ))
+        assertEquals(listOf("friends", "friends", "rating"),
+            inboxRows(feed, externalCheckout = false).sortedBy { it.id }.map { it.action })
+    }
+
+    @Test fun friendQuestNoticesOpenQuests() {
+        val keys = listOf("friend_quest_offer", "friend_quest_started", "friend_nudge_go", "friend_nudge_waiting")
+        val feed = AndroidInboxResponse(true, notifications = keys.mapIndexed { index, key -> InboxNoticeDto(index + 1, key = key, action = "course") })
+        assertEquals(List(4) { "quests" }, inboxRows(feed, externalCheckout = false).map { it.action })
+    }
+
     @Test fun challengesLoadWithoutWakingLeaderboardOrReferral() = runTest(dispatcher) {
         val f = Fixture()
         val vm = RatingViewModel(f.repository)

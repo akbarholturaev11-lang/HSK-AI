@@ -43,6 +43,28 @@
     {
       "source": "course",
       "storage": "localStorage",
+      "key": "hsk_v3_half",
+      "expected_operations": [
+        "getItem",
+        "setItem"
+      ],
+      "category": "ui_display_preference",
+      "account_data_review": false
+    },
+    {
+      "source": "course",
+      "storage": "localStorage",
+      "key": "hsk_v3_no_pinyin_keys",
+      "expected_operations": [
+        "getItem",
+        "setItem"
+      ],
+      "category": "setup_prompt_throttle",
+      "account_data_review": false
+    },
+    {
+      "source": "course",
+      "storage": "localStorage",
       "key": "hsk_v3_setup_asked",
       "expected_operations": [
         "getItem",
@@ -105,6 +127,29 @@
       ],
       "category": "ephemeral_pwa_telegram_link_request_cleanup",
       "account_data_review": true
+    },
+    {
+      "source": "course",
+      "storage": "localStorage",
+      "key": "hsk_friend_code",
+      "expected_operations": [
+        "getItem",
+        "removeItem"
+      ],
+      "category": "one_time_friend_invite_code_from_install_page",
+      "account_data_review": false
+    },
+    {
+      "source": "course",
+      "storage": "localStorage",
+      "key": "hsk_v3_tabs",
+      "expected_operations": [
+        "getItem",
+        "setItem",
+        "removeItem"
+      ],
+      "category": "device_memory_of_the_last_tab_set_and_its_two_labels",
+      "account_data_review": false
     }
   ],
   "dynamic_key_contracts": [

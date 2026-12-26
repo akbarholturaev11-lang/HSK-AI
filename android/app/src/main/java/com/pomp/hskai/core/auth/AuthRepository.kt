@@ -18,6 +18,7 @@ import com.pomp.hskai.data.api.OAuthStartRequest
 import com.pomp.hskai.data.api.RefreshRequest
 import com.pomp.hskai.data.api.RevokeRequest
 import com.pomp.hskai.data.api.WebsiteHandoffRequest
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,6 +26,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.net.URI
 
 /**
@@ -475,7 +477,8 @@ class AuthRepository(
 
     /** Transfers this verified account to the public site, in either Android flavor. */
     suspend fun openWebsite(url: String, launch: (String) -> Boolean): ApiResult<Unit> {
-        val destination = websiteDestination(url) ?: return ApiResult.Failure(ApiError.Unknown)
+        val destination = if (url == PRO_IN_BROWSER_URL) "/iphone-pwa/checkout"
+            else websiteDestination(url) ?: return ApiResult.Failure(ApiError.Unknown)
         val session = when (val proof = authenticatedSession()) {
             is ApiResult.Failure -> return proof
             is ApiResult.Success -> proof.value
@@ -577,35 +580,42 @@ class AuthRepository(
                 return@withLock ApiResult.Failure(ApiError.SessionExpired)
             }
 
-            when (val result = apiCall(DiagTags.SESSION_RESTORE) { api.refresh(RefreshRequest(stored)) }) {
-                is ApiResult.Failure -> {
-                    if (result.error is ApiError.SessionExpired) {
-                        clearLocalSession()
-                    }
-                    result
-                }
+            // The server retires the stored token the moment it answers. A screen
+            // that closes meanwhile (or the update wall taking its place) must not
+            // take the new one with it: the retired token signs the learner out.
+            withContext(NonCancellable) { renewSession(stored) }
+        }
+    }
 
-                is ApiResult.Success -> {
-                    val body = result.value
-                    if (!body.ok || body.accessToken.isEmpty() || body.refreshToken.isEmpty()) {
-                        clearLocalSession()
-                        ApiResult.Failure(ApiError.SessionExpired)
-                    } else {
-                        // Atomic replace: the rotated token is durable before
-                        // the previous one is considered gone.
-                        store.saveRefreshToken(body.refreshToken)
-                        val token = AccessToken(
-                            value = body.accessToken,
-                            expiresAtMillis = now() + body.accessExpiresIn * 1_000L,
-                        )
-                        accessToken = token
-                        onDiagnosticSession(token.value)
-                        ApiResult.Success(token.value)
-                    }
+    /** Swaps [stored] for a new pair and keeps it. Runs under [refreshMutex], to the end once begun. */
+    private suspend fun renewSession(stored: String): ApiResult<String> =
+        when (val result = apiCall(DiagTags.SESSION_RESTORE) { api.refresh(RefreshRequest(stored)) }) {
+            is ApiResult.Failure -> {
+                if (result.error is ApiError.SessionExpired) {
+                    clearLocalSession()
+                }
+                result
+            }
+
+            is ApiResult.Success -> {
+                val body = result.value
+                if (!body.ok || body.accessToken.isEmpty() || body.refreshToken.isEmpty()) {
+                    clearLocalSession()
+                    ApiResult.Failure(ApiError.SessionExpired)
+                } else {
+                    // Atomic replace: the rotated token is durable before
+                    // the previous one is considered gone.
+                    store.saveRefreshToken(body.refreshToken)
+                    val token = AccessToken(
+                        value = body.accessToken,
+                        expiresAtMillis = now() + body.accessExpiresIn * 1_000L,
+                    )
+                    accessToken = token
+                    onDiagnosticSession(token.value)
+                    ApiResult.Success(token.value)
                 }
             }
         }
-    }
 
     /** Diagnostics must never refresh credentials or enter the learner's auth recovery path. */
     internal fun cachedDiagnosticToken(): String? = accessToken?.takeIf { it.isUsable(now()) }?.value
@@ -743,6 +753,10 @@ class AuthRepository(
 internal fun isUsablePendingProof(requestId: String, pollingSecret: String, expiresIn: Int): Boolean =
     Regex("[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}").matches(requestId) &&
         pollingSecret.length in 32..512 && !pollingSecret.any(Char::isWhitespace) && expiresIn in 1..1800
+
+/** The subscription window, opened in the browser by the Google Play limit window. The server
+ * issues the proof only to a learner it allowed (`pro_offer.play_opens_browser`). */
+internal const val PRO_IN_BROWSER_URL = "https://hskai.app/iphone-pwa/checkout"
 
 /** Legal, provider, API and checkout links keep their own transport. The server
  * checks the actual public-page inventory before issuing a one-time proof. */

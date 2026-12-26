@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>HSK AI</title>
-  <script defer src="/course_v3_data/hsk-diagnostics.js?v=20261122-34865dd3f1cf"></script>
+  <script defer src="/course_v3_data/hsk-diagnostics.js?v=20261222-4749860c54ef"></script>
 <script src="/assets/telegram-web-app.js?v=20261019-1"></script>
 <link rel="stylesheet" href="/course_v3_data/design-tokens.css?v=20261005">
 <style>
@@ -129,7 +129,7 @@ button:disabled{cursor:default}
 @keyframes checkPop{0%{transform:scale(.65)}65%{transform:scale(1.14)}100%{transform:scale(1)}}
 @media(prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.pd-blink{transform:scaleY(0)}}
 </style>
-<link rel="stylesheet" href="/assets/characters/hsk-scene-background.css?v=20261009-preparing-compact-1">
+<link rel="stylesheet" href="/assets/characters/hsk-scene-background.css?v=20261009-preparing-compact-1"><link rel="stylesheet" media="(min-width:900px) and (min-height:560px)" href="/course_v3_data/course-wide-entry.css?v=20261225-0411f5cb6085">
 </head>
 <body class="hsk-scene-page">
 <div class="wrap">
@@ -146,7 +146,7 @@ button:disabled{cursor:default}
   </footer>
 </div>
 <script src="/assets/characters/hsk-character-pack.js?v=20261215-ba08df08344a"></script>
-<script src="/course_v3_data/hsk-course-i18n.js?v=20261125-a77f6ff0a3c0"></script><script src="/course_v3_data/hsk-miniapp-i18n.js?v=20261021-44dff5044785"></script>
+<script src="/course_v3_data/hsk-course-i18n.js?v=20261224-9e2d5a8b18d3"></script><script src="/course_v3_data/hsk-miniapp-i18n.js?v=20261021-f1bc6deecc67"></script>
 <script>
 var params=new URLSearchParams(location.search||"");
 var LANG=(params.get("lang")||"ru");if(["uz","ru","tj"].indexOf(LANG)<0)LANG="ru";
@@ -312,7 +312,7 @@ try{
 var pendingHsk30Draft=INIT_DATA&&track==="hsk30"?{level:sel,restore:hasSavedTrack}:null;
 if(pendingHsk30Draft){track="hsk20";sel="beginner"}
 var ONB_SESSION_ID=(function(){try{var k="hsk_v3_onb_session_id",v=sessionStorage.getItem(k);if(!v){v="onb-"+Date.now()+"-"+Math.random().toString(36).slice(2,8);sessionStorage.setItem(k,v)}return v}catch(e){return"onb-"+Date.now()}})();
-function apiHeaders(){return{"Content-Type":"application/json","X-Telegram-Init-Data":INIT_DATA}}
+function apiHeaders(){/* X-Phone-Clock beside the phone's zone: learner_zone.py. */return{"Content-Type":"application/json","X-Phone-Clock":String(Date.now()),"X-Telegram-Init-Data":INIT_DATA}}
 function postJson(url,body,signal,keepalive){
   if(!PWA_ONBOARDING_HOST)return fetch(url,{
     method:"POST",headers:apiHeaders(),
@@ -324,7 +324,7 @@ function postJson(url,body,signal,keepalive){
   delete payload.initData;delete payload.user_id;delete payload.telegram_id;
   return onboardingPwaActor().then(function(actor){
     return fetch("/api/v3/pwa/onboarding",{
-      method:"POST",headers:{"Content-Type":"application/json","X-HSK-PWA-CSRF":actor.csrf},
+      method:"POST",headers:{"Content-Type":"application/json","X-Phone-Clock":String(Date.now()),"X-HSK-PWA-CSRF":actor.csrf},
       credentials:"same-origin",cache:"no-store",redirect:"error",
       body:JSON.stringify(payload),signal:signal
     });
@@ -478,7 +478,7 @@ function optionRow(key,title,subtitle,glyph,selected,handler){
 }
 function render(animateStage){
   var st=document.getElementById("stage"),cta=document.getElementById("cta"),backButton=document.getElementById("back");
-  st.dataset.step=String(step);
+  st.dataset.step=String(step);document.body.dataset.screen="step"+step;
   // Always restore actionable CTA after an async shell finishes. Previously
   // the loading screen disabled it and the success render forgot to enable it.
   if(!submitting && ONB_TRACK_REMOTE==="ready")cta.disabled=false;
@@ -623,8 +623,8 @@ function finish(){
     query.set("lang",LANG);query.set("level",chosenLevel);query.set("tab",String(launch.tab||"course"));query.set("onboarded","1");
     if(launch.foundation_required)query.set("foundation","1");else query.delete("foundation");
     var lesson=Number(launch.lesson||0);
-    if(PWA_ONBOARDING_HOST&&!launch.placement&&!launch.review_only){
-      // PWA starts the server-selected current lesson on either eligible track.
+    if((PWA_ONBOARDING_HOST||isHsk30Level(sel))&&!launch.placement&&!launch.review_only){
+      // The server-selected current lesson starts: both tracks on the PWA, HSK 3.0 on Telegram.
       if(lesson>0)query.set("lesson",String(lesson));else query.delete("lesson");
       query.set("resume","1");query.set("autostart","1");
     }else if(!PWA_ONBOARDING_HOST&&!isHsk30Level(sel)&&!launch.placement){
@@ -755,5 +755,6 @@ if(INIT_DATA||PWA_ONBOARDING_HOST)refreshOnboardingTracks();
 else ONB_TRACK_REMOTE="ready";
 render();
 </script>
+<script>/* Wide screens only: Li walks between the steps. */if(window.matchMedia&&matchMedia("(min-width:900px) and (min-height:560px)").matches){var walk=document.createElement("script");walk.src="/course_v3_data/course-wide-entry.js?v=20261225-07ccf38e48bf";document.head.appendChild(walk)}</script>
 </body>
 </html>

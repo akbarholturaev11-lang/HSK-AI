@@ -12,6 +12,12 @@ class Settings(BaseSettings):
     ANDROID_VOICE_LIVE_MODEL: str = "gemini-3.8-live"
     ANDROID_VOICE_LIVE_MAX_SECONDS: int = 180
     ANDROID_VOICE_LIVE_SESSION_BUDGET_USD: float = 0.15
+    # Qwen as the Live voice for the learners listed here ("" = nobody, ids, or
+    # "*"); everyone else keeps ANDROID_VOICE_LIVE_MODEL. Off by default.
+    QWEN_API_KEY: str = ""
+    QWEN_REALTIME_URL: str = ""
+    QWEN_LIVE_MODEL: str = "qwen-audio-3.1-realtime-flash"
+    QWEN_LIVE_ALLOWED_USERS: str = ""
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
@@ -77,6 +83,15 @@ class Settings(BaseSettings):
     PWA_LI_ONBOARDING_ENTRY_ENABLED: bool = False
     # Independent native rollout; a PWA release must not activate Android.
     ANDROID_LI_ONBOARDING_ENABLED: bool = False
+    # Home presence: the Android launcher icon follows the learner's day only for
+    # an explicit allowlist of internal user ids ("*" is the all-user switch)
+    # until a live launcher pass on each device family approves the variants.
+    ANDROID_DYNAMIC_APP_ICON_ENABLED: bool = False
+    ANDROID_DYNAMIC_APP_ICON_ALLOWED_USERS: str = ""
+    # Streak countdown on Android: the evening reminder card and the widgets'
+    # last hour, for an explicit allowlist of internal user ids ("*" is everyone).
+    ANDROID_STREAK_COUNTDOWN_ENABLED: bool = False
+    ANDROID_STREAK_COUNTDOWN_ALLOWED_USERS: str = ""
     PWA_VOICE_LIVE_ENABLED: bool = False
     # Learner iPhone Web Push stays independently disabled until explicit QA/release gates pass.
     PWA_PUSH_ENABLED: bool = False
@@ -147,6 +162,10 @@ class Settings(BaseSettings):
     SHOP_CUSTOMER_CLIENT_CREDENTIAL: str = ""
     SHOP_CUSTOMER_SIGNING_KEY: str = ""
     SHOP_CUSTOMER_SIGNING_KID: str = ""
+    # Enable independent canonical login only after separate owner approval.
+    ADMIN_PWA_CANONICAL_OWNER_ENABLED: bool = False
+    # Transitional only; this never overrides existing owner-authority history.
+    ADMIN_PWA_LEGACY_OWNER_FALLBACK_ENABLED: bool = True
     # UIUX-007 personal review questions inside ordinary lessons. Off = every
     # client runs the original lesson (instant rollback, no client release).
     COURSE_ADAPTIVE_ENABLED: bool = False
@@ -163,6 +182,67 @@ class Settings(BaseSettings):
     COURSE_LESSON_PLAN_ROLLOUT_PERCENT: int = 100
     # Comma-separated canonical user IDs that always receive plans while enabled.
     COURSE_LESSON_PLAN_ALLOWLIST: str = ""
+    # One shared look for every lesson, practice and test card (web + Android).
+    # Off = no `card_shell` in the course map, clients keep the previous look.
+    COURSE_CARD_SHELL_ENABLED: bool = False
+    # Stable user-id bucket (0-100) that sees the new look while enabled.
+    COURSE_CARD_SHELL_ROLLOUT_PERCENT: int = 100
+    # Comma-separated canonical user IDs that always see it while enabled.
+    COURSE_CARD_SHELL_ALLOWLIST: str = ""
+    # Cards to draw, type or assemble (openspec/changes/course-lesson-formats). They
+    # come with the lesson plan and are drawn only in the shared card look.
+    COURSE_WRITING_CARDS_ENABLED: bool = False
+    # Stable user-id bucket (0-100) that gets them while enabled.
+    COURSE_WRITING_CARDS_ROLLOUT_PERCENT: int = 0
+    # Comma-separated canonical user IDs that always get them while enabled.
+    COURSE_WRITING_CARDS_ALLOWLIST: str = ""
+    # Which kinds of them: one can be taken out without the others.
+    COURSE_WRITING_CARDS_KINDS: str = "trace,recall,type,blocks"
+    # The streak after a break, after 50 days and after a long pause, and its
+    # window (openspec/changes/course-streak-journey). On = open to every learner.
+    # While off, only the listed comma-separated user IDs have it.
+    COURSE_STREAK_JOURNEY_ENABLED: bool = False
+    COURSE_STREAK_JOURNEY_ALLOWLIST: str = ""
+    # Winning a broken streak back: the shortest streak that can be won back, the
+    # lessons it takes and the local days there are for them.
+    COURSE_STREAK_EARNBACK_MIN_STREAK: int = 3
+    COURSE_STREAK_EARNBACK_LESSONS: int = 3
+    COURSE_STREAK_EARNBACK_DAYS: int = 3
+    # Quests (openspec/changes/course-quests-hub). On = open to every learner.
+    # While off, only the listed comma-separated user IDs have it.
+    COURSE_QUESTS_ENABLED: bool = False
+    COURSE_QUESTS_ALLOWLIST: str = ""
+    # Course friends (openspec/changes/course-friends). On = open to every
+    # learner. While off, only the listed comma-separated user IDs have it,
+    # and they can only find each other.
+    COURSE_FRIENDS_ENABLED: bool = False
+    COURSE_FRIENDS_ALLOWLIST: str = ""
+    # Lenta and Trenirovka in place of Practice and AI Voice
+    # (openspec/changes/story-series-training-hub). On = open to every learner.
+    # While off, only the listed comma-separated user IDs have them.
+    COURSE_STORIES_ENABLED: bool = False
+    COURSE_STORIES_ALLOWLIST: str = ""
+    # Where the videos of Lenta are, without the last slash. Empty = there is no series yet.
+    COURSE_STORIES_MEDIA_URL: str = ""
+    # Pro offer doors (app/services/pro_offer.py), comma-separated names. Empty =
+    # every client keeps its previous Pro windows. Listed comma-separated user
+    # IDs have every door while it is still closed for the others. `play_button` is
+    # Google Play's own: its limit button then opens the subscription window in the browser.
+    # `play_telegram` sends its learners a Telegram message after the day's last free lesson.
+    PRO_OFFER_DOORS: str = ""
+    PRO_OFFER_ALLOWLIST: str = ""
+    # Reminder asks and widget offers (openspec/changes/course-reminder-optin).
+    # On = open to every learner. While off, only the listed user IDs have it.
+    COURSE_REMINDER_OPTIN_ENABLED: bool = False
+    COURSE_REMINDER_OPTIN_ALLOWLIST: str = ""
+    # SHA-256 fingerprints (AA:BB:…, comma-separated) of the certificates that
+    # sign the published Android app. They let the app open /i/<code> itself.
+    # Public, not a secret: the release workflow's RELEASE_CERT_SHA256. If Play
+    # signs with another key, set both here, comma-separated.
+    ANDROID_APP_LINK_SHA256: str = (
+        "BC:E6:8C:94:59:D5:A9:5C:76:07:85:C7:D4:A5:2A:AD:"
+        "E5:D9:57:EE:26:F8:28:08:4E:06:E7:BA:44:1D:85:02"
+    )
     # Observes existing Smart shadow reservations only; grants no delivery.
     SMART_REMINDER_SHADOW_ENABLED: bool = False
     # D25 ordinary runtime with the automatic four-stage rollout and admission.
@@ -185,6 +265,20 @@ class Settings(BaseSettings):
     # Owner test accounts (comma-separated canonical user IDs) that join the
     # first rollout stage early; every consent/fence/drain guard still applies.
     SMART_REMINDER_EARLY_USER_IDS: str = ""
+    # D43 platform choice (Android in use first, Telegram as the reserve).
+    # Closed: no account and 0 percent. The owner opens every stage: his own
+    # account IDs, then 10, then 100. A larger percent keeps the earlier accounts.
+    SMART_REMINDER_PLATFORM_CHOICE_USER_IDS: str = ""
+    SMART_REMINDER_PLATFORM_CHOICE_PERCENT: int = 0
+    # First Android build that judges a grant without the phone's clock (X8).
+    # Older builds stay on Telegram. Check it against the real X8 release
+    # before opening; an empty or wrong value keeps every phone on Telegram.
+    SMART_REMINDER_PLATFORM_MIN_ANDROID: str = "1.7.38"
+    # X9, second step: a phone whose zone is set wrong (Moscow chosen, the screen
+    # shows Tashkent) gets the day of the time on its screen, on every client.
+    # Closed. Open it once the Android build with it is in use: an older build
+    # keeps sending the wrong zone and would move the day back at each visit.
+    LEARNER_ZONE_FIX_ENABLED: bool = False
     # Optional private Cloudflare R2 mirror for 24-hour aggregate snapshots;
     # no browser/client credentials, public URLs or raw feedback are stored.
     ADMIN_PWA_R2_AGGREGATE_ENABLED: bool = False
@@ -230,6 +324,25 @@ class Settings(BaseSettings):
     ADMIN_PWA_MCP_CLIENT_ID: str = ""
     ADMIN_PWA_MCP_REDIRECT_URI: str = ""
     ADMIN_PWA_PUBLIC_ORIGIN: str = ""
+    # Optional parent-to-Shop owner bridge (EdDSA/Ed25519 JWS); fail-closed by default.
+    ADMIN_PWA_SHOP_BRIDGE_ENABLED: bool = False
+    ADMIN_PWA_SHOP_API_ORIGIN: str = ""
+    ADMIN_PWA_SHOP_BRIDGE_PRIVATE_KEY: str = ""
+    # P7 learner business bridge (Shop S14), separate from the P3 customer
+    # issuer and the owner bridge. Fail-closed: OFF until every value is valid.
+    SHOP_P7_ENABLED: bool = False
+    # Shop origin: issuer of Shop-signed tokens and audience of parent proofs.
+    SHOP_P7_SHOP_ORIGIN: str = ""
+    # This parent's audience/issuer string for P7 (its public HTTPS origin).
+    SHOP_P7_PARENT_ORIGIN: str = ""
+    # Shop Ed25519 public key (raw 32 bytes, base64url) for Premium QR tokens
+    # and catalog snapshots; the parent never holds the Shop private key.
+    SHOP_P7_SHOP_PUBLIC_KEY: str = ""
+    # Parent Ed25519 private key (raw 32 bytes, base64url) for milestone proofs.
+    SHOP_P7_SIGNING_KEY: str = ""
+    # Trusted proxy header that carries the server-side IP country (e.g. a
+    # CDN header). Blank means unknown country, so TJ-only features stay off.
+    SHOP_P7_COUNTRY_HEADER: str = ""
     # Optional Android FCM delivery. With a blank project ID, Telegram and the
     # Android WorkManager status fallback continue without Firebase.
     ANDROID_FCM_PROJECT_ID: str = ""

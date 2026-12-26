@@ -1,6 +1,7 @@
 package com.pomp.hskai.feature.lesson
 
 
+import androidx.compose.ui.geometry.Offset
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.viewModelScope
@@ -20,6 +21,7 @@ import com.pomp.hskai.data.api.CourseLearningReviewDto
 import com.pomp.hskai.data.api.CourseGamificationDto
 import com.pomp.hskai.data.api.CourseMistakeDto
 import com.pomp.hskai.data.api.LearningLoopResult
+import com.pomp.hskai.data.api.LessonOptinDto
 import com.pomp.hskai.data.api.LoopAnswerResponseDto
 import com.pomp.hskai.data.api.LoopReceiptDto
 import com.pomp.hskai.data.api.LoopRevealDto
@@ -36,6 +38,7 @@ import com.pomp.hskai.data.repository.CourseRepository
 import com.pomp.hskai.data.repository.LessonSnapshot
 import com.pomp.hskai.data.repository.MISTAKE_REVIEW_FORMATS
 import com.pomp.hskai.data.repository.FeatureRepository
+import com.pomp.hskai.domain.model.BlocksTask
 import com.pomp.hskai.domain.model.ChoiceCard
 import com.pomp.hskai.domain.model.PictureReviewCard
 import com.pomp.hskai.domain.model.PronunciationCard
@@ -47,6 +50,8 @@ import com.pomp.hskai.domain.model.LessonCard
 import com.pomp.hskai.domain.model.MatchPairsCard
 import com.pomp.hskai.domain.model.ReverseBuilderCard
 import com.pomp.hskai.domain.model.SentenceBuilderCard
+import com.pomp.hskai.domain.model.TypingTask
+import com.pomp.hskai.domain.model.WritingTask
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -84,6 +89,8 @@ internal fun nextN1PilotCardIndex(
     }
     return cursor
 }
+
+internal val LessonCard?.isListening: Boolean get() = this is ChoiceCard && kind == ChoiceKind.LISTENING
 
 /*
  * In-lesson personal review (UIUX-007), the Mini App's `adaptivePlace`:
@@ -176,6 +183,8 @@ sealed interface LessonOutcome {
         val learningResult: LessonLearningResult? = null,
         /** Learning Loop result lines (mission, goal, new words), only for this completion. */
         val learningLoop: LearningLoopResult? = null,
+        /** The reminder ask that may follow the last scene, as the server decided. */
+        val optin: LessonOptinDto? = null,
     ) : LessonOutcome
 
     /** The free half-preview ran out. Completion is not possible. */
@@ -268,6 +277,19 @@ data class LessonUiState(
      * Like [adaptive] it has its own answer and Continue and moves nothing above.
      */
     val learningLoop: LearningLoopCardState? = null,
+    /** The run of correct answers and what it shows; null without the shared card shell. */
+    val rhythm: LessonRhythm? = null,
+    /** The Panda card in the middle of the lesson, before the next card. */
+    val halfCard: Boolean = false,
+    /**
+     * A character to draw in the place of [currentCard], or, the second time,
+     * in front of it. Never graded: nothing above changes for it.
+     */
+    val writing: LessonWritingState? = null,
+    /** A word to type instead of the current card; the screen counts the tries. */
+    val typing: TypingTask? = null,
+    /** The current listening card is answered with these blocks. */
+    val blocks: BlocksTask? = null,
 ) {
     val cards: List<LessonCard> get() = lesson?.cards.orEmpty()
     val currentCard: LessonCard? get() = cards.getOrNull(cardIndex)
@@ -411,6 +433,10 @@ class LessonViewModel(
     private var loadGeneration: Long = 0
     /** Set when the deck loads; the completion screen reports how long it took. */
     private var startedAtMs: Long = 0
+    /** What this attempt's rhythm starts from, and when its card appeared. */
+    private var rhythmStart: RhythmStart? = null
+    private var noPinyinKeyboard = false
+    private var cardShownAtMs: Long = 0
 
     private fun elapsedSeconds(): Int {
         if (startedAtMs <= 0L) return 0
@@ -422,6 +448,9 @@ class LessonViewModel(
     private var pronunciationJob: Job? = null
     /** The picture deck's reveal/leave timers. */
     private var pictureJob: Job? = null
+    /** The stroke the drawing card writes for the learner. */
+    private var writingJob: Job? = null
+    private var writingLater: WritingLater? = null
 
     /** Planned personal reviews by the card index they stand in front of. */
     private val adaptivePending = sortedMapOf<Int, AdaptiveItemDto>()
@@ -471,18 +500,21 @@ class LessonViewModel(
      * the opaque launch key prevents an old outcome/event id from resurfacing
      * when the same lesson is opened again.
      */
-    fun beginAttempt(attemptKey: String) {
+    fun beginAttempt(attemptKey: String, rhythm: RhythmStart? = null) {
         if (attemptKey.isBlank() || activeAttemptKey == attemptKey) return
         stopAudio()
         stopPronunciation()
         stopPicture()
         activeAttemptKey = attemptKey
+        rhythmStart = rhythm
+        noPinyinKeyboard = rhythm?.noPinyinKeyboard == true
         eventId = eventIdFactory()
         mistakes.clear()
         n1FailedCheckIndices.clear()
         n1CheckHistoryKnown = true
         resetAdaptive()
         resetLearningLoop()
+        resetWriting()
         resumeSnapshot = null
         _state.value = LessonUiState()
         load()
@@ -496,6 +528,7 @@ class LessonViewModel(
         resetAdaptive()
         observeLoopExit(send = true)
         resetLearningLoop()
+        resetWriting()
         resumeSnapshot = null
         stopAudio()
         stopPronunciation()
@@ -530,6 +563,9 @@ class LessonViewModel(
                     n1CheckHistoryKnown = saved <= exitStart
                     n1FailedCheckIndices.clear()
                     val startIndex = saved.coerceIn(0, (cards - 1).coerceAtLeast(0))
+                    val rhythm = rhythmStart?.let { LessonRhythm.start(it, cards, startIndex, snapshot.completionAllowed) }
+                    cardShownAtMs = android.os.SystemClock.elapsedRealtime()
+                    resetWriting()
                     _state.value = LessonUiState(
                         isLoading = false,
                         lesson = snapshot.lesson,
@@ -539,7 +575,9 @@ class LessonViewModel(
                         completionAllowed = snapshot.completionAllowed,
                         completionError = snapshot.completionError,
                         isStale = snapshot.isStale,
-                    )
+                        rhythm = rhythm,
+                        answerStreak = rhythm?.run ?: 0,
+                    ).standIn(startIndex)
                     loadAdaptive(generation)
                     loadLearningLoop()
                 }
@@ -932,6 +970,7 @@ class LessonViewModel(
                 correctCount = it.correctCount + if (correct) 1 else 0,
                 gradedAnswered = it.gradedAnswered + 1,
                 answerStreak = if (correct) it.answerStreak + 1 else 0,
+                rhythm = it.rhythm?.answer(correct),
                 hearts = if (correct) it.hearts else (it.hearts - 1).coerceAtLeast(0),
             )
         }
@@ -940,13 +979,19 @@ class LessonViewModel(
     /** Moves past the feedback bar to the next card, or finishes the lesson. */
     fun advance() {
         // The review's own Continue clears it; nothing advances behind it.
-        if (_state.value.adaptive != null || _state.value.learningLoop != null) return
+        if (_state.value.adaptive != null || _state.value.learningLoop != null || _state.value.halfCard || _state.value.writing != null || _state.value.typing != null) return
+        moveOn()
+    }
+
+    private fun moveOn() {
         stopPronunciation()
         stopPicture()
         val current = _state.value
-        val next = nextN1PilotCardIndex(
-            current.lesson, current.cardIndex + 1, n1FailedCheckIndices, n1CheckHistoryKnown,
-        )
+        if (current.rhythm?.halfDue(current.cardIndex + 1, current.totalCards) == true) {
+            _state.update { it.copy(rhythm = it.rhythm?.copy(half = 0), halfCard = true) }
+            return
+        }
+        val next = nextCardIndex(current)
 
         if (!current.completionAllowed && next >= previewStopIndex()) {
             // The preview stops mid-lesson and cannot complete it. The server
@@ -967,15 +1012,20 @@ class LessonViewModel(
         if (next >= current.totalCards) {
             if (loop != null) {
                 loopFinishAfter = true
-                _state.update { it.copy(answer = AnswerState.Unanswered, learningLoop = loop) }
+                _state.update { it.copy(answer = AnswerState.Unanswered, learningLoop = loop, halfCard = false) }
                 return
             }
+            if (current.halfCard) _state.update { it.copy(halfCard = false) }
             finish()
             return
         }
 
         rememberPosition(next)
-        val review = if (loop == null) takeAdaptive(next) else null
+        val shownAt = android.os.SystemClock.elapsedRealtime()
+        val spent = (shownAt - cardShownAtMs) / 1000f
+        cardShownAtMs = shownAt
+        val again = if (loop == null) takeWriting(next) else null
+        val review = if (loop == null && again == null) takeAdaptive(next) else null
         _state.update {
             it.copy(
                 cardIndex = next,
@@ -987,9 +1037,134 @@ class LessonViewModel(
                 pictureDeck = deckFor(current.cards.getOrNull(next)),
                 adaptive = review,
                 learningLoop = loop,
-            )
+                halfCard = false,
+                rhythm = it.rhythm?.spent(spent)?.copy(cue = null),
+            ).let { shown -> if (again != null) shown.copy(writing = again, typing = null, blocks = null) else shown.standIn(next) }
         }
         prepareLearningLoop()
+    }
+
+    // ------------------------------------------ cards to draw, type, assemble
+    // openspec/changes/course-lesson-formats. The card each stands in for stays
+    // in the deck, so the lesson's length, refs and resume do not move.
+
+    /** What stands in for the card at [index]: only in the shared card shell, where the rhythm lives too. */
+    private fun LessonUiState.standIn(index: Int): LessonUiState {
+        val task = if (rhythmStart == null) null else lesson?.cards?.getOrNull(index)?.let { lesson.writing[it.materialRef] }
+        return copy(
+            writing = (task as? WritingTask)?.let { LessonWritingState(it) },
+            typing = (task as? TypingTask)?.takeUnless { noPinyinKeyboard },
+            blocks = task as? BlocksTask,
+        )
+    }
+
+    /** "I have no pinyin keyboard": the ordinary card takes its place back, for the whole lesson. */
+    fun skipTyping() {
+        if (_state.value.typing == null) return
+        noPinyinKeyboard = true
+        stopAudio()
+        _state.update { it.copy(isAudioLoading = false, audioError = null, typing = null) }
+    }
+
+    fun continueTyping() {
+        if (_state.value.typing == null) return
+        stopAudio()
+        moveOn()
+    }
+
+    /** The phrase of a listening card put together from syllables; a wrong one is that card's mistake. */
+    fun answerBlocks(built: List<String>) {
+        val current = _state.value
+        val task = current.blocks ?: return
+        val card = current.currentCard as? ChoiceCard ?: return
+        if (current.isAnswered) return
+        val correct = built == task.answer
+        if (!correct) addMistake(CourseMistakeDto(materialRef = card.materialRef, selectedTokens = built))
+        record(correct, card.explanation, chosen = built.joinToString(""))
+    }
+
+    private fun takeWriting(index: Int): LessonWritingState? =
+        writingLater?.takeIf { index >= it.at }?.let {
+            writingLater = null
+            LessonWritingState(it.task, again = true)
+        }
+
+    private fun resetWriting() {
+        writingJob?.cancel()
+        writingJob = null
+        writingLater = null
+    }
+
+    /** One stroke of the finger; the third wrong one is drawn by the card. */
+    fun drawStroke(points: List<Offset>) {
+        val before = _state.value.writing ?: return
+        val after = before.judge(points)
+        if (after === before) return
+        _state.update { it.copy(writing = after) }
+        if (!after.telling) return
+        writingJob = viewModelScope.launch {
+            delay(LessonWritingState.REVEAL_MILLIS)
+            _state.update { state -> state.copy(writing = state.writing?.told()) }
+        }
+    }
+
+    /** Not a mistake: the drawing comes back once, a few cards later. */
+    fun skipWriting() {
+        val current = _state.value
+        val writing = current.writing ?: return
+        if (writing.done) return
+        writingJob?.cancel()
+        if (!writing.again) {
+            val checksAt = current.lesson?.sections.orEmpty().takeWhile { it.purpose !in ADAPTIVE_STOP_PURPOSES }.sumOf { it.cards.size }
+            writingLater = writingReturn(current.cardIndex, current.totalCards, checksAt)?.let { WritingLater(writing.task, it) }
+        }
+        leaveWriting(writing)
+    }
+
+    fun continueWriting() {
+        val writing = _state.value.writing ?: return
+        if (writing.done) leaveWriting(writing)
+    }
+
+    private fun leaveWriting(writing: LessonWritingState) {
+        stopAudio()
+        if (!writing.again) {
+            moveOn()
+            return
+        }
+        // The card behind it has waited; it may be a drawing of its own.
+        _state.update { it.copy(isAudioLoading = false, audioError = null).standIn(it.cardIndex) }
+    }
+
+    /** Known rechecks and, after "I can't listen now", listening cards are not shown. */
+    private fun nextCardIndex(current: LessonUiState): Int {
+        var next = current.cardIndex + 1
+        while (true) {
+            val from = next
+            next = nextN1PilotCardIndex(current.lesson, next, n1FailedCheckIndices, n1CheckHistoryKnown)
+            while (current.rhythm?.mute == true && current.cards.getOrNull(next).isListening) next++
+            if (next == from) return next
+        }
+    }
+
+    /** Switched off in the settings, the middle card does not come in this lesson either. */
+    fun setHalfCard(on: Boolean) {
+        if (!on) _state.update { it.copy(rhythm = it.rhythm?.copy(half = 0)) }
+    }
+
+    /** The middle card's own Continue. */
+    fun continueHalf() {
+        // One step: the answered card behind it must not come back for a frame.
+        if (_state.value.halfCard) moveOn()
+    }
+
+    /** "I can't listen now": not a mistake, and only for this lesson. */
+    fun skipListening() {
+        val current = _state.value
+        if (current.isAnswered || current.rhythm == null || !current.currentCard.isListening) return
+        stopAudio()
+        _state.update { it.copy(isAudioLoading = false, audioError = null, rhythm = it.rhythm?.copy(mute = true)) }
+        advance()
     }
 
     /**
@@ -1498,6 +1673,7 @@ class LessonViewModel(
                 eventId = stableEventId,
                 mistakes = mistakes.toList(),
                 accessRef = accessRef,
+                run = _state.value.rhythm?.report(_state.value.gradedAnswered),
             )
             // NXT-001 3.7: once the completion has settled, the personal
             // review answers still on the phone are sent too.
@@ -1527,6 +1703,7 @@ class LessonViewModel(
                                 it.ok && !it.duplicate && !it.gamification.duplicate &&
                                     it.completedLesson == lesson.order
                             }?.learningLoopResult,
+                            optin = result.value.optin,
                         ),
                     )
 
@@ -1569,7 +1746,8 @@ class LessonViewModel(
         finish()
     }
 
-    fun playAudio(text: String) {
+    /** [slow] plays the same recording at the speed of the Mini App's slow speech. */
+    fun playAudio(text: String, slow: Boolean = false) {
         if (_state.value.isAudioLoading || text.isBlank()) return
         val attemptKey = activeAttemptKey ?: return
         _state.update { it.copy(isAudioLoading = true, audioError = null) }
@@ -1582,7 +1760,7 @@ class LessonViewModel(
                 is ApiResult.Success -> {
                     if (activeAttemptKey != attemptKey) return@launch
                     runCatching {
-                        audioPlayer.play(result.value)
+                        audioPlayer.play(result.value, if (slow) SLOW_SPEECH else 1f)
                     }.fold(
                         onSuccess = {
                             if (activeAttemptKey == attemptKey) _state.update {
@@ -1684,6 +1862,7 @@ class LessonViewModel(
         /** Matches DesktopCourseCompleteRequest.mistakes.max_length. */
         const val MAX_MISTAKES_PER_COMPLETION = 50
         const val PRONUNCIATION_WINDOW_MILLIS = 2_600L
+        private const val SLOW_SPEECH = 0.75f
         const val PRONUNCIATION_PASS_SCORE = 60
         /** UIUX-008: how long a revealed picture card stays before moving on. */
         const val PICTURE_PASS_HOLD_MILLIS = 1_300L

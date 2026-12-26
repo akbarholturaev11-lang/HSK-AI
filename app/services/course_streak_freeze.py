@@ -8,11 +8,20 @@ Owner decision 2026-12-14 ("gemless Duolingo"):
   continues as if the days were kept, and a ``freeze_used`` moment is planned.
 - A streak run earns +1 freeze the day it reaches ``EARN_AT_STREAK`` days.
   The streak only grows inside a run, so that day comes once per run.
+- Every learner gets one freeze to start with, once, with the first study of a
+  day (``starter``), so that a missed second day does not end a streak that has
+  just begun (owner, 2026-12-25).
 - Pro learners may repair a broken streak once a calendar month, within 48
   hours of the break (the two local days after the missed day). Free learners
   have no repair.
 - The path chest gives a freeze while the reserve is below the maximum,
-  otherwise XP, and each hundred of XP opens one chest.
+  otherwise XP. Each hundred of XP earns one chest at its ``CHEST_AT``-th XP. It
+  waits until it is opened; chests that were passed by do not pile up.
+
+- ALR-33, free for everyone: a broken streak of ``EARNBACK_MIN_STREAK`` days or
+  more can be won back with ``need`` lessons within a few local days of the
+  first lesson after the break (``open_earnback``, ``count_earnback``). The
+  streak then continues as if the missed days were kept, like after a repair.
 
 Every value here is stored on the learner's own profile row; nothing is
 estimated on the client.
@@ -24,11 +33,13 @@ from datetime import date, timedelta
 
 FREEZE_MAX = 2
 EARN_AT_STREAK = 7
+CHEST_AT = 80
 # The streak shows as broken from the start of the second day after the last
 # active day; the repair is offered on that day and the next (48 hours).
 REPAIR_FIRST_GAP = 2
 REPAIR_LAST_GAP = 3
-KEEP_DAYS = 14
+# The streak window shows the covered days of the last months.
+KEEP_DAYS = 62
 
 
 def _state(profile) -> dict:
@@ -112,6 +123,19 @@ def earn_for_streak(profile, *, streak: int, first_activity_today: bool) -> int:
     return 1
 
 
+def starter(profile, *, first_activity_today: bool) -> int:
+    """The one freeze every learner starts with; with a full reserve there is nothing to add."""
+    state = _state(profile)
+    if not first_activity_today or state.get("starter"):
+        return 0
+    state["starter"] = 1
+    _store(profile, state)
+    if reserve(profile) >= FREEZE_MAX:
+        return 0
+    profile.streak_freezes = reserve(profile) + 1
+    return 1
+
+
 def record_break(profile, *, previous_streak: int, previous_activity_date: date | None) -> None:
     """Remember the streak that just broke, for the Pro repair window."""
     if int(previous_streak or 0) <= 0 or previous_activity_date is None:
@@ -130,6 +154,30 @@ def week_days(profile, week_start: date, day: date) -> list[str]:
     days = {str(row.get("d")) for row in _state(profile).get("days") or [] if isinstance(row, dict)}
     days.update(value.isoformat() for value in coverable_gap(profile, day))
     return sorted(value for value in days if (parsed := _day(value)) and week_start <= parsed <= end)
+
+
+RECENT_DAYS = 5
+
+
+def recent_days(profile, day: date, studied: set[date] | frozenset[date]) -> list[dict]:
+    """The home-screen calendar: ``day`` and the four days before it, oldest first.
+
+    ``studied`` holds the local days with an accepted lesson. A day kept by a
+    freeze or a repair is never reported as studied, and today's coverable gap
+    is shown as the freeze the next lesson will spend, exactly as
+    ``week_days``. Every other day is ``none``; a break is never filled in.
+    """
+    covered = {str(row.get("d")): str(row.get("s") or "freeze")
+               for row in _state(profile).get("days") or [] if isinstance(row, dict)}
+    covered.update({value.isoformat(): "freeze" for value in coverable_gap(profile, day)})
+    rows = []
+    for back in range(RECENT_DAYS - 1, -1, -1):
+        value = day - timedelta(days=back)
+        kind = "studied" if value in studied else covered.get(value.isoformat(), "none")
+        # The widgets know one kind of day that was given back afterwards.
+        kind = "repair" if kind == "earnback" else kind
+        rows.append({"date": value.isoformat(), "kind": kind if kind in {"studied", "freeze", "repair"} else "none"})
+    return rows
 
 
 def _repair_plan(profile, day: date) -> dict | None:
@@ -185,6 +233,8 @@ def repair(profile, day: date, *, is_pro: bool) -> int | None:
     _add_days(state, plan["missed"], "repair")
     state["repair_month"] = day.strftime("%Y-%m")
     state.pop("break", None)
+    # The streak is restored once: by the repair or by lessons.
+    state.pop("earnback", None)
     _store(profile, state)
     profile.current_streak = plan["streak"]
     if not plan["restarted"]:
@@ -194,12 +244,97 @@ def repair(profile, day: date, *, is_pro: bool) -> int | None:
     return plan["streak"]
 
 
+# --------------------------------------------------------------- won back ---
+
+def open_earnback(profile, day: date, *, need: int, days: int) -> None:
+    """After ``record_break``: the lost streak can be won back until ``day + days``."""
+    state = _state(profile)
+    broken = state.get("break") if isinstance(state.get("break"), dict) else {}
+    if not _day(broken.get("last")) or int(broken.get("streak") or 0) <= 0:
+        return
+    state["earnback"] = {
+        "lost": int(broken["streak"]), "last": broken["last"], "start": broken.get("start"),
+        "day": day.isoformat(), "until": (day + timedelta(days=max(1, int(days)))).isoformat(),
+        "need": max(2, int(need)), "done": 0, "days": [],
+    }
+    _store(profile, state)
+
+
+def _earnback(state: dict, day: date) -> dict | None:
+    """The one that is still open on ``day``; ``until`` is the first day it is over."""
+    value = state.get("earnback")
+    if not isinstance(value, dict):
+        return None
+    until, opened = _day(value.get("until")), _day(value.get("day"))
+    if until is None or opened is None or _day(value.get("last")) is None or not opened <= day < until:
+        return None
+    return value
+
+
+def count_earnback(profile, day: date, *, lesson: bool) -> dict | None:
+    """One award while a lost streak can be won back.
+
+    Every day with an award will belong to the restored streak; only a lesson
+    counts towards ``need``. Call it with the new streak and activity day already
+    on the profile. Returns what happened, or ``None`` when nothing is open.
+    """
+    state = _state(profile)
+    value = _earnback(state, day)
+    if value is None:
+        if state.pop("earnback", None) is not None:
+            _store(profile, state)
+        return None
+    studied = sorted({*(str(item) for item in value.get("days") or []), day.isoformat()})
+    done = int(value.get("done") or 0) + (1 if lesson else 0)
+    state["earnback"] = {**value, "days": studied, "done": done}
+    if done < int(value["need"]):
+        _store(profile, state)
+        return {"completed": False, "counted": bool(lesson)}
+    lost, last = int(value["lost"]), _day(value["last"])
+    covered = {str(row.get("d")) for row in state.get("days") or [] if isinstance(row, dict)}
+    missed = [item for item in missed_days(last, day + timedelta(days=1))
+              if item.isoformat() not in covered and item.isoformat() not in studied]
+    _add_days(state, missed, "earnback")
+    start = _day(value.get("start")) or last - timedelta(days=lost - 1)
+    state["run_start"] = start.isoformat()
+    state.pop("earnback", None)
+    state.pop("break", None)
+    _store(profile, state)
+    streak = lost + len(studied)
+    profile.current_streak = streak
+    profile.longest_streak = max(int(getattr(profile, "longest_streak", 0) or 0), streak)
+    # The week on the screen marks the days that came back.
+    return {"completed": True, "counted": True, "lost": lost, "streak": streak,
+            "returned": [item.isoformat() for item in missed[-7:]]}
+
+
+def earnback_view(profile, day: date) -> dict | None:
+    """What the learner sees: the lost streak, the lessons done and the days left."""
+    value = _earnback(_state(profile), day)
+    if value is None:
+        return None
+    return {"lost": int(value["lost"]), "done": min(int(value.get("done") or 0), int(value["need"])),
+            "need": int(value["need"]), "until": value["until"],
+            "days_left": (_day(value["until"]) - day).days}
+
+
+def covered_days(profile, day: date, first: date, last: date) -> list[dict]:
+    """The days from ``first`` to ``last`` that a freeze, a repair or lessons gave back."""
+    rows = {str(row.get("d")): str(row.get("s") or "freeze") for row in _state(profile).get("days") or []
+            if isinstance(row, dict)}
+    rows.update({value.isoformat(): "freeze" for value in coverable_gap(profile, day)})
+    return [{"date": key, "kind": rows[key]} for key in sorted(rows)
+            if (parsed := _day(key)) and first <= parsed <= last]
+
+
 def chest_index(xp_total: int) -> int:
-    return max(0, int(xp_total or 0)) // 100
+    """The hundred whose chest is the last one earned; -1 before the first chest."""
+    return (max(0, int(xp_total or 0)) + 100 - CHEST_AT) // 100 - 1
 
 
-def chest_opened(profile, xp_total: int) -> bool:
-    return _state(profile).get("chest") == chest_index(xp_total)
+def chest_ready(profile, xp_total: int) -> bool:
+    opened = _state(profile).get("chest")
+    return chest_index(xp_total) > (opened if isinstance(opened, int) else -1)
 
 
 def mark_chest(profile, xp_total: int) -> None:

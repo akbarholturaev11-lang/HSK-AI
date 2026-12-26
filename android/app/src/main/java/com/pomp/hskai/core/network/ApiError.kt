@@ -39,6 +39,7 @@ sealed interface ApiError {
         val limitText: String? = null,
         val resetAt: String?,
         override val messageRes: Int,
+        val offer: com.pomp.hskai.data.api.ProOfferDto? = null,
     ) : ApiError
 
     /** The user dismissed the provider sheet. Shown as nothing, not an error. */
@@ -144,6 +145,19 @@ sealed interface ApiError {
 
                 "android_foundation_required" -> R.string.error_foundation_required
 
+                // The day or the plan changed meanwhile; the fresh map says how.
+                "quest_chest_not_ready",
+                "quests_closed",
+                "friend_quest_unavailable",
+                "friend_nudge_unavailable",
+                -> R.string.error_unknown
+
+                // Read by RestoreVideo, which says it in its own words.
+                "restore_too_early",
+                "restore_not_available",
+                "restore_not_found",
+                -> R.string.error_unknown
+
                 "mistake_review_empty" -> R.string.error_no_mistakes
 
                 "challenge_cooldown" -> R.string.error_challenge_cooldown
@@ -151,7 +165,21 @@ sealed interface ApiError {
                 "challenge_opponent_not_found",
                 "challenge_user_not_found",
                 "challenge_self_not_allowed",
+                "challenge_blocked_by_you",
                 -> R.string.error_challenge_opponent
+
+                "friend_not_found" -> R.string.hsk_course_friends_code_unknown
+                "friend_self" -> R.string.hsk_course_friends_code_own
+                "friend_limit" -> R.string.hsk_course_friends_limit_friends
+                "friend_request_limit" -> R.string.hsk_course_friends_limit_requests
+                "friend_link_only" -> R.string.hsk_course_friends_link_only
+                "friends_off" -> R.string.hsk_course_friends_off_title
+                "friend_age_invalid",
+                "friend_age_needed",
+                "friend_blocked_by_you",
+                "friends_disabled",
+                "friends_unavailable",
+                -> R.string.hsk_course_friends_action_error
 
                 "practice_questions_not_found" -> R.string.error_challenge_questions
 

@@ -228,6 +228,24 @@ DB=postgresql+asyncpg://postgres@127.0.0.1:55439/hsk_android_lab
 - `seed-mistakes --telegram-id 990000001` records wrong answers on real
   lesson cards through the lesson service, for Mistakes review and the
   personal review.
+- `quests --telegram-id 990000001 --state week-ready` puts the account at a
+  Quests chest that would take days to reach (states and steps:
+  `docs/learning-retention/course-quests/DEVICE_QA_TASK.md`).
+- `presence --telegram-id 990000001 --state frozen --zone Asia/Tashkent` gives
+  a lab account the server facts of one home presence state (kept, secured,
+  frozen, repairable, broken, away-week/month/season, empty); `--study-time`
+  moves the day's steps, and `--study-time none` makes the first-day streak
+  screen ask for one (start `serve` with `SMART_REMINDER_ENABLED=true`).
+  The device pass that uses it:
+  `docs/smart-reminders/panda-widgets-icons/DEVICE_QA_TASK.md`.
+- `serve --smart --adb <path> --wake-serial emulator-5554` also runs the study
+  reminder: a Telegram message is only logged (`SMART TELEGRAM`), and the push
+  that wakes the phone goes through adb, which needs a *Google APIs* image.
+  `reminder --telegram-id 990000001 --zone Asia/Tashkent --minutes 3` sets that
+  account's reminder, and `reminder … --show` tells where it went. Steps:
+  `docs/smart-reminders/DEVICE_QA_TASK.md`.
+- `account --telegram-id 990000001 --state trial --minutes 4500` gives a trial
+  that ends then (`short` a short access, `messages` two dated messages).
 
 **4. Accounts.** Sign the QA build in through Telegram with the approver,
 once as `Lab A` and once (after "Bu qurilmani uzish") as `Lab B`, choose
@@ -305,10 +323,9 @@ matching version or fetches the artifact once and caches the returned ID.
 
 `/downloads/android` redirects to the artifact only when the resolved release
 has a direct download URL. A bot-only release can still be delivered in chat
-without a public download link. Whether a Play Store listing or any live
-release is currently available cannot be established from repository source;
-check Play Console and deployed release settings before describing live
-availability.
+without a public download link. The app is public on Google Play (checked
+2026-12-26). Repository source does not say which version is live: read the
+Play listing and the deployed manifest before describing it.
 
 ```bash
 cd android && ./gradlew assembleDirectRelease
@@ -434,8 +451,8 @@ How it works:
    API verification. The installed Play app also requires Play Core to report
    a real available update and then uses Immediate Update/Play Store, **never**
    an APK URL. The mirror requires the Play API service-account secret and an
-   explicit enabled repository variable; Play Preflight merely builds an AAB,
-   and publishing that AAB in Play Console is a separate decision.
+   explicit enabled repository variable; Play Preflight in its default mode only
+   builds an AAB, and its `production` mode submits it after the owner's approval.
 7. An already installed older Android binary cannot learn this new gate
    until that binary itself has been updated. Runtime network failure is
    fail-open, to prevent making an unreachable app unrepairable.

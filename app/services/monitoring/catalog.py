@@ -23,10 +23,10 @@ MONITORING_ONLY_FEATURES = {
 # Analytics flow IDs used by monitoring, plus the monitoring-only IDs.
 FEATURES = frozenset({
     "assessments", "chat_ai", "checkout_payments", "client_activity", "course_ads",
-    "course_track_selection", "distribution_handoff", "feedback", "foundation",
+    "course_track_selection", "distribution_handoff", "feedback", "foundation", "friends",
     "learning_rewards", "lessons", "mistake_review", "notifications",
     "onboarding_activation", "practice", "pwa_pro_checkout", "referrals",
-    "subscription_entries", "voice_practice",
+    "story_series", "subscription_entries", "voice_practice",
     *MONITORING_ONLY_FEATURES,
 })
 
@@ -124,7 +124,12 @@ DEBUG_ASSETS = {
     "hsk_character_motion": "app/static/assets/characters/hsk-character-motion.js",
     "hsk_character_pack": "app/static/assets/characters/hsk-character-pack.js",
     "hsk_lesson_presentation": "app/static/assets/characters/hsk-lesson-presentation.js",
+    "hsk_lesson_rhythm": "app/static/assets/characters/hsk-lesson-rhythm.js",
+    "hsk_lesson_shell": "app/static/assets/characters/hsk-lesson-shell.js",
+    "hsk_panda_results": "app/static/assets/characters/hsk-panda-results.js",
+    "hsk_panda_scenes": "app/static/assets/characters/hsk-panda-scenes.js",
     "hsk_practice_coach": "app/static/assets/characters/hsk-practice-coach.js",
+    "hsk_result": "app/static/assets/characters/hsk-result.js",
     "hsk_study_preparing": "app/static/assets/characters/hsk-study-preparing.js",
 }
 MAX_FRAMES = 5
@@ -147,6 +152,10 @@ CLIENT_SITES = frozenset({
     # learner web pages
     "course_v3", "li_onboarding", "memorize", "mistakes", "pwa_onboarding", "pronunciation",
     "recognition", "test", "voice", "pwa_handoff", "pwa_login", "pwa_voice", "checkout",
+    # course friends: the web module and the native screens
+    "friends",
+    # Lenta: its requests, and the video itself
+    "stories", "stories_media",
     # Mini App onboarding (mirrors the Inbox technical explanation codes)
     "onboarding_save", "onboarding_timeout", "onboarding_placement", "tts_fallback", "mic_unavailable",
     # live voice client-side reasons (server-sent codes are never reported)
@@ -155,7 +164,7 @@ CLIENT_SITES = frozenset({
     # self-checks
     "queue", "backend_writer",
 })
-INTEGRATION_SITES = frozenset({"lava_webhook", "lava_ledger", "ai_provider", "voice_provider", "tts_provider", "learning_loop_retention", "v3_loop_mastery", "v3_loop_result", "v3_loop_result_evidence", "v3_loop_result_baseline", "v3_loop_plan", "v3_loop_next", "srs_review_evidence"})
+INTEGRATION_SITES = frozenset({"lava_webhook", "lava_ledger", "ai_provider", "voice_provider", "tts_provider", "learning_loop_retention", "v3_loop_mastery", "v3_loop_result", "v3_loop_result_evidence", "v3_loop_result_baseline", "v3_loop_plan", "v3_loop_next", "srs_review_evidence", "friends_retention", "friends_age", "pro_offer"})
 
 # Exact learner route path -> (feature_code, site_code). Generated once from the
 # source inventory (task 1.1) and reviewed; each new learner route adds one line.
@@ -185,6 +194,39 @@ ROUTE_MAP = {
     "/api/v3/learning-loop/receipts/observe": ("lessons", "v3_loop_observe"),
     "/api/v3/pwa/learning-loop/receipts/observe": ("lessons", "v3_loop_observe"),
     "/api/v3/android/learning-loop/receipts/observe": ("lessons", "v3_loop_observe"),
+    "/api/v3/quests/chest": ("learning_rewards", "v3_quests_chest"),
+    "/api/v3/pwa/quests/chest": ("learning_rewards", "v3_quests_chest"),
+    "/api/v3/android/quests/chest": ("learning_rewards", "v3_quests_chest"),
+    "/api/v3/quests/friend": ("learning_rewards", "v3_quests_friend"),
+    "/api/v3/pwa/quests/friend": ("learning_rewards", "v3_quests_friend"),
+    "/api/v3/android/quests/friend": ("learning_rewards", "v3_quests_friend"),
+    "/api/v3/friends/overview": ("friends", "v3_friends_overview"),
+    "/api/v3/friends/person": ("friends", "v3_friends_person"),
+    "/api/v3/friends/action": ("friends", "v3_friends_action"),
+    "/api/v3/friends/settings": ("friends", "v3_friends_settings"),
+    "/api/v3/pwa/friends/overview": ("friends", "v3_friends_overview"),
+    "/api/v3/pwa/friends/person": ("friends", "v3_friends_person"),
+    "/api/v3/pwa/friends/action": ("friends", "v3_friends_action"),
+    "/api/v3/pwa/friends/settings": ("friends", "v3_friends_settings"),
+    "/api/v3/android/friends/overview": ("friends", "v3_friends_overview"),
+    "/api/v3/android/friends/person": ("friends", "v3_friends_person"),
+    "/api/v3/android/friends/action": ("friends", "v3_friends_action"),
+    "/api/v3/android/friends/settings": ("friends", "v3_friends_settings"),
+    "/api/v3/stories/feed": ("story_series", "v3_stories_feed"),
+    "/api/v3/stories/start": ("story_series", "v3_stories_start"),
+    "/api/v3/stories/finish": ("story_series", "v3_stories_finish"),
+    "/api/v3/stories/words": ("story_series", "v3_stories_words"),
+    "/api/v3/stories/ask": ("story_series", "v3_stories_ask"),
+    "/api/v3/pwa/stories/feed": ("story_series", "v3_stories_feed"),
+    "/api/v3/pwa/stories/start": ("story_series", "v3_stories_start"),
+    "/api/v3/pwa/stories/finish": ("story_series", "v3_stories_finish"),
+    "/api/v3/pwa/stories/words": ("story_series", "v3_stories_words"),
+    "/api/v3/pwa/stories/ask": ("story_series", "v3_stories_ask"),
+    "/api/v3/android/stories/feed": ("story_series", "v3_stories_feed"),
+    "/api/v3/android/stories/start": ("story_series", "v3_stories_start"),
+    "/api/v3/android/stories/finish": ("story_series", "v3_stories_finish"),
+    "/api/v3/android/stories/words": ("story_series", "v3_stories_words"),
+    "/api/v3/android/stories/ask": ("story_series", "v3_stories_ask"),
 
     "/api/account-deletion/confirm": ("auth_session", "account_deletion_confirm"),
     "/api/account-deletion/prepare": ("auth_session", "account_deletion_prepare"),
@@ -257,6 +299,7 @@ ROUTE_MAP = {
     "/api/v3/android/course/hsk30/promo-shown": ("course_track_selection", "v3_android_course_hsk30_promo_shown"),
     "/api/v3/android/course/lesson/{lesson_order}": ("lessons", "v3_android_course_lesson_x"),
     "/api/v3/android/course/map": ("lessons", "v3_android_course_map"),
+    "/api/v3/android/course/streak-month": ("lessons", "v3_android_course_streak_month"),
     "/api/v3/android/course/year-review": ("lessons", "v3_android_course_year_review"),
     "/api/v3/android/course/onboarding": ("onboarding_activation", "v3_android_course_onboarding"),
     "/api/v3/android/course/onboarding/preview": ("onboarding_activation", "v3_android_course_onboarding_preview"),
@@ -272,6 +315,7 @@ ROUTE_MAP = {
     "/api/v3/android/feedback/submit": ("feedback", "v3_android_feedback_submit"),
     "/api/v3/android/hints/dismiss": ("app_shell", "v3_android_hints_dismiss"),
     "/api/v3/android/lesson/unlock": ("lessons", "v3_android_lesson_unlock"),
+    "/api/v3/android/limits/restore": ("course_ads", "v3_android_limits_restore"),
     "/api/v3/android/mistakes": ("mistake_review", "v3_android_mistakes"),
     "/api/v3/android/mistakes/review/answer": ("mistake_review", "v3_android_mistakes_review_answer"),
     "/api/v3/android/mistakes/review/complete": ("mistake_review", "v3_android_mistakes_review_complete"),
@@ -346,6 +390,7 @@ ROUTE_MAP = {
     "/api/v3/lesson/skip-test": ("lessons", "v3_lesson_skip_test"),
     "/api/v3/lesson/start": ("lessons", "v3_lesson_start"),
     "/api/v3/lesson/unlock": ("lessons", "v3_lesson_unlock"),
+    "/api/v3/limits/restore": ("course_ads", "v3_limits_restore"),
     "/api/v3/limits/status": ("lessons", "v3_limits_status"),
     "/api/v3/map": ("lessons", "v3_map"),
     "/api/v3/native-auth/identities": ("auth_session", "v3_native_auth_identities"),
@@ -370,6 +415,7 @@ ROUTE_MAP = {
     "/api/v3/practice/start": ("practice", "v3_practice_start"),
     "/api/v3/practice/words": ("practice", "v3_practice_words"),
     "/api/v3/preferences": ("app_shell", "v3_preferences"),
+    "/api/v3/streak/month": ("lessons", "v3_streak_month"),
     "/api/v3/year-review": ("lessons", "v3_year_review"),
     "/api/v3/pwa-auth/handoff/redeem": ("distribution_handoff", "v3_pwa_auth_handoff_redeem"),
     "/api/v3/pwa-auth/handoff/start": ("distribution_handoff", "v3_pwa_auth_handoff_start"),
@@ -409,6 +455,7 @@ ROUTE_MAP = {
     "/api/v3/pwa/lesson/start": ("lessons", "v3_pwa_lesson_start"),
     "/api/v3/pwa/lesson/skip-test": ("lessons", "v3_pwa_lesson_skip_test"),
     "/api/v3/pwa/lesson/unlock": ("lessons", "v3_pwa_lesson_unlock"),
+    "/api/v3/pwa/limits/restore": ("course_ads", "v3_pwa_limits_restore"),
     "/api/v3/pwa/limits/status": ("lessons", "v3_pwa_limits_status"),
     "/api/v3/pwa/map": ("lessons", "v3_pwa_map"),
     "/api/v3/pwa/mistakes": ("mistake_review", "v3_pwa_mistakes"),
@@ -426,6 +473,7 @@ ROUTE_MAP = {
     "/api/v3/pwa/practice/report": ("practice", "v3_pwa_practice_report"),
     "/api/v3/pwa/practice/words": ("practice", "v3_pwa_practice_words"),
     "/api/v3/pwa/preferences": ("app_shell", "v3_pwa_preferences"),
+    "/api/v3/pwa/streak/month": ("lessons", "v3_pwa_streak_month"),
     "/api/v3/pwa/year-review": ("lessons", "v3_pwa_year_review"),
     "/api/v3/pwa/profile": ("app_shell", "v3_pwa_profile"),
     "/api/v3/pwa/push/revoke": ("app_shell", "v3_pwa_push_revoke"),

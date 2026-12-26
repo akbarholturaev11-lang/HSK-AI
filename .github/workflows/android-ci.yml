@@ -24,6 +24,9 @@ on:
       - "app/static/course_v3_data/**"
       - "app/static/assets/characters/hsk-character-pack.*"
       - "scripts/sync_profile_avatar_drawables.mjs"
+      - "scripts/panda_presence_art.mjs"
+      - "scripts/widget_scene_art.mjs"
+      - "scripts/streak_countdown_art.*"
       - "scripts/sync_panda_pose_drawables.mjs"
       - "tests/test_android_*.py"
       - "tests/test_course_card_contract.py"
@@ -57,6 +60,9 @@ on:
       - "app/static/course_v3_data/**"
       - "app/static/assets/characters/hsk-character-pack.*"
       - "scripts/sync_profile_avatar_drawables.mjs"
+      - "scripts/panda_presence_art.mjs"
+      - "scripts/widget_scene_art.mjs"
+      - "scripts/streak_countdown_art.*"
       - "scripts/sync_panda_pose_drawables.mjs"
       - "tests/test_android_*.py"
       - "tests/test_course_card_contract.py"
@@ -82,7 +88,7 @@ jobs:
   android:
     name: Build, test and lint
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 80
     defaults:
       run:
         working-directory: android
@@ -171,6 +177,12 @@ jobs:
       - name: Check the canonical Panda pose drawables (ALR-28)
         working-directory: .
         run: node scripts/sync_panda_pose_drawables.mjs --check
+      - name: Check the Panda result scenes are the web's own
+        working-directory: .
+        run: node scripts/build_panda_result_scenes.mjs --check
+      - name: Check the streak countdown pictures are the approved drawing
+        working-directory: .
+        run: node scripts/streak_countdown_art.mjs --check
 
       # The dictionary draws from the bundled data, so a character the Mini App
       # has and the APK does not is a blank card on a phone with no signal.
@@ -200,9 +212,9 @@ jobs:
       # ViewModel. Run the actual course and checkout screens before building.
       - name: Course, checkout and Voice emulator regressions
         uses: ./.github/actions/android-flow-regressions
-        # Two fresh AVD boots, builds and all 295 cases need a joint budget.
+        # Two fresh AVD boots, builds and all 360+ cases need a joint budget.
         # Per-test assertions/timeouts remain unchanged.
-        timeout-minutes: 40
+        timeout-minutes: 60
 
       - name: Assemble debug
         run: ./gradlew --no-daemon assemblePlayDebug assembleDirectDebug
@@ -287,6 +299,9 @@ jobs:
             tests/test_android_activity_feedback.py \
             tests/test_android_assistant_service.py \
             tests/test_android_live_voice_gate.py \
+            tests/test_android_live_voice_relay.py \
+            tests/test_qwen_live_voice.py \
+            tests/test_pronunciation_scoring.py \
             tests/test_voice_practice_course_context.py \
             tests/test_android_bug_report_flow_contract.py \
             tests/test_android_hsk30_profile_books_contract.py \

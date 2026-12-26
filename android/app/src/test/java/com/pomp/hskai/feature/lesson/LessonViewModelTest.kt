@@ -19,6 +19,10 @@ import com.pomp.hskai.data.api.DictionaryResponse
 import com.pomp.hskai.data.api.LanguageRequest
 import com.pomp.hskai.data.api.NotificationsRequest
 import com.pomp.hskai.data.api.OkResponse
+import com.pomp.hskai.data.api.QuestChestRequest
+import com.pomp.hskai.data.api.QuestChestResponse
+import com.pomp.hskai.data.api.QuestFriendRequest
+import com.pomp.hskai.data.api.QuestFriendResponse
 import com.pomp.hskai.data.api.RewardChestOpenResponse
 import com.pomp.hskai.data.api.LessonUnlockRequest
 import com.pomp.hskai.data.api.LessonUnlockResponse
@@ -191,6 +195,16 @@ internal open class FakeLessonApi(
         RewardChestOpenResponse(ok = true, rewardType = "xp", rewardValue = 10)
     )
 
+    override suspend fun openQuestChest(
+        authorization: String,
+        body: QuestChestRequest,
+    ): Response<QuestChestResponse> = throw NotImplementedError()
+
+    override suspend fun questFriend(
+        authorization: String,
+        body: QuestFriendRequest,
+    ): Response<QuestFriendResponse> = throw NotImplementedError()
+
     override suspend fun setLanguage(
         authorization: String,
         body: LanguageRequest,
@@ -228,10 +242,12 @@ private class ManyChoicesLessonApi(private val count: Int) : FakeLessonApi() {
 
 internal class FakeLessonAudioPlayer : LessonAudioPlayer {
     val clips = mutableListOf<ByteArray>()
+    val speeds = mutableListOf<Float>()
     var releaseCalls = 0
 
     override suspend fun play(mp3: ByteArray, speed: Float) {
         clips += mp3
+        speeds += speed
     }
 
     override fun release() {

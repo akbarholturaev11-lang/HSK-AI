@@ -12,6 +12,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 MODULE = ROOT / "app/static/course_v3_data/course-moments.js"
 COURSE = ROOT / "app/static/course-v3.html"
+ANDROID = ROOT / "android/app/src/main/java/com/pomp/hskai/feature/moments/StreakMoments.kt"
 RU_PLURAL = {"streakDisplay.one": "день в ударе!", "streakDisplay.few": "дня в ударе!",
              "streakDisplay.many": "дней в ударе!"}
 
@@ -20,7 +21,7 @@ def run_module(lang, counts):
     script = r'''
 const vm=require("vm"),arg=JSON.parse(require("fs").readFileSync(0,"utf8"));
 const window={LANG:arg.lang,courseMessage:(k,f)=>arg.lang==="ru"&&arg.ru[k]||f};
-vm.runInNewContext(arg.src,{window,document:{}});
+vm.runInNewContext(arg.src,{window,document:{getElementById:()=>null}});
 const M=window.HSKMoments;
 process.stdout.write(JSON.stringify({copy:M._copy[arg.lang],
   rows:arg.counts.map(n=>({n,line:M._daily.line(n),label:M._daily.label(n)}))}));
@@ -81,6 +82,14 @@ class DailyStreakMomentTests(unittest.TestCase):
         # The unprovable claims are gone from the fallback.
         for text in ("har o'ninchi", "один из десяти", "аз даҳ нафар", "Большинство сходит"):
             self.assertNotIn(text, source)
+
+    def test_android_keeps_the_swipe_words_at_the_web_height(self):
+        web, android = MODULE.read_text(encoding="utf-8"), ANDROID.read_text(encoding="utf-8")
+        waits = re.search(r"\.mo-hero\{[^}]*translateY\((\d+)px\)", web).group(1)
+        gap = re.search(r"\.mo-hint\{margin-top:(\d+)px", web).group(1)
+        self.assertGreater(int(gap), int(waits), "the words would lie on the flame")
+        self.assertIn(f"val heroRest = if (lit) 0.dp else {waits}.dp", android)
+        self.assertIn(f"Spacer(Modifier.weight(1f, fill = false).height({gap}.dp))", android)
 
 
 if __name__ == "__main__":

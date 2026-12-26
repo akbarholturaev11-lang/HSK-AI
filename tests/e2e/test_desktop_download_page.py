@@ -7,9 +7,11 @@ from http.server import SimpleHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from threading import Thread
 from types import SimpleNamespace
-from urllib.parse import urlsplit
+from urllib.parse import parse_qs, urlsplit
 
 import pytest
+
+from app.public_site.render import download_link
 
 playwright = pytest.importorskip("playwright.sync_api")
 
@@ -40,7 +42,9 @@ class _DownloadPageHandler(SimpleHTTPRequestHandler):
         path = urlsplit(self.path).path
         # Exercise the real shared renderer with isolated local assets. The
         # public-site ASGI tests separately verify routing and response headers.
-        from app.public_site.content import PAGES, REFERENCE_PAGES
+        # This job installs no web framework, so nothing here may import one.
+        from app.public_site.content import DOWNLOAD_PAGES, PAGES, REFERENCE_PAGES
+        from app.public_site.download_page import render_download_page
         from app.public_site.render import render_page, render_reference_page
 
         if path in PAGES:
@@ -96,8 +100,15 @@ class _DownloadPageHandler(SimpleHTTPRequestHandler):
                 disposition='attachment; filename="HSK-AI.apk"',
             )
             return
-        if path == "/desktop-download":
-            self.path = "/desktop-download.html"
+        if path in {"/apps", "/desktop-download", *(page["path"] for page in DOWNLOAD_PAGES.values())}:
+            query = parse_qs(urlsplit(self.path).query)
+            html = render_download_page(
+                (STATIC_ROOT / "desktop-download.html").read_text(encoding="utf-8"),
+                {"platforms": {}}, path=path, origin="https://hskai.app",
+                query_params=SimpleNamespace(getlist=lambda key: query.get(key, [])),
+            )
+            self._send_bytes(html.encode("utf-8"), content_type="text/html; charset=utf-8")
+            return
         # Production FastAPI maps these public aliases, so the static browser
         # fixture must serve them too (otherwise mobile header CSS is absent).
         aliases = {
@@ -107,6 +118,7 @@ class _DownloadPageHandler(SimpleHTTPRequestHandler):
             "/public-assets/media.js": "/public-site-media.js",
             "/public-assets/pro-panda.js": "/assets/characters/hsk-pro-panda.js",
             "/public-assets/character-pack.js": "/assets/characters/hsk-character-pack.js",
+            "/public-assets/panda-scenes.js": "/assets/characters/hsk-panda-scenes.js",
             **{"/public-assets/" + file.name: "/assets/site-preview/" + file.name
                for file in (STATIC_ROOT / "assets/site-preview").glob("product-*")},
             "/public-assets/logo.png": "/assets/hsk-ai-logo-256.png",
@@ -462,6 +474,89 @@ def test_trial_invite_on_iphone_opens_pwa_and_retains_optional_bot_link(desktop_
     context.close()
 
 
+FRIEND_BOT = "https://t.me/darsi_chini_bot?start=fr_a1b2c3d4"
+# The browser checks for the app itself; without it, the bot opens.
+FRIEND_APP = (
+    "intent://friend/a1b2c3d4#Intent;scheme=pomp-hsk-ai;package=com.pomp.hskai;"
+    "S.browser_fallback_url=https%3A%2F%2Ft.me%2Fdarsi_chini_bot%3Fstart%3Dfr_a1b2c3d4;end"
+)
+_IPHONE = "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148"
+_ANDROID = "Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 Chrome/143.0 Mobile Safari/537.36"
+
+
+@pytest.mark.parametrize("agent, query, goes", [
+    (_IPHONE, "", FRIEND_BOT),
+    # HSK AI was open in this Safari before: the app may be on the Home Screen.
+    (_IPHONE, "&known=1", None),
+    (_ANDROID, "", FRIEND_APP),
+    # Browsers inside other apps cannot open an app by address.
+    (_ANDROID.replace("Pixel 8", "Pixel 8; wv"), "", FRIEND_BOT),
+    (_ANDROID + " Telegram-Android/11.4.2", "&known=1", FRIEND_BOT),
+    ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/143.0 Safari/537.36", "", None),
+    ("Mozilla/5.0 (compatible; Googlebot/2.1)", "", None),
+])
+def test_friend_link_goes_on_by_what_opened_it(desktop_download_url, browser, agent, query, goes):
+    context, page, errors = _page(browser, viewport={"width": 390, "height": 844}, user_agent=agent)
+    opened = []
+    context.route("https://t.me/**", lambda route: (opened.append(route.request.url), route.fulfill(
+        body="<title>bot</title>", content_type="text/html"))[1])
+    # A desktop browser cannot open an Android address: read where the page sends it.
+    page.add_init_script("""window.setTimeout = (original => (run, wait, ...rest) => {
+      window.friendGoes = window.friendGoes || String(run).includes("location.href = route");
+      return original(run, wait, ...rest);
+    })(window.setTimeout);""")
+    link = f"{desktop_download_url}?ref=a1b2c3d4&mode=trial&friend=1&lang=uz{query}"
+    page.goto(link, wait_until="load")
+    if goes == FRIEND_BOT:
+        page.wait_for_url(FRIEND_BOT)
+        page.go_back(wait_until="load")  # The page is still there, with the code.
+        playwright.expect(page.locator("[data-friend-guide]")).to_be_visible()
+    page.wait_for_timeout(300)
+    assert opened == ([FRIEND_BOT] if goes == FRIEND_BOT else [])
+    assert page.locator("[data-friend-code]").input_value() == "A1B2C3D4"
+    if goes != FRIEND_BOT:
+        assert bool(page.evaluate("window.friendGoes")) is (goes is not None)
+        assert page.evaluate("sessionStorage.getItem('hsk_friend_route')") == ("a1b2c3d4" if goes else None)
+    if goes == FRIEND_APP:
+        assert page.locator("[data-friend-open]").get_attribute("href") == FRIEND_APP
+    context.close()
+
+
+def test_an_ordinary_invitation_never_leaves_the_page(desktop_download_url, browser):
+    context, page, errors = _page(browser, viewport={"width": 390, "height": 844}, user_agent=_IPHONE)
+    page.goto(f"{desktop_download_url}?ref=a1b2c3d4&mode=trial&lang=uz", wait_until="networkidle")
+    assert page.evaluate("sessionStorage.getItem('hsk_friend_route')") is None
+    assert urlsplit(page.url).path == urlsplit(desktop_download_url).path and errors == []
+    context.close()
+
+
+@pytest.mark.parametrize("device, opens", [
+    ("Linux; Android 14; Pixel 8", FRIEND_APP),
+    ("iPhone; CPU iPhone OS 18_0 like Mac OS X", "/iphone-pwa?lang=ru"),
+])
+def test_friend_link_offers_the_installed_app_first(desktop_download_url, browser, device, opens):
+    context, page, errors = _page(browser, viewport={"width": 320, "height": 640},
+        user_agent=f"Mozilla/5.0 ({device}) AppleWebKit/605.1.15 Mobile", has_touch=True)
+    # As after Back: this tab has been sent on already.
+    page.add_init_script("sessionStorage.setItem('hsk_friend_route', 'a1b2c3d4')")
+    page.goto(f"{desktop_download_url}?ref=a1b2c3d4&mode=trial&lang=ru", wait_until="networkidle")
+    guide = page.locator("[data-friend-guide]")
+    assert guide.is_hidden()  # an ordinary invite stays the invite page
+    page.goto(f"{desktop_download_url}?ref=a1b2c3d4&mode=trial&friend=1&lang=ru", wait_until="networkidle")
+    assert "Уже есть HSK AI?" in guide.inner_text()
+    assert page.locator("[data-friend-open]").get_attribute("href") == opens
+    assert page.locator("[data-friend-telegram]").get_attribute("href") == \
+        "https://t.me/darsi_chini_bot?start=fr_a1b2c3d4"
+    assert page.locator("[data-friend-code]").input_value() == "A1B2C3D4"
+    assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+    # The signed-in course page of this browser picks the code up once.
+    page.evaluate("document.querySelector('[data-friend-open]').addEventListener('click', e => e.preventDefault())")
+    page.locator("[data-friend-open]").click()
+    assert page.evaluate("JSON.parse(localStorage.getItem('hsk_friend_code')).code") == "a1b2c3d4"
+    assert errors == []
+    context.close()
+
+
 def test_referral_copy_failure_keeps_code_available_for_manual_copy(desktop_download_url, browser):
     context, page, errors = _page(browser, viewport={"width": 390, "height": 844})
     page.add_init_script("""Object.defineProperty(navigator, 'clipboard', {value: {
@@ -506,6 +601,58 @@ def test_localized_home_header_icons_have_no_mobile_backplates(desktop_download_
         context.close()
 
 
+@pytest.mark.parametrize("wide_font", (False, True))
+@pytest.mark.parametrize("width", (851, 1023, 1024, 1280))
+def test_desktop_header_has_room_for_the_start_button(desktop_download_url, browser, width, wide_font):
+    origin = desktop_download_url.rsplit("/", 1)[0]
+    context, page, errors = _page(browser, viewport={"width": width, "height": 800})
+    context.route("**/*", lambda route: None if ".mp4" in route.request.url else (
+        route.continue_() if route.request.url.startswith(origin + "/") else route.abort()))
+    try:
+        for path in ("/ru/", "/uz/", "/tj/"):
+            page.goto(origin + path, wait_until="domcontentloaded")
+            if wide_font:  # The page takes the system font, and some are much wider.
+                page.add_style_tag(content='body { font-family:"DejaVu Sans",Verdana,sans-serif !important }')
+            boxes = [page.locator(".site-header " + part).bounding_box() for part in (
+                ".brand", ".main-nav a:first-child", ".main-nav a:last-child", ".language-switch", ".start-link")]
+            for left, right in ((0, 1), (2, 3), (3, 4)):
+                assert boxes[left]["x"] + boxes[left]["width"] + 12 <= boxes[right]["x"], (path, left)
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert not errors, errors
+    finally:
+        context.close()
+
+
+def test_the_panda_behind_the_hero_changes_with_the_colour(desktop_download_url, browser):
+    origin = desktop_download_url.rsplit("/", 1)[0]
+    context, page, errors = _page(browser, viewport={"width": 1180, "height": 800})
+    # The recording never answers, so the test alone moves its clock.
+    context.route("**/*", lambda route: None if ".mp4" in route.request.url else (
+        route.continue_() if route.request.url.startswith(origin + "/") else route.abort()))
+    try:
+        page.goto(origin + "/ru/", wait_until="domcontentloaded")
+        layer = page.locator(".home-hero .scene-pandas")
+        playwright.expect(layer).to_have_attribute("aria-hidden", "true")
+        playwright.expect(layer).to_have_css("pointer-events", "none")
+        shown = layer.locator(".is-on")
+        playwright.expect(shown).to_have_attribute("data-pose", "cheer")
+        for seconds, scene, pose in ((2, "path", "teach"), (5, "word", "write"), (8, "voice", "listen"),
+                                     (12, "dialogue", "say"), (16, "ai", "ask"), (0, "map", "cheer")):
+            page.evaluate("""seconds => {
+              const video = document.querySelector("[data-product-video]");
+              Object.defineProperty(video, "currentTime", {get: () => seconds, configurable: true});
+              video.dispatchEvent(new Event("timeupdate"));
+            }""", seconds)
+            assert page.evaluate("document.body.dataset.scene") == scene
+            playwright.expect(shown).to_have_count(1)
+            playwright.expect(shown).to_have_attribute("data-pose", pose)
+        # Barely visible: it must never compete with the heading over it.
+        playwright.expect(shown).to_have_css("opacity", "0.055")
+        assert not errors, errors
+    finally:
+        context.close()
+
+
 def test_mobile_site_header_and_ios_pwa_video_without_desktop_nav_regression(desktop_download_url, browser):
     context, page, errors = _page(
         browser,
@@ -515,6 +662,7 @@ def test_mobile_site_header_and_ios_pwa_video_without_desktop_nav_regression(des
     )
     page.goto(f"{desktop_download_url}?platform=ios&lang=ru", wait_until="networkidle")
     playwright.expect(page.locator(".site-header .main-nav")).to_be_hidden()
+    playwright.expect(page.locator(".site-header .start-link")).to_be_hidden()
     playwright.expect(page.locator(".site-header .mobile-nav")).to_be_visible()
     playwright.expect(page.locator(".site-header .language-switch summary span")).to_be_hidden()
     playwright.expect(page.locator(".site-header .mobile-nav summary")).to_have_attribute("aria-label", "Меню")
@@ -546,10 +694,21 @@ def test_mobile_site_header_and_ios_pwa_video_without_desktop_nav_regression(des
     playwright.expect(page.locator(".site-header .main-nav")).to_be_visible()
     playwright.expect(page.locator(".site-header .mobile-nav")).to_be_hidden()
     playwright.expect(page.locator(".site-header .language-switch summary span")).to_be_visible()
-    # The desktop language switch retains its original surface.
-    assert page.locator(".site-header details.language-switch").evaluate(
-        "element => getComputedStyle(element).backgroundColor"
-    ) != "rgba(0, 0, 0, 0)"
+    # Owner, 2026-12-25: no card under the language, the start button beside it.
+    language = page.locator(".site-header details.language-switch")
+    playwright.expect(language).to_have_css("background-color", "rgba(0, 0, 0, 0)")
+    playwright.expect(language).to_have_css("border-top-color", "rgba(0, 0, 0, 0)")
+    start = page.locator(".site-header .start-link")
+    playwright.expect(start).to_have_text("Начать бесплатно")
+    playwright.expect(start).to_have_css("background-color", "rgb(199, 70, 59)")  # brand cinnabar
+    assert start.get_attribute("href") == "/iphone-pwa?login=1&lang=ru"
+    assert start.bounding_box()["x"] > language.bounding_box()["x"] + language.bounding_box()["width"]
+    page.locator(".site-header .language-switch summary").click()
+    page.locator('.site-header [data-language="uz"]').click()
+    playwright.expect(start).to_have_text("Bepul boshlash")
+    assert start.get_attribute("href") == "/iphone-pwa?login=1&lang=uz"
+    page.locator(".site-header .language-switch summary").click()
+    page.locator('.site-header [data-language="ru"]').click()
     # The new mutual-exclusion/outside-click controls are mobile-only.
     page.locator(".site-header .language-switch summary").click()
     page.locator(".hero h1").click()
@@ -723,7 +882,7 @@ def test_localized_search_intent_pilot_browser_contract(
                     playwright.expect(article.get_by_text("我学中文。", exact=False).first).to_be_visible()
                 download = page.locator("main .article-action a.install-link")
                 playwright.expect(download).to_be_visible()
-                playwright.expect(download).to_have_attribute("href", f"/download?lang={locale}")
+                playwright.expect(download).to_have_attribute("href", download_link("tg" if locale == "tj" else locale))
                 cards = page.locator("main .related-links a")
                 assert cards.count() > 0
                 for index in range(cards.count()):
@@ -753,7 +912,7 @@ def test_news_switches_language_without_leaving_the_article(desktop_download_url
         page.locator('.language-menu [data-site-lang="tg"]').click()
         playwright.expect(page).to_have_url(f"{origin}/tj/{article}")
         page.locator(".mobile-nav summary").click()
-        assert page.locator('.mobile-nav-links [data-site-nav="download"]').get_attribute("href") == "/download?lang=tj"
+        assert page.locator('.mobile-nav-links [data-site-nav="download"]').get_attribute("href") == "/tj/download/"
         assert page.evaluate("document.documentElement.scrollWidth") == 390
         assert not errors, errors
     finally:
@@ -775,7 +934,7 @@ def test_localized_home_movie_and_actions(desktop_download_url, browser, enabled
                 for section in (".home-hero", ".final-acquisition"):
                     action = page.locator(section + " a.install-link").nth(i)
                     playwright.expect(action).to_be_visible()
-                    assert action.get_attribute("href") == f"/download?lang={locale}&platform={platform}"
+                    assert action.get_attribute("href") == download_link("tg" if locale == "tj" else locale, {"platform": platform})
             assert video.bounding_box()["y"] > page.locator(".platform-actions").first.bounding_box()["y"]
             if enabled:
                 page.wait_for_function("document.querySelector('video').currentTime > 0")
@@ -797,4 +956,88 @@ def test_localized_home_movie_and_actions(desktop_download_url, browser, enabled
             assert video.get_attribute("src") is None
         assert not errors, errors
     finally:
+        context.close()
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_uzbek_and_tajik_download_pages_are_complete(desktop_download_url, browser, enabled):
+    """A visitor from search gets one language, with and without the script."""
+    from app.public_site.content import DOWNLOAD_PAGES
+
+    origin = desktop_download_url.rsplit("/", 1)[0]
+    for width in (320, 390, 1280):
+        context, page, errors = _page(browser, java_script_enabled=enabled, viewport={"width": width, "height": 844})
+        for lang, code in (("uz", "uz"), ("tg", "tj")):
+            copy = DOWNLOAD_PAGES[lang]
+            page.goto(f"{origin}{copy['path']}?platform=android", wait_until="networkidle")
+            assert page.locator("html").get_attribute("lang") == lang
+            assert page.title() == copy["title"]
+            playwright.expect(page.locator("h1")).to_have_text(copy["h1"])
+            playwright.expect(page.locator('[data-step-title="one"]')).to_have_text(copy["steps"][0][0])
+            assert page.locator('.site-header [data-language][aria-current="page"]').get_attribute("data-language") == code
+            assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, lang)
+            assert page.url == f"{origin}{copy['path']}?platform=android"
+        assert errors == []
+        context.close()
+
+
+def test_language_link_keeps_the_visit_and_opens_the_other_address(desktop_download_url, browser):
+    origin = desktop_download_url.rsplit("/", 1)[0]
+    context, page, errors = _page(browser, viewport={"width": 1280, "height": 900})
+    page.goto(f"{origin}/uz/download/?ref=a1b2c3d4&mode=trial&utm_source=instagram&request={'b' * 32}", wait_until="networkidle")
+    page.locator('button[data-platform="windows"]').click()
+    for code, path, lang in (("tj", "/tj/download/", None), ("ru", "/download", ["ru"]), ("uz", "/uz/download/", None)):
+        page.locator(".site-header .language-switch summary").click()
+        page.locator(f'.site-header [data-language="{code}"]').click()
+        page.wait_for_url(lambda url, path=path: urlsplit(url).path == path)
+        query = parse_qs(urlsplit(page.url).query)
+        assert query.pop("lang", None) == lang
+        assert query == {"ref": ["a1b2c3d4"], "mode": ["trial"], "utm_source": ["instagram"],
+                         "request": ["b" * 32], "platform": ["windows"]}
+        playwright.expect(page.locator('button[data-platform="windows"]')).to_have_attribute("aria-pressed", "true")
+    # Centred like the platform choice below; the "you are on a phone" block is not for a computer.
+    middle = page.evaluate("""() => ["h1", ".hero-lead", ".platform-picker"].map((name) => {
+      const text = document.createRange(); text.selectNodeContents(document.querySelector(name));
+      const box = text.getBoundingClientRect(); return Math.round(box.left + box.width / 2); })""")
+    assert max(middle) - min(middle) <= 2, middle
+    playwright.expect(page.locator("[data-mobile-transfer]")).to_be_hidden()
+    assert errors == []
+    context.close()
+
+
+def test_plain_download_address_still_follows_a_remembered_language(desktop_download_url, browser):
+    origin = desktop_download_url.rsplit("/", 1)[0]
+    context, page, errors = _page(browser, viewport={"width": 1280, "height": 900})
+    page.goto(f"{origin}/download", wait_until="networkidle")
+    playwright.expect(page.locator("h1")).to_have_text("Скачать HSK AI")
+    page.goto(f"{origin}/uz/", wait_until="load")
+    page.goto(f"{origin}/download", wait_until="networkidle")
+    assert page.locator("html").get_attribute("lang") == "uz"
+    playwright.expect(page.locator("h1")).to_have_text("Yuklab olish")
+    assert page.title() == "Yuklab olish — HSK AI"
+    assert page.locator('.site-header [data-language][aria-current="page"]').get_attribute("data-language") == "uz"
+    assert errors == []
+    context.close()
+
+
+@pytest.mark.parametrize("enabled", [True, False])
+def test_search_articles_fit_the_screen_and_lead_on(desktop_download_url, browser, enabled):
+    from app.public_site.content import PAGE_TRANSLATIONS, PAGES
+
+    origin = desktop_download_url.rsplit("/", 1)[0]
+    for width in (320, 1280):
+        context, page, errors = _page(browser, java_script_enabled=enabled, viewport={"width": width, "height": 844})
+        for group in ("hsk1-words", "hsk-versions", "bu-mei"):
+            for lang, path in PAGE_TRANSLATIONS[group].items():
+                page.goto(origin + path, wait_until="load")
+                playwright.expect(page.locator("h1")).to_have_text(PAGES[path]["h1"])
+                playwright.expect(page.locator("main table").first).to_be_visible()
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (width, path)
+                playwright.expect(page.locator("main .article-action a")).to_have_attribute("href", download_link(lang))
+        page.goto(origin + "/uz/hsk-1-words/", wait_until="load")
+        page.locator('.article-contents a[href="#section8"]').click()
+        assert page.locator("#section8").evaluate("node => Math.abs(node.getBoundingClientRect().top)") < 40
+        page.locator('.related-links a[href="/uz/hsk-3-0-vs-2-0/"]').click()
+        page.wait_for_url(origin + "/uz/hsk-3-0-vs-2-0/")
+        assert errors == []
         context.close()

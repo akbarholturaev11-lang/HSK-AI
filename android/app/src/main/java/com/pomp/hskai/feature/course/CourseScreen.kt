@@ -1,5 +1,6 @@
 package com.pomp.hskai.feature.course
 
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloat
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentSize
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -41,7 +43,6 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Bolt
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Diamond
 import androidx.compose.material.icons.filled.LocalFireDepartment
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
@@ -51,6 +52,10 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
 import com.pomp.hskai.core.design.components.HskCenteredModal
 import com.pomp.hskai.core.design.components.HskModalOptionCard
 import com.pomp.hskai.core.design.components.HskModalPrimaryButton
@@ -59,6 +64,7 @@ import com.pomp.hskai.core.design.components.HskModalTone
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.rememberModalBottomSheetState
+import com.pomp.hskai.domain.model.CourseLessonLimit
 import com.pomp.hskai.feature.assistant.AssistantModalBottomSheet as ModalBottomSheet
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -75,6 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.activity.compose.ReportDrawnWhen
@@ -131,9 +138,12 @@ import com.pomp.hskai.domain.model.CourseMilestone
 import com.pomp.hskai.domain.model.CourseUnit
 import com.pomp.hskai.domain.model.LessonAccess
 import com.pomp.hskai.domain.model.LessonStatus
+import com.pomp.hskai.domain.model.QuestChestState
+import com.pomp.hskai.domain.model.QuestDouble
 import com.pomp.hskai.domain.model.TodayTask
 import com.pomp.hskai.feature.limit.LimitGate
 import com.pomp.hskai.feature.limit.SectionLimitOverlay
+import com.pomp.hskai.feature.moments.StreakCourseCards
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.coroutineScope
@@ -145,7 +155,6 @@ import kotlinx.coroutines.launch
 @Composable
 fun CourseScreen(
     state: CourseUiState,
-    dailyGoal: Int,
     limit: LimitGate,
     hints: List<AndroidHintDto> = emptyList(),
     onDismissHint: (String) -> Unit = {},
@@ -153,7 +162,6 @@ fun CourseScreen(
     /** A lesson not reached yet: the host offers the Mini App's skip test. */
     onLockedLesson: (CourseLesson) -> Unit = {},
     onTodayTask: (TodayTask) -> Unit,
-    onOpenGoal: () -> Unit,
     onOpenChest: () -> Unit,
     onChestRewardConsumed: () -> Unit,
     onUnlockAnimationConsumed: () -> Unit = {},
@@ -165,7 +173,14 @@ fun CourseScreen(
     onUnlockHsk30: () -> Unit = {},
     /** ALR-30: the recap badge was tapped; the host reopens the year in review or the month's recap. */
     onOpenRecap: (String) -> Unit = {},
+    onOpenQuests: () -> Unit = {},
+    questsSeen: QuestsSeen = remember { QuestsSeen() },
+    onOpenQuestChest: () -> Unit = {},
+    /** The streak journey: its window, and a lesson from its card. Nothing opens while it is closed. */
+    onOpenStreak: () -> Unit = {},
+    onStreakStudy: () -> Unit = {},
     onRetry: () -> Unit,
+    onOpenPractice: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     AssistantScreen(courseAssistantContext(state), bottomBar = true)
@@ -180,8 +195,10 @@ fun CourseScreen(
     // answers a spent allowance where the learner tapped, without loading a
     // lesson it already knows it will refuse.
     var limitedLesson by remember(map?.lessonLimit) { mutableStateOf<CourseLesson?>(null) }
+    // The same window opened with the crown in the header, where no lesson was refused.
+    var limitOpen by remember(map?.lessonLimit) { mutableStateOf(false) }
     val promoAllowed = hsk30PromoAllowed && pendingTrackSwitch == null &&
-        limitedLesson == null && state.chestRewardXp == null &&
+        limitedLesson == null && !limitOpen && state.chestRewardXp == null &&
         !state.isSwitchingTrack && !state.isOpeningChest
     val hsk30PromoEligible = !state.isStale && map?.hsk30?.promo?.eligible == true
     LaunchedEffect(hsk30PromoEligible, state.isRefreshing, promoAllowed) {
@@ -208,6 +225,8 @@ fun CourseScreen(
                         val viewportHeight = listState.layoutInfo.viewportSize.height
                         val foundationVisible = map.level.equals("hsk1", ignoreCase = true) && map.foundation != null
                         val foundationMustComeFirst = foundationVisible && map.foundation?.mustComeFirst == true
+                        // The lost streak and the ten minutes stand above the path, as on the web.
+                        val journey = map.progress.streakJourney.takeUnless { foundationMustComeFirst }
 
                         LaunchedEffect(
                             map.currentLesson?.order,
@@ -225,7 +244,7 @@ fun CourseScreen(
                             }
                             if (rowIndex >= 0 && viewportHeight > 0) {
                                 listState.scrollToItem(
-                                    index = rowIndex + if (foundationVisible) 1 else 0,
+                                    index = rowIndex + (if (journey != null) 1 else 0) + if (foundationVisible) 1 else 0,
                                     scrollOffset = -(viewportHeight * 0.42f).roundToInt(),
                                 )
                             }
@@ -234,8 +253,7 @@ fun CourseScreen(
                         Column(Modifier.fillMaxSize()) {
                             CourseHeader(
                                 map = map,
-                                dailyGoal = dailyGoal,
-                                onOpenGoal = onOpenGoal,
+                                onOpenLimit = { limitOpen = true },
                                 hints = hints,
                                 onDismissHint = onDismissHint,
                                 isSwitchingTrack = state.isSwitchingTrack,
@@ -243,36 +261,51 @@ fun CourseScreen(
                                     pendingTrackSwitch = targetTrack to targetLevel
                                 },
                                 onOpenCourseChoice = { showCourseChoice = true },
+                                onOpenStreak = onOpenStreak.takeIf { map.progress.streakJourney != null },
                             )
                             if (!foundationMustComeFirst) {
                                 map.today?.takeIf { it.tasks.isNotEmpty() }?.let { today ->
                                     TodayPlanCard(today = today, onTask = onTodayTask,
-                                        modifier = Modifier.testTag(COURSE_TODAY_PLAN_TAG))
+                                        modifier = Modifier.testTag(COURSE_TODAY_PLAN_TAG),
+                                        chest = map.quests?.chest, onOpenChest = onOpenQuestChest,
+                                        doubleXp = map.quests?.double == QuestDouble.READY,
+                                        seen = questsSeen.takeIf { map.quests != null })
                                 }
                             }
                             if (state.isStale) StaleBanner()
 
+                            // With Quests the map keeps a free column on the left: the tile and the recap badge
+                            // stand there and cover no banner, node, label or Panda.
+                            val quests = map.quests.takeUnless { foundationMustComeFirst }
+                            val screenWidth = LocalConfiguration.current.screenWidthDp.toFloat()
+                            val swing = if (quests == null) COURSE_PATH_SWING_DP else courseQuestsSwingDp(screenWidth)
                             Box(Modifier.fillMaxWidth().weight(1f)) {
                             LazyColumn(
                                 state = listState,
                                 modifier = Modifier.fillMaxSize(),
                                 contentPadding = androidx.compose.foundation.layout.PaddingValues(
+                                    start = if (quests == null) 0.dp else COURSE_QUESTS_COLUMN_DP.dp,
                                     top = 8.dp,
                                     // The tab bar floats over the list now, so the
                                     // last lesson needs this to clear it.
                                     bottom = 8.dp + LocalMainBottomInset.current,
                                 ),
                             ) {
+                                if (journey != null) {
+                                    item(key = "streak-journey") { StreakCourseCards(journey, onStudy = onStreakStudy) }
+                                }
                                 if (foundationVisible) {
                                     item {
-                                        map.foundation?.let { FoundationEntry(it) }
+                                        map.foundation?.let { FoundationEntry(it, cardShell = map.cardShell) }
                                     }
                                 }
                                 items(rows) { row ->
                                     when (row) {
-                                        is CourseRow.Unit -> UnitHeader(row.unit)
+                                        is CourseRow.Unit -> UnitHeader(row.unit, start = if (quests == null) 16.dp else 8.dp)
                                         is CourseRow.Path -> PathRow(
                                             row = row,
+                                            swing = swing,
+                                            pandaInset = if (quests == null) 8.dp else if (screenWidth < 360f) 0.dp else 8.dp,
                                             chestReady = map.progress.rewardChest?.ready == true,
                                             isOpeningChest = state.isOpeningChest,
                                             isStale = state.isStale,
@@ -295,13 +328,26 @@ fun CourseScreen(
                                 }
                                 item { Spacer(Modifier.height(14.dp)) }
                             }
+                            quests?.let {
+                                val taking = questsTaking(it.month, calm = state.questOpening != null, questsSeen)
+                                QuestsTile(
+                                    taking = taking,
+                                    month = it.month.month,
+                                    weekReady = it.week.chest == QuestChestState.READY,
+                                    asks = it.friends?.invites.orEmpty(),
+                                    onOpen = onOpenQuests,
+                                    modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 8.dp),
+                                )
+                            }
                             // ALR-30: the year in review or the month's recap, as a side tile
                             // under the header for its whole window (as on the web).
                             com.pomp.hskai.feature.moments.RecapPlan.badge(map.progress.recapBadge)?.let { badge ->
                                 com.pomp.hskai.feature.moments.RecapBadge(
                                     badge = badge,
                                     onOpen = { onOpenRecap(badge.key) },
-                                    modifier = Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = 54.dp),
+                                    modifier = Modifier.align(Alignment.TopStart)
+                                        // Below the Quests tile, which takes its place.
+                                        .padding(start = 8.dp, top = if (quests == null) 54.dp else 102.dp),
                                 )
                             }
                             }
@@ -311,17 +357,21 @@ fun CourseScreen(
             }
         }
 
-        if (limitedLesson != null) {
+        if (limitedLesson != null || limitOpen) {
+            val offer = map?.lessonLimit?.offer
             SectionLimitOverlay(
                 sectionTitle = stringResource(R.string.hsk_common_navigation_course),
-                sourceKey = "course_limit",
+                sourceKey = if (offer?.door == "lesson_icon") "course_icon" else "course_limit",
                 limit = limit,
                 reason = map?.lessonLimit?.limitText
                     ?: stringResource(R.string.limit_lesson_reason),
                 // The server says when the allowance reopens; the hour is
                 // never worked out here.
                 resetAt = map?.lessonLimit?.resetAt,
-                onClose = { limitedLesson = null },
+                onClose = { limitedLesson = null; limitOpen = false },
+                offer = offer,
+                onPractice = { limitedLesson = null; limitOpen = false; onOpenPractice() },
+                onOpened = { limitOpen = false; limitedLesson.also { limitedLesson = null }?.let(onLesson) },
             )
         }
 
@@ -896,7 +946,7 @@ private fun courseLevelLabel(level: String): String {
 /**
  * NXT-001 3.3: the first-ever Course open, before any map is cached, shows the
  * map's own frame at once instead of a centred loader. The header placeholder
- * has the real header's padding and 40 dp row (the goal ring), so the header
+ * has the real header's padding and 40 dp row (the crown), so the header
  * does not move when the map lands. The rows start 8 dp below it: halfway
  * between where today's plan card and the first unit sit, so the first row
  * moves at most 8 dp whichever comes first.
@@ -908,16 +958,14 @@ internal fun CourseMapSkeleton(modifier: Modifier = Modifier) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp)
+                .heightIn(min = 40.dp)
                 .testTag(COURSE_SKELETON_HEADER_TAG),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             HskSkeletonBlock(Modifier.width(96.dp).height(22.dp))
             Spacer(Modifier.weight(1f))
             HskSkeletonBlock(Modifier.width(38.dp).height(14.dp))
-            Spacer(Modifier.width(16.dp))
-            HskSkeletonBlock(Modifier.width(38.dp).height(14.dp))
-            Spacer(Modifier.width(16.dp))
-            HskSkeletonBlock(Modifier.size(40.dp), CircleShape)
+            Spacer(Modifier.width(4.dp))
         }
         HskContentSkeleton(
             rows = 5,
@@ -935,13 +983,13 @@ internal const val COURSE_TODAY_PLAN_TAG = "course-today-plan"
 @Composable
 private fun CourseHeader(
     map: CourseMap,
-    dailyGoal: Int,
-    onOpenGoal: () -> Unit,
+    onOpenLimit: () -> Unit,
     hints: List<AndroidHintDto>,
     onDismissHint: (String) -> Unit,
     isSwitchingTrack: Boolean,
     onSwitchTrack: (String, String?) -> Unit,
     onOpenCourseChoice: () -> Unit,
+    onOpenStreak: (() -> Unit)?,
 ) {
     val hsk30 = map.hsk30
     val activeTrack = hsk30?.activeTrack
@@ -956,6 +1004,7 @@ private fun CourseHeader(
         modifier = Modifier
             .fillMaxWidth()
             .padding(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 10.dp)
+            .heightIn(min = 40.dp)
             .testTag(COURSE_HEADER_TAG),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -982,18 +1031,61 @@ private fun CourseHeader(
             map.progress.streak,
             stringResource(R.string.today_streak),
             key = "streak",
+            onClick = onOpenStreak,
         )
-        Spacer(Modifier.width(8.dp))
-        StatChip(
-            Icons.Filled.Diamond,
-            PompColors.GoldInk,
-            map.progress.xp,
-            stringResource(R.string.hsk_course_xp),
-            key = "xp",
-        )
-        Spacer(Modifier.width(8.dp))
-        GoalRing(map.progress.dailyXp, dailyGoal, onOpenGoal)
+        map.lessonLimit?.takeIf { it.icon }?.let { LimitCrown(it, onOpenLimit) }
     }
+}
+
+/**
+ * The crown in the course header, the native twin of the web `limitIconHtml`: it opens the
+ * lesson limit. A build without an offer (Google Play) only says how many lessons are left.
+ */
+@Composable
+private fun LimitCrown(limit: CourseLessonLimit, onOpen: () -> Unit) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val left = limit.remaining ?: 0
+    val label = if (left > 0) {
+        stringResource(R.string.hsk_course_pro_offer_left).replace("{count}", left.toString())
+    } else {
+        stringResource(R.string.hsk_course_pro_offer_title)
+    }
+    val crown = remember { PathParser().parsePathString("M6 12l13 11L32 4l13 19 13-11-5 30H11z").toPath() }
+    Box(
+        Modifier.padding(start = 4.dp).size(width = 44.dp, height = 40.dp).testTag("course-limit-crown")
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(role = Role.Button) {
+                if (limit.offer != null || left == 0) onOpen()
+                else android.widget.Toast.makeText(context, label, android.widget.Toast.LENGTH_SHORT).show()
+            }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Canvas(Modifier.size(width = 31.dp, height = 29.dp)) {
+            scale(size.width / 64f, size.height / 60f, Offset.Zero) {
+                drawPath(crown, Brush.linearGradient(
+                    listOf(Color(0xFFF6C945), Color(0xFFE9A916), Color(0xFFE88A1C)), Offset(6f, 4f), Offset(58f, 42f)))
+                drawPath(crown, Color(0xFFB9820A), style = Stroke(3f, join = StrokeJoin.Round))
+                limitBars(left, limit.limit ?: 0).forEach { (x, width, color) ->
+                    drawRoundRect(Color(color), Offset(x, 48f), Size(width, 9f), CornerRadius(4.5f))
+                }
+            }
+        }
+    }
+}
+
+/**
+ * The bars under the crown as (x, width, colour) in its 64 by 60 box, as the web `limitBars`: green is
+ * a lesson left today, grey a used one, red means none is left. A long allowance is one bar.
+ */
+internal fun limitBars(left: Int, limit: Int): List<Triple<Float, Float, Long>> {
+    val long = limit > 4
+    val count = if (long) 1 else limit.coerceAtLeast(1)
+    val width = (49f - 3 * count) / count
+    val off = if (left > 0) 0xFFE2D8C5 else 0xFFE04A40
+    val bars = List(count) { Triple(9 + it * (width + 3), width, if (!long && it < left) 0xFF2FA06A else off) }
+    if (!long || left <= 0) return bars
+    return bars + Triple(9f, (46f * left / limit).coerceIn(9f, 46f), 0xFF2FA06A)
 }
 
 /** NXT-022: counter timing, the same curve length as the web chips (240 ms + 8 ms a step, 700 ms at most). */
@@ -1020,6 +1112,7 @@ private fun StatChip(
     value: Int,
     label: String,
     key: String,
+    onClick: (() -> Unit)? = null,
 ) {
     // NXT-022 verified counter, like `countVerifiedChips` on the web: when the
     // server-reported total grows (back from a lesson, say), the figure counts
@@ -1040,6 +1133,10 @@ private fun StatChip(
     }
     Row(
         modifier = Modifier
+            .then(
+                if (onClick != null) Modifier.clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+                    .testTag("course-$key").defaultMinSize(minHeight = 44.dp) else Modifier,
+            )
             .padding(horizontal = 4.dp, vertical = 4.dp)
             .semantics { contentDescription = "$label: $value" },
         verticalAlignment = Alignment.CenterVertically,
@@ -1112,7 +1209,7 @@ fun GoalRing(
 }
 
 @Composable
-private fun StaleBanner() {
+internal fun StaleBanner() {
     Surface(
         color = PompColors.GoldSoft,
         shape = RoundedCornerShape(12.dp),
@@ -1128,12 +1225,12 @@ private fun StaleBanner() {
 }
 
 @Composable
-private fun UnitHeader(unit: CourseUnit) {
+private fun UnitHeader(unit: CourseUnit, start: Dp) {
     val shape = RoundedCornerShape(14.dp)
     val foreground = if (unit.isLocked) PompColors.InkSecondary else PompColors.Paper
     val bannerModifier = Modifier
         .fillMaxWidth()
-        .padding(start = 16.dp, end = 16.dp, top = 8.dp)
+        .padding(start = start, end = 16.dp, top = 8.dp)
         .testTag(COURSE_UNIT_HEADER_TAG)
         .then(
             if (unit.isLocked) Modifier else Modifier.background(
@@ -1194,15 +1291,14 @@ private val CURRENT_RING_SIZE = 76.dp
 private val PATH_ROW_HEIGHT = COURSE_PATH_ROW_HEIGHT_DP.dp
 private val PATH_SWING = COURSE_PATH_SWING_DP.dp
 
-private fun pathOffset(unitIndex: Int, nodeIndex: Int): Dp =
-    coursePathOffsetDp(unitIndex, nodeIndex).dp
-
 private fun courseNodeLabel(value: String): String =
     if (value.length > 10) value.take(9) + "…" else value
 
 @Composable
 private fun PathRow(
     row: CourseRow.Path,
+    swing: Float,
+    pandaInset: Dp,
     chestReady: Boolean,
     isOpeningChest: Boolean,
     isStale: Boolean,
@@ -1216,7 +1312,7 @@ private fun PathRow(
     onLockedLesson: (CourseLesson) -> Unit,
     onOpenChest: () -> Unit,
 ) {
-    val offsetX = pathOffset(row.unitIndex, row.nodeIndex)
+    val offsetX = coursePathOffsetDp(row.unitIndex, row.nodeIndex, swing).dp
     val pandaPrompts = stringArrayResource(R.array.course_panda_prompts)
     val pandaPrompt = row.pandaPromptIndex?.let { pandaPrompts[it % pandaPrompts.size] }
     val chestDescription = stringResource(R.string.course_chest_cd)
@@ -1229,7 +1325,7 @@ private fun PathRow(
         // yo'lakcha uning yonidan o'tib ketadi.
         contentAlignment = Alignment.TopCenter,
     ) {
-        if (row.nodeCount >= 2) PathTrailSlice(row)
+        if (row.nodeCount >= 2) PathTrailSlice(row, swing)
 
         if (pandaPrompt != null) {
             val onLeft = offsetX.value >= 0f
@@ -1239,7 +1335,7 @@ private fun PathRow(
                 animationDelayMillis = (row.nodeIndex % 4) * 400,
                 modifier = Modifier
                     .align(if (onLeft) Alignment.CenterStart else Alignment.CenterEnd)
-                    .padding(start = if (onLeft) 8.dp else 0.dp, end = if (onLeft) 0.dp else 8.dp),
+                    .padding(start = if (onLeft) pandaInset else 0.dp, end = if (onLeft) 0.dp else pandaInset),
             )
         }
 
@@ -1359,21 +1455,21 @@ private fun PathRow(
  * holda ikkalasi mustaqil ravishda "taxminan" bir joyga chiziladi.
  */
 @Composable
-private fun PathTrailSlice(row: CourseRow.Path) {
+private fun PathTrailSlice(row: CourseRow.Path, swing: Float) {
     val previousX = if (row.nodeIndex > 0) {
-        coursePathOffsetDp(row.unitIndex, row.nodeIndex - 1)
+        coursePathOffsetDp(row.unitIndex, row.nodeIndex - 1, swing)
     } else {
         null
     }
     val nextX = if (row.nodeIndex < row.nodeCount - 1) {
-        coursePathOffsetDp(row.unitIndex, row.nodeIndex + 1)
+        coursePathOffsetDp(row.unitIndex, row.nodeIndex + 1, swing)
     } else {
         null
     }
     Box(modifier = Modifier.fillMaxSize().clipToBounds()) {
         ContinuousCourseTrail(
             previousXDp = previousX,
-            currentXDp = coursePathOffsetDp(row.unitIndex, row.nodeIndex),
+            currentXDp = coursePathOffsetDp(row.unitIndex, row.nodeIndex, swing),
             nextXDp = nextX,
             modifier = Modifier.fillMaxSize(),
         )
@@ -1720,7 +1816,7 @@ private fun ChestGlyph(modifier: Modifier = Modifier) {
 }
 
 @Composable
-private fun PathPanda(
+internal fun PathPanda(
     text: String,
     leftBubble: Boolean,
     animationDelayMillis: Int,
@@ -1739,7 +1835,9 @@ private fun PathPanda(
         Box(
             modifier = Modifier
                 .align(if (leftBubble) Alignment.TopStart else Alignment.TopEnd)
-                .offset(y = (-28).dp),
+                .offset(y = (-28).dp)
+                // The line is as wide as its words, not as the Panda under it.
+                .wrapContentWidth(if (leftBubble) Alignment.Start else Alignment.End, unbounded = true),
         ) {
             HskGlassSurface(
                 shape = RoundedCornerShape(14.dp),

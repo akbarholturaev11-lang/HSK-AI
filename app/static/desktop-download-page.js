@@ -28,6 +28,9 @@
   var referralCode = /^[0-9a-f]{8}$/.test(String(params.get("ref") || ""))
     ? String(params.get("ref")) : "";
   var referralMode = params.get("mode") === "trial" ? "trial" : "discount";
+  // Set by /i/<code> only while Friends is open: this visitor may already
+  // study here, and then the code adds a friend instead of a new account.
+  var friendCode = params.get("friend") === "1" ? referralCode : "";
   // The copy keys are prefixed per platform; `macos` is historically "mac".
   var COPY_KEY = { ios: "ios", macos: "mac", android: "android", windows: "windows" };
   // The quick guide keeps one step list per platform in the DOM; the prefix
@@ -42,6 +45,11 @@
 
   var COPY = {
     uz: {
+      friendTitle: "HSK AI sizda bormi?",
+      friendApp: "Ilovada ochish",
+      friendSite: "Saytda ochish",
+      friendTelegram: "Telegramda ochish",
+      friendCode: "Ilovadagi kod",
       referralAndroidTitle: "Taklif bilan hisob ochish",
       referralAndroidBody: "APK’ni o‘rnating. Yangi hisob ochishdan oldin taklif kodini kiriting, so‘ng Google, Apple yoki Telegram bilan kiring. Taklif ilovadagi kirish va qurilma tekshiruvidan keyin hisoblanadi.",
       referralAndroidButton: "Telegram orqali davom etish",
@@ -178,6 +186,11 @@
       footer: "Kurs markazda. AI yordamchi sifatida."
     },
     ru: {
+      friendTitle: "Уже есть HSK AI?",
+      friendApp: "Открыть в приложении",
+      friendSite: "Открыть на сайте",
+      friendTelegram: "Открыть в Telegram",
+      friendCode: "Код для приложения",
       referralAndroidTitle: "Создайте аккаунт по приглашению",
       referralAndroidBody: "Установите APK. Перед созданием аккаунта введите код приглашения, затем войдите через Google, Apple или Telegram. Приглашение засчитается после входа и проверки устройства в приложении.",
       referralAndroidButton: "Продолжить в Telegram",
@@ -314,6 +327,11 @@
       footer: "Курс — в центре. AI — помощник."
     },
     tj: {
+      friendTitle: "HSK AI доред?",
+      friendApp: "Кушодан дар барнома",
+      friendSite: "Кушодан дар сайт",
+      friendTelegram: "Кушодан дар Telegram",
+      friendCode: "Рамз барои барнома",
       referralAndroidTitle: "Ҳисобро бо даъват созед",
       referralAndroidBody: "APK-ро насб кунед. Пеш аз сохтани ҳисоб рамзи даъватро ворид карда, бо Google, Apple ё Telegram ворид шавед. Даъват пас аз воридшавӣ ва санҷиши дастгоҳ дар барнома ҳисоб мешавад.",
       referralAndroidButton: "Идома дар Telegram",
@@ -469,6 +487,9 @@
   };
 
   function initialLanguage() {
+    // /uz/download/ and /tj/download/ arrive already in their language.
+    var page = /^\/(uz|tj)\//.exec(window.location.pathname);
+    if (page) return page[1];
     var requested = String(params.get("lang") || "").toLowerCase();
     if (supportedLanguages.indexOf(requested) >= 0) return requested;
     var remembered = window.HSKSiteLanguage && window.HSKSiteLanguage.get();
@@ -530,7 +551,13 @@
 
   function applyLanguage() {
     var localized = copy();
-    document.documentElement.lang = state.language === "tj" ? "tg" : state.language;
+    var htmlLanguage = state.language === "tj" ? "tg" : state.language;
+    if (document.documentElement.lang !== htmlLanguage) {
+      // /download, opened by someone who chose another language earlier.
+      document.documentElement.lang = htmlLanguage;
+      document.title = localized.title + " — HSK AI";
+      setText("#page-title", localized.title);
+    }
     var navigationCopy = (window.HSKAILocaleMap||function(_,fallback){return fallback})("ui.desktop_download_page.navigationCopy.copy1",{
       uz: { courses: "HSK kurslari", features: "Imkoniyatlar", guide: "Qo‘llanma", download: "Yuklab olish", language: "O‘zbekcha" },
       ru: { courses: "Курсы HSK", features: "Возможности", guide: "Руководство", download: "Скачать", language: "Русский" },
@@ -541,6 +568,9 @@
       if (value) node.textContent = value;
     });
     setText("[data-site-selected-lang]", navigationCopy.language);
+    setText(".site-header .start-link", {
+      uz: "Bepul boshlash", ru: "Начать бесплатно", tj: "Ройгон оғоз кардан"
+    }[state.language]);
     var mobileMenu = document.querySelector(".site-header .mobile-nav summary");
     if (mobileMenu) {
       var menuLabel = {uz: "Menyu", ru: "Меню", tj: "Меню"}[state.language];
@@ -552,14 +582,10 @@
       var value = localized[node.dataset.i18n];
       if (typeof value === "string") node.textContent = value;
     });
-    document.querySelectorAll("[data-language]").forEach(function (button) {
-      button.setAttribute(
-        "aria-pressed",
-        button.dataset.language === state.language ? "true" : "false"
-      );
+    document.querySelectorAll("[data-language]").forEach(function (link) {
+      if (link.dataset.language === state.language) link.setAttribute("aria-current", "page");
+      else link.removeAttribute("aria-current");
     });
-    var languageMenu = document.querySelector(".site-header .language-switch");
-    if (languageMenu) languageMenu.open = false;
     renderPlatform();
   }
 
@@ -841,8 +867,77 @@
     }
   }
 
+  /* Two ways that work on this device, and the code to type in the app. */
+  function renderFriend() {
+    var block = document.querySelector("[data-friend-guide]");
+    if (!block) return;
+    block.hidden = !friendCode;
+    if (!friendCode) return;
+    var localized = copy();
+    var android = detectedPlatform() === "android";
+    setText("[data-friend-title]", localized.friendTitle);
+    setText("[data-friend-open]", android ? localized.friendApp : localized.friendSite);
+    setText("[data-friend-telegram]", localized.friendTelegram);
+    setText("[data-friend-code-label]", localized.friendCode);
+    setText("[data-friend-copy]", localized.referralCopy);
+    document.querySelector("[data-friend-code]").value = friendCode.toUpperCase();
+    document.querySelector("[data-friend-open]").href = android ? friendAppUrl() : pwaLaunchUrl();
+    document.querySelector("[data-friend-telegram]").href = friendBotUrl();
+  }
+
+  function friendBotUrl() {
+    return BOT_URL + "?start=fr_" + friendCode;
+  }
+
+  /* The browser itself checks whether the Android app is installed: it opens
+     the app, or goes on to the bot when there is none. */
+  function friendAppUrl() {
+    return "intent://friend/" + friendCode + "#Intent;scheme=pomp-hsk-ai;package=com.pomp.hskai;" +
+      "S.browser_fallback_url=" + encodeURIComponent(friendBotUrl()) + ";end";
+  }
+
+  /* Where a friend link goes on by itself; empty: the learner chooses here.
+     First what opened it, then only the apps that can exist there. The learner
+     signed in to this browser never gets here: `/i/<code>` opened the course. */
+  function friendRoute() {
+    var agent = String(navigator.userAgent || "");
+    if (/Telegram/i.test(agent) || window.TelegramWebviewProxy || window.TelegramWebview) return friendBotUrl();
+    if (/Android/i.test(agent)) {
+      // A browser inside another app cannot open `intent:` addresses.
+      return /; wv\)/.test(agent) ? friendBotUrl() : friendAppUrl();
+    }
+    var ipad = navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1;
+    if (!ipad && !/iPhone|iPad|iPod/i.test(agent)) return "";
+    // A page cannot see an app on the Home Screen. Where HSK AI was open in
+    // this Safari before, it is probably there: do not send that learner away.
+    return params.get("known") === "1" ? "" : friendBotUrl();
+  }
+
+  /* Once per tab, after the page is in the history: Back returns here. */
+  function followFriendRoute() {
+    var route = friendCode && friendRoute();
+    if (!route) return;
+    try {
+      if (sessionStorage.getItem("hsk_friend_route") === friendCode) return;
+      sessionStorage.setItem("hsk_friend_route", friendCode);
+    } catch (error) { return; }
+    window.setTimeout(function () { window.location.href = route; }, 0);
+  }
+
+  /* The code never travels to sign-in or onboarding in the address. The
+     signed-in course page reads it here, once and only for an hour. */
+  function rememberFriendCode() {
+    try {
+      localStorage.setItem("hsk_friend_code", JSON.stringify({ code: friendCode, at: Date.now() }));
+    } catch (error) { /* The code on the page still works. */ }
+  }
+
   function copyReferralCode() {
-    var field = document.querySelector("[data-referral-code]");
+    copyCodeField("[data-referral-code]", "[data-referral-copy-status]");
+  }
+
+  function copyCodeField(fieldSelector, statusSelector) {
+    var field = document.querySelector(fieldSelector);
     if (!field || !field.value) return;
     var value = field.value;
     var promise;
@@ -853,11 +948,11 @@
       promise = Promise.reject(error);
     }
     Promise.resolve(promise).then(function () {
-      setText("[data-referral-copy-status]", copy().copied);
+      setText(statusSelector, copy().copied);
     }).catch(function () {
       field.focus();
       field.select();
-      setText("[data-referral-copy-status]", copy().referralManual);
+      setText(statusSelector, copy().referralManual);
     });
   }
 
@@ -876,6 +971,7 @@
 
   function renderRelease() {
     var localized = copy();
+    renderFriend();
     renderReferral();
     var button = document.querySelector("[data-download-button]");
     var status = document.querySelector("[data-download-status]");
@@ -949,14 +1045,14 @@
     window.history.replaceState({}, "", nextUrl);
   }
 
-  function setLanguage(language) {
-    if (supportedLanguages.indexOf(language) < 0) return;
-    state.language = language;
-    resetTransferFeedback();
-    applyLanguage();
-    var nextUrl = new URL(window.location.href);
-    nextUrl.searchParams.set("lang", language);
-    window.history.replaceState({}, "", nextUrl);
+  function keepVisitDetails(link) {
+    // The page in the other language must still know the platform, the
+    // invitation, the download request and the campaign of this visit.
+    var next = new URL(link.href);
+    new URLSearchParams(window.location.search).forEach(function (value, key) {
+      if (key !== "lang") next.searchParams.set(key, value);
+    });
+    link.href = next.pathname + next.search;
   }
 
   function loadRelease() {
@@ -1082,10 +1178,8 @@
         setPlatform(button.dataset.platform);
       });
     });
-    document.querySelectorAll("[data-language]").forEach(function (button) {
-      button.addEventListener("click", function () {
-        setLanguage(button.dataset.language);
-      });
+    document.querySelectorAll("[data-language]").forEach(function (link) {
+      link.addEventListener("click", function () { keepVisitDetails(link); });
     });
 
     var iosVideo = document.querySelector("[data-ios-video]");
@@ -1139,6 +1233,14 @@
 
     var referralCopyButton = document.querySelector("[data-referral-copy]");
     if (referralCopyButton) referralCopyButton.addEventListener("click", copyReferralCode);
+    var friendOpen = document.querySelector("[data-friend-open]");
+    if (friendOpen) friendOpen.addEventListener("click", rememberFriendCode);
+    var friendCopy = document.querySelector("[data-friend-copy]");
+    if (friendCopy) {
+      friendCopy.addEventListener("click", function () {
+        copyCodeField("[data-friend-code]", "[data-friend-copy-status]");
+      });
+    }
 
     var copyButton = document.querySelector("[data-copy-link]");
     if (copyButton) {
@@ -1164,6 +1266,8 @@
     if (mobileTransfer) mobileTransfer.hidden = true;
     applyLanguage();
     loadRelease();
+    if (document.readyState === "complete") followFriendRoute();
+    else window.addEventListener("load", followFriendRoute);
   }
 
   init();

@@ -43,7 +43,7 @@
       "pinyin": "bú kèqi",
       "pos": "expr.",
       "meaning": {
-        "uz": "iltimos, muammo yo'q",
+        "uz": "arzimaydi",
         "ru": "пожалуйста, не за что",
         "tj": "хоҳиш мекунам, мушкиле нест"
       }
@@ -56,7 +56,7 @@
       "meaning": {
         "uz": "xayr, ko'rishguncha",
         "ru": "до свидания, пока",
-        "tj": "хайр, то дидан"
+        "tj": "хайр, то дидор"
       }
     }
   ],
@@ -79,7 +79,7 @@
           "zh": "不谢",
           "pinyin": "bú xiè",
           "translation": {
-            "uz": "iltimos (so'zma-so'z: rahmat yo'q)",
+            "uz": "arzimaydi (so'zma-so'z: rahmat aytmang)",
             "ru": "пожалуйста (дословно: не благодари)",
             "tj": "хоҳиш мекунам"
           }
@@ -88,7 +88,7 @@
           "zh": "不客气",
           "pinyin": "bú kèqi",
           "translation": {
-            "uz": "iltimos, muammo yo'q",
+            "uz": "arzimaydi",
             "ru": "не за что, пожалуйста",
             "tj": "хоҳиш мекунам, мушкиле нест"
           }
@@ -113,7 +113,7 @@
       },
       "title_zh": "轻声 — neytral ton",
       "rule": {
-        "uz": "Xitoy tilida 5-ton ham bor — neytral ton (轻声).\nU qisqa va engil, ton belgisi yo'q.\nKo'pincha qarindoshlik atamalarida uchraydi.\nMisol: 妈妈(māma), 爸爸(bàba), 爷爷(yéye), 奶奶(nǎinai)",
+        "uz": "Xitoy tilida 5-ton ham bor — neytral ton (轻声).\nU qisqa va yengil, ton belgisi yo'q.\nKo'pincha qarindoshlik atamalarida uchraydi.\nMisol: 妈妈(māma), 爸爸(bàba), 爷爷(yéye), 奶奶(nǎinai)",
         "ru": "В китайском также есть 5-й тон — нейтральный (轻声).\nОн короткий и лёгкий, без знака тона.\nЧасто встречается в терминах родства.\nПример: 妈妈(māma), 爸爸(bàba), 爷爷(yéye), 奶奶(nǎinai)",
         "tj": "Дар забони чинӣ садои 5-ум ҳам вуҷуд дорад — садои бетараф (轻声).\nОн кӯтоҳ ва сабук аст, бе нишонаи садо.\nБештар дар истилоҳоти хешутаборӣ истифода мешавад.\nМисол: 妈妈(māma), 爸爸(bàba), 爷爷(yéye), 奶奶(nǎinai)"
       },
@@ -180,7 +180,7 @@
           "zh": "不谢！",
           "pinyin": "Bú xiè!",
           "text": {
-            "uz": "Iltimos!",
+            "uz": "Rahmatga arzimaydi!",
             "ru": "Пожалуйста!",
             "tj": "Хоҳиш мекунам!"
           }
@@ -209,7 +209,7 @@
           "zh": "不客气！",
           "pinyin": "Bú kèqi!",
           "text": {
-            "uz": "Iltimos (muammo yo'q)!",
+            "uz": "Arzimaydi!",
             "ru": "Не за что!",
             "tj": "Хоҳиш мекунам!"
           }
@@ -311,15 +311,15 @@
           "zh": "不谢",
           "pinyin": "bú xiè",
           "translation": {
-            "uz": "iltimos (so'zma-so'z: rahmat yo'q)",
+            "uz": "arzimaydi (so'zma-so'z: rahmat aytmang)",
             "ru": "Не за что!",
             "tj": "хоҳиш мекунам"
           },
           "tokens": {
             "uz": [
               "so'zma-so'z",
-              "iltimos",
-              "yo'q",
+              "arzimaydi",
+              "aytmang",
               "Rahmat",
               "Iltimos",
               "rahmat"
@@ -340,10 +340,10 @@
           },
           "answer_tokens": {
             "uz": [
-              "iltimos",
+              "arzimaydi",
               "so'zma-so'z",
               "rahmat",
-              "yo'q"
+              "aytmang"
             ],
             "ru": [
               "Не",
@@ -356,7 +356,7 @@
             ]
           },
           "explanation": {
-            "uz": "不谢 — iltimos (so'zma-so'z: rahmat yo'q)",
+            "uz": "不谢 — arzimaydi (so'zma-so'z: rahmat aytmang)",
             "ru": "不谢 — пожалуйста (дословно: не благодари)",
             "tj": "不谢 — хоҳиш мекунам"
           }
@@ -375,14 +375,14 @@
           },
           "options": [
             {
-              "uz": "iltimos, muammo yo'q",
+              "uz": "arzimaydi",
               "ru": "пожалуйста, не за что",
               "tj": "хоҳиш мекунам, мушкиле нест"
             },
             {
               "uz": "xayr, ko'rishguncha",
               "ru": "до свидания, пока",
-              "tj": "хайр, то дидан"
+              "tj": "хайр, то дидор"
             },
             {
               "uz": "rahmat aytmoq, rahmat",
@@ -449,7 +449,7 @@
             [
               "不客气",
               {
-                "uz": "iltimos, muammo yo'q",
+                "uz": "arzimaydi",
                 "ru": "пожалуйста, не за что",
                 "tj": "хоҳиш мекунам, мушкиле нест"
               }
@@ -459,7 +459,7 @@
               {
                 "uz": "xayr, ko'rishguncha",
                 "ru": "до свидания, пока",
-                "tj": "хайр, то дидан"
+                "tj": "хайр, то дидор"
               }
             ]
           ],

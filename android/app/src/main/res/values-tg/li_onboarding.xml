@@ -95,11 +95,10 @@
     <string name="li_copy_optb" formatted="false">你好 nǐ hǎo</string>
     <string name="li_copy_optok" formatted="false">谢谢 xièxie</string>
     <string name="li_copy_probody" formatted="false">Ҳамаи имкониятҳои асосиро месанҷед. Худкор пул гирифта намешавад.</string>
-    <string name="li_copy_procta" formatted="false">7 рӯз ройгон санҷидан</string>
-    <string name="li_copy_protitle" formatted="false">HSK AI Pro — 7 рӯз ройгон</string>
+    <string name="li_copy_procta" formatted="false">Ройгон гирифтан</string>
+    <string name="li_copy_protitle" formatted="false">HSK AI Pro — ройгон</string>
     <string name="li_copy_profile" formatted="false">Пешрафти худро гум накунед! Биёед, барои шумо профил созем.</string>
     <string name="li_copy_q1" formatted="false">«Ташаккур» ба чинӣ?</string>
-    <string name="li_copy_ready" formatted="false">Олӣ! Ба дарси аввалини шумо шурӯъ мекунем!</string>
     <string name="li_copy_signupsub" formatted="false">Усули сохтани ҳисоби навро интихоб кунед</string>
     <string name="li_copy_signuptitle" formatted="false">Профил созед</string>
     <string name="li_copy_streakcta" formatted="false">Сӯи мақсад</string>
@@ -112,10 +111,17 @@
     <string name="li_copy_t3s" formatted="false">Бо машқҳо ва тестҳо сатҳи худро муайян кунед.</string>
     <string name="li_copy_timeq" formatted="false">Дар як рӯз чанд дақиқа вақт доред?</string>
     <string name="li_copy_timesub" formatted="false">Дарозии нақшаи рӯзона аз ин вобаста аст.</string>
-    <string name="li_copy_trialon" formatted="false">HSK AI Pro ба 7 рӯз кушода шуд</string>
+    <string name="li_copy_trialon" formatted="false">HSK AI Pro кушода шуд</string>
     <string name="li_copy_versionhint" formatted="false">Китобҳо мувофиқи версияи интихобшуда иваз мешаванд.</string>
     <string name="li_copy_voiceme" formatted="false">Хуб, ташаккур!</string>
     <string name="li_copy_voicetr" formatted="false">Салом! Корҳо чӣ хел?</string>
+    <string name="li_optin_androidallow" formatted="false">Иҷозат додан</string>
+    <string name="li_optin_androiddeny" formatted="false">Рад кардан</string>
+    <string name="li_optin_androidtext" formatted="false">Ба HSK AI иҷозат медиҳед, ки огоҳинома фиристад?</string>
+    <string name="li_optin_cta" formatted="false">Ба ман ёдрас кун</string>
+    <string name="li_optin_say" formatted="false">Ёдрас мекунам, ки дарс одат шавад!</string>
+    <string name="li_optin_widgetcta" formatted="false">Ба Панда ҷой додан</string>
+    <string name="li_optin_widgetsay" formatted="false">Аз экрани асосӣ ҳам дастгирӣ мекунам!</string>
     <string name="li_progoal_daily_communication_subtitle" formatted="false">Бо AI суҳбат кунед, гӯш кунед ва ҷавоб доданро омӯзед.</string>
     <string name="li_progoal_daily_communication_title" formatted="false">Гуфтугӯи чиниро машқ кунед</string>
     <string name="li_progoal_hsk_exam_subtitle" formatted="false">Дониши худро бо саволҳо ва тестҳои HSK бисанҷед.</string>
@@ -126,7 +132,7 @@
     <string name="li_progoal_travel_title" formatted="false">Дар сафар ба чинӣ муошират кунед</string>
     <string name="li_progoal_work_china_subtitle" formatted="false">Суҳбатҳои корӣ ва калимаҳои муҳимро машқ кунед.</string>
     <string name="li_progoal_work_china_title" formatted="false">Забони чиниро барои кор беҳтар кунед</string>
-    <string name="li_trialoffer_activated" formatted="false">7 рӯзи ройгон фаъол шуд</string>
+    <string name="li_trialoffer_activated" formatted="false">Pro-и ройгон кушода шуд</string>
     <string name="li_trialoffer_begin" formatted="false">Оғоз мекунем 🔥</string>
     <string name="li_trialoffer_daily" formatted="false">Реҷаи шумо — {minutes} дақиқа дар як рӯз.</string>
     <string name="li_trialoffer_streak" formatted="false">Ҳадафи силсилаи шумо — {days} рӯз пайиҳам.</string>

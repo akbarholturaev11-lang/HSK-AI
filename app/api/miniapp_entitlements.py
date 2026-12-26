@@ -25,6 +25,8 @@ from fastapi.responses import JSONResponse
 
 from app.repositories.user_repo import UserRepository
 from app.repositories.course_progress_repo import CourseProgressRepository
+from app.services import pro_offer
+from app.services.limit_restore import phone_place
 from app.services.entitlements.lesson_access import LessonAccessService
 from app.services.course_lesson_completion_proof import issue_lesson_completion_proof
 from app.services.course_lesson_plan_service import lesson_plan_for, with_lesson_plan
@@ -252,6 +254,7 @@ def create_miniapp_entitlements_router(
     @router.post("/api/v3/pwa/event")
     async def pwa_course_event(request: Request):
         from app.services.course_miniapp_analytics_service import ATTRIBUTED_CLIENT_EVENTS, CourseMiniAppAnalyticsService
+        from app.services.practice_section_opens import EVENT_NAME as PRACTICE_OPEN_EVENT, record_practice_open
 
         try:
             require_same_origin(request, settings_obj)
@@ -265,12 +268,21 @@ def create_miniapp_entitlements_router(
                 "foundation_started", "card_seen", "interaction_completed",
                 "section_started", "section_completed", "lesson_started",
                 "test_started", "training_started", "mistake_review_started",
+                PRACTICE_OPEN_EVENT,
             } or {"user_id", "telegram_id", "initData"} & payload.keys():
                 raise PwaAuthError("pwa_request_invalid", status_code=422)
             async with session_factory() as session:
                 user, _ = await PwaAuthService(session, settings_obj).mutation_actor(
                     request.cookies.get(PWA_SESSION_COOKIE), request.headers.get("X-HSK-PWA-CSRF"),
                 )
+                if event_name == PRACTICE_OPEN_EVENT:
+                    result = await record_practice_open(
+                        session, user=user, client="iphone_pwa", section=payload.get("section"),
+                        entry=payload.get("entry"), opening_id=payload.get("event_id"),
+                    )
+                    if result.get("ok"):
+                        await session.commit()
+                    return _private_content_response(result)
                 service = CourseMiniAppAnalyticsService(session)
                 try:
                     lesson_order = int(payload.get("lesson_order") or payload.get("lesson_id") or 0)
@@ -668,7 +680,8 @@ def create_miniapp_entitlements_router(
                 {"ok": False, "error": "invalid_feature"}, status_code=400,
             )
 
-    async def _start_lesson_for_user(session, user, payload: dict, order: int):
+    async def _start_lesson_for_user(session, user, payload: dict, order: int, *, client: str,
+                                     country: str | None = None):
         # Shared entitlement, quota, proof and progress logic; both transports
         # resolve their own canonical actor before reaching this function.
         level = content_level(user.level)
@@ -733,6 +746,9 @@ def create_miniapp_entitlements_router(
                     secret=settings_obj.BOT_TOKEN,
                 ),
             }
+        else:
+            await pro_offer.attach(session, settings_obj, user, result, "lesson_limit", client=client,
+                                   country=country)
         await session.commit()
         # Display-only grammar translations are returned ONLY after the
         # existing authenticated, unlocked, successful consume=True gate.
@@ -765,7 +781,8 @@ def create_miniapp_entitlements_router(
             user = await UserRepository(session).get_by_telegram_id_for_update(telegram_id)
             if not user:
                 return JSONResponse(status_code=403, content={"ok": False, "error": "access_start_first"})
-            return await _start_lesson_for_user(session, user, payload, order)
+            return await _start_lesson_for_user(session, user, payload, order, client=pro_offer.TELEGRAM,
+                                                country=phone_place(request, settings_obj))
 
     @router.post("/api/v3/pwa/lesson/start")
     async def pwa_course_lesson_start(request: Request):
@@ -810,7 +827,8 @@ def create_miniapp_entitlements_router(
                 return _private_content_response(
                     {"ok": False, "error": "pwa_session_required"}, status_code=401,
                 )
-            return await _start_lesson_for_user(session, user, payload, order)
+            return await _start_lesson_for_user(session, user, payload, order, client=pro_offer.PWA,
+                                                country=phone_place(request, settings_obj))
 
     async def _limits_for_user(session, user, feature: str):
         if feature == "mistake_review":
@@ -916,8 +934,10 @@ def create_miniapp_entitlements_router(
                     status_code=409,
                     content={"ok": False, "error": REASON_NOT_APPLICABLE},
                 )
+            source = pro_offer.trial_source(
+                settings_obj, user.id, request.headers.get("X-HSK-Offer-Door"), "miniapp_trial")
             result = await ProTrialService(session).start(
-                user, source="miniapp_trial", client=CLIENT
+                user, source=source, client=CLIENT
             )
             if not result.get("ok"):
                 return JSONResponse(status_code=409, content=result)

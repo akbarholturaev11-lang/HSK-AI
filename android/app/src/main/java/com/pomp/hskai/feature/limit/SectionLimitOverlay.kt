@@ -22,11 +22,14 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.pomp.hskai.R
 import com.pomp.hskai.core.design.ProColors
+import com.pomp.hskai.core.design.components.FullScreenDialogInsets
 import com.pomp.hskai.core.text.ResetTime
+import com.pomp.hskai.data.api.ProOfferDto
 import com.pomp.hskai.feature.assistant.AssistantHidden
 
-/** Direct reuses the inline Pro checkout. Play presents the same calm full-screen
- * task anatomy with its permitted access recheck, never an external purchase. */
+/** Direct shows the server's offer or the inline Pro checkout. Play presents the same calm
+ * full-screen task anatomy with one button: the access recheck, or, where the server allows
+ * it, the subscription window in the browser. Play compiles no purchase of its own. */
 @Composable
 fun SectionLimitOverlay(
     sectionTitle: String,
@@ -36,13 +39,20 @@ fun SectionLimitOverlay(
     modifier: Modifier = Modifier,
     reason: String? = null,
     resetAt: String? = null,
+    offer: ProOfferDto? = null,
+    onPractice: () -> Unit = {},
+    /** Pro came on while an offer was here: go on from where the limit stopped the learner. */
+    onOpened: () -> Unit = {},
+    /** One lesson came back for a watched video: the same way on, but access did not change. */
+    onRestored: () -> Unit = onOpened,
 ) {
     AssistantHidden()
     DisposableEffect(Unit) {
         limit.actions.onPresented()
         onDispose { limit.actions.onDismissed() }
     }
-    if (ChannelLimitCheckout(sourceKey, limit, onClose, modifier)) return
+    if (ChannelLimitCheckout(sourceKey, limit, onClose, modifier, offer, onPractice, onOpened, onRestored)) return
+    val browser = limit.state.proInBrowser
     val daily = ResetTime.localClock(resetAt) != null
     val parentContext = androidx.compose.ui.platform.LocalContext.current
     val parentConfiguration = androidx.compose.ui.platform.LocalConfiguration.current
@@ -54,7 +64,7 @@ fun SectionLimitOverlay(
             androidx.compose.ui.platform.LocalConfiguration provides parentConfiguration,
             androidx.compose.ui.platform.LocalDensity provides parentDensity,
         ) {
-        LimitDialogInsets()
+        FullScreenDialogInsets()
         Column(modifier.fillMaxSize().background(ProColors.Paper).safeDrawingPadding()
             .padding(horizontal = 20.dp).testTag("section-limit-sheet")) {
             Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -78,7 +88,8 @@ fun SectionLimitOverlay(
                     textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp))
                 Text(stringResource(R.string.play_limit_required), color = ProColors.Ink,
                     fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-                Text(stringResource(R.string.play_limit_description), color = ProColors.Muted,
+                // It asks to check access, so it leaves together with that button.
+                if (!browser) Text(stringResource(R.string.play_limit_description), color = ProColors.Muted,
                     fontSize = 16.sp, lineHeight = 24.sp, textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp))
                 if (daily) Text(stringResource(R.string.play_limit_renewal), color = ProColors.Muted,
@@ -89,32 +100,14 @@ fun SectionLimitOverlay(
                 limit.state.error?.let { Text(stringResource(it.messageRes), color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(top = 12.dp)) }
             }
-            Button(onClick = limit.actions.onRecheck, enabled = !limit.state.isBusy,
+            Button(onClick = { if (browser) limit.actions.onUnlock(sourceKey) else limit.actions.onRecheck() }, enabled = !limit.state.isBusy,
                 modifier = Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp).heightIn(min = 56.dp),
                 shape = androidx.compose.foundation.shape.RoundedCornerShape(16.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = ProColors.Cta, contentColor = ProColors.OnCta)) {
                 if (limit.state.isBusy) CircularProgressIndicator(Modifier.size(20.dp), color = ProColors.OnCta, strokeWidth = 2.dp)
-                else Text(stringResource(R.string.play_limit_check_access), fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                else Text(stringResource(if (browser) R.string.hsk_course_pro_offer_buy else R.string.play_limit_check_access), fontSize = 17.sp, fontWeight = FontWeight.Bold)
             }
         }
         }
-    }
-}
-
-/** Compose 1.7 measures full display height on Android 15+. Match the actual
- * dialog window to that viewport before applying native safeDrawingPadding. */
-@Composable
-internal fun LimitDialogInsets() {
-    val view = androidx.compose.ui.platform.LocalView.current
-    DisposableEffect(view) {
-        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R) {
-            (view.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window?.let { window ->
-                window.attributes = window.attributes.apply {
-                    setFitInsetsTypes(0)
-                    layoutInDisplayCutoutMode = android.view.WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
-                }
-            }
-        }
-        onDispose { }
     }
 }

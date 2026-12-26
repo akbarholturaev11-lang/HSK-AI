@@ -41,9 +41,9 @@ process.stdout.write(JSON.stringify(result));
 
 
 class MiniappInlineCatalogTests(unittest.TestCase):
-    def test_76_migrated_ui_maps_preserve_every_value_and_order(self):
+    def test_migrated_ui_maps_preserve_every_value_and_order(self):
         rows = fixtures()
-        self.assertEqual(len(rows), 76)
+        self.assertEqual(len(rows), 75)  # 2026-12-25: the last-heart line went with the hearts
         output = run_node((ROOT / TARGET).read_text(), rows)
         for row, result in zip(rows, output["rows"]):
             with self.subTest(key=row["id"]):
@@ -124,7 +124,10 @@ result.absent=vm.runInNewContext('(window.HSKAILocaleMap||function(_,fallback){r
         # 2026-12-17: NXT-019 package 2 (shared launch, settings and covers).
         # 2026-12-17: NXT-019 8.2/8.3 trial offer and checkout layer moved from the PWA bridge (no locale branch).
         # 2026-12-17: NXT-019 package 4 practice layer and AI Voice on both hosts (no locale branch).
-        self.assertEqual(len((ROOT / "app/static/course-v3.html").read_text().splitlines()), 11440)
+        # 2026-12-22: ALR-31 study-time helpers, Settings row and sheet (61 non-locale lines, catalog copy only).
+        # 2026-12-22: course friends hooks for the on-demand module (no locale branch).
+        # 2026-12-24: a pronunciation try in which nothing was heard gives no verdict (1 non-locale line).
+        self.assertEqual(len((ROOT / "app/static/course-v3.html").read_text().splitlines()), 11581)
 
     def test_graded_placement_blocks_remain_byte_identical(self):
         proof = json.loads((ROOT / "localization/review/miniapp_inline_map_migration.json").read_text())

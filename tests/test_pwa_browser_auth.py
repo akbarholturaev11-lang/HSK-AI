@@ -258,6 +258,33 @@ class PwaBrowserAuthTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn("user_id", payload)
             self.assertNotIn("unlocked_at", str(payload))
 
+    async def test_the_onboarding_reminder_screen_opens_only_with_its_switch_and_a_web_push(self):
+        from datetime import datetime, timezone
+        from app.db.models.course_miniapp_profile import CourseMiniAppProfile
+
+        guest, signed = "/api/v3/pwa/onboarding/public-tracks", "/api/v3/pwa/onboarding/status"
+
+        async def opened(path):
+            return (await self.client.get(path)).json().get("optin")
+
+        await self.callback(await self.begin())
+        for path in (guest, signed):
+            self.assertIsNone(await opened(path))
+        self.settings.COURSE_REMINDER_OPTIN_ENABLED = True
+        for path in (guest, signed):
+            self.assertIsNone(await opened(path), "nothing could be sent, so nothing is asked")
+        with patch("app.services.learner_pwa_push.subscription_config", return_value=("key", None)):
+            for path in (guest, signed):
+                self.assertIs(await opened(path), True)
+            self.settings.COURSE_REMINDER_OPTIN_ENABLED = False
+            self.settings.COURSE_REMINDER_OPTIN_ALLOWLIST = "1"
+            self.assertIsNone(await opened(guest))
+            self.assertIs(await opened(signed), True)
+            async with self.sessions() as db:
+                db.add(CourseMiniAppProfile(user_id=1, onboarding_completed_at=datetime.now(timezone.utc)))
+                await db.commit()
+            self.assertIsNone(await opened(signed))
+
     async def test_browser_trial_status_uses_verified_user_and_risk_without_grant(self):
         from app.services.pro_trial_service import ProTrialService
         from app.services.trial_risk_service import TrialRiskService
@@ -596,6 +623,20 @@ class PwaBrowserAuthTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(response.headers["location"], target)
         self.assertEqual((await self.client.get("/api/v3/pwa-auth/session")).json()["user_id"], 1)
 
+    async def test_the_course_page_marks_the_browser_only_for_friend_links(self):
+        from app.db.models.course_miniapp_profile import CourseMiniAppProfile
+
+        await self.callback(await self.begin())
+        async with self.sessions() as db:
+            db.add(CourseMiniAppProfile(user_id=1, onboarding_completed_at=datetime.now(timezone.utc)))
+            await db.commit()
+        closed = await self.client.get("/iphone-pwa/course")
+        self.assertEqual((closed.status_code, closed.headers.get("set-cookie")), (200, None))
+        with patch.object(self.settings, "COURSE_FRIENDS_ENABLED", True, create=True):
+            marked = (await self.client.get("/iphone-pwa/course")).headers["set-cookie"]
+        self.assertTrue(marked.startswith("__Host-hskai-known=1; HttpOnly; Max-Age=31536000; Path=/;"))
+        self.assertIn("Secure", marked)
+
     async def test_cancelled_public_offer_is_not_resumed(self):
         await self.client.get("/iphone-pwa?intent=trial")
         await self.client.get("/iphone-pwa?auth=cancelled")
@@ -654,6 +695,30 @@ class PwaBrowserAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(inside.status_code, 200, inside.text)
         review = inside.json()["review"]
         self.assertEqual((review["key"], review["days"], review["xp"]), ("year:2026", 0, 0))
+
+    async def test_pwa_streak_month_is_the_verified_owners(self):
+        from datetime import date
+        from unittest.mock import patch
+
+        from app.services.course_gamification_service import CourseGamificationService
+
+        path = "/api/v3/pwa/streak/month"
+        self.assertEqual((await self.client.post(path, headers={"Origin": ORIGIN}, json={})).status_code, 401)
+        await self.callback(await self.begin())
+        actor = (await self.client.get("/api/v3/pwa-auth/session")).json()
+        headers = {"Origin": ORIGIN, "X-HSK-PWA-CSRF": actor["csrf"]}
+        self.assertEqual((await self.client.post(path, headers=headers, json={})).status_code, 404)
+        with patch.object(self.settings, "COURSE_STREAK_JOURNEY_ENABLED", True, create=True), \
+                patch.object(CourseGamificationService, "_local_day", return_value=date(2026, 12, 21)):
+            for invalid, body, expected in (
+                ({"Origin": ORIGIN}, {}, 403), ({**headers, "Origin": "https://other.test"}, {}, 403),
+                ({**headers, "X-Telegram-Init-Data": "forged"}, {}, 422),
+                (headers, {"month": "2027-01"}, 422), (headers, {"month": "x"}, 422), (headers, {"user_id": 2}, 422),
+            ):
+                self.assertEqual((await self.client.post(path, headers=invalid, json=body)).status_code, expected, body)
+            month = await self.client.post(path, headers=headers, json={"month": "2026-11"})
+        self.assertEqual((month.status_code, month.json()["month"]["month"], month.json()["month"]["studied"]),
+                         (200, "2026-11", []))
 
     async def test_pwa_streak_target_persistence_owner_guards_and_failed_write(self):
         from app.db.models.course_miniapp_profile import CourseMiniAppProfile
@@ -4465,7 +4530,8 @@ class PwaBrowserAuthTests(unittest.IsolatedAsyncioTestCase):
         block = source[start:stop]
         service = block[:block.index('@app.get("/api/v3/map")')]
         self.assertIn("LessonAccessService(session).apply_map(", service)
-        self.assertIn("CourseTodayService(session).payload(", service)
+        self.assertIn("today_service = CourseTodayService(session)", service)
+        self.assertIn("await today_service.payload(", service)
         self.assertIn("CourseSalesExperimentService(session).resolve_offer(", service)
         self.assertIn("CourseTrackService(session).hsk30_access(user)", service)
         self.assertIn("progress_repo.get_by_user_id(user.id, for_update=True)", service)

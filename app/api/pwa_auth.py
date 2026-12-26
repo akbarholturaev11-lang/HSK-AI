@@ -6,6 +6,7 @@ routes must explicitly resolve the actor and enforce CSRF on state mutation.
 
 from __future__ import annotations
 
+from app.services import learner_zone
 from app.services.activity_feedback_service import (
     ActivityFeedbackService, ActivityFeedbackError,
     _pwa_feedback_choices, _pwa_feedback_context_exists, _pwa_feedback_prompt_eligible,
@@ -25,16 +26,21 @@ from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, FileResponse, RedirectResponse, Response
 from pydantic import BaseModel, ConfigDict, Field, StrictBool, ValidationError
 
+from app.services import pro_offer
+from app.services.course_friends_service import add_rating_refs, link_open
 from app.services.native_oauth_service import NativeOAuthError, available_providers
 from app.services.monitoring.backend import report_server_failure
 from app.services.identity_link_service import IdentityLinkError
 from app.services.desktop_auth_service import DesktopAuthError
 from app.services.pwa_auth_service import (
+    PWA_CHECKOUT_PATH,
     PWA_HANDOFF_INIT_DATA_MAX_AGE_SECONDS,
     PWA_HANDOFF_TTL_SECONDS,
     PWA_OAUTH_AGE_SECONDS,
     PWA_OAUTH_COOKIE,
     PWA_TELEGRAM_COOKIE,
+    PWA_KNOWN_AGE_SECONDS,
+    PWA_KNOWN_COOKIE,
     PWA_SESSION_COOKIE,
     PWA_SESSION_AGE_SECONDS,
     PwaAuthError,
@@ -98,7 +104,7 @@ def _pwa_html(request: Request, path: str, headers: dict[str, str]) -> Response:
 # The reviewed shared HTML bytes MUST remain unchanged for source/translation
 # audit anchors. Inject PWA-only assets only after an authenticated route check.
 # The injected HTML is separately ETagged by its FULL bytes, not by file SHA.
-_PWA_INLINE_PRO_HTML = "\n<link rel=\"stylesheet\" href=\"/assets/characters/hsk-pro-panda.css?v=20261215-b3f5b7edf880\">\n<script defer src=\"/assets/characters/hsk-pro-panda.js?v=20261216-c8afc02e52de\"></script>\n<link rel=\"stylesheet\" href=\"/course_v3_data/iphone-pwa-inline-pro.css?v=20261215-04a607d964b4\">\n<script src=\"/course_v3_data/iphone-pwa-inline-pro.js?v=20261216-8fbb0bfe2e97\"></script>\n<script src=\"/course_v3_data/iphone-pwa-inline-pro-bridge.js?v=20261217-9cea92dfec0d\"></script>\n".encode("utf-8")
+_PWA_INLINE_PRO_HTML = "\n<link rel=\"stylesheet\" href=\"/assets/characters/hsk-pro-panda.css?v=20261215-b3f5b7edf880\">\n<script defer src=\"/assets/characters/hsk-pro-panda.js?v=20261216-c8afc02e52de\"></script>\n<link rel=\"stylesheet\" href=\"/course_v3_data/iphone-pwa-inline-pro.css?v=20261225-04faa63ae741\">\n<script src=\"/course_v3_data/iphone-pwa-inline-pro.js?v=20261223-e90b2ccd58a2\"></script>\n<script src=\"/course_v3_data/iphone-pwa-inline-pro-bridge.js?v=20261217-9cea92dfec0d\"></script>\n".encode("utf-8")
 
 # Scope only to the verified browser PWA. The native first-paint skeleton
 # stays in course-v3.html; these are ONLY independent secondary section states.
@@ -609,7 +615,7 @@ class PwaProUiEvent(BaseModel):
     source: Literal[
         "v3_locked_lesson", "v3_pronunciation_limit", "v3_recognition_limit",
         "v3_memorize_limit", "v3_test_limit", "v3_mistake_review",
-        "v3_voice_limit", "v3_qa_limit",
+        "v3_voice_limit", "v3_qa_limit", "v3_lesson_icon", "v3_story_limit",
     ]
     attempt_id: str = Field(min_length=5, max_length=80, pattern=r"^[A-Za-z0-9:.-]+$")
     event_id: str = Field(min_length=5, max_length=80, pattern=r"^[A-Za-z0-9:.-]+$")
@@ -783,7 +789,7 @@ def _error(exc: PwaAuthError) -> JSONResponse:
 _PURPOSE_COOKIE = "__Host-hskai-pwa-purpose"
 _SUBSCRIPTION_PATHS = {
     "trial": "/iphone-pwa/onboarding/li?offer=trial",
-    "pro": "/iphone-pwa/checkout",
+    "pro": PWA_CHECKOUT_PATH,
 }
 
 
@@ -964,11 +970,17 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                 intent = _purpose(request, cookie)
                 if intent:
                     return await _resume_subscription(db, user, cookie, intent)
-            return _pwa_inline_html(request, "app/static/course-v3.html", {
+            page = _pwa_inline_html(request, "app/static/course-v3.html", {
                 "Referrer-Policy": "no-referrer",
                 "X-Content-Type-Options": "nosniff",
                 "X-Frame-Options": "DENY",
             })
+            if link_open(settings_obj):
+                page.set_cookie(
+                    PWA_KNOWN_COOKIE, "1", max_age=PWA_KNOWN_AGE_SECONDS,
+                    path="/", secure=True, httponly=True, samesite="lax",
+                )
+            return page
         except PwaAuthError as exc:
             if exc.code == "pwa_session_required":
                 return RedirectResponse(
@@ -1393,7 +1405,7 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                 joined = await service.referral_repo.count_by_referrer(actor)
                 active = await service.get_trial_activation_progress(actor)
                 source = await service.list_miniapp_referrals(
-                    actor, timezone_offset_minutes=tz, limit=30,
+                    actor, timezone_offset_minutes=learner_zone.learner_offset(request, tz, settings_obj), limit=30,
                 )
                 code = str(actor.referral_code or "")
                 await db.commit()
@@ -1532,13 +1544,16 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
         """
         try:
             require_pwa_enabled(settings_obj)
+            from app.services import course_optin
             from app.services.hsk30_feature_service import Hsk30FeatureService
             async with session_factory() as db:
                 feature = Hsk30FeatureService(db)
                 enabled = bool(await feature.is_enabled())
                 live_levels = await feature.live_levels() if enabled else []
+                asks = await course_optin.onboarding(db, None, None, settings_obj, channel="pwa")
             return JSONResponse({
                 "ok": True,
+                **({"optin": True} if asks else {}),
                 "tracks": {
                     "hsk20": {"track": "hsk20"},
                     "hsk30": {"track": "hsk30",
@@ -1554,6 +1569,7 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
     async def pwa_onboarding_status(request: Request):
         from sqlalchemy import select
         from app.db.models.course_miniapp_profile import CourseMiniAppProfile
+        from app.services import course_optin
         from app.services.course_miniapp_profile_service import CourseMiniAppProfileService
         from app.services.onboarding_goal_selection import read_onboarding_goals
 
@@ -1577,8 +1593,11 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                     foundation_required = bool(
                         foundation["required"] and not foundation["completed"]
                     )
+                asks = not completed and await course_optin.safely(db, course_optin.onboarding(
+                    db, user, profile, settings_obj, channel="pwa"), "v3_pwa_onboarding_status")
                 return JSONResponse({
                     "ok": True, "saved": completed,
+                    **({"optin": True} if asks else {}),
                     **({"resume_subscription": True} if _purpose(request, request.cookies.get(PWA_SESSION_COOKIE)) else {}),
                     "level": str(user.level or "").strip().lower(),
                     "profile": ({
@@ -1628,7 +1647,8 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                     actor, level=payload.level, goal=payload.goal,
                     daily_minutes=payload.daily_minutes,
                     start_mode=payload.start_mode, language=payload.language,
-                    timezone_offset_minutes=payload.timezone_offset_minutes,
+                    timezone_offset_minutes=learner_zone.learner_offset(
+                        request, payload.timezone_offset_minutes, settings_obj),
                     activation_variant=payload.activation_variant,
                     goals=payload.goals,
                     streak_target_days=payload.streak_target_days,
@@ -1651,7 +1671,6 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
         """Read-only eligibility for the verified browser account, never a grant."""
         from app.services.pro_trial_service import ProTrialService, REASON_NOT_APPLICABLE
         from app.services.trial_risk_service import TrialRiskService
-        from app.services.entitlements.state import EntitlementState, access_expires_at, resolve_state
         try:
             require_pwa_enabled(settings_obj)
             # Browser cookie owns this read; no Telegram initData is trusted.
@@ -1674,10 +1693,7 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                 # A lost /trial/start HTTP response must be recoverable by
                 # reading this *verified actor's* current entitlement. A
                 # used trial flag alone is not proof that Pro is now active.
-                active = resolve_state(actor) == EntitlementState.TRIAL_ACTIVE
-                expires = access_expires_at(actor, EntitlementState.TRIAL_ACTIVE) if active else None
-                verdict = {**verdict, "active": active,
-                           "ends_at": expires.isoformat() if expires else None}
+                verdict = {**verdict, **ProTrialService.running(actor)}
             return JSONResponse({"ok": True, "trial": verdict},
                                 headers={**_NO_STORE, "X-HSK-PWA-User-ID": str(actor.id)})
         except PwaAuthError as exc:
@@ -1708,8 +1724,10 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                         {"ok": False, "error": REASON_NOT_APPLICABLE},
                         status_code=409, headers=_NO_STORE,
                     )
+                source = pro_offer.trial_source(
+                    settings_obj, actor.id, request.headers.get("X-HSK-Offer-Door"), "pwa_onboarding")
                 result = await ProTrialService(db).start(
-                    actor, source="pwa_onboarding", client="iphone_pwa",
+                    actor, source=source, client="iphone_pwa",
                 )
                 if not result.get("ok"):
                     return JSONResponse(result, status_code=409, headers=_NO_STORE)
@@ -2055,6 +2073,8 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                     request.cookies.get(PWA_SESSION_COOKIE),
                     request.headers.get("X-HSK-PWA-CSRF"),
                 )
+                if not await pro_offer.discount_allowed(db, settings_obj, actor, payload.source):
+                    return JSONResponse({"ok": True, "available": False}, headers=_NO_STORE)
                 result = await PwaExitOfferService(db, settings_obj).action(
                     actor, action=payload.action,
                 )
@@ -2086,7 +2106,7 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                     or data.mode is not None and len(data.mode) > 32
                     or data.attempt_id is not None and len(data.attempt_id) > 96):
                     raise PwaAuthError("pwa_request_invalid", status_code=422)
-                result = await SubscriptionMiniAppService(db).overview(
+                result = await SubscriptionMiniAppService(db, client="pwa").overview(
                     actor, bot=bot, mode=data.mode,
                     campaign_id=data.campaign_id,
                     feedback_id=data.feedback_id,
@@ -2158,7 +2178,7 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                 data = await _small_json(request, PwaCheckoutQuote, max_bytes=4096)
                 if not (1 <= len(data.plan_type) <= 40 and 1 <= len(data.payment_method) <= 20):
                     raise PwaAuthError("pwa_request_invalid", status_code=422)
-                result = await SubscriptionMiniAppService(db).quote(
+                result = await SubscriptionMiniAppService(db, client="pwa").quote(
                     telegram_id=actor,
                     plan_type=data.plan_type,
                     payment_method=data.payment_method,
@@ -2221,7 +2241,7 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                     request.headers.get("X-HSK-PWA-CSRF"),
                 )
                 await _small_json(request, PwaCheckoutContext, max_bytes=4096)
-                result = await SubscriptionMiniAppService(db).start_discount(
+                result = await SubscriptionMiniAppService(db, client="pwa").start_discount(
                     actor, bot=bot,
                 )
             return JSONResponse(
@@ -2320,7 +2340,7 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                 # not reload the account after the payment transaction.
                 actor_id, actor_telegram_id = actor.id, actor.telegram_id
                 try:
-                    result = await SubscriptionMiniAppService(db).submit(
+                    result = await SubscriptionMiniAppService(db, client="pwa").submit(
                         telegram_id=actor,
                         plan_type=data.plan_type,
                         payment_method=data.payment_method,
@@ -2429,7 +2449,7 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
     @router.post("/api/v3/pwa/preferences")
     async def pwa_set_preferences(request: Request):
         from app.api.miniapp_preferences import (
-            CoursePreferencesUpdate, PreferencesError, apply_course_preferences,
+            CoursePreferencesUpdate, PreferencesError, apply_course_preferences, apply_study_time,
             course_preferences_payload, validated_preferences_payload,
         )
         from app.services.course_miniapp_profile_service import CourseMiniAppProfileService
@@ -2440,15 +2460,31 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                 raise PwaAuthError("pwa_request_invalid", status_code=422)
             payload = await validated_preferences_payload(request, CoursePreferencesUpdate)
             async with session_factory() as db:
-                actor, _ = await PwaAuthService(db, settings_obj).mutation_actor(
+                actor, login = await PwaAuthService(db, settings_obj).mutation_actor(
                     request.cookies.get(PWA_SESSION_COOKIE),
                     request.headers.get("X-HSK-PWA-CSRF"),
                 )
                 profile = await apply_course_preferences(
                     CourseMiniAppProfileService(db), actor.id, payload, user=actor)
+                await pro_offer.record_report(db, settings_obj, profile, actor.id, payload.pro_offer, client="pwa")
+                chosen = {}
+                if payload.study_time is not None:
+                    from app.services.smart_reminder_preferences import SmartReminderActor
+
+                    chosen["study_time"] = await apply_study_time(
+                        db, actor, SmartReminderActor(actor.id, "pwa", device_id=login.device_id,
+                                                      session_id=login.id), payload.study_time)
+                if payload.optin is not None:
+                    from app.services import course_optin
+
+                    fresh = await course_optin.record(db, actor, profile, settings_obj, payload.optin,
+                                                      channel="pwa", device_id=login.device_id)
+                    if fresh is not None:
+                        chosen["optin"] = fresh
                 await db.commit()
                 return JSONResponse(
-                    {"ok": True, "profile": course_preferences_payload(profile)}, headers=_NO_STORE,
+                    {"ok": True, "profile": course_preferences_payload(profile), **chosen},
+                    headers=_NO_STORE,
                 )
         except PwaAuthError as exc:
             return _error(exc)
@@ -2483,6 +2519,34 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
         except Exception:
             logging.getLogger(__name__).exception("PWA year review failed")
             return _error(PwaAuthError("year_review_unavailable", status_code=503))
+
+    @router.post("/api/v3/pwa/streak/month")
+    async def pwa_streak_month(request: Request):
+        """One month of the verified browser owner's streak calendar (read-only)."""
+        from app.api.miniapp_preferences import PreferencesError, streak_month_asked, streak_month_response
+        from app.services import course_streak_journey
+
+        try:
+            require_same_origin(request, settings_obj)
+            if request.headers.get("X-Telegram-Init-Data"):
+                raise PwaAuthError("pwa_request_invalid", status_code=422)
+            asked = await streak_month_asked(request)
+            async with session_factory() as db:
+                actor, _ = await PwaAuthService(db, settings_obj).mutation_actor(
+                    request.cookies.get(PWA_SESSION_COOKIE),
+                    request.headers.get("X-HSK-PWA-CSRF"),
+                )
+                month = await course_streak_journey.calendar(db, settings_obj, actor.id, asked)
+            return streak_month_response(month)
+        except PwaAuthError as exc:
+            return _error(exc)
+        except PreferencesError as exc:
+            return _error(PwaAuthError(exc.code, status_code=exc.status_code))
+        except ValueError:
+            return streak_month_response(None, invalid=True)
+        except Exception:
+            logging.getLogger(__name__).exception("PWA streak month failed")
+            return _error(PwaAuthError("streak_month_unavailable", status_code=503))
 
     @router.post("/api/v3/pwa/language")
     async def pwa_set_language(request: Request):
@@ -2703,6 +2767,9 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
             # Inspect the purpose only after successful one-time redemption.
             match = re.fullmatch(r"(trial|pro)_[A-Za-z0-9_-]{43}", payload.token)
             intent = match[1] if match else None
+            if website_path == PWA_CHECKOUT_PATH:
+                # Android at a limit: the same resume as the Mini App's Pro transfer.
+                website_path, intent = None, "pro"
             result = {"ok": True, "status": "complete"}
             if website_path is not None:
                 result["website_path"] = website_path
@@ -2858,9 +2925,11 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                 )
                 result = await CourseGamificationService(db).leaderboard(
                     actor,
-                    timezone_offset_minutes=payload.timezone_offset_minutes,
+                    timezone_offset_minutes=learner_zone.learner_offset(
+                        request, payload.timezone_offset_minutes, settings_obj),
                 )
                 await db.commit()
+                add_rating_refs(result, actor, settings_obj)
             for member in result["leaderboard"]:
                 member.pop("telegram_id", None)
                 member.pop("username", None)
@@ -3006,7 +3075,7 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                 actor, _ = await PwaAuthService(db, settings_obj).actor(
                     request.cookies.get(PWA_SESSION_COOKIE)
                 )
-                result = await account_inbox(db, actor)
+                result = await account_inbox(db, actor, client="pwa")
             return JSONResponse(result, headers=_NO_STORE)
         except PwaAuthError as exc:
             return _error(exc)
