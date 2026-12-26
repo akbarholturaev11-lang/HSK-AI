@@ -119,9 +119,9 @@ Feature `story_series`, one `ROUTE_MAP` line per route, existing codes only: `lo
 
 ### 9. Content
 
-The owner gives a film, an agent brings it out by `.agents/skills/hsk-ai-lenta-clip/SKILL.md`. One tool does what a machine can: finds the parts of a long film (talk, feelings, laughter, questions, changes of the picture; whole sentences; an open end), cuts and converts them, hears its lines (a free model on the machine itself, no key, nothing is sent), splits them into words with pinyin, adds what the dictionary knows, and names every gap. The agent reads the plan as a viewer and corrects it, then writes the translations, the ready questions and the check.
+The owner gives a film, an agent brings it out by `.agents/skills/hsk-ai-lenta-clip/SKILL.md`. One tool does what a machine can: partitions the entire film without gaps or reordered scenes (owner correction, 2026-12-27), converts it without cropping or replacing its sound, hears its lines (a free model on the machine itself, no key, nothing is sent), splits them into words with pinyin, adds what the dictionary knows, and names every gap. The agent reads the plan as a viewer and corrects it, then writes the translations, the ready questions and the check.
 
-A found clip is not written for our dictionary, so a word outside it is allowed with its own pinyin and meanings; its sound comes once from the app's voice and is kept. A part passes when at least half of its words belong to the level. The check asks only words of the course, because its answer moves a review.
+A found clip is not written for our dictionary, so a word outside it is allowed with its own pinyin and meanings; its sound comes once from the app's voice and is kept. The new-word share is descriptive. It never rejects material or removes part of the film. Songs, titles, silence and original language remain. Only the owner may request an edit. The check asks only words of the course, because its answer moves a review.
 
 A published part is hidden until it is opened by its own command; giving the film is the word to do that. Until then only the accounts of `COURSE_STORIES_ALLOWLIST` get it, of any level. One field hides a part or a series again. Lenta opens for testers with 3 finished series.
 
