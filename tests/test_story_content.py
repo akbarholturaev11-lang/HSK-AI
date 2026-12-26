@@ -75,10 +75,10 @@ class PartTests(unittest.TestCase):
         self.part.lines = self.part.lines[:1]
         self.refused("lines: 1, a part has 2-20")
 
-    def test_a_clip_that_is_too_hard_for_the_level(self):
-        self.assertLess(content.new_share(self.part, "hsk2"), 0.1)
-        with patch.object(content, "is_new", side_effect=lambda word, level: level == "hsk2"):
-            self.assertEqual(self.refused("words: "), ["words: 100% are new for hsk2, at most 50%"])
+    def test_new_word_share_is_reported_without_rejecting_the_original_film(self):
+        with patch.object(content, "is_new", return_value=True):
+            self.assertEqual(content.new_share(self.part, "hsk2"), 1)
+            self.assertEqual(content.problems(self.series, self.part), [])
 
     def test_the_owners_film_needs_no_papers_and_a_maker_who_must_be_named_is(self):
         self.series.source = content.Source()
@@ -135,6 +135,28 @@ class PublishedTests(unittest.TestCase):
             for part in series.shown:
                 self.assertEqual(content.problems(series, part), [], (path.name, part.n))
 
+    def test_the_full_owner_film_keeps_the_opening_every_scene_and_the_credits(self):
+        series = content.load(content.ROOT / "xin-linju-full.json")
+        manifest = json.loads((Path(__file__).parent / "fixtures/xin-linju-full-timeline.json").read_text())
+        ranges = manifest["ranges"]
+        self.assertEqual(len(manifest["sha256"]), 64)
+        self.assertEqual(len(series.parts), len(ranges))
+        self.assertEqual(ranges[0][0], 0)
+        self.assertAlmostEqual(ranges[-1][1], manifest["seconds"], places=3)
+        for before, after in zip(ranges, ranges[1:]):
+            self.assertEqual(before[1], after[0])
+        self.assertAlmostEqual(sum(b-a for a,b in ranges), manifest["seconds"], places=3)
+        for part, (start, end) in zip(series.parts, ranges):
+            self.assertAlmostEqual(part.seconds, end-start, delta=.12)
+            self.assertEqual(part.height, 576, "the whole 600x480 source frame is kept")
+            self.assertEqual(content.problems(series, part), [])
+        self.assertIn("冬眠假期刚刚结束", series.parts[0].lines[0].zh)
+        self.assertTrue(any("笨蛋" in line.zh for part in series.parts for line in part.lines))
+        self.assertTrue(any("子弹" in line.zh for part in series.parts for line in part.lines))
+        self.assertTrue(any("片头曲" in line.zh for line in series.parts[-1].lines))
+        self.assertTrue(all("Titrdagi" in line.tr.uz or "Ekrandagi" in line.tr.uz
+                            for line in series.parts[-1].lines))
+
     def test_one_field_hides_a_part_or_a_series(self):
         series = demo()
         self.assertEqual(series.shown, [])
@@ -179,7 +201,7 @@ class MediaTests(unittest.TestCase):
     def test_every_wrong_file_is_refused_with_its_reason(self):
         self.assertEqual(story_part.media_problems(GOOD), [])
         for change, reason in (
-            ({"sound": None, "loudness": None}, "video: no sound"), ({"sound": ("aac", 2)}, "needs aac mono"),
+            ({"sound": None, "loudness": None}, "video: no sound"), ({"sound": ("aac", 6)}, "needs aac mono or stereo"),
             ({"loudness": -48.0}, "-48.0 LUFS"), ({"loudness": float("-inf")}, "LUFS"),
             ({"bytes": 3_000_000}, "at most 95000 a second"), ({"size": (540, 608), "poster": {**GOOD["poster"], "size": (540, 608)}}, "needs a width of 720"),
             ({"codec": "hevc"}, "needs h264"), ({"fps": 25.0}, "needs 30"), ({"fast_start": False}, "not fast start"),
@@ -272,32 +294,46 @@ class PlanTests(unittest.TestCase):
     TALK = heard(*((at, "他在哪儿呢？" if n % 3 == 2 else "今天很热。", "happy" if n % 2 else "neutral")
                    for n, at in enumerate(range(20, 110, 5))))
 
-    def test_whole_lines_make_parts_of_the_right_length_and_silence_is_left_out(self):
+    def assert_full(self, chosen, seconds):
+        self.assertEqual(chosen[0]["from"], 0)
+        self.assertEqual(chosen[-1]["to"], seconds)
+        self.assertAlmostEqual(sum(p["to"]-p["from"] for p in chosen), seconds)
+        for p, after in zip(chosen, chosen[1:]):
+            self.assertEqual(p["to"], after["from"])
+        for p in chosen:
+            self.assertGreater(p["to"], p["from"])
+            self.assertLessEqual(p["to"] - p["from"], story_part.BEST[1] + 0.01)
+
+    def test_whole_film_in_order_with_no_lost_or_repeated_lines(self):
         chosen = story_part.plan(self.TALK, [], 200)
-        self.assertGreaterEqual(len(chosen), 2)
-        self.assertGreater(chosen[0]["from"], 15)  # nobody speaks before
-        self.assertLess(chosen[-1]["to"], 111)
-        for one, following in zip(chosen, [*chosen[1:], None]):
-            self.assertTrue(story_part.ALLOWED[0] <= one["to"] - one["from"] <= story_part.ALLOWED[1], one)
+        self.assert_full(chosen, 200)
+        self.assertEqual([line for p in chosen for line in p["lines"]], [r.text for r in self.TALK])
+        for p in chosen:
             for line in self.TALK:
-                self.assertFalse(line.at < one["from"] < line.to or line.at < one["to"] < line.to, (one, line))
-            if following:
-                self.assertLessEqual(one["to"], following["from"])
-        self.assertTrue(chosen[0]["open_end"], "a part stops at a question when it can")
-        self.assertEqual(len([line for one in chosen for line in one["lines"]]), len(self.TALK), "no line of a good film is lost")
+                self.assertFalse(line.at < p["to"] < line.to, (p, line))
 
-    def test_a_part_begins_where_the_picture_changes(self):
-        chosen = story_part.plan(self.TALK, [18.7, 60.0], 200)
-        self.assertEqual(chosen[0]["from"], 18.7)
+    def test_a_boundary_prefers_a_scene_change_in_the_pause(self):
+        chosen = story_part.plan([], [33.4], 100)
+        self.assert_full(chosen, 100)
+        self.assertEqual(chosen[0]["to"], 33.4)
 
-    def test_a_dull_stretch_and_one_that_is_too_hard_are_left_out(self):
-        dull = heard(*((at, "嗯。", "neutral") for at in range(120, 240, 14)))
-        chosen = story_part.plan([*self.TALK, *dull], [], 260)
-        self.assertLess(chosen[-1]["to"], 125)
-        self.assertIn("left out", story_part.tell(chosen, [*self.TALK, *dull], 260))
+    def test_silence_music_and_hard_words_are_all_retained(self):
+        quiet = heard(*((at, "嗯。", "neutral") for at in range(120, 240, 14)))
+        chosen = story_part.plan([*self.TALK, *quiet], [], 260)
+        self.assert_full(chosen, 260)
         with patch.object(content, "is_new", return_value=True):
-            self.assertEqual(story_part.plan(self.TALK, [], 200, ["hsk2"]), [])
-        self.assertEqual(story_part.plan([], [], 200), [])
+            self.assertEqual(story_part.plan([*self.TALK, *quiet], [], 260, ["hsk2"]), chosen)
+        self.assert_full(story_part.plan([], [], 200), 200)
+        self.assertNotIn("left out", story_part.tell(chosen, [*self.TALK, *quiet], 260))
+        self.assertEqual(story_part.plan([], [], 0), [])
+
+    def test_make_refuses_gaps_overlaps_reordering_and_a_missing_end(self):
+        self.assertEqual(story_part.coverage_problems([{"from": 0, "to": 35}, {"from": 35, "to": 70}], 70), [])
+        for rows in ([], [{"from": 1, "to": 70}], [{"from": 0, "to": 69}],
+                     [{"from": 0, "to": 35}, {"from": 34, "to": 70}],
+                     [{"from": 0, "to": 35}, {"from": 36, "to": 70}],
+                     [{"from": 0, "to": 35}, {"from": 35, "to": 30}]):
+            self.assertTrue(story_part.coverage_problems(rows, 70))
 
 
 class DraftTests(unittest.TestCase):
