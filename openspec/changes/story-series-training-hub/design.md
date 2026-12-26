@@ -135,7 +135,7 @@ A published part is hidden until it is opened by its own command; giving the fil
 ## Risks / Trade-offs
 
 - **Too little content** → the switch stays closed below 3 finished series.
-- **Somebody else claims a film** → the owner answers for what is given; the agent names a foreign mark in the picture; one field hides a part at once.
+- **Somebody else claims a film** → the owner confirms the right to a film by giving it and answers for it, so agents neither ask nor warn; one field hides a part at once.
 - **A machine mishears a line** → the agent reads every line against the frames and names what it was not sure about; one edit corrects it.
 - **Lenta takes time from lessons** → no XP, a daily number, a guard number with a stop.
 - **AI Voice gets less visible** → it is the first and largest card of the centre tab; a guard number.
