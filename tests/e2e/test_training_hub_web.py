@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from app.bot.utils.i18n import t
 from tests.e2e import test_course_quests_web as quests
 from tests.e2e.test_course_quests_web import STATIC, browser  # noqa: F401
 
@@ -382,16 +383,15 @@ def test_both_new_tabs_say_so_above_their_names(browser):  # noqa: F811
 
 
 NEWS = {"key": "hint_new_stories", "section": "stories", "title": "Yangi bo‘lim: Lenta", "action": "Sinab ko‘rish",
-        "body": "Qisqa serial videolar bilan xitoycha o‘rganing. Tushunmagan so‘zni bossangiz, ma’nosi va talaffuzi chiqadi.",
+        "body": "Qisqa seriallarni tomosha qilib, xitoycha o‘rganing.",
         "image": "https://media.hskai.app/fire-mountain/1-0123456789ab.webp"}
 
 
 class News(Course):
     """The account that has not seen Lenta yet: the server sends the window with the hints of the map."""
-    hints = [NEWS]
 
-    def __init__(self, browser, host, **kwargs):  # noqa: F811
-        self.closed = []
+    def __init__(self, browser, host, hints=(NEWS,), **kwargs):  # noqa: F811
+        self.closed, self.hints = [], list(hints)
         super().__init__(browser, host, training={"stories": 1}, **kwargs)
 
     def map(self):
@@ -447,6 +447,20 @@ def test_lenta_is_shown_once_as_a_new_section_and_its_button_opens_it(news, widt
     page.evaluate("App.show('course')")
     page.wait_for_timeout(1500)
     assert not page.locator("#sheet .tn-news:visible").count() and it.closed == [NEWS["key"]]
+
+
+@pytest.mark.parametrize("lang", list(TEXTS))
+@pytest.mark.parametrize("width", [320, 390])
+def test_the_window_is_one_name_and_at_most_two_short_lines(news, lang, width):
+    it = news(lang=lang, width=width, hints=[{**NEWS, **{part: t(f"hint_new_stories_{part}", lang) for part in ("title", "body", "action")}}])
+    page = it.page
+    page.locator("#sheet.on .tn-news").wait_for()
+    page.evaluate("document.fonts.ready")
+    lines = page.eval_on_selector_all(".tn-news h2,.tn-news p", """all => all.map(e => { const r = document.createRange();
+        r.selectNodeContents(e); return new Set([...r.getClientRects()].map(b => Math.round(b.top))).size })""")
+    assert lines[0] == 1 and lines[1] <= 2, lines
+    assert page.locator("#sheet .si").inner_text().strip().count("\n\n") <= 2, "nothing else is written"
+    it.shot(f"news-{lang}-{width}")
 
 
 def test_the_window_can_be_closed_and_does_not_come_back(news):

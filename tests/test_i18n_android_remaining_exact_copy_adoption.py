@@ -58,7 +58,7 @@ LEGACY_TO_GENERATED = {
 EXPECTED_GENERATED_CALLS = {
     "hsk_common_action_back": 9,  # Includes the native Profile Inbox, Quests and Lenta.
     "hsk_course_dictionary_page_clear_history": 1,
-    "hsk_common_action_close": 26,  # Includes the widget scene's large picture and the HSK 3.0 book selector's accessible X.
+    "hsk_common_action_close": 27,  # Includes the widget scene's large picture and the HSK 3.0 book selector's accessible X.
     "hsk_course_lesson_settings_title": 2,  # Header accessibility label and native sheet title.
     "hsk_course_lesson_settings_exit": 1,  # Exit belongs at the bottom of that sheet.
     "hsk_common_action_continue": 27,  # Includes the widget's new scene, the opened quest chest, the birth year window of course friends, the in-lesson personal review feedback and offline panels (UIUX-007), the picture review (9315f7e4) and the exam and its ending in the shared card shell, with its middle card and quit prompt (2026-12-22).

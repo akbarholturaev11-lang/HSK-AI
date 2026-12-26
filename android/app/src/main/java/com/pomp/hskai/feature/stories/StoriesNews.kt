@@ -23,6 +23,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -36,6 +37,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -63,6 +65,7 @@ fun StoriesNewsDialog(news: AndroidHintDto, onTry: () -> Unit, onDismiss: () -> 
     Dialog(onDismissRequest = onDismiss, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         BoxWithConstraints(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
             val picture = minOf(230.dp, maxHeight * 0.34f)
+            val name = if (maxWidth < 360.dp) 20.sp else 24.sp // one line on the smallest phone too
             Surface(
                 modifier = Modifier.padding(horizontal = 20.dp).widthIn(max = 380.dp).fillMaxWidth()
                     .heightIn(max = maxHeight * 0.92f).testTag("stories-news"),
@@ -85,11 +88,14 @@ fun StoriesNewsDialog(news: AndroidHintDto, onTry: () -> Unit, onDismiss: () -> 
                     }
                     Column(Modifier.padding(horizontal = 22.dp, vertical = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
                         Text(
-                            news.title, color = PompColors.Ink, fontSize = 24.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold,
+                            news.title, color = PompColors.Ink, fontSize = name, lineHeight = 29.sp, fontWeight = FontWeight.Bold,
                             textAlign = TextAlign.Center, modifier = Modifier.semantics { heading() },
                         )
                         Spacer(Modifier.height(8.dp))
-                        Text(news.body, color = PompColors.InkSecondary, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center)
+                        Text(
+                            news.body, color = PompColors.InkSecondary, fontSize = 15.sp, lineHeight = 22.sp, textAlign = TextAlign.Center,
+                            style = LocalTextStyle.current.copy(lineBreak = LineBreak.Heading), // two even lines
+                        )
                         Spacer(Modifier.height(20.dp))
                         Button(
                             onClick = onTry,

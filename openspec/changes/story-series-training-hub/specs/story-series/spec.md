@@ -171,7 +171,7 @@ A new part SHALL be hidden from learners until it is complete and opened by its 
 
 ### Requirement: Lenta is shown once as a new section
 
-A learner who can open Lenta and has not watched it SHALL get one window in the middle of the course home: a film's picture, the name, one sentence and, last, one button that opens Lenta. It SHALL come once for the account on every device, never on the account's first day, never without a series for the learner's level, and never beside another window. It SHALL be closable without opening Lenta.
+A learner who can open Lenta and has not watched it SHALL get one window in the middle of the course home: a film's picture, the name on one line, at most two short lines under it and, last, one button that opens Lenta. It SHALL come once for the account on every device, never on the account's first day, never without a series for the learner's level, and never beside another window. It SHALL be closable without opening Lenta.
 
 #### Scenario: Lenta is opened for everybody
 
