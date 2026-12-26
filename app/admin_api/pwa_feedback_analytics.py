@@ -32,7 +32,7 @@ logger = logging.getLogger(__name__)
 MAX_SOURCE_ROWS = 500
 MAX_EXPORT_BYTES = 128 * 1024
 FEEDBACK_DEFINITIONS = {
-    "bot": "Completed Bot feedback: stored disliked_code only; explicit PWA context positive/unclear/technical map to positive_rating/unclear/other; missing/unknown code is unclassified",
+    "bot": "Completed Bot feedback: stored disliked_code only; explicit PWA context positive/unclear/technical map to positive_rating/unclear/other; missing/unknown code is unclassified; answers about one part of the app (Lenta) are in its own panel",
     "release": "Recorded 1-2 low, 3 neutral, 4-5 positive rating; unknown is unclassified_rating",
     "android": "Unexpired stored Android bug reports; no guessed issue categories; older Telegram-only reports unavailable",
 }
@@ -80,7 +80,7 @@ async def feedback_analytics(db, query: FeedbackAnalyticsRequest, *, now=None, m
             model = BotFeedback
             stamp = model.completed_at
             statement = select(model.disliked_code).where(
-                model.status == "completed", stamp >= since, stamp < now,
+                model.status == "completed", model.topic.is_(None), stamp >= since, stamp < now,
             ).order_by(stamp.desc(), model.id.desc())
         elif source == "release":
             model = ReleaseFeedbackResponse

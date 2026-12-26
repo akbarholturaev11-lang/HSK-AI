@@ -11,11 +11,10 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
 
 ## 1. What the owner decides, and what not to ask
 
-- **A video the owner gives is the owner's to use** (decision of 2026-12-26). Do not ask where it is from, who made it
-  or for a licence, and do not hold a part back for that. `source` stays empty and the learner sees no name.
+- **A video the owner gives is confirmed by giving it** (decision of 2026-12-26, repeated the same day): the owner
+  answers for the right to use it. Do not ask where it is from, who made it or for a licence, do not hold a part back
+  for that, and do not warn about it in reports. `source` stays empty and the learner sees no name.
 - If the owner names a maker or a licence that asks to be named (CC BY), write them into `source`: the learner sees them.
-- If the picture itself carries somebody else's mark (a studio logo, a channel name), say so in one sentence in the
-  report, because a complaint can take the app out of a store. It is information, not a condition.
 - **Giving the video is the word to bring it out.** The agent opens the parts itself when `check` is silent, and
   releases them like any other tested change (`AGENTS.md`). The owner may ask to see them first: then they stay hidden.
 - **Never commit the film**: this repository is public. Work files stay in `output/story-media`, which Git ignores.
@@ -44,7 +43,8 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
    Keep the whole narrative timeline, main picture, episode titles and original sound. Do not make a credit-only part.
    Look at the posters. More film for an existing series uses the next numbers. If replacing a previously shortened
    edition would change the meaning of existing part numbers, publish a full edition under a new series id and
-   retain the old progress unchanged.
+   retain the old progress unchanged. Write `"replaced_by": "<the new id>"` into the old file, so the same scenes do
+   not come twice; its records stay.
 4. Edit `app/course_content/stories/my-series.json`:
    - correct what was misheard and where words were split wrongly: read the line, then the frames around it;
    - `zh` and `title`;

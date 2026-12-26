@@ -190,6 +190,19 @@ class PublishedTests(unittest.TestCase):
             settings = SimpleNamespace(COURSE_STORIES_MEDIA_URL="https://media.test", COURSE_STORIES_ALLOWLIST="7")
             self.assertEqual([course_training_hub.series(settings, SimpleNamespace(id=uid)) for uid in (7, 8)], [1, 0])
 
+    def test_the_same_film_is_there_once(self):
+        """The four parts brought out first are the parts 4-7 of the whole film, so nobody meets a scene twice."""
+        short, whole = (content.load(content.ROOT / f"{name}.json") for name in ("xin-linju", "xin-linju-full"))
+        self.assertEqual([[line.zh for line in part.lines] for part in short.parts],
+                         [[line.zh for line in part.lines] for part in whole.parts[3:7]])
+        for preview in (False, True):
+            shown = {one.id for one in content.published(preview)}
+            self.assertIn(whole.id, shown)
+            self.assertNotIn(short.id, shown)
+        self.assertEqual(content.names()[short.id], "新邻居")  # its records keep their name in Admin
+        for one in content.everything():
+            self.assertTrue(not one.replaced_by or one.replaced_by in content.names(), one.id)
+
     def test_the_answer_of_the_check_never_leaves_with_the_part(self):
         series = demo()
         shown = content.layer(series, series.parts[0], "tj", "https://media.test")

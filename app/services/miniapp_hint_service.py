@@ -7,6 +7,10 @@ Ikki xil maslahat bor va ikkalasi ham bir xil qoidalarga bo'ysunadi:
   ko'rmasa, paywall haqidagi maslahat ham chiqmaydi.
 * **Bo'lim tanishtiruvi** — yangi odam bo'limga birinchi marta kirganda.
 
+Bitta istisno: Lenta ochilganda markazda bir martalik oyna chiqadi (egasining
+topshirig'i, 2026-12-26). U ham shu ro'yxatda keladi, lekin blokcha emas:
+`image` va `action` maydonlari bor, klient ko'rsatgan zahoti yopilgan deb yozadi.
+
 Qat'iy qoidalar (foydalanuvchi talabi):
 
 1. **Majburiy emas.** Blokcha oqimni to'xtatmaydi, X bilan yopiladi.
@@ -31,6 +35,7 @@ from sqlalchemy import func, select
 
 from app.bot.utils.i18n import t
 from app.db.models.course_miniapp_event import CourseMiniAppEvent
+from app.services import course_training_hub
 from app.services.entitlements.state import has_full_access, resolve_state
 from app.services.account_identity import actual_telegram_id, owner_clause
 
@@ -58,6 +63,7 @@ SECTION_HINTS = {
 CHANGE_HINT_PAYWALL = "hint_change_paywall"
 CHANGE_HINT_TRIAL = "hint_change_trial"
 CHANGE_HINT_ADS = "hint_change_ads"
+CHANGE_HINT_STORIES = "hint_new_stories"
 
 #: Yangiliklar faqat SHU sanadan OLDIN ro'yxatdan o'tgan odamlarga.
 #: Keyin kelgan odam uchun bu "yangilik" emas — u boshqacha holatni ko'rmagan.
@@ -70,6 +76,7 @@ KNOWN_HINT_KEYS = frozenset(SECTION_HINTS.values()) | {
     CHANGE_HINT_PAYWALL,
     CHANGE_HINT_TRIAL,
     CHANGE_HINT_ADS,
+    CHANGE_HINT_STORIES,
 }
 
 _DAY_SUFFIX = re.compile(r":\d{4}-\d{2}-\d{2}$")
@@ -134,6 +141,7 @@ class MiniAppHintService:
         *,
         section: str | None = None,
         now: datetime | None = None,
+        settings_obj=None,
     ) -> list[dict]:
         """Shu foydalanuvchi hozir ko'rishi kerak bo'lgan maslahatlar.
 
@@ -141,12 +149,12 @@ class MiniAppHintService:
         tashlamaydi: maslahat oqimni buzmasligi kerak.
         """
         try:
-            return await self._hints_for(user, section=section, now=now)
+            return await self._hints_for(user, section=section, now=now, settings_obj=settings_obj)
         except Exception:  # noqa: BLE001 — maslahat hech qachon oqimni buzmasin
             logger.exception("Maslahatlarni hisoblab bo'lmadi")
             return []
 
-    async def _hints_for(self, user, *, section, now) -> list[dict]:
+    async def _hints_for(self, user, *, section, now, settings_obj) -> list[dict]:
         if user is None:
             return []
         now = now or datetime.now(timezone.utc)
@@ -158,7 +166,7 @@ class MiniAppHintService:
 
         hints: list[dict] = []
 
-        def add(key: str, *, section_name: str | None = None, reintroduce=False):
+        def add(key: str, *, section_name: str | None = None, reintroduce=False, **more):
             seen_at = dismissed.get(key)
             if seen_at is not None:
                 # Bir marta yopilgan. Istisno: bo'lim tanishtiruvi uzoq
@@ -171,7 +179,7 @@ class MiniAppHintService:
                 # Matn yo'q — maslahat ham yo'q. Kalitni ko'rsatib qo'ymaymiz.
                 return
             hints.append(
-                {"key": key, "title": title, "body": body, "section": section_name}
+                {"key": key, "title": title, "body": body, "section": section_name, **more}
             )
 
         # --- yangiliklar: faqat ESKI foydalanuvchilarga -------------------
@@ -182,6 +190,13 @@ class MiniAppHintService:
             add(CHANGE_HINT_TRIAL, section_name="profile")
         if existing:
             add(CHANGE_HINT_ADS, section_name="mashq")
+
+        # --- Lenta: bir martalik oyna ---------------------------------------
+        if CHANGE_HINT_STORIES not in dismissed:
+            image = await course_training_hub.news(self.session, settings_obj, user, now=now)
+            if image:
+                add(CHANGE_HINT_STORIES, section_name="stories", image=image,
+                    action=t(f"{CHANGE_HINT_STORIES}_action", lang))
 
         # --- bo'lim tanishtiruvi ------------------------------------------
         for name, key in SECTION_HINTS.items():

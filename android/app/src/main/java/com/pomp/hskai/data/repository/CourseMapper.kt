@@ -34,6 +34,7 @@ import com.pomp.hskai.domain.model.QuestWeek
 import com.pomp.hskai.domain.model.RewardChest
 import com.pomp.hskai.domain.model.TodayTask
 import com.pomp.hskai.domain.model.TodayTaskAccess
+import com.pomp.hskai.domain.model.Training
 
 /** Translates the server payload into domain models without re-deciding access. */
 object CourseMapper {
@@ -196,6 +197,7 @@ object CourseMapper {
             run = dto.run?.takeIf { dto.cardShell == 2 },
             homePresence = dto.homePresence,
             friends = dto.friends,
+            training = dto.training?.let { Training(it.stories, it.recognition, it.pronunciation, it.mistakes) },
             optin = dto.optin,
             proInBrowser = dto.proInBrowser,
         )

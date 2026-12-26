@@ -48,7 +48,6 @@
   var currentOwner = null;
   var kind = null;
   var selected = null;
-  var busy = false;
   var draft = {};
   var sessionPrompted = false;
   var ordinaryRetryAt = 0;
@@ -68,7 +67,6 @@
   }
   var guided = false;
   var guidedStep = 0;
-  var guidedRetry = false;
 
   function common(key) { return commonMessage(key, ""); }
   function course(key) { return courseMessage(key, ""); }
@@ -103,7 +101,6 @@
     root.hidden = true;
     kind = null;
     selected = null;
-    busy = false;
     submitButton.disabled = false;
     backButton.hidden = true;
     badge.hidden = false;
@@ -113,7 +110,6 @@
     panel.setAttribute("data-stage", "form");
     draft = {};
     guided = false;
-    guidedRetry = false;
     if (lastFocus && lastFocus.isConnected && typeof lastFocus.focus === "function") {
       lastFocus.focus({preventScroll:true});
     }
@@ -166,7 +162,7 @@
     if (response.status === 401) location.replace("/iphone-pwa");
     var data = await response.json();
     if (!response.ok || !data || data.ok !== true) {
-      throw new Error(data && data.error || "pwa_feedback_failed");
+      throw Object.assign(new Error(data && data.error || "pwa_feedback_failed"), {status: response.status});
     }
     return data;
   }
@@ -174,8 +170,13 @@
   // Same text variants as the bot's inline buttons: one tap per answer.
   var QUESTIONS = {"✓":"pwaFeedback.paidQ", "👍":"pwaFeedback.likedQ",
     "👎":"pwaFeedback.dislikedQ", "›":"pwaFeedback.detailQ"};
+  // A question about one part of the app (Lenta) comes with its own words.
+  function ask(mark) {
+    var own = selected && selected.questions || {};
+    return {"👍":own.liked, "👎":own.disliked}[mark] || course(QUESTIONS[mark] || "") || mark;
+  }
   function choiceField(mark, options, value, onChange, useHeading) {
-    var question = course(QUESTIONS[mark] || "") || mark;
+    var question = ask(mark);
     var field = make("div", "hsk-pwa-feedback-field hsk-pwa-feedback-choice");
     field.setAttribute("data-mark", mark);
     if (!useHeading) field.appendChild(make("span", "hsk-pwa-feedback-question", question));
@@ -189,9 +190,7 @@
       button.setAttribute("role", "radio");
       button.setAttribute("data-code", item.code);
       button.setAttribute("aria-checked", String(item.code === value));
-      button.disabled = busy;
       button.addEventListener("click", function () {
-        if (busy) return;
         onChange(item.code); renderForm();
       });
       group.appendChild(button);
@@ -208,10 +207,9 @@
     box.maxLength = 1000;
     box.rows = 3;
     box.value = draft[key] || "";
-    box.disabled = busy;
     box.addEventListener("input", function () {
       draft[key] = box.value;
-      if (guided) submitButton.disabled = busy || !box.value.trim();
+      if (guided) submitButton.disabled = !box.value.trim();
     });
     field.appendChild(box);
     return field;
@@ -322,13 +320,12 @@
     }
     var cleanCommentTitle = String(common("bot.releaseFeedback.commentButton") || "")
       .replace(/^[^\p{L}\p{N}]+/u, "").trim();
-    heading.textContent = step.options ? course(QUESTIONS[step.mark])
+    heading.textContent = step.options ? ask(step.mark)
       : (cleanCommentTitle || common("bot.releaseFeedback.commentButton"));
     if (step.options) {
       form.appendChild(choiceField(step.mark, step.options, draft[step.key], function (code) {
         draft[step.key] = code;
         step.reset.forEach(function (key) { draft[key] = ""; });
-        guidedRetry = false;
         setStatus("");
         if (guidedStep < ordinarySteps().length - 1) guidedStep++;
         else submit();
@@ -338,27 +335,27 @@
     }
     // Radio answers advance in one tap, just like the existing bot keyboard.
     // Text needs one action; back lives in the header left slot (no 3-button stack).
-    submitButton.hidden = !!step.options && !guidedRetry;
+    submitButton.hidden = !!step.options;
     submitButton.textContent = guidedStep < steps.length - 1
       ? common("action.continue") : course("subscriptionPage.submit");
-    submitButton.disabled = busy || (!step.options && !String(draft[step.key] || "").trim());
+    submitButton.disabled = !step.options && !String(draft[step.key] || "").trim();
     var canBack = guidedStep > 0;
+    // One way out in the header: × on the first question, «back» after it.
     backButton.hidden = !canBack;
+    closeButton.hidden = canBack;
     badge.hidden = canBack;
-    backButton.disabled = busy;
     backButton.setAttribute("aria-label", common("action.back"));
     var focus = form.querySelector(step.options ? '[role="radiogroup"]' : "textarea");
     if (focus) {
       focus.tabIndex = -1;
       if (step.options) focus.setAttribute("style", "outline:none");
-      if (!root.hidden && !busy) focus.focus({preventScroll:true});
+      if (!root.hidden) focus.focus({preventScroll:true});
     }
   }
 
   function back() {
-    if (guided && !busy && guidedStep > 0) {
+    if (guided && guidedStep > 0) {
       guidedStep--;
-      guidedRetry = false;
       setStatus("");
       renderForm();
     } else close();
@@ -396,7 +393,6 @@
   }
 
   function renderForm() {
-    form.setAttribute("aria-busy", String(busy));
     if (kind === "context") renderCompact();
     else if (kind === "ordinary") renderOrdinary();
     else if (kind === "release") renderRelease();
@@ -449,8 +445,8 @@
   }
 
   async function openContext(context) {
-    if (busy || !root.hidden || ordinaryCoolingDown() || !context || context.confirmed !== true ||
-        !["lesson", "foundation", "practice", "voice"].includes(context.kind) ||
+    if (!root.hidden || ordinaryCoolingDown() || !context || context.confirmed !== true ||
+        !["lesson", "foundation", "practice", "voice", "stories"].includes(context.kind) ||
         !/^(hsk[1-4]|nhsk[1-3])$/.test(context.level) || document.visibilityState === "hidden") return;
     var token = ++generation;
     function current() {
@@ -461,7 +457,7 @@
     if (context.kind === "lesson") binding.lesson_id = Number(context.lessonId);
     try {
       var data = await request("/api/v3/pwa/feedback/ordinary/prepare", {
-        context:binding, presentation:"bot"
+        context:binding, presentation:"bot", topics:["stories"]
       }, current);
       var feedback = data.ordinary;
       if (!current() || !feedback || feedback.presentation !== "bot" || !feedback.choices ||
@@ -471,7 +467,6 @@
       if (!showAvailable({ordinary:feedback, release:[]})) return;
       guided = true;
       panel.setAttribute("style", "outline:none");
-      guidedRetry = false;
       guidedStep = ordinarySteps().findIndex(function (step) { return !draft[step.key]; });
       if (guidedStep < 0) guidedStep = ordinarySteps().length - 1;
       ordinaryCopy();
@@ -489,7 +484,7 @@
 
   async function open(context) {
     if (context && context.kind) return openContext(context);
-    if (busy || !root.hidden || ordinaryCoolingDown()) return;
+    if (!root.hidden || ordinaryCoolingDown()) return;
     var lessonId = Number(context && context.lessonId);
     var level = String(context && context.level || "");
     if (!context || context.confirmed !== true || !Number.isSafeInteger(lessonId) ||
@@ -538,7 +533,7 @@
     try { return localStorage.getItem(RELEASE_SEEN_PREFIX + id) === "1"; } catch (_) { return true; }
   }
   async function openRelease(context) {
-    if (busy || !root.hidden || sessionPrompted || document.visibilityState === "hidden") return;
+    if (!root.hidden || sessionPrompted || document.visibilityState === "hidden") return;
     var token = ++generation;
     function current() {
       return token === generation && root.hidden && document.visibilityState !== "hidden" &&
@@ -606,8 +601,21 @@
     };
   }
 
-  async function submit() {
-    if (busy || root.hidden || !selected || !kind) return;
+  // Nobody waits for the server (owner, 2026-12-26): the thanks are said at once, the answer goes out
+  // behind them and is sent again after a failure. The reward is the server's, so the page asks for it then.
+  var RESEND = [2000, 8000, 30000, 120000];
+  function deliver(path, body, done, turn) {
+    request(path, body).then(done).catch(function (error) {
+      var refused = error.status >= 400 && error.status < 500; // answered already or not accepted: again changes nothing
+      if (refused) return;
+      if (turn < RESEND.length) setTimeout(function () { deliver(path, body, done, turn + 1); }, RESEND[turn]);
+      // Thanked, but never brought to the server: the owner hears of it. Without a network it is not our failure.
+      else if (window.HskDiag && navigator.onLine !== false) window.HskDiag.report("feedback", "save_unconfirmed", "feedback", error.status >= 500 ? error.status : error);
+    });
+  }
+
+  function submit() {
+    if (root.hidden || !selected || !kind) return;
     if (guided) {
       var steps = ordinarySteps(), step = steps[guidedStep];
       if (!step.options && !String(draft[step.key] || "").trim()) return;
@@ -645,46 +653,28 @@
       };
     }
     if (!body) { setStatus(course("subscriptionPage.error")); return; }
-    busy = true;
-    submitButton.disabled = true;
-    setStatus(course("subscriptionPage.loading"));
-    if (guided) renderForm();
     var token = generation;
-    try {
-      var compactSubmission = kind === "context" || guided;
-      var refreshReward = kind === "ordinary" && !selected.paid && isValidLabel(selected.reward_hint);
-      await request(path, body, function () { return token === generation && !root.hidden; });
-      if (token !== generation || root.hidden) return;
-      kind = null;
-      selected = null;
-      guided = false;
-      guidedRetry = false;
-      stepDots.hidden = true;
-      backButton.hidden = true;
-      badge.hidden = false;
-      badge.innerHTML = CHECK_SVG;
-      closeButton.hidden = true;
-      panel.setAttribute("data-stage", "sent");
-      form.replaceChildren();
-      heading.textContent = common("bot.releaseFeedback.thanks") || "HSK AI";
-      contextCopy.setAttribute("data-tone", "plain");
-      contextCopy.textContent = "";
-      setStatus("");
-      submitButton.hidden = true;
+    var refreshReward = kind === "ordinary" && !selected.paid && isValidLabel(selected.reward_hint);
+    var shown = kind === "context" || guided ? 1200 : 1400;
+    deliver(path, body, function () {
       if (refreshReward && typeof refreshPwaCheckoutMap === "function") refreshPwaCheckoutMap().catch(function(){});
-      setTimeout(function(){if(token === generation)close();}, compactSubmission ? 1200 : 1400);
-    } catch (_) {
-      if (token !== generation || root.hidden) return;
-      setStatus(course("subscriptionPage.error"));
-      if (guided) guidedRetry = true;
-    } finally {
-      // A slow old submission must not unlock a newer reopened dialog.
-      if (token === generation) {
-        busy = false;
-        submitButton.disabled = false;
-        if (guided && selected) renderForm();
-      }
-    }
+    }, 0);
+    kind = null;
+    selected = null;
+    guided = false;
+    stepDots.hidden = true;
+    backButton.hidden = true;
+    badge.hidden = false;
+    badge.innerHTML = CHECK_SVG;
+    closeButton.hidden = true;
+    panel.setAttribute("data-stage", "sent");
+    form.replaceChildren();
+    heading.textContent = common("bot.releaseFeedback.thanks") || "HSK AI";
+    contextCopy.setAttribute("data-tone", "plain");
+    contextCopy.textContent = "";
+    setStatus("");
+    submitButton.hidden = true;
+    setTimeout(function () { if (token === generation) close(); }, shown);
   }
 
   root.addEventListener("click", function (ev) {

@@ -25,10 +25,13 @@ The only checklist of this change. A box means verified evidence. Stage 5 runs b
 - [x] 3.3 «Saved» in the dictionary. Verify: two devices, account change, the limit. Done 2026-12-26: the star in the header and on the word card of `hsk-lugat.html`; two surfaces of one account in `tests/test_story_series.py`, the rest in the browser.
 - [x] 3.4 Budgets of `design.md` 6. Verify: `measure_pwa_lab.py` before and after; a CI check for sizes. Done 2026-12-26: 17 KB of 25 (`tests/test_stories_web_assets.py`). Course launch, Chromium, 390 px, slow link and processor, nine cold runs each: 4.40 s before, 4.47 s after, first paint 0.53 s both; the 3 KB more are texts and the hooks of the page. The start of a video is measured on the real media host (5.2).
 
+- [x] 3.5 The owner's first look (2026-12-26): the page turns under the finger, the parts wait behind their dots, no cards behind the signs, answers one under another and judged at once, the keyboard, the skeleton. Verify: the same browser tests, a moved and a lowered page included. Done 2026-12-26 on both hosts; a real iPhone comes with 6.1.
+- [x] 3.6 The order of the videos (owner, 2026-12-27): a swipe brings another series at its own next part and never a watched one; «go on watching» stays in the series; behind the last one the place of the video says so, with the button to watch again; the shorter copy of 新邻居 leaves the feed. Verify: browser tests on both hosts and the same rules in `StoriesViewModelTest`/`StoriesScreenTest`. Done 2026-12-27; real phones come with 6.1.
+
 ## 4. Android, Direct and Play
 
-- [ ] 4.1 Tabs from the switch, Trenirovka, links and widgets, offline tools. Verify: JVM and Compose tests.
-- [ ] 4.2 Lenta on Media3, cache at most 64 MB, no offer in Play. Verify: tests for both flavours, a real phone on a weak network.
+- [x] 4.1 Tabs from the switch, Trenirovka, links and widgets, offline tools. Verify: JVM and Compose tests. Done 2026-12-26: `MainTabTest`, `TrainingHubTest`, `DictionarySavedWordsTest`.
+- [ ] 4.2 Lenta on Media3, cache at most 64 MB, no offer in Play. Verify: tests for both flavours, a real phone on a weak network. Written 2026-12-26: `StoriesViewModelTest`, `StoriesScreenTest`, `StoriesRepositoryTest`. Open: the phone.
 
 ## 5. Content and media (needs the owner)
 
@@ -41,6 +44,9 @@ The only checklist of this change. A box means verified evidence. Stage 5 runs b
 ## 6. Opening
 
 - [ ] 6.1 The owner's account on real phones, then testers. Verify: the device report.
+- [x] 6.1a The window «new section» with «Try it» (owner, 2026-12-26), on both web hosts and Android. It is a hint of the course map (`hint_new_stories`), so the server keeps "seen" for the account without a new table; the accounts on the list see it before everybody. Verify: who gets it and who does not; one window at a time; Admin shows seen and opened. Done 2026-12-26: `tests/test_story_series.py`, `tests/e2e/test_training_hub_web.py`, `StoriesNewsRuleTest`, `StoriesNewsTest`.
+- [x] 6.1b Before the opening (owner, 2026-12-26): Trenirovka stands equal with the other tabs; the existing feedback asks about Lenta; its answers go out behind the learner; a part that has ended shows «once more». Verify: both web hosts and Android; the rules on PostgreSQL, three requests at once and the migration included. Done 2026-12-26: `tests/test_story_feedback.py`, `tests/test_story_series_postgres.py`, `tests/test_pwa_feedback_ui.js`, `tests/e2e/test_stories_web.py`, `tests/e2e/test_training_hub_web.py`, `ActivityFeedbackViewModelTest`, `StoriesViewModelTest`, `MainTabTest`.
+- [x] 6.1c The panel «before and after» and the answers about Lenta in Admin. Verify: route-to-Admin test on PostgreSQL; the panel in a browser. Done 2026-12-26: `tests/test_story_series.py`, `tests/e2e/admin_pwa_browser.py`. It has no numbers until 6.2.
 - [ ] 6.2 Everybody. Verify: the table of `design.md` 7 with real numbers after four weeks.
 - [ ] 6.3 The old tabs, the ready phrases and the switch are removed, each after the owner's word. Verify: a repository search and all client tests.
 

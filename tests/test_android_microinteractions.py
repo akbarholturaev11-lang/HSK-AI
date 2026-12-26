@@ -34,7 +34,7 @@ class AndroidTabIndicatorTests(unittest.TestCase):
         self.assertIn("indication = LocalIndication.current", self.item)
 
     def test_only_the_centre_button_scales_while_held(self):
-        self.assertIn("if (pressed && tab.isCentre) 0.94f else 1f", self.item)
+        self.assertIn("if (pressed && raised) 0.94f else 1f", self.item)
         self.assertIn("scaleX = centreScale", self.item)
 
 

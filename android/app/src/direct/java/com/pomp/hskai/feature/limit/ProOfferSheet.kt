@@ -209,6 +209,8 @@ internal fun ProOfferSheet(
     onWatch: (() -> Unit)? = null,
 ) {
     val tomorrow = offer.left == 0 && opensTomorrow(offer.opensAt)
+    // Lenta counts the day's new parts, not its lessons.
+    val part = offer.door == "story_part"
     AssistantModalBottomSheet(
         onDismissRequest = onLater,
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
@@ -221,18 +223,20 @@ internal fun ProOfferSheet(
                 .testTag("pro-offer-sheet"),
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Text(if (offer.left > 0) stringResource(R.string.hsk_course_pro_offer_left).replace("{count}", offer.left.toString())
+            Text(if (part) stringResource(R.string.hsk_course_stories_limit)
+                else if (offer.left > 0) stringResource(R.string.hsk_course_pro_offer_left).replace("{count}", offer.left.toString())
                 else stringResource(R.string.hsk_course_pro_offer_title), color = ProColors.Ink, fontSize = 22.sp,
                 lineHeight = 29.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
                 modifier = Modifier.padding(horizontal = 8.dp).semantics { heading() })
             Row(Modifier.padding(top = 28.dp, bottom = 22.dp, start = if (offer.practice) 0.dp else 34.dp,
                 end = if (offer.practice) 0.dp else 34.dp).fillMaxWidth().height(IntrinsicSize.Max),
                 horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                OfferProCard(stringResource(if (offer.isTrial) R.string.hsk_course_pro_offer_free else R.string.hsk_course_pro_offer_get),
+                OfferProCard(stringResource(if (part) R.string.hsk_course_pro_offer_story else R.string.hsk_course_pro_offer_lesson),
+                    stringResource(if (offer.isTrial) R.string.hsk_course_pro_offer_free else R.string.hsk_course_pro_offer_get),
                     Modifier.weight(1f))
                 if (offer.practice) OfferCard(stringResource(R.string.hsk_course_pro_offer_practice),
                     stringResource(R.string.hsk_course_pro_offer_free), Modifier.weight(1f), onPractice) { PracticeArt() }
-                OfferCard(stringResource(R.string.hsk_course_pro_offer_lessons),
+                OfferCard(stringResource(if (part) R.string.hsk_course_stories_part else R.string.hsk_course_pro_offer_lessons),
                     if (offer.left > 0) offer.left.toString()
                     else if (tomorrow) stringResource(R.string.hsk_course_pro_offer_tomorrow)
                     else ResetTime.localClock(offer.opensAt).orEmpty(), Modifier.weight(1f), null) { ClockArt() }
@@ -268,7 +272,7 @@ internal fun ProOfferSheet(
 private val GoldToRed = listOf(Color(0xFFE9A916), Color(0xFFE04A40))
 
 @Composable
-private fun OfferProCard(value: String, modifier: Modifier) {
+private fun OfferProCard(name: String, value: String, modifier: Modifier) {
     Box(modifier.fillMaxHeight()) {
         Column(
             Modifier.fillMaxWidth().fillMaxHeight().heightIn(min = 216.dp).clip(RoundedCornerShape(14.dp))
@@ -281,7 +285,7 @@ private fun OfferProCard(value: String, modifier: Modifier) {
                 fontStyle = FontStyle.Italic, textAlign = TextAlign.Center,
                 modifier = Modifier.fillMaxWidth().background(Brush.horizontalGradient(
                     listOf(Color(0xFFF6C945), Color(0xFFE9A916), Color(0xFFE04A40)))).padding(vertical = 4.dp))
-            CardBody(stringResource(R.string.hsk_course_pro_offer_lesson), value, ProColors.CtaDeep) { CrownArt() }
+            CardBody(name, value, ProColors.CtaDeep) { CrownArt() }
         }
         Icon(Icons.Default.Check, null, tint = ProColors.OnCta, modifier = Modifier.align(Alignment.TopEnd)
             .offset(x = 9.dp, y = (-11).dp).size(27.dp).background(ProColors.Cta, CircleShape)

@@ -28,6 +28,15 @@
 .tn-none{display:grid;justify-items:center;gap:14px;padding:18vh 32px 0;text-align:center}
 .tn-reel{font-size:44px;color:var(--ink2)}.tn-none p{margin:0;font-size:17px;line-height:1.4;color:var(--ink)}
 .tn-none button{min-height:48px;padding:0 24px;border:0;border-radius:24px;background:var(--cin);color:var(--cin-ink);font:700 16px/1.2 var(--hsk-font-ui)}
+/* The window that shows Lenta as a new section: the card of the HSK 3.0 window with a film's picture on top. */
+.tn-news-pic{position:relative;height:min(230px,34vh);margin:-22px -22px 20px;overflow:hidden;background:linear-gradient(160deg,#FFB02E,#E04A40)}
+.tn-news-pic img{display:block;width:100%;height:100%;object-fit:cover}
+.tn-news-pic svg{position:absolute;left:50%;top:50%;width:64px;transform:translate(-50%,-50%);filter:drop-shadow(0 2px 10px #0009)}
+.tn-news-x{position:absolute;right:10px;top:10px;width:44px;height:44px;display:grid;place-items:center;border:0;border-radius:50%;background:#1b0f0cb8;color:#fff;font-size:20px}
+/* One name on one line and at most two short lines under it, on the smallest phone too (owner, 2026-12-26). */
+.tn-news h2{font-size:min(25px,6.4vw)}.tn-news p{text-wrap:balance}
+.tn-news h2:focus{outline:0} /* the reader starts at the name; it is no button */
+.tn-news .hsk30-promo-action{margin-bottom:8px;font-family:inherit}
 @media (prefers-reduced-motion:no-preference){.tn-hub button{transition:transform 120ms ease-out}.tn-hub button:active{transform:scale(.98)}}
 /* A wide screen (course-landscape.css, course-wide-tabs.css): the same six cards fill the stage beside
    the rail, which names the open tab, so the title is left to screen readers. */

@@ -609,7 +609,13 @@ async def _background_scheduler(bot: Bot) -> None:
             async with async_session_maker() as session:
                 await BotFeedbackService(session).send_due_feedback_requests(bot)
             async with async_session_maker() as session:
+                await BotFeedbackService(session).send_due_story_questions(bot)
+            async with async_session_maker() as session:
                 await SubscriptionChurnService(session).send_due_followups(bot)
+            async with async_session_maker() as session:
+                # Once: the day Lenta and Trenirovka opened for everybody.
+                await course_training_hub.remember_opening(session, settings)
+                await session.commit()
             # Gemini yoqilgan bo'lsa "limit o'zgardi" e'lonini bir marta yuboradi.
             await announce_if_needed(bot)
         except Exception as e:
@@ -3079,7 +3085,7 @@ async def _course_v3_map_for_user(
 
     # Mayda tushuntirish blokchalari. Ro'yxat bo'sh bo'lishi — normal
     # holat; maslahat hech qachon oqimni to'xtatmaydi.
-    data["hints"] = await MiniAppHintService(session).hints_for(user)
+    data["hints"] = await MiniAppHintService(session).hints_for(user, settings_obj=settings)
 
     # Browser source attribution is fixed until a verified Smart/deep-link
     # handoff exists. Do not let a caller spoof Smart study or payment funnels.

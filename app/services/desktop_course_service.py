@@ -398,7 +398,7 @@ class DesktopCourseService:
         # Mayda tushuntirish blokchalari — Mini App bilan AYNI manba va ayni
         # jadval. Telefonda yopilgan blokcha desktopda qayta chiqmaydi.
         # Ro'yxat bo'sh bo'lishi normal holat; maslahat oqimni to'xtatmaydi.
-        data["hints"] = await MiniAppHintService(self.session).hints_for(user)
+        data["hints"] = await MiniAppHintService(self.session).hints_for(user, settings_obj=self.settings)
         apply_course_v3_progress_marks(data, completed=completed)
         await LessonAccessService(self.session).apply_map(
             data, user, level=level, completed=completed

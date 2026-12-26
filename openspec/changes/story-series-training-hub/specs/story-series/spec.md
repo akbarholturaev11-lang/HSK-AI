@@ -8,12 +8,22 @@ Short serial videos teach Chinese through a story a learner wants to continue: e
 
 ### Requirement: The feed opens where the learner stopped
 
-The feed SHALL open on the next unfinished part of the series the learner watches. Without one it SHALL open on a series of the learner's level and track. A swipe on the picture SHALL lead to another series, a swipe on the text SHALL only scroll the text, and the main button at the end of a part SHALL lead to the next part of the same series.
+The feed SHALL open on the next unfinished part of the series the learner watches. Without one it SHALL open on a series of the learner's level and track. A swipe SHALL turn the whole page and SHALL follow the finger; a text that can still scroll that way SHALL scroll instead. The next video SHALL be another series at its own next part, the one before SHALL be the part shown before. The main button at the end of a part SHALL lead to the next part of the same series.
 
 #### Scenario: Return on the next day
 
 - **WHEN** a learner finished part 2 yesterday and opens the tab
 - **THEN** part 3 of that series is the first thing shown
+
+#### Scenario: A swipe that was not meant
+
+- **WHEN** the learner pulls the page a little and lets it go
+- **THEN** it comes back and the part goes on
+
+#### Scenario: Opening the tab
+
+- **WHEN** the feed has not arrived yet
+- **THEN** Back, settings, the AI line and the shape of the text are there at once, on the same background as the ready page
 
 #### Scenario: No published series for the level
 
@@ -31,16 +41,25 @@ While a part plays, the client SHALL show the line in hanzi with pinyin and a tr
 
 ### Requirement: The picture stays clean and the way out is always there
 
-The series screen SHALL cover the tab bar and SHALL NOT put text over the picture. A tap on the picture SHALL show Back, stop and settings, and they SHALL leave on their own while the part plays. Back and a sideways swipe SHALL both return to the screen the learner came from.
+The series screen SHALL cover the tab bar and SHALL NOT put text over the picture. A tap on the picture SHALL show Back, stop and settings, and they SHALL leave on their own while the part plays. Back and a sideways swipe SHALL both return to the screen the learner came from. Only Back and the settings SHALL have a card behind their signs. The settings SHALL show the current part, and the other parts only after their dots are touched.
 
 #### Scenario: Leaving a part
 
 - **WHEN** the learner swipes sideways over the text or the picture
 - **THEN** the part stops, its place is kept, and the previous screen with its tab bar is shown
 
+### Requirement: The sign on the picture says what it does
+
+The sign in the middle SHALL be stop while the part plays, play while it stands, and «once more» when it has ended. «Once more» SHALL play the part from its beginning. No text SHALL be added to the sign.
+
+#### Scenario: The part has ended
+
+- **WHEN** a part reaches its end and the learner touches the sign on the picture
+- **THEN** the sign was «once more», and the same part plays from its beginning without costing another part
+
 ### Requirement: Help is ready before it is asked
 
-A word and the current line SHALL open the same help sheet: compact at first, risen when a question is asked, always with a strip of the picture on top. Ready questions SHALL be answered from checked data in the learner's language, without an AI call and without a limit. A typed question SHALL use the learner's existing AI text limit.
+A word and the current line SHALL open the same help sheet: compact at first, risen when a question is asked, always with a strip of the picture on top. Ready questions SHALL be answered from checked data in the learner's language, without an AI call and without a limit. A typed question SHALL use the learner's existing AI text limit. While a phone's keyboard is open, the head of the sheet and its field SHALL both be seen.
 
 #### Scenario: A ready question
 
@@ -57,14 +76,43 @@ A word and the current line SHALL open the same help sheet: compact at first, ri
 - **WHEN** a typed question fails
 - **THEN** the sheet says so and keeps the question, and the part can go on
 
+### Requirement: A watched video does not come back by itself
+
+The parts of a series SHALL come in their order. A part watched to its end SHALL count as watched, also when its question is left without an answer, and also before the server has heard of it. The feed and a swipe SHALL NOT bring a watched part. When nothing new is left, the place of the video SHALL say so, with a button under it that shows the watched parts again; that button SHALL stay there. A film SHALL be in the feed once, also when it was brought out in two editions.
+
+#### Scenario: A swipe after three films
+
+- **WHEN** the learner has finished part 1 of one series and turns the page twice in a feed of two series
+- **THEN** the other series comes at its own next part, and after it part 2 of the first one
+
+#### Scenario: Nothing new is left
+
+- **WHEN** the learner turns the page behind the last unwatched video, or opens Lenta with everything watched
+- **THEN** the place of the video says that there are no new videos for now, and «watch again» under it starts the first watched series from its beginning
+
+#### Scenario: A series is not finished
+
+- **WHEN** every series was shown in this visit and one of them still has parts
+- **THEN** the same place also offers to go on watching it
+
+#### Scenario: The learner goes back
+
+- **WHEN** the learner turns the page down
+- **THEN** the part that was there before comes back, and nothing moves before the first one
+
 ### Requirement: Every part ends with one check
 
-A finished part SHALL show one question about its words before the way to the next part. The server SHALL grade the answer and SHALL count only the first answer. Only that answer SHALL be able to change the review schedule of a word.
+A finished part SHALL show one question about its words before the way to the next part. The answers SHALL stand one under another with their text in the middle. The client SHALL say at once whether an answer is right, without waiting for the server, and SHALL send it behind, again until it has arrived; the start of the next part SHALL wait for it. The server SHALL grade the answer itself and SHALL count only the first one. Only that answer SHALL be able to change the review schedule of a word.
 
 #### Scenario: A lookup is not a mistake
 
 - **WHEN** a learner opens the same word five times and answers nothing
 - **THEN** its review schedule and the Mistakes section do not change
+
+#### Scenario: An answer without a connection
+
+- **WHEN** the learner answers while the server cannot be reached
+- **THEN** the right answer is shown at once, the learner goes on, and the answer is sent when the connection is back
 
 #### Scenario: The finish is sent twice
 
@@ -126,6 +174,29 @@ Admin SHALL show reach, finish, continuation, return and first-answer results by
 - **WHEN** a part receives no data for 10 seconds while the device is online
 - **THEN** the learner can retry or go to another series, and one grouped failure appears in the Inbox
 
+### Requirement: Learners say what is good and bad about Lenta
+
+The existing feedback SHALL ask about Lenta with its two questions, one good and one bad side, and with answers of Lenta's own: in the bot's chat for a Telegram learner, in the existing window on the PWA and Android. The last answer of both questions SHALL let the learner write. The window SHALL have one way out on each screen: close on the first one, back after it. The answers SHALL be kept with their topic, apart from the numbers of the ordinary feedback, and shown in Admin by client.
+
+#### Scenario: Three parts are watched
+
+- **WHEN** a learner on Android finishes the third part and leaves Lenta
+- **THEN** the existing window asks what was good and what was bad about Lenta, and Admin counts the answer under Android
+
+#### Scenario: An answer without a connection
+
+- **WHEN** the learner answers and the server cannot be reached
+- **THEN** the thanks are shown at once, and the answer is sent again behind the learner's back
+
+### Requirement: Lenta is asked about rarely and in time
+
+The question SHALL come to a learner who finished three parts, or who tried Lenta between one and fourteen days ago. It SHALL be asked at most twice and answered once for the account. A learner SHALL get at most one feedback question of any kind a day.
+
+#### Scenario: The ordinary question of the same day
+
+- **WHEN** the ordinary feedback was asked today
+- **THEN** Lenta is not asked about until another day
+
 ### Requirement: Only a complete part can be published
 
 Publishing SHALL refuse a part without all three translations, without its light copy, with a word that has neither a dictionary row nor its own pinyin and meanings, with wrong times, without sound, or over the size limit. A published part SHALL be hideable without a client release.
@@ -153,6 +224,25 @@ A new part SHALL be hidden from learners until it is complete and opened by its 
 
 - **WHEN** a part is published and not yet opened
 - **THEN** a checking account can play it on a real phone, and no other account receives it
+
+### Requirement: Lenta is shown once as a new section
+
+A learner who can open Lenta and has not watched it SHALL get one window in the middle of the course home: a film's picture, the name on one line, at most two short lines under it and, last, one button that opens Lenta. It SHALL come once for the account on every device, never on the account's first day, never without a series for the learner's level, and never beside another window. It SHALL be closable without opening Lenta.
+
+#### Scenario: Lenta is opened for everybody
+
+- **WHEN** a learner with a series for the level opens the course after the switch
+- **THEN** the window is shown, its button opens Lenta, and the opening is counted as made from the course
+
+#### Scenario: A second device
+
+- **WHEN** the window was seen in the Mini App and the learner opens the Android app
+- **THEN** it does not come again
+
+#### Scenario: Lenta was found without it
+
+- **WHEN** the learner started a part before the window came
+- **THEN** no window is shown
 
 ### Requirement: Saved words belong to the account
 

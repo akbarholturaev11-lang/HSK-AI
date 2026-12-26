@@ -63,6 +63,13 @@ The word and the line open the same sheet with the same parts: ready questions, 
 
 The small question inside a word's answer is graded on the device and sent nowhere. Only the check at the end of a part counts, so there is one way for an answer to reach spaced repetition.
 
+### 4a. Under a finger (owner, 2026-12-26)
+
+- **The page turns like a feed of short films.** The part on the screen moves with the finger, and the next series comes right behind it: its picture and the shape of its text. A pull of 16 % of the screen or a throw turns it, less brings it back. Up brings another series at its own next part, «go on watching» the next part of the same one; down brings back what was there before (owner, 2026-12-27). What a visit has shown does not come a second time, and what was watched to its end not at all. Behind the last one the place of the video says that nothing new is left, with the button to watch again. The client keeps this list itself: it knows of a finished part before the server does. There is no "Another video" button in the settings; it stays at the end of a part and beside a failure, for those who do not swipe.
+- **An answer does not wait.** The start of a part brings the place of the right answer with the check, so the client colours it at once. The answer goes behind and is repeated until it has arrived; the start of the next part goes after it, because the server opens a part only behind a finished one. An answer that was still on its way when the page was closed is lost, and the part is simply asked again. A question left without an answer sends the end of the part alone, so the video does not come back; it can still be answered once later.
+- **The keyboard is measured on the page itself.** An iPhone moves the page up behind the keyboard; Telegram makes the page lower, and `innerHeight` hears of that later. So only the box of the screen and the seen part of the page count.
+- **Nothing changes colour while it loads.** What needs no data is there from the first frame, and an empty place has the shape of what comes.
+
 ### 5. Server
 
 One router factory for the three surfaces (the `course_friends.py` pattern):
@@ -70,12 +77,12 @@ One router factory for the three surfaces (the `course_friends.py` pattern):
 | Request | Does |
 |---|---|
 | Feed | Up to 40 series by name, the full layer of the next 2 parts, what is left today; a series and a part can be asked for by name |
-| Start | Checks the order and the limit of a new part, writes the row, gives the check |
+| Start | Checks the order and the limit of a new part, writes the row, gives the check with the place of its right answer |
 | Finish | First answer of the check and the looked-up words, once; safe to repeat |
 | Words | The saved words, with a description of those the dictionary does not have; sets or clears one |
 | Ask | A typed question (section 4) |
 
-**Order of the feed,** a plain sort: the series in progress; then those of the learner's level with 85–95 % known words; among them more words due for review. A swipe takes the next one.
+**Order of the feed,** a plain sort: the series in progress; then those of the learner's level with 85–95 % known words; among them more words due for review. A swipe takes the next one that has an unwatched part.
 
 **Tables:** `story_part_progress` (learner + series + part: platform, started, finished, first answer) and `user_words` (learner + word: saved time, number of lookups, last lookup). Both are bounded by the content and by 500 saved words, so no clean-up job is needed. Both go with the account on deletion and reset.
 
@@ -113,9 +120,15 @@ Flow `story_series`, read from `story_part_progress`; sections `stories` and `vo
 
 `hub` starts to count Trenirovka and `voice` becomes a card of it; Admin names the date of the change, old rows are not rewritten.
 
+What learners say: `bot_feedbacks.topic = 'stories'`, written by the existing feedback on every client and left out of its ordinary numbers; the panel «Лента» counts the good and bad sides by `submitted_platform`.
+
+How the new look is received: the first round of the scheduler with `COURSE_STORIES_ENABLED` keeps the moment in `bot_settings.course_stories_opened_at`. The panel «Янги кўриниш: олдин ва кейин» then compares equal whole days (whole weeks from the first one on, four at most) from records that exist already. It is Overall only: one account may use several clients, and before the change the same tabs did not exist. It is a comparison in time, not a controlled test, so a first small difference proves nothing.
+
 ### 8. Monitoring Impact
 
 Feature `story_series`, one `ROUTE_MAP` line per route, existing codes only: `load_failed` (feed; media after 10 s without data while online), `save_unconfirmed` (finish), `api_5xx`, crashes. A report carries the series and part, never words or answers. Trenirovka itself adds no failure of its own: every tool keeps its feature.
+
+The existing feature `feedback` tells of an answer that never reached the server after the learner was thanked: `save_unconfirmed` from the client, once, after its last attempt and only with a network; `server_exception` from the route.
 
 ### 9. Content
 
@@ -123,12 +136,12 @@ The owner gives a film, an agent brings it out by `.agents/skills/hsk-ai-lenta-c
 
 A found clip is not written for our dictionary, so a word outside it is allowed with its own pinyin and meanings; its sound comes once from the app's voice and is kept. The new-word share is descriptive. It never rejects material or removes part of the film. Narrative songs, titles, silence and original language remain. Closing credits, their names/roles and credit-only end animations are not study material. Preserve any final dialogue that overlaps credits, cover only its credit pixels, and cut after the last story line. Record the inspected story endpoint in split/make. Only the owner may request additional edits. The check asks only words of the course, because its answer moves a review.
 
-A published part is hidden until it is opened by its own command; giving the film is the word to do that. Until then only the accounts of `COURSE_STORIES_ALLOWLIST` get it, of any level. One field hides a part or a series again. Lenta opens for testers with 3 finished series.
+A published part is hidden until it is opened by its own command; giving the film is the word to do that. Until then only the accounts of `COURSE_STORIES_ALLOWLIST` get it, of any level. One field hides a part or a series again. Another one, `replaced_by`, names the whole film that takes the place of a shorter copy: nobody gets the copy, not even the accounts that check, and its records keep their name in Admin. Lenta opens for testers with 3 finished series.
 
 ## Risks / Trade-offs
 
 - **Too little content** → the switch stays closed below 3 finished series.
-- **Somebody else claims a film** → the owner answers for what is given; the agent names a foreign mark in the picture; one field hides a part at once.
+- **Somebody else claims a film** → the owner confirms the right to a film by giving it and answers for it, so agents neither ask nor warn; one field hides a part at once.
 - **A machine mishears a line** → the agent reads every line against the frames and names what it was not sure about; one edit corrects it.
 - **Lenta takes time from lessons** → no XP, a daily number, a guard number with a stop.
 - **AI Voice gets less visible** → it is the first and largest card of the centre tab; a guard number.

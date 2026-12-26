@@ -13,6 +13,8 @@ import com.pomp.hskai.data.repository.CharacterBreakdown
 import com.pomp.hskai.data.repository.DictionaryInsightsSource
 import com.pomp.hskai.data.repository.DictionaryRepository
 import com.pomp.hskai.data.repository.DictionaryWord
+import com.pomp.hskai.data.api.SavedWordsDto
+import com.pomp.hskai.data.repository.SavedWordsSource
 import com.pomp.hskai.data.repository.CourseRepository
 import com.pomp.hskai.data.repository.ExampleSentence
 import kotlinx.coroutines.Job
@@ -53,6 +55,12 @@ data class DictionaryUiState(
     val writing: WritingUiState? = null,
     /** Entries last opened from a search, newest first; shown when the search box is focused. */
     val history: List<DictionaryWord> = emptyList(),
+    /** Words kept with the star here and in Lenta, newest first; null while there is no star. */
+    val saved: List<String>? = null,
+    /** The list shows only those words, whatever the level filters say. */
+    val savedOnly: Boolean = false,
+    /** The star could not be kept; said once. */
+    val savedError: ApiError? = null,
 ) {
     /** Nothing stored and nothing to show: the only true empty state. */
     val isUnavailable: Boolean get() = !isLoading && total == 0
@@ -75,6 +83,7 @@ class DictionaryViewModel(
     private val insights: DictionaryInsightsSource? = null,
     private val readHistory: suspend () -> List<String> = { emptyList() },
     private val writeHistory: suspend (List<String>) -> Unit = {},
+    private val savedWords: SavedWordsSource? = null,
 ) : ViewModel() {
 
     private val _state = MutableStateFlow(DictionaryUiState())
@@ -89,6 +98,12 @@ class DictionaryViewModel(
     /** Every entry by its characters, so the history can be shown in the current language. */
     private var entries: Map<String, DictionaryWord> = emptyMap()
     private var historyKeys: List<String> = emptyList()
+
+    /** Saved words the dictionary itself does not have, described by the server. */
+    private var described: Map<String, DictionaryWord> = emptyMap()
+
+    /** Grows with every change of the star; an older answer of the server is dropped. */
+    private var savedTurn = 0
 
     init {
         load()
@@ -193,6 +208,63 @@ class DictionaryViewModel(
     fun openRecent(word: DictionaryWord) {
         addToHistory(word)
         showWord(word)
+    }
+
+    /** Asked each time the dictionary opens, since a word may have been kept in Lenta or on another device. */
+    fun syncSaved(open: Boolean) {
+        val source = savedWords
+        if (!open || source == null) {
+            savedTurn += 1
+            showSaved(null)
+            return
+        }
+        val turn = ++savedTurn
+        viewModelScope.launch {
+            val answer = source.savedWords()
+            if (turn == savedTurn && answer is ApiResult.Success) takeSaved(answer.value)
+        }
+    }
+
+    fun toggleSavedOnly() {
+        _state.update { it.copy(savedOnly = it.saved != null && !it.savedOnly) }
+        viewModelScope.launch { runSearch(_state.value.query) }
+    }
+
+    /** The star of the open word: shown at once, and taken back when the server did not keep it. */
+    fun keepWord() {
+        val source = savedWords ?: return
+        val before = _state.value.saved ?: return
+        val word = _state.value.selectedWord ?: return
+        val wanted = word.hanzi !in before
+        val turn = ++savedTurn
+        if (word.hanzi !in entries) described = described + (word.hanzi to word)
+        showSaved(if (wanted) listOf(word.hanzi) + before else before - word.hanzi)
+        viewModelScope.launch {
+            val answer = source.save(word.hanzi, wanted)
+            if (turn != savedTurn) return@launch
+            when (answer) {
+                is ApiResult.Success -> takeSaved(answer.value)
+                is ApiResult.Failure -> {
+                    showSaved(before)
+                    _state.update { it.copy(savedError = answer.error) }
+                }
+            }
+        }
+    }
+
+    fun savedErrorShown() = _state.update { it.copy(savedError = null) }
+
+    private fun takeSaved(answer: SavedWordsDto) {
+        described = answer.described.mapValues { (hanzi, note) ->
+            DictionaryWord(hanzi, note.pinyin, note.meaning[language.backendCode].orEmpty(), level = "")
+        }
+        showSaved(answer.saved)
+    }
+
+    private fun showSaved(saved: List<String>?) {
+        val listed = _state.value.savedOnly
+        _state.update { it.copy(saved = saved, savedOnly = saved != null && it.savedOnly) }
+        if (listed) viewModelScope.launch { runSearch(_state.value.query) }
     }
 
     private fun addToHistory(word: DictionaryWord) {
@@ -459,7 +531,13 @@ class DictionaryViewModel(
 
     private suspend fun runSearch(query: String) {
         val current = _state.value
-        val results = repository.search(query).filter { word ->
+        val found = repository.search(query)
+        val results = if (current.savedOnly) {
+            val known = found.associateBy { it.hanzi }
+            current.saved.orEmpty().mapNotNull { hanzi ->
+                known[hanzi] ?: described[hanzi]?.takeIf { hanzi !in entries && it.has(query) }
+            }
+        } else found.filter { word ->
             dictionaryWordMatches(
                 word = word,
                 versionFilter = current.versionFilter,
@@ -468,7 +546,9 @@ class DictionaryViewModel(
         }
         _state.update {
             // A slow old Room query must not overwrite a newer filter/search.
-            if (it.query == query && it.versionFilter == current.versionFilter && it.levelFilter == current.levelFilter) {
+            if (it.query == query && it.versionFilter == current.versionFilter && it.levelFilter == current.levelFilter &&
+                it.savedOnly == current.savedOnly && (!it.savedOnly || it.saved == current.saved)
+            ) {
                 it.copy(words = results)
             } else it
         }
@@ -482,6 +562,7 @@ class DictionaryViewModel(
         private val insights: DictionaryInsightsSource? = null,
         private val readHistory: suspend () -> List<String> = { emptyList() },
         private val writeHistory: suspend (List<String>) -> Unit = {},
+        private val savedWords: SavedWordsSource? = null,
     ) : ViewModelProvider.Factory {
         @Suppress("UNCHECKED_CAST")
         override fun <T : ViewModel> create(modelClass: Class<T>): T =
@@ -493,6 +574,7 @@ class DictionaryViewModel(
                 insights,
                 readHistory,
                 writeHistory,
+                savedWords,
             ) as T
     }
 
@@ -509,6 +591,11 @@ class DictionaryViewModel(
         val HSK30_LEVEL_FILTERS = setOf("all", "nhsk1", "nhsk2", "nhsk3")
         val LEVEL_FILTERS = HSK20_LEVEL_FILTERS + HSK30_LEVEL_FILTERS
     }
+}
+
+private fun DictionaryWord.has(query: String): Boolean {
+    val asked = query.trim()
+    return listOf(hanzi, pinyin, meaning).any { it.contains(asked, ignoreCase = true) }
 }
 
 internal fun dictionaryWordMatches(

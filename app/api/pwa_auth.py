@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from app.services import learner_zone
 from app.services.activity_feedback_service import (
-    ActivityFeedbackService, ActivityFeedbackError,
+    ActivityFeedbackService, ActivityFeedbackError, feedback_failed,
     _pwa_feedback_choices, _pwa_feedback_context_exists, _pwa_feedback_prompt_eligible,
 )
 
@@ -670,7 +670,7 @@ class PwaBugReport(BaseModel):
 
 class PwaActivityFeedbackContext(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    kind: Literal["lesson", "foundation", "practice", "voice"]
+    kind: Literal["lesson", "foundation", "practice", "voice", "stories"]
     level: Literal["hsk1", "hsk2", "hsk3", "hsk4", "nhsk1", "nhsk2", "nhsk3"]
     lesson_id: int | None = Field(default=None, ge=1, le=500)
 
@@ -680,6 +680,8 @@ class PwaFeedbackPrepare(BaseModel):
     model_config = ConfigDict(extra="forbid")
     context: PwaActivityFeedbackContext | None = None
     presentation: Literal["compact", "bot"] = "compact"
+    # The parts of the app this client can ask about with their own questions.
+    topics: list[Literal["stories"]] = Field(default_factory=list, max_length=4)
 
 
 class PwaLessonFeedbackPrepare(BaseModel):
@@ -3335,12 +3337,14 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                     request.headers.get("X-HSK-PWA-CSRF"),
                 )
                 data = await _small_json(request, PwaFeedbackPrepare, max_bytes=512)
-                payload = await ActivityFeedbackService(db).prepare(actor.id, data)
+                payload = await ActivityFeedbackService(db, settings_obj).prepare(actor.id, data)
             return JSONResponse(
                 {"ok": True, "ordinary": payload}, headers=_NO_STORE,
             )
         except (PwaAuthError, ActivityFeedbackError) as exc:
             return _error(exc)
+        except Exception:
+            return _error(feedback_failed("v3_pwa_feedback_ordinary_prepare"))
 
     @router.post("/api/v3/pwa/feedback/lesson/prepare")
     async def pwa_prepare_lesson_feedback(request: Request):
@@ -3450,6 +3454,8 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
             )
         except (PwaAuthError, ActivityFeedbackError) as exc:
             return _error(exc)
+        except Exception:
+            return _error(feedback_failed("v3_pwa_feedback_ordinary_submit"))
 
     @router.post("/api/v3/pwa/feedback/release/comment")
     async def pwa_release_feedback_comment(request: Request):

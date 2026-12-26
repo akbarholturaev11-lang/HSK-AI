@@ -381,6 +381,9 @@ data class AndroidHintDto(
     @SerialName("body") val body: String = "",
     /** Which screen it belongs to; null means it is not tied to one. */
     @SerialName("section") val section: String? = null,
+    /** Only a window has these two: its picture and the words of its button. */
+    @SerialName("image") val image: String = "",
+    @SerialName("action") val action: String = "",
 )
 
 @Serializable

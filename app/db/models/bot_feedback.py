@@ -17,6 +17,9 @@ class BotFeedback(Base):
     language: Mapped[str] = mapped_column(String(8), default="ru", nullable=False)
     submitted_platform: Mapped[Optional[str]] = mapped_column(String(24), nullable=True)
 
+    # NULL: the app as a whole. "stories": the same questions about Lenta, asked once per learner.
+    topic: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+
     status: Mapped[str] = mapped_column(String(16), default="pending", index=True, nullable=False)
     liked_code: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
     liked_text: Mapped[Optional[str]] = mapped_column(Text, nullable=True)

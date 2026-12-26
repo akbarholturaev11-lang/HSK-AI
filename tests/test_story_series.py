@@ -13,9 +13,12 @@ from sqlalchemy.pool import StaticPool
 
 import app.db.models  # noqa: F401  (register every table)
 from app.admin_api.pwa_analytics_cache import AnalyticsRequest, section_projection
+from app.admin_api.pwa_analytics_stories import new_look_metrics
+from app.admin_api.pwa_feedback_analytics import FeedbackAnalyticsRequest, feedback_analytics
 from app.api.story_series import AskRequest, FeedRequest, FinishRequest, StartRequest, WordsRequest
 from app.db.base import Base
 from app.db.models.assistant import AssistantConversation, AssistantRequest
+from app.db.models.bot_feedback import BotFeedback
 from app.db.models.conversion_funnel_event import ConversionFunnelEvent
 from app.db.models.course_miniapp_event import CourseMiniAppEvent
 from app.db.models.course_mistake import CourseMistake
@@ -28,11 +31,13 @@ from app.db.models.story_series import StoryPartProgress, UserWord
 from app.db.models.user import User
 from app.repositories.bot_setting_repo import BotSettingRepository
 from app.repositories.user_repo import UserRepository
-from app.services import story_content
+from app.services import course_training_hub, story_content
 from app.services.assistant_service import AssistantError
 from app.services.course_access_policy_service import COURSE_ACCESS_POLICY_KEY
 from app.services.course_word_mastery_service import local_today
 from app.services.entitlements.limits_config import ENTITLEMENT_LIMITS_KEY
+from app.services.miniapp_hint_service import CHANGE_HINT_STORIES, MiniAppHintService
+from app.services.practice_section_opens import record_practice_open
 from app.services.story_series_service import StoryError, StorySeriesService
 from tests.test_story_content import demo
 
@@ -392,6 +397,7 @@ class StoryRules:
             first = (await self.call(uid, "start", series=FIRE, part=1))["check"]
             self.assertEqual((await self.call(uid, "start", surface="android", series=FIRE, part=1))["check"], first)
             self.assertEqual(sorted(first["options"]), ["issiq", "kecha", "xavotir"])
+            self.assertEqual((first["word"], first["options"][first["right"]]), ("热", "issiq"), "judged at once on the client")
             orders.add(tuple(first["options"]))
             await self.call(uid, "finish", series=FIRE, part=1)
             orders.add(tuple((await self.call(uid, "start", series=FIRE, part=2))["check"]["options"]))
@@ -516,7 +522,126 @@ class StoryRules:
         self.assertEqual((await self.ask(id=two))["text"], "Javob.")
 
 
+    # ------------------------------------------------------------ the window «new section»
+
+    async def window(self, uid, *, now=None, **changes):
+        async with self.sessions() as db:
+            hints = await MiniAppHintService(db).hints_for(await db.get(User, uid), now=now, settings_obj=settings(**changes))
+        return next((hint for hint in hints if hint["key"] == CHANGE_HINT_STORIES), None)
+
+    async def close(self, uid, client="course_v3"):
+        async with self.sessions() as db:
+            self.assertTrue(await MiniAppHintService(db).dismiss(await db.get(User, uid), CHANGE_HINT_STORIES, client=client))
+            await db.commit()
+
+    async def joined(self, uid, **ago):
+        await self.change(uid, created_at=datetime.now(timezone.utc) - timedelta(**ago))
+
+    async def test_lenta_is_shown_once_as_a_new_section(self):
+        self.assertIsNone(await self.window(ALI))  # the first day belongs to the first lesson
+        await self.joined(ALI, days=2)
+        shown = await self.window(ALI)
+        self.assertEqual((shown["section"], shown["title"], shown["action"], shown["image"]),
+                         ("stories", "Yangi bo‘lim: Lenta", "Sinab ko‘rish", f"{MEDIA}/{FIRE}/1-0123456789ab.webp"))
+        for language, title, action in (("ru", "Новый раздел: Лента", "Попробовать"), ("tj", "Бахши нав: Лента", "Санҷида дидан")):
+            await self.change(ALI, language=language)
+            shown = await self.window(ALI)
+            self.assertEqual((shown["title"], shown["action"]), (title, action))
+        await self.close(ALI)
+        # Once for the account, on every device and for good.
+        self.assertIsNone(await self.window(ALI, now=datetime.now(timezone.utc) + timedelta(days=400)))
+
+    async def test_nobody_is_called_to_a_lenta_that_is_closed_empty_or_known(self):
+        for uid in (ALI, BEK):
+            await self.joined(uid, days=2)
+        self.assertIsNone(await self.window(ALI, COURSE_STORIES_ENABLED=False))
+        self.assertIsNone(await self.window(ALI, COURSE_STORIES_MEDIA_URL=""))
+        await self.change(ALI, level="hsk1")  # no series for this level
+        self.assertIsNone(await self.window(ALI))
+        await self.change(ALI, level="hsk2")
+        await self.call(ALI, "start", series=FIRE, part=1)  # found it without the window
+        self.assertIsNone(await self.window(ALI))
+        # An account on the list checks the window before everybody, although it has watched.
+        self.assertIsNotNone(await self.window(ALI, COURSE_STORIES_ENABLED=False, COURSE_STORIES_ALLOWLIST=str(ALI)))
+        self.assertIsNone(await self.window(BEK, COURSE_STORIES_ENABLED=False, COURSE_STORIES_ALLOWLIST=str(ALI)))
+        await self.change(BEK, status="blocked")
+        self.assertIsNone(await self.window(BEK))
+
     # ------------------------------------------------------------ the owner's numbers
+
+    async def test_admin_sees_how_many_the_window_brought(self):
+        await self.watch(ALI, 1)
+        self.assertEqual((await self.admin())[0]["window"], {"seen": 0, "opened": 0, "percent": None})
+        await self.close(ALI)
+        await self.close(BEK, client="android")
+        async with self.sessions() as db, db.begin():
+            for uid, client, entry in ((ALI, "telegram", "course"), (BEK, "android", "tab")):
+                await record_practice_open(db, user=await db.get(User, uid), client=client, section="stories",
+                                           entry=entry, opening_id=uuid4().hex)
+        self.assertEqual((await self.admin())[0]["window"], {"seen": 2, "opened": 1, "percent": 50.0})
+        self.assertEqual((await self.admin("telegram"))[0]["window"], {"seen": 1, "opened": 1, "percent": 100.0})
+
+    async def test_admin_sees_what_learners_say_about_lenta(self):
+        await self.watch(ALI, 1)
+        self.assertEqual((await self.admin())[0]["feedback"], {"learners": 0, "liked": [], "disliked": []})
+        now = datetime.now(timezone.utc)
+        async with self.sessions() as db, db.begin():
+            for uid, client, liked, disliked, topic in (
+                    (ALI, "telegram_bot", "stories_story", "stories_fast", "stories"), (BEK, "android", "stories_story", "stories_none", "stories"),
+                    (ALI, "telegram_bot", "course", "price", None)):  # the ordinary answer stays in its own numbers
+                db.add(BotFeedback(user_id=uid, language="uz", topic=topic, status="completed", liked_code=liked,
+                                   disliked_code=disliked, submitted_platform=client, completed_at=now))
+            db.add(BotFeedback(user_id=3, language="uz", topic="stories", status="pending", liked_code="stories_text"))
+        self.assertEqual((await self.admin())[0]["feedback"], {
+            "learners": 2, "liked": [{"code": "story", "learners": 2}],
+            "disliked": [{"code": "fast", "learners": 1}, {"code": "none", "learners": 1}]})
+        self.assertEqual((await self.admin("telegram"))[0]["feedback"]["disliked"], [{"code": "fast", "learners": 1}])
+        async with self.sessions() as db:
+            found = await feedback_analytics(db, FeedbackAnalyticsRequest(source="bot"), now=now + timedelta(minutes=1))
+        self.assertEqual(found["sources"][0]["categories"], [{"category": "price", "count": 1}])
+
+    async def test_admin_compares_equal_days_before_and_after_the_opening(self):
+        now = datetime(2027, 1, 20, 9, tzinfo=timezone.utc)
+
+        async def look(moment=now):
+            async with self.sessions() as db:
+                return await new_look_metrics(db, now=moment)
+
+        async def open_(at, **changes):
+            async with self.sessions() as db, db.begin():
+                await course_training_hub.remember_opening(db, settings(**changes), now=at)
+
+        await open_(now, COURSE_STORIES_ENABLED=False)
+        self.assertIsNone(await look())  # not opened for everybody
+        opened = datetime(2027, 1, 8, 15, tzinfo=timezone.utc)
+        await open_(opened)
+        await open_(now)  # a later start does not move the day
+        first = await look(opened + timedelta(days=1))
+        self.assertEqual((first["opened_at"], first["days"], first["after"]), (opened.isoformat(), 0, None))
+
+        def used(uid, day, name, **more):
+            return CourseMiniAppEvent(user_id=uid, event_name=name, source="course_v3", dedupe_key=uuid4().hex,
+                                      created_at=datetime(2027, 1, day, 12, tzinfo=timezone.utc), **more)
+        async with self.sessions() as db, db.begin():
+            db.add_all([used(ALI, 1, "miniapp_opened"), used(ALI, 2, "lesson_completed", level="hsk2", lesson_order=1),
+                        used(BEK, 7, "miniapp_opened"),
+                        used(ALI, 8, "lesson_completed", level="hsk2", lesson_order=2),  # the day of the change is on neither side
+                        used(ALI, 12, "miniapp_opened"),  # older than one whole week of the eleven days
+                        used(ALI, 13, "lesson_completed", level="hsk2", lesson_order=3), used(ALI, 13, "lesson_completed", level="hsk2", lesson_order=3),
+                        used(ALI, 14, "lesson_completed", level="hsk2", lesson_order=4), used(ALI, 14, "training_started"),
+                        used(ALI, 19, "miniapp_opened"), used(BEK, 20, "miniapp_opened")])  # today is not over
+            db.add_all([CourseMiniAppEvent(user_id=uid, event_name="practice_section_opened", source="practice_telegram", dedupe_key=uuid4().hex,
+                                           payload_json='{"section":"stories","entry":"tab"}', created_at=datetime(2027, 1, day, 12, tzinfo=timezone.utc))
+                        for uid, day in ((ALI, 13), (ALI, 14), (BEK, 14))])  # Bek is not an active learner of that week: a share stays under 100 %
+        found = await look()
+        self.assertEqual(found["days"], 7)
+        self.assertEqual({key: found["before"][key] for key in ("learners", "per_day", "days_each", "lesson_percent", "lessons_each", "practice_percent")},
+                         {"learners": 2, "per_day": 0.4, "days_each": 1.5, "lesson_percent": 50.0, "lessons_each": 0.5, "practice_percent": 0.0})
+        self.assertEqual({key: found["after"][key] for key in ("learners", "per_day", "days_each", "lesson_percent", "lessons_each", "practice_percent", "buyer_percent")},
+                         {"learners": 1, "per_day": 0.4, "days_each": 3.0, "lesson_percent": 100.0, "lessons_each": 2.0, "practice_percent": 100.0, "buyer_percent": 0.0})
+        self.assertEqual(found["sections"], [{"key": "hub", "learners": 0, "percent": 0.0, "returned_percent": None},
+                                             {"key": "stories", "learners": 1, "percent": 100.0, "returned_percent": 100.0}])
+        self.assertEqual((await look(opened + timedelta(days=300)))["days"], 28)
 
     async def admin(self, platform="overall", days=30):
         async with self.sessions() as db:

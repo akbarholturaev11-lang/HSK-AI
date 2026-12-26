@@ -330,7 +330,7 @@ class AdminNotifyService:
                 else f"📝 <b>Yangi obunachi otzivi ({short_title})</b>"
             )
         else:
-            heading = f"📝 <b>Yangi {short_title} otzivi</b>"
+            heading = f"📝 <b>Yangi {short_title} otzivi{': Lenta' if getattr(feedback, 'topic', None) == 'stories' else ''}</b>"
 
         return "\n".join(
             [

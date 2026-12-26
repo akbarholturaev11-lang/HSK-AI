@@ -22,6 +22,24 @@ class ActivityFeedbackDialogTest {
         assertEquals("useful",answer)
         compose.onNodeWithText(context.getString(R.string.hsk_course_pwa_feedback_liked_q)).assertDoesNotExist()
     }
+    @Test fun aQuestionAboutLentaComesWithItsOwnWords() {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        val prompt = ActivityFeedbackPrompt(10, questions = FeedbackOwnQuestions("What is good in Lenta?", "What is bad in Lenta?"),
+            choices = FeedbackChoices(liked = listOf(FeedbackOption("story", "Story")), disliked = listOf(FeedbackOption("fast", "Fast"))))
+        val state = androidx.compose.runtime.mutableStateOf(ActivityFeedbackState(prompt = prompt))
+        val close = context.getString(R.string.hsk_course_later)
+        val back = context.getString(R.string.hsk_common_action_back)
+        compose.setContent { PompHskAiTheme { ActivityFeedbackDialog(state.value, onAnswer = {}, onNext = {}, onBack = {}, onClose = {}) } }
+        compose.onNodeWithText("What is good in Lenta?").assertIsDisplayed()
+        compose.onNodeWithContentDescription(close).assertIsDisplayed()
+        compose.onNodeWithContentDescription(back).assertDoesNotExist()
+        state.value = ActivityFeedbackState(prompt = prompt, draft = mapOf("liked_code" to "story"), step = 1)
+        compose.onNodeWithText("What is bad in Lenta?").assertIsDisplayed()
+        // One way out in the header, never both.
+        compose.onNodeWithContentDescription(back).assertIsDisplayed()
+        compose.onNodeWithContentDescription(close).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.hsk_course_pwa_feedback_disliked_q)).assertDoesNotExist()
+    }
     @Test fun rewardIsVisibleAndHeaderCloseDismissesWithoutExtraButtons() {
         var dismissed = false
         val prompt = ActivityFeedbackPrompt(9, choices = FeedbackChoices(
