@@ -1222,6 +1222,14 @@ def dictionary(it):
     return page
 
 
+def shows(page, *words):
+    """The list holds these words and nothing else. WebKit can answer a click before the page has handled it."""
+    rows = page.locator("#list .row .h")
+    rows.nth(len(words)).wait_for(state="detached")
+    rows.first.filter(has_text=words[0]).wait_for()
+    assert rows.all_inner_texts() == list(words)
+
+
 def test_saved_words_in_the_dictionary(lenta):
     it = lenta(lang="ru")
     it.saved = ["妖怪", "热"]
@@ -1230,10 +1238,12 @@ def test_saved_words_in_the_dictionary(lenta):
     star.wait_for()
     assert star.get_attribute("aria-label") == text("ru", "dictionaryPage.saved") and page.locator("#hero-title").inner_text() == text("ru", "dictionaryPage.title")
     star.click()
-    assert page.locator("#list .row .h").all_inner_texts() == ["妖怪", "热"] and page.locator("#count").inner_text() == "2"
+    shows(page, "妖怪", "热")
+    assert page.locator("#count").inner_text() == "2"
     assert page.locator("#hero-title").inner_text() == text("ru", "dictionaryPage.saved")
     it.shot("dictionary-saved")
     page.locator("#list .row").first.click()
+    page.locator("#detail-pinyin").wait_for()
     assert page.locator("#detail-level").is_hidden() and page.locator("#detail-pinyin").inner_text() == "yāoguài" and page.locator("#detail-meaning").inner_text() == "чудище"
     keep = page.locator("#keep-word")
     assert keep.get_attribute("aria-pressed") == "true"
@@ -1243,7 +1253,7 @@ def test_saved_words_in_the_dictionary(lenta):
     assert it.saved == ["热"] and keep.get_attribute("aria-pressed") == "false"
     # Back to the list, then to all the words: a new word is saved from its card.
     it.page.evaluate("RESOURCE.back()")
-    assert page.locator("#list .row .h").all_inner_texts() == ["热"]
+    shows(page, "热")
     star.click()
     page.locator("#search").fill("学校")
     page.locator("#list .row").first.click()
@@ -1262,14 +1272,14 @@ def test_saved_words_in_the_dictionary(lenta):
     it.page.evaluate("RESOURCE.back()")
     page.locator("#search").fill("")
     star.click()
-    assert page.locator("#list .row .h").all_inner_texts()[0] == "你"
+    page.locator("#list .row .h").first.filter(has_text="你").wait_for()
 
 
 def test_nothing_saved_yet_and_another_account(lenta):
     it = lenta()
     page = dictionary(it)
     page.locator("#saved-only").click()
-    assert text("uz", "dictionaryPage.savedEmptySub") in page.locator("#list .empty").inner_text()
+    page.locator("#list .empty", has_text=text("uz", "dictionaryPage.savedEmptySub")).wait_for()
     it.saved = ["热"]
     it.page.evaluate("RESOURCE.close(); window.localUserScope = () => 'another'")
     # A page that is still loading asks again at its load: this account is refused every time.

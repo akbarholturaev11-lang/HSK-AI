@@ -23,9 +23,15 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
 
 `pip install sherpa-onnx==2.0.4 numpy pillow` once; `ffmpeg` must be there. Hearing is local and free.
 
-1. `split my-series film.mp4` hears the film locally and writes
-   `output/story-media/work/my-series/plan.json`. The plan covers the full source from zero to its end with
-   consecutive parts, normally 25–45 seconds. Keep the opening, songs, silence, every scene and closing credits.
+1. Inspect the final scenes with `look film.mp4` before planning. **The last learner frame stops at the
+   end of the story, never the end of the credits.** The owner corrected this on 2026-12-27: end credits,
+   credit-only animations, names, production roles and end-card graphics are not Lenta study material.
+   If credits start while dialogue is still spoken, keep that original dialogue and cover only the inspected
+   credit pixels until the last spoken story line ends, then cut. Keep the supplied source untouched.
+   Record source duration, exact inspected story endpoint and excluded credit interval; use
+   `split my-series film.mp4 --story-end <time>` and the same endpoint with `make`.
+   A plan covers every frame from zero to that endpoint without gaps, normally in 25–45 second parts.
+   If there are no closing credits, use the source duration. Keep all narrative scenes, opening, story songs and silence.
 2. Read the plan and place boundaries between sentences or at scene changes. Every boundary is shared by two
    neighbouring parts. Never leave gaps, reorder scenes, mute dialogue, replace the original sound or remove
    material because of its words, difficulty, humour, weapons or subject. Only the owner may request an edit.
@@ -34,7 +40,7 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
    Keep the whole original frame, including its subtitles and marks. Do not crop or use generated replacement art.
    Levels describe the learning materials. The new-word share is reported and never rejects or drops a scene.
    When the owner asks to remove burnt-in subtitles, cover only their inspected region during their actual times.
-   Keep the entire timeline, main picture, episode titles, credits and original sound.
+   Keep the whole narrative timeline, main picture, episode titles and original sound. Do not make a credit-only part.
    Look at the posters. More film for an existing series uses the next numbers. If replacing a previously shortened
    edition would change the meaning of existing part numbers, publish a full edition under a new series id and
    retain the old progress unchanged. Write `"replaced_by": "<the new id>"` into the old file, so the same scenes do
@@ -55,10 +61,9 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
 
 A short clip is one part: `cut` and `draft` instead of `split` and `make`, then the same way from step 4.
 
-**Owner direction, 2026-12-27.** Preserve the supplied film in full. The agent prepares learning materials and
+**Owner direction, 2026-12-27.** Preserve the complete story, exclude post-story closing credits. The agent prepares learning materials and
 uploads it. Do not impose editorial filtering, sanitise its language or shorten it on the agent's initiative.
-For songs use the supplied audio and visible lyrics. For screen text or credits clearly label the translation as
-on-screen text. Never invent dialogue for music, silence or an uncertain recognition.
+For story songs use the supplied audio and visible lyrics. Clearly label narrative on-screen text as such. Never transcribe credits as a learning line, question or vocabulary item. Never invent dialogue for music, silence or an uncertain recognition.
 Texts follow the language rules of `AGENTS.md`: human Uzbek (Latin, o‘ g‘ ’), Russian and Tajik, short, no filler.
 
 ## 3. Changing and taking away
@@ -70,5 +75,5 @@ Texts follow the language rules of `AGENTS.md`: human Uzbek (Latin, o‘ g‘ �
 
 ## 4. Report
 
-Say what is out (series, parts, seconds, level, share of new words), the full source coverage and original-file hash, which
+Say what is out (series, parts, seconds, level, share of new words), the full narrative coverage, excluded credit interval and original-file hash, which
 words or tones you were not sure about, and where the owner can watch it.
