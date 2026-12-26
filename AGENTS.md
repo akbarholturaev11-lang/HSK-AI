@@ -391,7 +391,7 @@ do not merge or release with unresolved content/safety failures.
 
 ## Lenta uchun rolik
 
-Egasi Lenta uchun video bersa, `.agents/skills/hsk-ai-lenta-clip/SKILL.md` bo‘yicha oxirigacha o‘zing qil: `scripts/story_part.py` bilan qiziq joylarini topib qismlarga bo‘l, matn va tarjimalarini tayyorla, R2 ga yukla, och va chiqar. Egasi bergan video uning o‘ziniki hisoblanadi (qaror 2026-12-26): manba, muallif yoki ruxsat so‘ralmaydi va qism shu sabab to‘xtatilmaydi. Videoni bergani uni chiqarishga ruxsatdir. Xom video ochiq repoga qo‘shilmaydi.
+Egasi Lenta uchun video bersa, `.agents/skills/hsk-ai-lenta-clip/SKILL.md` bo‘yicha oxirigacha o‘zing qil. Egasi bergan film to‘liq, asl ketma-ketlik, kadr va ovozi bilan saqlanadi. Qismlarga ajratish faqat ijro uchun bo‘linishdir. Qo‘shiq, titr, jimlik, hazil, qurol yoki so‘zlar sabab sahnani tashlama, ovozni yashirma va kontentni o‘zingdan o‘zgartirma. Faqat egasi aniq buyurgan tahrirni qil. Daraja va yangi so‘zlar ulushi material haqida ma’lumot beradi, filmni qisqartirish sharti emas (egasi, 2026-12-27). Matn, pinyin va tarjimalarni tayyorla, R2 ga yukla, tekshir va chiqar. Egasi bergan video uning o‘ziniki hisoblanadi, manba yoki ruxsat qayta so‘ralmaydi. Xom video ochiq repoga qo‘shilmaydi.
 
 ## Selective OpenSpec planning (opt-in by risk)
 
