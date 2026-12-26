@@ -10,7 +10,6 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from app.bot.keyboards.feedback import feedback_topic_choices
 from app.services import story_content
 from tests.e2e import test_course_quests_web as quests
 from tests.e2e.test_course_quests_web import browser  # noqa: F401
@@ -148,10 +147,15 @@ class Lenta(Course):
             bot = {key.removeprefix("texts."): said for key, said in json.loads((quests.STATIC.parents[1] /
                    f"localization/ui/{self.lang}/bot.json").read_text(encoding="utf-8"))["messages"].items()}
             self.feedback_texts = bot
+
+            def said(side):  # every answer of the catalog, and «Other» of the ordinary question
+                own = f"feedback_{side}_stories_"
+                return [{"code": key.removeprefix(own), "label": label} for key, label in bot.items() if key.startswith(own)] + [
+                    {"code": "other", "label": bot[f"feedback_{side}_other"]}]
             route.fulfill(json={"ok": True, "ordinary": {
                 "feedback_id": 7, "presentation": "bot", "paid": False, "topic": "stories", "prompt": bot["feedback_stories_liked_q"],
                 "questions": {"liked": bot["feedback_stories_liked_q"], "disliked": bot["feedback_stories_disliked_q"]},
-                "choices": feedback_topic_choices("stories", self.lang, paid=False),
+                "choices": {"liked": said("like"), "disliked": said("dislike"), "liked_sub": {}, "disliked_detail_required": ["other"]},
                 "dismiss_label": "×"} if self.asks else None} if step == "prepare" else {"ok": True})
         elif "course-stories" in url.path and not self.module_ok:
             route.abort()
