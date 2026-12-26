@@ -224,6 +224,15 @@ def test_foundation_all_steps_offline_retry_reload_and_acknowledged_completion()
             browser.close()
 
 
+def sent(page, fixture, count):
+    """The thanks do not wait for the server; the answer reaches it behind them."""
+    for _ in range(100):
+        if len(fixture.submissions) >= count:
+            break
+        page.wait_for_timeout(100)
+    assert len(fixture.submissions) == count
+
+
 @pytest.mark.parametrize('lang', ['uz', 'ru', 'tj'])
 @pytest.mark.parametrize('width', [320, 390, 430])
 @pytest.mark.parametrize('paid', [False, True])
@@ -273,7 +282,7 @@ def test_existing_bot_questionnaires_on_practice_and_voice_exit(lang, width, pai
                 root.locator('[data-code="limits"]').click()
             page.wait_for_function('document.querySelector("#hsk-pwa-feedback-submit").hidden')
             page.wait_for_function('!document.querySelector("#hsk-pwa-feedback-form").children.length')
-            assert len(fixture.submissions) == 1
+            sent(page, fixture, 1)
             assert fixture.submissions[0].get('paid_code') == ('useful' if paid else None)
             assert fixture.submissions[0].get('liked_sub_code') == (None if paid else 'daily')
             assert 'answer' not in fixture.submissions[0]
@@ -291,7 +300,7 @@ def test_existing_bot_questionnaires_on_practice_and_voice_exit(lang, width, pai
             browser.close()
 
 
-def test_bot_questionnaire_other_text_and_failed_write_can_retry():
+def test_bot_questionnaire_other_text_and_failed_write_is_sent_again():
     fixture = LearningPage()
     fixture.fail_feedback_once = True
     with sync_playwright() as pw:
@@ -309,11 +318,8 @@ def test_bot_questionnaire_other_text_and_failed_write_can_retry():
             root.locator('[data-code="unclear"]').click()
             root.locator('textarea').fill('Audio stopped')
             root.locator('#hsk-pwa-feedback-submit').click()
-            page.wait_for_function('!document.querySelector("#hsk-pwa-feedback-submit").disabled')
-            assert len(fixture.submissions) == 1
-            assert root.locator('textarea').input_value() == 'Audio stopped'
-            root.locator('#hsk-pwa-feedback-submit').click()
-            root.wait_for(state='hidden')
+            root.wait_for(state='hidden')  # the learner is thanked, whatever the server says
+            sent(page, fixture, 2)
             assert fixture.submissions == [fixture.submissions[0], fixture.submissions[0]]
         finally:
             browser.close()
