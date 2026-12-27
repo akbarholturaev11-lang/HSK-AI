@@ -55,7 +55,7 @@ class SubscriptionUIAdoptionTests(unittest.TestCase):
 
     def test_preload_and_entitlement_logic_boundaries(self):
         source = subscription_source()
-        self.assertLess(source.index("hsk-course-i18n.js?v=20261227-cf1c20136e28"),
+        self.assertLess(source.index("hsk-course-i18n.js?v=20261227-a17d854624d3"),
                         source.index("const I18N={"))
         self.assertIn('local["subscriptionPage."+key]', source)
         self.assertIn('if(typeof value==="string"&&value)I18N[locale][key]=value', source)

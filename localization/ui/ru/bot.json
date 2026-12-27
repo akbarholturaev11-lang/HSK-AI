@@ -718,6 +718,8 @@
     "shopCustomer.approve": "Подтвердить",
     "shopCustomer.return": "Вернуться в тот же браузер",
     "shopCustomer.invalid": "Запрос недействителен или истёк. Начните вход заново из магазина.",
+    "shopProduct.openLaklak": "Посмотреть на LakLak",
+    "shopProduct.openShop": "Посмотреть в магазине",
     "friends.openText": "Нажмите, чтобы добавить друга.",
     "friends.openButton": "Добавить в друзья",
     "friends.openQuest": "Открыть задание"

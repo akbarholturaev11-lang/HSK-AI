@@ -25,10 +25,13 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import coil.compose.AsyncImagePainter
 import coil.compose.rememberAsyncImagePainter
 import coil.request.ImageRequest
 import com.pomp.hskai.R
+import com.pomp.hskai.feature.ad.scene.ShopSceneWindow
+import com.pomp.hskai.feature.stories.StoryMedia
 
 /**
  * An ad in either of its two places, in the look of the video that gives a
@@ -41,20 +44,30 @@ import com.pomp.hskai.R
 @Composable
 fun AdScreen(
     state: AdUiState,
-    onShown: () -> Unit,
-    onHidden: () -> Unit,
-    onContinue: () -> Unit,
-    onClose: () -> Unit,
+    media: StoryMedia,
+    model: AdViewModel,
     onOpenLink: (String) -> Unit,
+    onPractice: () -> Unit,
 ) {
+    val offer = state.offer
+    if (state.unavailable || state.finished) return
+    if (offer != null) {
+        ShopSceneWindow(
+            offer = offer, onShown = model::onShown, onBroken = model::onBroken,
+            onOpen = { model.onLeave("link"); onOpenLink(offer.linkUrl) },
+            onPractice = { model.onLeave("practice"); onPractice() },
+            onClose = { model.onLeave() },
+        )
+        return
+    }
     val ad = state.ad
     val mediaUrl = state.mediaUrl
-    if (state.isLoading || state.unavailable || ad == null || mediaUrl == null) return
+    if (state.isLoading || ad == null || mediaUrl == null) return
 
     val link = ad.linkUrl?.takeIf { it.isNotBlank() }
     val label = link?.let { ad.buttonText?.takeIf(String::isNotBlank) ?: stringResource(R.string.ad_learn_more) }
     val part by animateFloatAsState(state.progress, tween(1_000, easing = LinearEasing), label = "ad-ring")
-    val leave = { if (state.canContinue) onContinue() }
+    val leave = { if (state.canContinue) model.onLeave() }
 
     if (ad.mediaType == "photo") {
         val painter = rememberAsyncImagePainter(
@@ -62,29 +75,29 @@ fun AdScreen(
         )
         val picture = painter.state
         LaunchedEffect(picture) {
-            if (picture is AsyncImagePainter.State.Error) onClose()
+            if (picture is AsyncImagePainter.State.Error) model.onBroken()
         }
         if (picture !is AsyncImagePainter.State.Success) return
-        CountWhileSeen(onShown, onHidden)
+        CountWhileSeen(model::onShown, model::onHidden)
         FilmWindow(onBack = leave) {
             FilmScreen(
                 part = part, seconds = state.requiredSeconds, playing = true, closable = state.canContinue, muted = null,
-                linkText = label, onToggle = {}, onSound = {}, onLink = { link?.let(onOpenLink) }, onClose = leave,
+                linkText = label, onToggle = {}, onSound = {}, onLink = { model.onLinkOpened(); link?.let(onOpenLink) }, onClose = leave,
             ) { Image(painter, ad.title.ifBlank { null }, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
         }
     } else {
         var playing by remember { mutableStateOf(true) }
         // A video that comes by itself starts silent; the learner turns the sound on.
         var muted by remember { mutableStateOf(true) }
-        val player = rememberAdPlayer(mediaUrl, onPlaying = { playing = it }, onBroken = onClose)
-        CountWhileSeen(onShown, onHidden)
+        val player = rememberAdPlayer(mediaUrl, media, onPlaying = { playing = it }, onBroken = model::onBroken)
+        CountWhileSeen(model::onShown, model::onHidden)
         FilmWindow(onBack = leave) {
             FilmScreen(
                 part = part, seconds = state.requiredSeconds, playing = playing, closable = state.canContinue, muted = muted,
                 linkText = label,
                 onToggle = { if (player.isPlaying) player.pause() else player.play() },
                 onSound = { muted = !muted; player.volume = if (muted) 0f else 1f },
-                onLink = { player.pause(); link?.let(onOpenLink) }, onClose = leave,
+                onLink = { player.pause(); model.onLinkOpened(); link?.let(onOpenLink) }, onClose = leave,
             ) { FilmPicture(player) }
         }
     }
@@ -100,12 +113,14 @@ private fun CountWhileSeen(onShown: () -> Unit, onHidden: () -> Unit) = Lifecycl
 private const val MAX_WIDTH = 1_440
 private const val MAX_HEIGHT = 3_200
 
+@androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-private fun rememberAdPlayer(url: String, onPlaying: (Boolean) -> Unit, onBroken: () -> Unit): ExoPlayer {
+private fun rememberAdPlayer(url: String, media: StoryMedia, onPlaying: (Boolean) -> Unit, onBroken: () -> Unit): ExoPlayer {
     val context = LocalContext.current
     val broken by rememberUpdatedState(onBroken)
     val player = remember(url) {
-        ExoPlayer.Builder(context).build().apply {
+        // The file comes once and then plays from the phone, as in Lenta.
+        ExoPlayer.Builder(context).setMediaSourceFactory(DefaultMediaSourceFactory(media.source)).build().apply {
             volume = 0f
             repeatMode = Player.REPEAT_MODE_ONE
             addListener(object : Player.Listener {

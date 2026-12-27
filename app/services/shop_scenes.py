@@ -118,7 +118,7 @@ class Stop(_Strict):
 class ToolLayer(_Strict):
     kind: Literal["tool"]
     file: Picture
-    size: Point
+    area: Point  # width and height
     tip: Point  # where the writing point is, inside the picture
     path: Annotated[tuple[Stop, ...], Field(min_length=1, max_length=8)]
 
@@ -281,8 +281,13 @@ def strokes_of(char: str) -> dict[str, Any] | None:
     return {"strokes": data["strokes"], "medians": data["medians"]}
 
 
-def _plain(layer, facts: dict[str, str], rev: str) -> dict[str, Any]:
-    made = layer.model_dump(mode="json", exclude_defaults=True) | {"kind": layer.kind}
+def _plain(layer, facts: dict[str, str], rev: str, *, glyph: bool = False) -> dict[str, Any]:
+    if layer.kind == "text" and layer.text == "{char}" and glyph:
+        # The same hand as the written one: its strokes, there from the start.
+        side = layer.size * 1.15
+        return {"kind": "strokes", "id": "still", "ink": layer.ink, "glow": False, "steps": [],
+                "box": [layer.at[0] - side / 2, layer.at[1] - side / 2, side]}
+    made = layer.model_dump(mode="json", exclude_none=True)
     if layer.kind == "text":
         made["text"] = FACT.sub(lambda found: facts[found[1]], layer.text)
         made["hanzi"] = bool(HANZI.search(made["text"]))
@@ -307,5 +312,5 @@ def ready(item: Loaded, facts: Facts, *, language: str) -> dict[str, Any] | None
     return {"id": item.slug, "format": scene.format, "say": fill(getattr(scene.say, language)),
             "tip": fill(getattr(scene.tip, language)), "back": list(scene.back), "ink": scene.ink, "soft": scene.soft,
             "button": list(scene.button), "panda": scene.panda, "seconds": scene.seconds, "size": list(scene.size),
-            "turn": scene.turn, "layers": [_plain(layer, values, item.rev) for layer in scene.layers],
+            "turn": scene.turn, "layers": [_plain(layer, values, item.rev, glyph=bool(strokes)) for layer in scene.layers],
             **({"glyph": strokes} if strokes else {})}

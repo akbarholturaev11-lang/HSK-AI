@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
@@ -30,7 +32,13 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -41,6 +49,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -52,6 +61,8 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
+import androidx.compose.ui.window.DialogWindowProvider
+import androidx.core.view.WindowCompat
 import androidx.media3.common.Player
 import androidx.media3.ui.PlayerView
 import com.pomp.hskai.R
@@ -59,7 +70,7 @@ import com.pomp.hskai.core.design.components.FullScreenDialogInsets
 
 /** The whole window over everything else, for an ad and for the video that gives a lesson back. */
 @Composable
-internal fun FilmWindow(onBack: () -> Unit, content: @Composable () -> Unit) {
+internal fun FilmWindow(onBack: () -> Unit, darkBack: Boolean = true, content: @Composable () -> Unit) {
     val context = LocalContext.current
     val configuration = LocalConfiguration.current
     val density = LocalDensity.current
@@ -68,10 +79,31 @@ internal fun FilmWindow(onBack: () -> Unit, content: @Composable () -> Unit) {
         CompositionLocalProvider(LocalContext provides context, LocalConfiguration provides configuration,
             LocalDensity provides density) {
             FullScreenDialogInsets()
-            content()
+            val view = LocalView.current
+            DisposableEffect(view, darkBack) {
+                (view.parent as? DialogWindowProvider)?.window?.let { window ->
+                    WindowCompat.getInsetsController(window, view).run {
+                        isAppearanceLightStatusBars = !darkBack
+                        isAppearanceLightNavigationBars = !darkBack
+                    }
+                }
+                onDispose { }
+            }
+            // The window takes the whole screen a moment after it opens; until then
+            // its content would stand under the clock and then jump down.
+            val insets = WindowInsets.safeDrawing
+            var settled by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                var frames = 0
+                while (insets.getTop(density) == 0 && frames++ < SETTLE_FRAMES) withFrameNanos { }
+                settled = true
+            }
+            if (settled) content()
         }
     }
 }
+
+private const val SETTLE_FRAMES = 20
 
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable

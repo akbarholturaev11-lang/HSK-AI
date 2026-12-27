@@ -15,7 +15,7 @@ PLURAL_KEYS = [
     for name in ("countAll", "countResults", "strokeCount")
     for category in ("one", "few", "many")
 ]
-VERSION = "hsk-course-i18n.js?v=20261227-cf1c20136e28"
+VERSION = "hsk-course-i18n.js?v=20261227-a17d854624d3"
 
 
 def source():

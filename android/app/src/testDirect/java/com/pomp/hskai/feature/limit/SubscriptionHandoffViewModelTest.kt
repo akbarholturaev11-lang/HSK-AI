@@ -460,6 +460,7 @@ private class FakeFeatureApi(
         authorization: String,
         slot: String,
         channel: String,
+        offers: Int,
     ): Response<AndroidAdListResponse> = error("unexpected call")
 
     override suspend fun adView(

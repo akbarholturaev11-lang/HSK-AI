@@ -2041,10 +2041,10 @@ private fun AppRoot(
                         // alone; the widget offer waits for the next lesson's end.
                         if (onboardingState.launch != null && !firstStudy) onboardingFirstLessonFinished = true
                         courseViewModel.load()
-                        if (completed && adsUnlockedAfterLimit) {
-                            // The lesson-end placement joins the same product
-                            // timing rule: no ad of any kind before the learner
-                            // has encountered a real limit screen once.
+                        if (completed && !firstStudy) {
+                            // No ordinary ad before the learner has met a real limit
+                            // screen once; a product for their own difficulty has its
+                            // own rules on the server.
                             adRequest = AdRequest(
                                 placement = AdViewModel.PLACEMENT_LESSON_END,
                                 lessonOrder = finishedOrder,
@@ -2830,6 +2830,8 @@ private fun AppRoot(
                                 repository = app.featureRepository,
                                 placement = ad.placement,
                                 lessonOrder = ad.lessonOrder,
+                                adsStarted = adsUnlockedAfterLimit,
+                                settings = app.appSettings,
                             ),
                         )
                         val adState by adViewModel.state.collectAsStateWithLifecycle()
@@ -2842,11 +2844,13 @@ private fun AppRoot(
                         }
                         AdScreen(
                             state = adState,
-                            onShown = adViewModel::onShown,
-                            onHidden = adViewModel::onHidden,
-                            onContinue = adViewModel::onContinue,
-                            onClose = { adRequest = null },
+                            media = app.storyMedia,
+                            model = adViewModel,
                             onOpenLink = openSignedInExternal,
+                            onPractice = {
+                                practiceRequest = PracticeRequest.MISTAKES
+                                openPracticeTab(PracticeEntry.COURSE)
+                            },
                         )
                     }
                 } }

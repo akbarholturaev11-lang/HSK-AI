@@ -38,6 +38,8 @@ from app.services.shop_recommendation_policy import (
     SHOP_RECOMMENDATION_POLICY_KEY,
     ShopRecommendationPolicy,
     offer_eligible,
+    product_page,
+    seller_button,
     snapshot_fresh,
 )
 
@@ -180,9 +182,11 @@ async def _shop_videos(session, user, *, origin: str, language: str, now: dateti
     level = str(getattr(user, "level", None) or "hsk1").strip().lower().removeprefix("n")
     weak = await _weak_skills(session, user, now)
     scores = [fit(offer.tags, level=level, weak=weak) for offer in offers]
-    # The Shop writes no button text of its own: the client says it in the learner's language.
-    return [Video(f"{offer.source}:{offer.product_ref}", offer.video.url, offer.video.duration_seconds, offer.url)
-            for offer, score in zip(offers, scores) if score and score == max(scores)]
+    best = [offer for offer, score in zip(offers, scores) if score and score == max(scores)]
+    # The video gives the lesson either way; without the seller's own page it only has no button.
+    pages = [product_page(offer, shop_origin=origin) for offer in best]
+    return [Video(f"{offer.source}:{offer.product_ref}", offer.video.url, offer.video.duration_seconds, page,
+                  seller_button(offer, language) if page else None) for offer, page in zip(best, pages)]
 
 
 async def _suitable(session, user, settings_obj, *, client: str, country: str | None, now: datetime) -> list[Video]:

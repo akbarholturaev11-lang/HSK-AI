@@ -53,7 +53,7 @@ class SubscriptionNestedUIAdoptionTests(unittest.TestCase):
                 self.assertEqual(len(catalog),1471)
                 for key,value in values.items():
                     self.assertEqual(catalog["subscriptionNested."+key],value)
-        self.assertLess(source.index("hsk-course-i18n.js?v=20261227-cf1c20136e28"),
+        self.assertLess(source.index("hsk-course-i18n.js?v=20261227-a17d854624d3"),
                         source.index("const I18N={"))
 
     def test_nested_view_only_and_original_payment_id_paths(self):

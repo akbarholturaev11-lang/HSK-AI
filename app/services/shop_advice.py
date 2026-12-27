@@ -11,7 +11,7 @@ from __future__ import annotations
 import logging
 import re
 from collections import defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -31,6 +31,8 @@ from app.services.shop_recommendation_policy import (
     SHOP_RECOMMENDATION_POLICY_KEY,
     ShopRecommendationPolicy,
     decide,
+    product_page,
+    seller_button,
 )
 from app.services.shop_scenes import Facts, Loaded
 
@@ -110,7 +112,8 @@ async def advise(session, user, settings_obj, *, language: str, place: str | Non
                  now: datetime | None = None) -> dict[str, Any] | None:
     """The one product this learner is advised now, with its screen, or None."""
     now = now or datetime.now(timezone.utc)
-    if (p7_config(settings_obj) is None
+    bridge = p7_config(settings_obj)
+    if (bridge is None
             or resolve_state(user, now=now) not in {EntitlementState.FREE, EntitlementState.EXPIRED}):
         return None
     policy = ShopRecommendationPolicy.from_raw(await _setting(session, SHOP_RECOMMENDATION_POLICY_KEY))
@@ -122,6 +125,11 @@ async def advise(session, user, settings_obj, *, language: str, place: str | Non
     snapshot = await load_snapshot(session)
     if snapshot is None:
         return None
+    # Only goods whose button opens their own seller: LakLak's page at LakLak, the Shop's in the Shop.
+    pages = {(offer.source, offer.product_ref): page for offer in snapshot.offers
+             if (page := product_page(offer, shop_origin=bridge.shop_origin))}
+    snapshot = replace(snapshot, offers=tuple(
+        offer for offer in snapshot.offers if (offer.source, offer.product_ref) in pages))
 
     level = str(getattr(user, "level", None) or "hsk1").strip().lower().removeprefix("n")
     ready: dict[str, dict[str, Any]] = {}
@@ -152,7 +160,8 @@ async def advise(session, user, settings_obj, *, language: str, place: str | Non
         return None
     return {"ref": f"{offer.source}:{offer.product_ref}", "scene": ready[offer.product_ref],
             "title": offer.titles[language], "price": price(offer.price_tjs_minor), "photo_url": offer.photo_url,
-            "link_url": offer.url, "preorder": offer.source == "china_preorder"}
+            "link_url": pages[offer.source, offer.product_ref],
+            "button": seller_button(offer, language), "preorder": offer.source == "china_preorder"}
 
 
 def asker(session, settings_obj, user, request, *, language: str | None):

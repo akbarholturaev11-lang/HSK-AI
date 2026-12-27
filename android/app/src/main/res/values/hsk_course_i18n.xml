@@ -927,6 +927,10 @@
     <string name="hsk_course_say" formatted="false">Talaffuz qiling</string>
     <string name="hsk_course_sheet_close_label" formatted="false">Yopish</string>
     <string name="hsk_course_sheet_dialog_label" formatted="false">HSK AI oynasi</string>
+    <string name="hsk_course_shop_advice_later" formatted="false">Keyinroq</string>
+    <string name="hsk_course_shop_advice_practice" formatted="false">Bepul mashq qilaman</string>
+    <string name="hsk_course_shop_advice_preorder" formatted="false">Buyurtma bilan keladi</string>
+    <string name="hsk_course_shop_advice_price" formatted="false">{n} somoniy</string>
     <string name="hsk_course_stage" formatted="false">bosqich</string>
     <string name="hsk_course_stories_again" formatted="false">Ko\'rganlarimni takrorlash</string>
     <string name="hsk_course_stories_ai_failed" formatted="false">AI javob bermadi. Savolni qayta yuboring.</string>

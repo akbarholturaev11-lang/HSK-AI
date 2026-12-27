@@ -24,10 +24,11 @@ from tests import test_admin_pwa_shop_p7_bridge as bridge
 from tests import test_pro_offer_doors as doors
 
 NOTEBOOK, CARDS = "prd_notebook", "prd_cards"
+PAGE = {NOTEBOOK: "https://laklak.tj/tg/products/501", CARDS: "https://laklak.tj/ru/products/502"}
 
 
 def product(ref, tags, **change):
-    return {"ref": ref, "source": "laklak", "available": True, "url": f"{bridge.SHOP_ORIGIN}/p/{ref}", "tags": tags,
+    return {"ref": ref, "source": "laklak", "available": True, "url": PAGE.get(ref, PAGE[CARDS]), "tags": tags,
             "titles": {"uz": f"{ref} uz", "ru": f"{ref} ru", "tj": f"{ref} tj"}, "video": None,
             "photo_url": f"{bridge.SHOP_ORIGIN}/i/{ref}.webp", "price_tjs_minor": 2500, **change}
 
@@ -123,8 +124,8 @@ class AdviceTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(host=host):
                 answer = await self.ask(host)
                 offer = answer["offer"]
-                self.assertEqual((f"laklak:{NOTEBOOK}", f"{NOTEBOOK} uz", "25", f"{bridge.SHOP_ORIGIN}/p/{NOTEBOOK}", True), (
-                    offer["ref"], offer["title"], offer["price"], offer["link_url"], offer["practice"]))
+                self.assertEqual((f"laklak:{NOTEBOOK}", f"{NOTEBOOK} uz", "25", PAGE[NOTEBOOK], "LakLak'da ko'rish", True), (
+                    offer["ref"], offer["title"], offer["price"], offer["link_url"], offer["button"], offer["practice"]))
                 self.assertEqual("«你»da 4 marta adashdingiz", offer["scene"]["say"])
                 self.assertFalse(answer.get("ad") or answer.get("ads"), "one thing at a time")
         self.assertEqual([], await self.views(), "nothing is counted before it is seen")
@@ -138,6 +139,28 @@ class AdviceTests(unittest.IsolatedAsyncioTestCase):
         for expected in ("学习", "xuéxí", "o'qimoq", "朋友"):
             self.assertIn(expected, text)
         self.assertNotIn("o'rganmoq", text, "only the first meaning fits a card")
+
+    async def test_the_button_opens_the_seller_of_the_product_and_nobody_else(self):
+        mine = f"{bridge.SHOP_ORIGIN}/p/notebook"
+        await self.policy(enabled=True, china_preorder_enabled=True)
+        for language, laklak, shop in (("uz", "LakLak'da ko'rish", "Do'konda ko'rish"),
+                                       ("ru", "Посмотреть на LakLak", "Посмотреть в магазине"),
+                                       ("tj", "Дидан дар LakLak", "Дидан дар мағоза")):
+            async with self.sessions() as session:
+                (await session.get(User, 1)).language = language
+                await session.commit()
+            for host in ("telegram", "pwa", "android"):
+                for source, url, button in (("laklak", PAGE[NOTEBOOK], laklak), ("china_preorder", mine, shop)):
+                    with self.subTest(language=language, host=host, source=source):
+                        await self.shop(product(NOTEBOOK, ["characters"], source=source, url=url))
+                        offer = (await self.ask(host))["offer"]
+                        self.assertEqual((url, button, source == "china_preorder"),
+                                         (offer["link_url"], offer["button"], offer["preorder"]))
+        # An address of the other seller is no address: better no card than a button that lies.
+        for source, url in (("laklak", mine), ("china_preorder", PAGE[NOTEBOOK]), ("china_preorder", "https://other.example/p/1")):
+            with self.subTest(source=source, url=url):
+                await self.shop(product(NOTEBOOK, ["characters"], source=source, url=url))
+                await self.ordinary()
 
     # ---- when it does not come, an ordinary ad does
 

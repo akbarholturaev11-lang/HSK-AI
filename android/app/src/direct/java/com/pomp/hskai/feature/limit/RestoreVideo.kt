@@ -24,7 +24,9 @@ import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
 import com.pomp.hskai.BuildConfig
+import com.pomp.hskai.HskAiApplication
 import com.pomp.hskai.R
 import com.pomp.hskai.core.network.ApiError
 import com.pomp.hskai.core.network.ApiResult
@@ -123,7 +125,10 @@ internal fun RestoreVideo(
     var muted by remember { mutableStateOf(false) }
     val watched = played >= film.seconds * 1000L
     val player = remember {
-        ExoPlayer.Builder(context).build().apply {
+        // The file comes once and then plays from the phone, as in Lenta.
+        ExoPlayer.Builder(context).apply {
+            (context.applicationContext as? HskAiApplication)?.let { setMediaSourceFactory(DefaultMediaSourceFactory(it.storyMedia.source)) }
+        }.build().apply {
             setAudioAttributes(AudioAttributes.Builder().setUsage(C.USAGE_MEDIA)
                 .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE).build(), true)
             repeatMode = Player.REPEAT_MODE_ONE

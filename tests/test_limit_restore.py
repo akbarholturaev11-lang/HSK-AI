@@ -24,12 +24,13 @@ from app.services.entitlements.decision import LEGACY_LIMIT_ERROR
 from app.services.entitlements.engine import EntitlementEngine
 from app.services.limit_restore import LimitRestoreSettings, RestoreError, fit
 from app.services.shop_catalog_snapshot import SNAPSHOT_KEY
+from app.services.shop_recommendation_policy import DEFAULTS, SHOP_RECOMMENDATION_POLICY_KEY
 from tests import test_admin_pwa_shop_p7_bridge as bridge
 from tests import test_pro_offer_doors as doors
 
 ON = {"enabled": True, "daily_cap": 1, "clients": ["miniapp", "pwa", "android"], "source": "shop", "region": "TJ"}
 FIRST = "laklak:brush"
-BRUSH, CARDS = "https://shop.example.test/p/brush", "https://shop.example.test/p/cards"
+BRUSH, CARDS = "https://laklak.tj/tg/products/11", "https://laklak.tj/tg/products/12"
 
 
 def product(ref, url, tags, **change):
@@ -184,6 +185,18 @@ class RestoreTests(unittest.IsolatedAsyncioTestCase):
             await session.commit()
         self.assertEqual(await self.video(), "laklak:cards")
 
+    async def test_the_videos_button_opens_the_seller_of_the_product(self):
+        await self.put(SHOP_RECOMMENDATION_POLICY_KEY, {**DEFAULTS, "china_preorder_enabled": True})
+        page = f"{bridge.SHOP_ORIGIN}/p/brush"
+        for source, url, link, button in (
+                ("laklak", BRUSH, BRUSH, "LakLak'da ko'rish"), ("china_preorder", page, page, "Do'konda ko'rish"),
+                ("laklak", page, None, None), ("china_preorder", BRUSH, None, None)):
+            await self.shop(product("brush", url, ["hsk1"], source=source))
+            async with self.sessions() as session:
+                video = await limit_restore.offer(session, await session.get(User, 1), self.settings, client="pwa", country="TJ")
+            # A wrong address costs the learner nothing: the video still gives the lesson.
+            self.assertEqual((video["id"], video["link_url"], video["button_text"]), (f"{source}:brush", link, button))
+
     async def test_an_ordinary_video_only_when_the_owner_allows_it(self):
         await self.add(5, link_url=None)
         await self.add(6, link_url=None, media_type="photo")
@@ -327,7 +340,7 @@ class RestoreTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((status, offer["door"]), (403, "lesson_limit"))
             self.assertEqual(offer["video"], {
                 "id": FIRST, "media_url": film("brush")["url"], "duration_seconds": 15, "link_url": BRUSH,
-                "button_text": None})
+                "button_text": "LakLak'da ko'rish"})
             self.assertNotIn("video", (await refused(host))[1])  # an unknown place has no Shop
             self.assertEqual((await refused(host, **{"X-HSK-Time-Zone": "Asia/Dushanbe"}))[1]["video"], offer["video"])
         left = {"allowed": True, "error": None, "state": "FREE", "limit": 2, "remaining": 1, "reset_at": None}
