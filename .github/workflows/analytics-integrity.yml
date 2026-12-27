@@ -115,6 +115,7 @@ jobs:
           tests/test_practice_section_opens_postgres.py
           tests/test_course_training_hub.py
           tests/test_story_content.py
+          tests/test_tutu_story_content.py
           tests/test_story_series.py
           tests/test_story_series_postgres.py
           tests/test_story_feedback.py

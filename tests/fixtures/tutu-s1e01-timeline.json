@@ -1,93 +1,361 @@
 {
- "sha256": "5fa031dbf52e9c06dc9f0ad58d82ceaa5f7c0ce7ad47b73b3197ca56cb5907bc",
- "seconds": 722.14059,
- "source_size": [
-  656,
-  480
- ],
- "source_has_burned_subtitles": true,
- "story_end": 700.2,
- "ending_credits_excluded": true,
- "excluded_credits": [
-  700.2,
-  722.14059
- ],
- "ranges": [
-  [
-   0.0,
-   58.0
+  "sha256": "5fa031dbf52e9c06dc9f0ad58d82ceaa5f7c0ce7ad47b73b3197ca56cb5907bc",
+  "seconds": 722.14059,
+  "source_size": [
+    656,
+    480
   ],
-  [
-   58.0,
-   101.0
+  "source_has_burned_subtitles": true,
+  "story_end": 700.2,
+  "ending_credits_excluded": true,
+  "excluded_credits": [
+    700.2,
+    722.14059
   ],
-  [
-   101.0,
-   142.45
+  "ranges": [
+    [
+      100.2,
+      142.45
+    ],
+    [
+      142.45,
+      185.2
+    ],
+    [
+      185.2,
+      213.8
+    ],
+    [
+      213.8,
+      249.0
+    ],
+    [
+      249.0,
+      281.7
+    ],
+    [
+      281.7,
+      329.0
+    ],
+    [
+      329.0,
+      363.2
+    ],
+    [
+      363.2,
+      386.8
+    ],
+    [
+      386.8,
+      424.35
+    ],
+    [
+      424.35,
+      443.8
+    ],
+    [
+      443.8,
+      484.15
+    ],
+    [
+      484.15,
+      521.0
+    ],
+    [
+      521.0,
+      572.4
+    ],
+    [
+      572.4,
+      612.0
+    ],
+    [
+      612.0,
+      641.0
+    ],
+    [
+      641.0,
+      667.4
+    ],
+    [
+      667.4,
+      700.2
+    ]
   ],
-  [
-   142.45,
-   185.2
+  "story_start": 100.2,
+  "opening_theme_excluded": true,
+  "excluded_opening": [
+    0,
+    100.2
   ],
-  [
-   185.2,
-   213.8
+  "subtitle_region": [
+    10,
+    395,
+    636,
+    50
   ],
-  [
-   213.8,
-   249.0
+  "subtitle_processing": "localized blur; entire original source frame retained",
+  "media": [
+    {
+      "key": "tutu-s1e01/1-3389e0b5d9dc.mp4",
+      "sha256": "3389e0b5d9dc072b56c0d356f7942e535ae8745def448f6f38aa72d6fd4cca07",
+      "bytes": 2830719
+    },
+    {
+      "key": "tutu-s1e01/1-8a026f5461d1.mp4",
+      "sha256": "8a026f5461d1126013dca7625470c9e0c95a4df224f877dee60f638825dc4c36",
+      "bytes": 729930
+    },
+    {
+      "key": "tutu-s1e01/1-114707632c37.webp",
+      "sha256": "114707632c37d93564cdd4fe4bdcbd320b02dce6d7b70aec4b3b437fef60a3c4",
+      "bytes": 18042
+    },
+    {
+      "key": "tutu-s1e01/2-faf671a1d2db.mp4",
+      "sha256": "faf671a1d2db3ac36860bc2c61e07da9556d43e393ed71fbe876b75904a532b9",
+      "bytes": 2087817
+    },
+    {
+      "key": "tutu-s1e01/2-9e80c74a0ed0.mp4",
+      "sha256": "9e80c74a0ed0dd7bafbe3e488a9bc7e343934c26d112d7be9ba86ac7004f0315",
+      "bytes": 631843
+    },
+    {
+      "key": "tutu-s1e01/2-269fa70beefc.webp",
+      "sha256": "269fa70beefcfb7309f47047fcd457059268d4a5b83b3c347c868f5b616fd877",
+      "bytes": 16476
+    },
+    {
+      "key": "tutu-s1e01/3-c4cf380e7660.mp4",
+      "sha256": "c4cf380e766039d9a75a1f5c4f509d683f1df060afb5557c7171ca5b8ac7f8c0",
+      "bytes": 1645759
+    },
+    {
+      "key": "tutu-s1e01/3-ca323ec9af26.mp4",
+      "sha256": "ca323ec9af26e52f28dc142f469339e4dc5f9bd8e2f97cd7b4c51c9ec7487391",
+      "bytes": 438913
+    },
+    {
+      "key": "tutu-s1e01/3-54bdc6791f75.webp",
+      "sha256": "54bdc6791f75a47b219683c3d1b9e3e6aeb96de3962643235a12abda6933e78a",
+      "bytes": 19050
+    },
+    {
+      "key": "tutu-s1e01/4-ba08885a4f87.mp4",
+      "sha256": "ba08885a4f87cf99450f5d65193889bd33a4384b693e188b07cfb7626e9c9a78",
+      "bytes": 1676173
+    },
+    {
+      "key": "tutu-s1e01/4-01c72cd77822.mp4",
+      "sha256": "01c72cd77822abdff67d7bd72081125aed5d3a26dd614d6cebc950cc4f407fcb",
+      "bytes": 530284
+    },
+    {
+      "key": "tutu-s1e01/4-466c94aa8cd4.webp",
+      "sha256": "466c94aa8cd4b96153d310a9af1d137ae4e8e851eb25bfc4a9723b67693994f0",
+      "bytes": 16140
+    },
+    {
+      "key": "tutu-s1e01/5-6510c6039844.mp4",
+      "sha256": "6510c60398442afc56664283d91ccfe57f23b116054e0ea3577c626d9aef4efd",
+      "bytes": 1635560
+    },
+    {
+      "key": "tutu-s1e01/5-5f4f9fb83f7d.mp4",
+      "sha256": "5f4f9fb83f7d849d05977a64abaf3760e8032b4700566cf6b052d270bf43ad5a",
+      "bytes": 500427
+    },
+    {
+      "key": "tutu-s1e01/5-d32f091cc3aa.webp",
+      "sha256": "d32f091cc3aa404c6681034a75be9f39c9ff21e144aebe245f5270ebf66d9724",
+      "bytes": 19874
+    },
+    {
+      "key": "tutu-s1e01/6-33fbc91176b2.mp4",
+      "sha256": "33fbc91176b208d0717fb3f9ae104d5888cc913d5143fd6e5ab4c3713e6272bd",
+      "bytes": 2695676
+    },
+    {
+      "key": "tutu-s1e01/6-6fd555919e7e.mp4",
+      "sha256": "6fd555919e7eedc046f35644d678eff018ed9b60525454ed5965f4d3015d19ad",
+      "bytes": 836534
+    },
+    {
+      "key": "tutu-s1e01/6-70ffc5171968.webp",
+      "sha256": "70ffc51719686e70950c57fa35aaece57001da22cdb60d4d9b9ff53dbd921845",
+      "bytes": 24270
+    },
+    {
+      "key": "tutu-s1e01/7-ee00d3f421ac.mp4",
+      "sha256": "ee00d3f421acc8c9373ecc33f15b317be82790b501b59f5cf47b40f33c90af69",
+      "bytes": 1801657
+    },
+    {
+      "key": "tutu-s1e01/7-5a09ce5d3ac7.mp4",
+      "sha256": "5a09ce5d3ac7bed2d54000947304f06b0dbb16733b23cc4600e8216fa4725a0c",
+      "bytes": 527452
+    },
+    {
+      "key": "tutu-s1e01/7-73f68cd27389.webp",
+      "sha256": "73f68cd273895ed0f759a791661c3ba7915ca12ab856354fd7170c653eb3dbc2",
+      "bytes": 20286
+    },
+    {
+      "key": "tutu-s1e01/8-4ec579dc6d2d.mp4",
+      "sha256": "4ec579dc6d2da728ad8ac5d58c62fd657b1b0bd5ab414d4ae23b3c382194d5af",
+      "bytes": 1522303
+    },
+    {
+      "key": "tutu-s1e01/8-281271994c1e.mp4",
+      "sha256": "281271994c1e2f511cc10ec5b8c042b5fb81c41b2f5a211bf14953c0f3cbba3b",
+      "bytes": 406498
+    },
+    {
+      "key": "tutu-s1e01/8-0e57c7605e3f.webp",
+      "sha256": "0e57c7605e3f0d0f8aad9d94926b4d17bf76d3569a0a08293543efa81ecb0942",
+      "bytes": 22736
+    },
+    {
+      "key": "tutu-s1e01/9-3ebde3f55b92.mp4",
+      "sha256": "3ebde3f55b923bc7c69f5963318413aa04604f42ede0ca65ed935437d5a0ef8e",
+      "bytes": 2088539
+    },
+    {
+      "key": "tutu-s1e01/9-90bdfceb68b4.mp4",
+      "sha256": "90bdfceb68b4f8080d6fdf03eb4082e0c567b0b6e9af19420d9f7715c0fb4a67",
+      "bytes": 621590
+    },
+    {
+      "key": "tutu-s1e01/9-f3acc642e354.webp",
+      "sha256": "f3acc642e3544e2138794c3bd473b52aac2b2457385ba6b7ffc0d30e0a5d4927",
+      "bytes": 13764
+    },
+    {
+      "key": "tutu-s1e01/10-fe371fe3ece0.mp4",
+      "sha256": "fe371fe3ece0803ee3aba0d530659eb388ea5a6a86f3a0dc5328c276c1acc220",
+      "bytes": 1320458
+    },
+    {
+      "key": "tutu-s1e01/10-39def40c253e.mp4",
+      "sha256": "39def40c253ebeda2b3f8b3b4d91d02b87d80922eb1752945e4a9f89975f874b",
+      "bytes": 344228
+    },
+    {
+      "key": "tutu-s1e01/10-ac3834256cb6.webp",
+      "sha256": "ac3834256cb68b1c4725ac043b039f8d6e0dabc35a22ecb2f4b4743ce468f630",
+      "bytes": 34978
+    },
+    {
+      "key": "tutu-s1e01/11-7e0fde2f3ec6.mp4",
+      "sha256": "7e0fde2f3ec679ae3cd1b0b28e7ecacc018f47c12cf1462159006998d73e968f",
+      "bytes": 2039105
+    },
+    {
+      "key": "tutu-s1e01/11-d6b953f0c48d.mp4",
+      "sha256": "d6b953f0c48d7f370de488bef4d765e299d4b296e828b48bc7a43592bebed8b3",
+      "bytes": 639047
+    },
+    {
+      "key": "tutu-s1e01/11-5f0a0e70e6d0.webp",
+      "sha256": "5f0a0e70e6d0cfbbe19284175ca539158c2723e156bbad0acf268ad2b7d17e22",
+      "bytes": 28408
+    },
+    {
+      "key": "tutu-s1e01/12-c1d056c4f845.mp4",
+      "sha256": "c1d056c4f845e7e0773fbed30fe07e4db5a5259d13e11b74800e5f71848aec33",
+      "bytes": 1615214
+    },
+    {
+      "key": "tutu-s1e01/12-d410b36edb7d.mp4",
+      "sha256": "d410b36edb7de81f364394d96be4994318703440b327dee5247d00e95c47f907",
+      "bytes": 523372
+    },
+    {
+      "key": "tutu-s1e01/12-4aa4724d92fd.webp",
+      "sha256": "4aa4724d92fd74cf12f1dcdf8d24ef93209011c1efdcb0684e4c962e4e9ad85b",
+      "bytes": 15568
+    },
+    {
+      "key": "tutu-s1e01/13-fe84b8f3402d.mp4",
+      "sha256": "fe84b8f3402db741327de3863e72593ac30394704fa152a1d631a3f2c3ba0e51",
+      "bytes": 2926212
+    },
+    {
+      "key": "tutu-s1e01/13-abf11d9bbb81.mp4",
+      "sha256": "abf11d9bbb810c3e879cb21fb334c741ed112af6c72952a8aa83b5d959aab75f",
+      "bytes": 839346
+    },
+    {
+      "key": "tutu-s1e01/13-00c466908b58.webp",
+      "sha256": "00c466908b589bd84318b5a9c2691d51de77d4a79fb1ff38d95edf31a691a391",
+      "bytes": 16028
+    },
+    {
+      "key": "tutu-s1e01/14-9594afc1f454.mp4",
+      "sha256": "9594afc1f4547b96a91351ea9d00f63bd952cdce1caf65ce59332431c11f685b",
+      "bytes": 2273382
+    },
+    {
+      "key": "tutu-s1e01/14-00f848c5dbdf.mp4",
+      "sha256": "00f848c5dbdfce265a97e405770411e4f0a3c2fc06f0978deb5e1145e1f31db6",
+      "bytes": 669779
+    },
+    {
+      "key": "tutu-s1e01/14-7e5e77eda565.webp",
+      "sha256": "7e5e77eda565f6a6707611f0b9f7a345bec7ec26dc8dcf23c1c3cb82014e71f4",
+      "bytes": 18270
+    },
+    {
+      "key": "tutu-s1e01/15-08d1d6b447ae.mp4",
+      "sha256": "08d1d6b447aeb0e4b2091f8b8116086def13595b947fa3f56ef4e8a78b780a28",
+      "bytes": 1963903
+    },
+    {
+      "key": "tutu-s1e01/15-23fcd3aaa32c.mp4",
+      "sha256": "23fcd3aaa32c507c7c448d1c803fdb74c38c03b2003fdcfb5b824492ed00b17a",
+      "bytes": 512511
+    },
+    {
+      "key": "tutu-s1e01/15-35bb8e1ac8ae.webp",
+      "sha256": "35bb8e1ac8ae3152b60c11a5992e89d4db51d4729858a84f2a9dbedad3876bec",
+      "bytes": 20022
+    },
+    {
+      "key": "tutu-s1e01/16-bc137be69653.mp4",
+      "sha256": "bc137be6965319f83079fe3927c8fdb58804f531eee27f788ffad276b8421ded",
+      "bytes": 1388279
+    },
+    {
+      "key": "tutu-s1e01/16-91c4f35c1847.mp4",
+      "sha256": "91c4f35c184735e6fe22a01973546473b28dcc8ceb9209102bcf66af87e5ccc0",
+      "bytes": 429906
+    },
+    {
+      "key": "tutu-s1e01/16-c95ee3900abd.webp",
+      "sha256": "c95ee3900abdc407b73c3d30e2ba86e30b003827334ef06f9bfbe9058998e875",
+      "bytes": 24332
+    },
+    {
+      "key": "tutu-s1e01/17-1074f8e9cc62.mp4",
+      "sha256": "1074f8e9cc62b773a464f6b454fd1596c24042b36f67605b88aba12e98849143",
+      "bytes": 1481851
+    },
+    {
+      "key": "tutu-s1e01/17-c447abec89d3.mp4",
+      "sha256": "c447abec89d3cd2ce98199af26cc788275a7c4a56c73811e80b24e522ef84d15",
+      "bytes": 448460
+    },
+    {
+      "key": "tutu-s1e01/17-68c186faf993.webp",
+      "sha256": "68c186faf9939892a3588f1ec3fc9f990654506b47c8016ebf25ed74676bbafd",
+      "bytes": 15786
+    }
   ],
-  [
-   249.0,
-   281.7
-  ],
-  [
-   281.7,
-   329.0
-  ],
-  [
-   329.0,
-   363.2
-  ],
-  [
-   363.2,
-   386.8
-  ],
-  [
-   386.8,
-   424.35
-  ],
-  [
-   424.35,
-   443.8
-  ],
-  [
-   443.8,
-   484.15
-  ],
-  [
-   484.15,
-   521.0
-  ],
-  [
-   521.0,
-   572.4
-  ],
-  [
-   572.4,
-   612.0
-  ],
-  [
-   612.0,
-   641.0
-  ],
-  [
-   641.0,
-   667.4
-  ],
-  [
-   667.4,
-   700.2
-  ]
- ]
+  "source_alignment": {
+    "checks": 102,
+    "min_audio_correlation": 0.942223846478974,
+    "max_picture_mae_above_subtitle_region": 12.5623,
+    "max_duration_delta_seconds": 0.0167
+  }
 }
