@@ -247,6 +247,10 @@
     <string name="hsk_course_download_page_windows_security_title" formatted="false">Birinchi ochishda ogohlantirish chiqishi mumkin</string>
     <string name="hsk_course_download_page_windows_title" formatted="false">Windows uchun HSK AI</string>
     <string name="hsk_course_finish_prev" formatted="false">Avvalgi darsni tugating</string>
+    <string name="hsk_course_first_return_easier" formatted="false">Osonroq bo\'lsin</string>
+    <string name="hsk_course_first_return_go" formatted="false">Davom etaman</string>
+    <string name="hsk_course_first_return_harder" formatted="false">Men buni bilaman</string>
+    <string name="hsk_course_first_return_title" formatted="false">Davom etamizmi?</string>
     <string name="hsk_course_foundation_guided_repair_body" formatted="false">To\'g\'ri javobni ko\'ring va o\'zingiz tasdiqlang.</string>
     <string name="hsk_course_foundation_internet_retry" formatted="false">Internetni tekshiring va qayta yuklang.</string>
     <string name="hsk_course_foundation_natural_pronunciation" formatted="false">tabiiy talaffuzi</string>
@@ -1389,5 +1393,10 @@
     <string name="hsk_course_writer_loading" formatted="false">Yuklanmoqda...</string>
     <string name="hsk_course_wrong" formatted="false">Noto\'g\'ri</string>
     <string name="hsk_course_xp" formatted="false">XP</string>
+    <string name="hsk_course_year_goal_card" formatted="false">{year}-yilda kuniga {n} daqiqa xitoy tili</string>
+    <string name="hsk_course_year_goal_minutes" formatted="false">{n} daqiqa</string>
+    <string name="hsk_course_year_goal_next" formatted="false">Davom etamiz</string>
+    <string name="hsk_course_year_goal_promise" formatted="false">Va\'da beraman</string>
+    <string name="hsk_course_year_goal_title" formatted="false">{year}-yil uchun maqsad?</string>
     <string name="hsk_course_you" formatted="false">Siz</string>
 </resources>

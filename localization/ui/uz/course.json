@@ -1437,6 +1437,15 @@
     "dictionaryPage.savedEmpty": "Hali saqlangan so'z yo'q",
     "dictionaryPage.savedEmptySub": "Lentada so'zni bosib, yulduzchani tanlang.",
     "proOffer.story": "Ko'proq qism",
-    "stories.source": "Manba: {name}"
+    "stories.source": "Manba: {name}",
+    "firstReturn.title": "Davom etamizmi?",
+    "firstReturn.go": "Davom etaman",
+    "firstReturn.easier": "Osonroq bo'lsin",
+    "firstReturn.harder": "Men buni bilaman",
+    "yearGoal.title": "{year}-yil uchun maqsad?",
+    "yearGoal.minutes": "{n} daqiqa",
+    "yearGoal.promise": "Va'da beraman",
+    "yearGoal.card": "{year}-yilda kuniga {n} daqiqa xitoy tili",
+    "yearGoal.next": "Davom etamiz"
   }
 }
