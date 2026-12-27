@@ -1163,7 +1163,8 @@ def test_a_far_line_is_reached_through_the_file(lenta):
     it.movie = True
     page.locator(".le-ln").last.locator(".le-t").click()
     it.playing()
-    assert src(it) == f"{MEDIA}/{FIRE}/1.mp4"
+    # The file, not the pieces. On a slow machine the player has waited by now, and then it goes on with the light copy.
+    assert src(it) in (f"{MEDIA}/{FIRE}/1.mp4", f"{MEDIA}/{FIRE}/1-light.mp4")
     assert page.evaluate("document.querySelector('.le video').currentTime") >= DEMO.parts[0].lines[-1].at
 
 

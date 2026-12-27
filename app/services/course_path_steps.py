@@ -143,7 +143,7 @@ class PathSteps:
         self.session, self.user, self.level = session, user, normalize_level(level)
         media = getattr(settings_obj, "COURSE_STORIES_MEDIA_URL", "")
         self.films = {(one.id, part.n) for one in story_content.published(course_training_hub.is_listed(settings_obj, user))
-                      if self.level in one.levels for part in one.shown} if media else set()
+                      if story_content.fits(one, self.level) for part in one.shown} if media else set()
         self._watched: dict[tuple[str, int], datetime] | None = None
 
     async def watched(self) -> dict[tuple[str, int], datetime]:

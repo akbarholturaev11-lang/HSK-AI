@@ -21,6 +21,7 @@ ROOT = Path(__file__).resolve().parents[1] / "course_content" / "stories"
 SOUNDS = Path(__file__).resolve().parents[2] / "offline_audio" / "words"
 LANGUAGES = ("uz", "ru", "tj")
 LEVELS = ("hsk1", "hsk2", "hsk3", "hsk4", "nhsk1", "nhsk2", "nhsk3")
+BESIDE = {"hsk1": "hsk2", "nhsk1": "nhsk2", "hsk4": "hsk3"}  # also gets the series of this level (the owner, 2026-12-27)
 PARTS = 60
 SECONDS = (10, 100)  # usually 60-90 (the owner, 2026-12-27)
 WIDTH, HEIGHTS = 720, (404, 608)  # from 16:9 to almost square, so the text always has its half of a phone
@@ -142,6 +143,11 @@ def dictionary() -> dict[str, dict]:
 
 def has_sound(word: str) -> bool:
     return (SOUNDS / ("_".join(str(ord(char)) for char in word) + ".mp3")).is_file()
+
+
+def fits(series: Series, level: str) -> bool:
+    """Whether a learner of this level gets the series: it is of the level, or of the one beside it."""
+    return level in series.levels or BESIDE.get(level) in series.levels
 
 
 def is_new(word: str, level: str) -> bool:

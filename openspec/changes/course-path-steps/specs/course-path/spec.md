@@ -9,7 +9,7 @@ While the switch is open the course path SHALL show, inside every lesson of the 
 - **WHEN** the learner opens the path
 - **THEN** an exercise stands after part 2 and a video after part 4, before the review
 
-#### Scenario: HSK 1
+#### Scenario: A level without films
 
 - **WHEN** the level has no film
 - **THEN** the path shows exercises and calls and no empty place for a video

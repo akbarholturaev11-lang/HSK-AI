@@ -11,7 +11,7 @@ from fastapi import APIRouter, Request
 from fastapi.responses import FileResponse, HTMLResponse, PlainTextResponse, RedirectResponse, Response
 
 from app.public_site.account_deletion_render import render_account_deletion
-from app.public_site.content import AUTOMATIC_DIAGNOSTICS_DISCLOSURE, DOWNLOAD_PAGES, DOWNLOAD_PATH, FRIENDS_DISCLOSURE, GOOGLE_SIGNIN_PRIVACY_PAGES, HOME_PATHS, PAGES, REFERENCE_PAGES
+from app.public_site.content import AUTOMATIC_DIAGNOSTICS_DISCLOSURE, DOWNLOAD_PAGES, DOWNLOAD_PATH, FRIENDS_DISCLOSURE, GOOGLE_SIGNIN_PRIVACY_PAGES, HOME_PATHS, PAGES, REFERENCE_PAGES, SITE_DESIGN
 from app.public_site.render import (
     BOT_URL,
     GOOGLE_SIGNIN_RU_ALIAS,
@@ -502,11 +502,11 @@ AI-текст 5/день, AI-фото 2/день, AI-голос 1 раз за в
         "character-pack.js": (STATIC / "assets/characters/hsk-character-pack.js", "application/javascript"),
         "panda-scenes.js": (STATIC / "assets/characters/hsk-panda-scenes.js", "application/javascript"),
     })
-    for locale in ("ru", "uz", "tg"):
-        for suffix in ("hero.mp4", "hero.webp", "path.webp", "lesson.webp", "ai.webp"):
-            filename = f"product-{locale}-{suffix}"
-            assets[filename] = (STATIC / "assets/site-preview" / filename,
-                                "video/mp4" if suffix.endswith(".mp4") else "image/webp")
+    for locale, design in SITE_DESIGN.items():
+        for slot in ("hero", *(show[0] for show in design["shows"])):
+            for kind, media_type in (("mp4", "video/mp4"), ("webp", "image/webp")):
+                filename = f"product-{locale}-{slot}.{kind}"
+                assets[filename] = (STATIC / "assets/site-preview" / filename, media_type)
 
     @router.api_route("/public-assets/{filename}", methods=["GET", "HEAD"])
     async def asset(filename: str):

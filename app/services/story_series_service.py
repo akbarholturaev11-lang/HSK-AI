@@ -181,9 +181,9 @@ class StorySeriesService:
         return sorted(word for word, rows in words.items() if not rows <= known and word not in waiting), waiting
 
     async def _order(self, user, mine) -> list[Series]:
-        """The series in progress, then the ones of the learner's level, then what is watched to the end."""
+        """The series in progress, then those of the learner's level, then the others, then what is watched to the end."""
         level = normalize_level(getattr(user, "level", None))
-        available = [one for one in self._series() if self._preview or one.id in mine or level in one.levels]
+        available = [one for one in self._series() if self._preview or one.id in mine or story_content.fits(one, level)]
         if len(available) < 2:
             return available
         known, due = await self._knowledge(user)
@@ -193,12 +193,13 @@ class StorySeriesService:
             upcoming = self._next(series, watched)
             if watched:
                 latest = max(row.finished_at or row.started_at for row in watched.values())
-                return (2 if upcoming is None else 0, -latest.timestamp(), 0, series.id)
+                return (2 if upcoming is None else 0, False, -latest.timestamp(), 0, series.id)
             part = next(one for one in series.shown if one.n == upcoming)
             words = [story_content.rows(part, word) for word in part.words]
             share = sum(known.issuperset(rows) for rows in words) / len(words)
             low, high = COMFORTABLE
-            return (1, max(low - share, share - high, 0), -sum(not due.isdisjoint(rows) for rows in words), series.id)
+            return (1, level not in series.levels, max(low - share, share - high, 0),
+                    -sum(not due.isdisjoint(rows) for rows in words), series.id)
 
         return sorted(available, key=place)
 

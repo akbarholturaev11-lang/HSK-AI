@@ -315,8 +315,14 @@ class LearnerChecks:
         path = await self.path(4)
         self.assertEqual({key: value for key, value in path.items() if key[1] == "story"}, {(4, "story"): "done"})
 
+    async def test_every_level_has_video_steps_as_lenta_has_series_for_it(self):
+        for level in ("hsk1", "hsk2", "hsk3", "hsk4", "nhsk1", "nhsk2", "nhsk3"):
+            self.assertEqual((await self.path(0, level=level))[4, "story"], "next", level)
+
     async def test_a_level_without_films_and_a_server_without_the_videos(self):
-        for path in (await self.path(5, level="hsk1"), await self.path(5, COURSE_STORIES_MEDIA_URL="")):
+        with patch.object(steps.story_content, "published", return_value=[]):
+            no_films = await self.path(5)
+        for path in (no_films, await self.path(5, COURSE_STORIES_MEDIA_URL="")):
             self.assertNotIn("story", {kind for _, kind in path})
             self.assertIn((2, "recognition"), path)
 

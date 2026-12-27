@@ -240,6 +240,24 @@ class StoryRules:
         swiped = await self.call(ALI, "feed", series="easy-words")
         self.assertEqual([swiped["series"][0]["series"], swiped["parts"][0]["series"]], ["easy-words"] * 2)
 
+    async def test_a_level_also_gets_the_series_of_the_level_beside_it(self):
+        """The owner, 2026-12-27: HSK 1 also gets the series of HSK 2, HSK 4 those of HSK 3, each in its own course."""
+        self.show(film("for-two"), film("for-three", levels=("hsk3", "nhsk3")))
+        for level, expected in (("beginner", ["for-two"]), ("hsk1", ["for-two"]), ("hsk2", ["for-two"]),
+                                ("hsk3", ["for-three"]), ("hsk4", ["for-three"]), ("hsk4b", ["for-three"]),
+                                ("nbeginner", ["for-two"]), ("nhsk1", ["for-two"]), ("nhsk2", ["for-two"]),
+                                ("nhsk3", ["for-three"])):
+            with self.subTest(level=level):
+                await self.change(ALI, level=level)
+                feed = await self.call(ALI, "feed")
+                self.assertEqual([card["series"] for card in feed["series"]], expected)
+                self.assertEqual(len(feed["parts"]), 2)
+        # With the same words the series of the level itself goes first; the level above does not get it.
+        self.show(film("beside"), film("own", levels=("hsk1", "nhsk1")))
+        for level, expected in (("hsk1", ["own", "beside"]), ("hsk2", ["beside"])):
+            await self.change(ALI, level=level)
+            self.assertEqual([card["series"] for card in (await self.call(ALI, "feed"))["series"]], expected)
+
     async def test_forty_series_at_most_and_the_size_and_reads_of_a_feed(self):
         self.show(*(film(f"series-{number}") for number in range(45)))
         for number in (1, 2):
@@ -572,7 +590,7 @@ class StoryRules:
             await self.joined(uid, days=2)
         self.assertIsNone(await self.window(ALI, COURSE_STORIES_ENABLED=False))
         self.assertIsNone(await self.window(ALI, COURSE_STORIES_MEDIA_URL=""))
-        await self.change(ALI, level="hsk1")  # no series for this level
+        await self.change(ALI, level="hsk4")  # no series for this level
         self.assertIsNone(await self.window(ALI))
         await self.change(ALI, level="hsk2")
         await self.call(ALI, "start", series=FIRE, part=1)  # found it without the window

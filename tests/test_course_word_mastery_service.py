@@ -20,6 +20,7 @@ from app.db.models.course_word_mastery import (
 )
 from app.db.models.user import User
 from app.services.course_word_mastery_service import (
+    DUE_FETCH_LIMIT,
     REVIEW_SLOTS,
     CourseWordMasteryService,
     local_today,
@@ -285,6 +286,13 @@ class SelectionTests(MasteryTestCase):
 
         self.assertEqual([item["zh"] for item in review], ["你"])
         self.assertEqual(words[0]["zh"], "你")
+
+    async def test_longer_words_of_lessons_and_lenta_do_not_hide_a_waiting_character(self):
+        await self._add(*(CourseWordMastery(
+            user_id=1, skill="recognition", zh=zh, box=0, due_on=self.today - timedelta(days=days),
+            correct_count=0, wrong_count=1, last_result_at=datetime.now(timezone.utc),
+        ) for zh, days in [("你", 1), *((f"今{chr(0x4E00 + n)}", 9) for n in range(DUE_FETCH_LIMIT))]))
+        self.assertEqual([item["zh"] for item in await self._select() if item["kind"] == "review"], ["你"])
 
     async def test_a_word_that_is_not_due_yet_is_not_offered(self):
         await self._add(

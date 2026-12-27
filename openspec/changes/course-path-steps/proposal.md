@@ -15,7 +15,7 @@ It needs an OpenSpec change because it changes the course path and the daily pla
 
 **Not in this change:** the HSK test and the dictionary on the path, XP or a streak day for a video (owner's decision in `story-series-training-hub`), new limits, new content, Desktop.
 
-**Known gap:** Lenta has films for HSK 2 and HSK 3 (both courses) only. On HSK 1 and HSK 4 the path gets exercises and calls until films exist.
+**Films:** every level has them since 2026-12-27: HSK 1 gets the series of HSK 2 and HSK 4 those of HSK 3 (`story_content.fits`), on the path as in Lenta.
 
 ## Capabilities
 

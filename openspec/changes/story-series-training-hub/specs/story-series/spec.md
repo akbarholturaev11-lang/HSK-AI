@@ -25,9 +25,18 @@ The feed SHALL open on the next unfinished part of the series the learner watche
 - **WHEN** the feed has not arrived yet
 - **THEN** Back, settings, the AI line and the shape of the text are there at once, on the same background as the ready page
 
+### Requirement: Every level has something to watch
+
+A learner of HSK 1 SHALL also get the series of HSK 2, and a learner of HSK 4 those of HSK 3, in the same course and after the series of their own level.
+
+#### Scenario: A level without series of its own
+
+- **WHEN** a learner of HSK 1 opens Lenta and no series is made for HSK 1
+- **THEN** the series of HSK 2 are there, with the words that are new to this learner marked
+
 #### Scenario: No published series for the level
 
-- **WHEN** no series fits the learner's level and track
+- **WHEN** no series fits the learner's level or the one beside it
 - **THEN** the tab says so and leads to Trenirovka, without an error
 
 ### Requirement: Every word can be opened
@@ -270,7 +279,7 @@ A new part SHALL be hidden from learners until it is complete and opened by its 
 
 ### Requirement: Lenta is shown once as a new section
 
-A learner who can open Lenta and has not watched it SHALL get one window in the middle of the course home: a film's picture, the name on one line, at most two short lines under it and, last, one button that opens Lenta. It SHALL come once for the account on every device, never on the account's first day, never without a series for the learner's level, and never beside another window. It SHALL be closable without opening Lenta.
+A learner who can open Lenta and has not watched it SHALL get one window in the middle of the course home: a film's picture, the name on one line, at most two short lines under it and, last, one button that opens Lenta. It SHALL come once for the account on every device, never on the account's first day, never without a series the learner gets by level, and never beside another window. It SHALL be closable without opening Lenta.
 
 #### Scenario: Lenta is opened for everybody
 

@@ -334,7 +334,7 @@ from app.repositories.course_lesson_repo import CourseLessonRepository
 from app.repositories.course_progress_repo import CourseProgressRepository
 from app.repositories.course_pilot_event_repo import CoursePilotEventRepository
 from app.services.course_miniapp_profile_service import CourseMiniAppProfileService
-from app.services import course_optin, course_path_steps, course_training_hub
+from app.services import course_optin, course_path_steps, course_training_hub, story_content
 from app.services.course_quests_service import CourseQuestsService
 from app.services.course_today_service import CourseTodayService
 from app.services.course_lesson_plan_service import card_shell_fields
@@ -727,6 +727,9 @@ async def lifespan(app: FastAPI):
     # a worker thread loads it now, so the first voice request finds it ready.
     provider_preload_task = (asyncio.create_task(asyncio.to_thread(preload_provider_sdk))
                              if getattr(settings, "PROVIDER_SDK_PRELOAD_ENABLED", False) is True else None)
+    # Reading the series of Lenta takes half a second: the first learner after a start does not wait for it.
+    stories_task = (asyncio.create_task(asyncio.to_thread(story_content.published, False))
+                    if getattr(settings, "COURSE_STORIES_ENABLED", False) is True else None)
     seed_task = asyncio.create_task(_seed_lessons())        # background seeding
     polling_task = asyncio.create_task(dp.start_polling(bot))
     scheduler_task = asyncio.create_task(_background_scheduler(bot))
@@ -776,6 +779,8 @@ async def lifespan(app: FastAPI):
             await loop_watchdog.stop()
         if provider_preload_task is not None and not provider_preload_task.done():
             provider_preload_task.cancel()                # the thread finishes on its own
+        if stories_task is not None:
+            stories_task.cancel()
         seed_task.cancel()
         polling_task.cancel()
         scheduler_task.cancel()

@@ -14,7 +14,7 @@ import re
 from sqlalchemy import func, select, update
 
 from app.db.models.course_miniapp_profile import CourseMiniAppProfile
-from app.db.models.course_word_mastery import CourseWordMastery
+from app.db.models.course_word_mastery import CourseWordMastery, in_practice
 from app.db.models.course_xp_event import CourseXpEvent
 from app.db.models.smart_reminder import SmartReminderAttempt, SmartReminderJob
 from app.config import settings
@@ -230,9 +230,9 @@ async def study_days(session, user_id: int, *, today: date) -> tuple[date, ...]:
 
 
 async def due_word_count(session, user_id: int, *, today: date) -> int:
-    """Distinct words due on the learner's local day, any skill (D36), capped."""
+    """Distinct words due on the learner's local day, any skill (D36), that Practice brings back; capped."""
     due = (select(CourseWordMastery.zh).where(
-        CourseWordMastery.user_id == user_id, CourseWordMastery.due_on <= today)
+        CourseWordMastery.user_id == user_id, CourseWordMastery.due_on <= today, in_practice())
         .distinct().limit(REVIEW_COUNT_CAP).subquery())
     return int(await session.scalar(select(func.count()).select_from(due)) or 0)
 
