@@ -443,25 +443,38 @@ def _pictures(video: Path) -> float:
                     "-show_entries", "stream=nb_read_packets", str(video)).stdout.strip(" ,\n")) / FPS
 
 
+def _alike(videos: list[Path], folder: Path) -> list[Path]:
+    """The pictures of the parts with one header: one file has one, so a part that was encoded with another is encoded again.
+
+    An encoder does not make every header anew, so each of them is tried, with the two presets our films come from.
+    """
+    heads = [_header(one) for one in videos]
+    for head, preset in ((one, preset) for one in dict.fromkeys(heads) for preset in ("slow", "veryfast")):
+        copies = []
+        for index, one in enumerate(videos):
+            copies.append(folder / f"{index}.mp4")
+            _run("ffmpeg", "-v", "error", "-y", "-i", str(one), "-map", "0:v:0", "-map_metadata", "-1", *(
+                ("-c:v", "copy") if heads[index] == head else
+                ("-c:v", "libx264", "-preset", preset, "-profile:v", "main", "-crf", "20", "-maxrate", "620k",
+                 "-bufsize", "1240k", "-g", str(FPS * 2), "-x264-params", "stitchable=1")), str(copies[-1]))
+            if _header(copies[-1]) != head:
+                break
+        else:
+            return copies
+    raise SystemExit(f"{videos[0]}: its picture does not fit the next part, cut the parts again from the film")
+
+
 def join(videos: list[Path], video: Path) -> list[float]:
     """Neighbouring parts as one film, and the second at which each of them begins in it.
 
-    The frames are copied as they are. One file has one header, so a part that was encoded with another one is encoded
-    again. The sound is decoded, because every AAC file begins with a little silence that would be heard at the seam.
+    The frames are copied as they are. The sound is decoded, because every AAC file begins with a little silence that would
+    be heard at the seam.
     """
     video.parent.mkdir(parents=True, exist_ok=True)
     begins, at, listed, sound = [], 0.0, [], []
     with tempfile.TemporaryDirectory(dir=video.parent) as folder:
-        for index, one in enumerate(videos):
-            long = _pictures(one)
-            copy = Path(folder) / f"{index}.mp4"
-            same = _header(one) == _header(videos[0])
-            _run("ffmpeg", "-v", "error", "-y", "-i", str(one), "-map", "0:v:0", "-map_metadata", "-1", *(
-                ("-c:v", "copy") if same else
-                ("-c:v", "libx264", "-preset", "slow", "-profile:v", "main", "-crf", "20", "-maxrate", "620k", "-bufsize", "1240k",
-                 "-g", str(FPS * 2), "-x264-params", "stitchable=1")), str(copy))
-            if _header(copy) != _header(videos[0]):
-                raise SystemExit(f"{one}: its picture does not fit the first part, cut the parts again from the film")
+        for index, copy in enumerate(_alike(videos, Path(folder))):
+            long = _pictures(copy)
             listed.append(f"file '{copy.name}'\nduration {long:.6f}\n")
             # No silence is added where the sound is a frame shorter than the picture: it would be heard, a frame of lag is not.
             # Counted in samples, because `atrim=duration` of FFmpeg 6 loses the last 60 ms.

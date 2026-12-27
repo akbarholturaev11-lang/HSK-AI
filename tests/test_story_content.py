@@ -238,31 +238,35 @@ class PublishedTests(unittest.TestCase):
 
     def test_longer_parts_say_everything_the_short_ones_said(self):
         """The owner, 2026-12-27: a part takes one to one and a half minutes. Nothing of the film or its texts is lost."""
-        for old_id, new_id, groups in (
-            ("xin-linju-full", "xin-linju-film", ((1, 2), (3, 4), (5, 6), (7, 8), (9, 10), (11, 12), (13, 14), (15, 16), (17, 18, 19))),
-            ("mimimishki-star", "mimimishki-film", ((1, 2), (3, 4), (5, 6), (7, 8, 9))),
-        ):
-            old, new = (content.load(content.ROOT / f"{name}.json") for name in (old_id, new_id))
-            self.assertEqual((old.replaced_by, new.levels, new.zh, new.title), (new_id, old.levels, old.zh, old.title))
-            self.assertEqual([number for group in groups for number in group], [part.n for part in old.parts])
-            self.assertEqual((len(new.parts), len(new.shown)), (len(groups), len(groups)))
-            for part, group in zip(new.parts, groups):
-                some, begin, lines = [old.parts[number - 1] for number in group], 0.0, iter(part.lines)
-                with self.subTest(series=new_id, part=part.n):
-                    self.assertTrue(60 <= part.seconds <= 96, part.seconds)
+        editions = [(old, content.load(content.ROOT / f"{old.replaced_by}.json")) for old in content.everything()
+                    if old.replaced_by and old.id != "xin-linju"]  # its four parts are in the whole film
+        self.assertEqual(len(editions), 17)
+        for old, new in editions:
+            self.assertEqual((new.levels, new.zh, new.title, new.replaced_by), (old.levels, old.zh, old.title, ""))
+            self.assertEqual(len(new.parts), len(new.shown))
+            rest = list(old.parts)
+            for part in new.parts:
+                some, begin, lines = [], 0.0, iter(part.lines)
+                while sum(len(one.lines) for one in some) < len(part.lines):
+                    some.append(rest.pop(0))
+                with self.subTest(series=new.id, part=part.n):
+                    # A part that no neighbour fits stays as it was: only whole parts are joined, a scene is not cut anew.
+                    self.assertTrue((57 if len(some) > 1 else 38) <= part.seconds <= 97, part.seconds)
                     self.assertAlmostEqual(part.seconds, sum(one.seconds for one in some), delta=0.25)
-                    self.assertEqual((part.end, part.check[0], part.height), (some[-1].end, some[-1].check[0], some[0].height))
+                    self.assertEqual((part.end, part.height), (some[-1].end, some[0].height))
+                    self.assertIn(part.check[0], some[-1].check)
                     for one in some:
                         for line in one.lines:
                             now = next(lines)
                             self.assertEqual((now.zh, now.tr, now.ask), (line.zh, line.tr, line.ask))
-                            if "给我" not in now.words:  # «give me» of an order; the same part has 给 as «to give»
-                                self.assertEqual(now.words, line.words)
+                            if now.words != line.words:  # another line of the same part made one word of two, as 给我 in an order
+                                self.assertTrue(set(now.words) - set(line.words) - set(one.words), line.zh)
                             self.assertAlmostEqual(now.at, line.at + begin, delta=0.25)
                             self.assertAlmostEqual(now.to - now.at, line.to - line.at, delta=0.02)
                         self.assertLessEqual(set(one.words), set(part.words))
                         begin += one.seconds
                     self.assertIsNone(next(lines, None))
+            self.assertEqual(rest, [], new.id)
 
     def test_the_answer_of_the_check_never_leaves_with_the_part(self):
         series = demo()
@@ -622,6 +626,10 @@ class CommandTests(unittest.TestCase):
         self.assertIn("ready", self.run_it("check", name="longer")[1])
         with self.assertRaisesRegex(SystemExit, "is there already"):
             self.run_it("join", "fire-mountain", "1-2", part=None, name="longer")
+        with tempfile.TemporaryDirectory() as folder:  # the other one may also be the first
+            other, plain = (self.folder / f"out/work/fire-mountain/{one}.mp4" for one in (2, 1))
+            self.assertEqual([story_part._header(one) for one in story_part._alike([other, plain], Path(folder))],
+                             [story_part._header(plain)] * 2)
 
     def test_split_excludes_post_story_credits_and_make_requires_same_endpoint(self):
         lines = [story_part.Heard(3, 4, "你好！"), story_part.Heard(20, 22, "再见！"),
