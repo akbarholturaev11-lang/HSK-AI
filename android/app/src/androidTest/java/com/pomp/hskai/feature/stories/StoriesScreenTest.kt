@@ -27,6 +27,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.pomp.hskai.R
 import com.pomp.hskai.core.design.PompHskAiTheme
 import com.pomp.hskai.core.network.ApiError
+import com.pomp.hskai.core.testing.useSmallPhoneBars
 import com.pomp.hskai.data.api.StoryCardDto
 import com.pomp.hskai.data.api.StoryCharDto
 import com.pomp.hskai.data.api.StoryLineDto
@@ -94,6 +95,7 @@ class StoriesScreenTest {
     }
 
     @Test fun theTextIsUnderThePictureOnTheSmallestPhone() {
+        compose.activity.useSmallPhoneBars()
         show(modifier = Modifier.size(320.dp, 568.dp))
         val picture = compose.onNodeWithTag("stories-picture").getUnclippedBoundsInRoot()
         val words = compose.onNodeWithTag("stories-text").getUnclippedBoundsInRoot()
