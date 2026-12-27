@@ -57,8 +57,19 @@ def create_shop_customer_router(*, session_factory, settings_obj) -> APIRouter:
                     principal = await svc.principals.for_learner(user.id)
                     account_cookie = new_cookie = await svc.mint_account_session(principal.id,method="existing_session")
                 if account_cookie:
-                    destination = await svc.authorize(values,account_cookie)
-                    response = RedirectResponse(destination,status_code=303,headers=_NO_STORE)
+                    principal, current = await svc.account_actor(account_cookie)
+                    # Explicitly choosing another method must verify that
+                    # method against the same owner; prompt=none is the
+                    # continuity path and never requests a new provider.
+                    hint = values.get("method_hint")
+                    if values.get("prompt") != "none" and hint and hint != current.method:
+                        start = svc.start_telegram if hint == "telegram" else svc.start_google
+                        destination, browser = await start(values, expected_principal_id=principal.id)
+                        response = RedirectResponse(destination,status_code=303,headers=_NO_STORE)
+                        cookie(response,SHOP_LOGIN_COOKIE,browser,300)
+                    else:
+                        destination = await svc.authorize(values,account_cookie)
+                        response = RedirectResponse(destination,status_code=303,headers=_NO_STORE)
                     if new_cookie:
                         cookie(response,SHOP_ACCOUNT_COOKIE,new_cookie,SHOP_ACCOUNT_TTL)
                 elif values.get("prompt") == "none":
@@ -135,6 +146,50 @@ fetch('/oauth/telegram/return',{method:'POST',headers:{'Content-Type':'applicati
             return error(exc)
         except (ValueError,TypeError):
             return error(PwaAuthError("invalid_request",status_code=400))
+
+    # Per-process bound on successfully authenticated alias requests. The
+    # confidential client does not share this route with public browsers.
+    from collections import deque
+    from time import monotonic
+    alias_calls = deque()
+
+    @router.post("/oauth/shop-telegram-subject")
+    async def shop_telegram_subject(request: Request):
+        """Derive one alias for the trusted Shop worker, not an auth session."""
+        try:
+            header = request.headers.get("authorization", "")
+            if not header.startswith("Basic ") or len(header) > 1024:
+                raise PwaAuthError("invalid_client")
+            try:
+                client, credential = base64.b64decode(header[6:], validate=True).decode("ascii").split(":", 1)
+            except (ValueError, UnicodeError):
+                raise PwaAuthError("invalid_client") from None
+            # Authenticate BEFORE reading any body or doing HMAC work.
+            svc = ShopCustomerIssuer(None, settings_obj)
+            svc.require_telegram_alias_client(client, credential)
+            now = monotonic()
+            while alias_calls and now - alias_calls[0] >= 60:
+                alias_calls.popleft()
+            if len(alias_calls) >= 120:
+                raise PwaAuthError("rate_limited", status_code=429)
+            alias_calls.append(now)
+            if request.headers.get("content-type", "").split(";")[0] != "application/json":
+                raise PwaAuthError("invalid_request", status_code=400)
+            raw = bytearray()
+            async for chunk in request.stream():
+                if len(raw) + len(chunk) > 512:
+                    raise PwaAuthError("invalid_request", status_code=413)
+                raw.extend(chunk)
+            values = json.loads(raw)
+            if not isinstance(values, dict) or set(values) != {"purpose", "telegram_id"} or values["purpose"] != "shop_telegram_subject":
+                raise PwaAuthError("invalid_request", status_code=400)
+            # Stateless: no database connection or identity lookup.
+            subject = svc.telegram_subject_for_client(values["telegram_id"], client, credential)
+            return JSONResponse({"subject": subject}, headers=_NO_STORE)
+        except PwaAuthError as exc:
+            return error(exc)
+        except (ValueError, TypeError):
+            return error(PwaAuthError("invalid_request", status_code=400))
 
     @router.post("/oauth/token")
     async def shop_token(request: Request):

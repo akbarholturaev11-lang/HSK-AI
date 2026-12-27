@@ -131,6 +131,81 @@ class CustomerIssuerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(await db.scalar(select(func.count(User.id))),0)
         self.assertEqual((await self.client.get("/oauth/authorize",params=authorization(self.settings)|{"prompt":"none"})).status_code,303)
 
+    async def test_telegram_alias_is_scoped_and_disclosed_only_on_verified_method(self):
+        async with self.sessions() as db:
+            db.add(_user(1, 70001, "Linked learner"))
+            await db.flush()
+            svc = ShopCustomerIssuer(db, self.settings)
+            principal = await svc.principals.resolve(_verified(subject="70001",provider="telegram"),purpose="shop_customer_signin")
+            await IdentityLinkService(db,self.settings).link_to_user(_verified(subject="linked-google"),user_id=1)
+            google = await svc.principals.resolve(_verified(subject="linked-google"),purpose="shop_customer_signin")
+            self.assertEqual(principal.id,google.id)
+            cookies = {method: await svc.mint_account_session(principal.id,method=method)
+                       for method in ("google","existing_session","telegram")}
+            provider_hash = svc.desktop.identity_subject_hash("telegram","70001")
+            await db.commit()
+        key = (await self.client.get("/.well-known/jwks.json")).json()["keys"][0]
+        claims_by_method = {}
+        for method, session in cookies.items():
+            self.client.cookies.clear()
+            self.client.cookies.set(SHOP_ACCOUNT_COOKIE,session)
+            response = await self.token(await self.grant())
+            self.assertEqual(response.status_code,200,response.text)
+            claims_by_method[method] = jwt.decode(response.json()["id_token"],jwt.PyJWK.from_dict(key).key,
+                algorithms=["EdDSA"],audience=self.settings.SHOP_CUSTOMER_AUDIENCE,issuer=self.settings.SHOP_CUSTOMER_ISSUER)
+        google, existing, telegram = [claims_by_method[m] for m in ("google","existing_session","telegram")]
+        self.assertEqual(google["sub"],existing["sub"])
+        self.assertEqual(google["sub"],telegram["sub"])
+        self.assertIsNone(google["verifiedTelegramSub"])
+        self.assertIsNone(existing["verifiedTelegramSub"])
+        self.assertNotEqual(telegram["verifiedTelegramSub"],provider_hash)
+        self.assertNotIn("70001",telegram["verifiedTelegramSub"])
+        alias = telegram["verifiedTelegramSub"]
+        auth = base64.b64encode((self.settings.SHOP_CUSTOMER_CLIENT_ID+":"+self.settings.SHOP_CUSTOMER_CLIENT_CREDENTIAL).encode()).decode()
+        req = {"purpose":"shop_telegram_subject","telegram_id":"70001"}
+        headers={"Authorization":"Basic "+auth}
+        endpoint="/oauth/shop-telegram-subject"
+        denied=await self.client.post(endpoint,json=req)
+        self.assertEqual(denied.status_code,401)
+        wrong=base64.b64encode(("wrong-client:"+self.settings.SHOP_CUSTOMER_CLIENT_CREDENTIAL).encode()).decode()
+        self.assertEqual((await self.client.post(endpoint,json=req,headers={"Authorization":"Basic "+wrong})).status_code,401)
+        for invalid in ({"purpose":"shop_customer_signin","telegram_id":"70001"},req|{"telegram_id":"00"},req|{"telegram_id":70001},req|{"extra":True}):
+            self.assertEqual((await self.client.post(endpoint,json=invalid,headers=headers)).status_code,400)
+        result=await self.client.post(endpoint,json=req,headers=headers)
+        self.assertEqual(result.status_code,200)
+        self.assertEqual(result.headers["cache-control"],"no-store")
+        self.assertEqual(result.json(),{"subject":alias})
+        unknown=await self.client.post(endpoint,json=req|{"telegram_id":"99999"},headers=headers)
+        self.assertEqual(unknown.status_code,200)
+        self.assertEqual(set(unknown.json()),{"subject"})
+        self.assertNotEqual(unknown.json()["subject"],alias)
+        async with self.sessions() as db:
+            self.assertEqual(await db.scalar(select(func.count(User.id))),1)
+            # Alias derivation didn't create users/principals.
+            self.assertEqual(await db.scalar(select(func.count(SharedPrincipal.id))),2)
+
+    async def test_telegram_alias_auth_first_body_bound_missing_hmac_and_rate_limit(self):
+        endpoint="/oauth/shop-telegram-subject"
+        auth=base64.b64encode((self.settings.SHOP_CUSTOMER_CLIENT_ID+":"+self.settings.SHOP_CUSTOMER_CLIENT_CREDENTIAL).encode()).decode()
+        headers={"Authorization":"Basic "+auth,"Content-Type":"application/json"}
+        oversized=b"x"*513
+        self.assertEqual((await self.client.post(endpoint,content=oversized)).status_code,401)
+        self.assertEqual((await self.client.post(endpoint,content=oversized,headers=headers)).status_code,413)
+        req={"purpose":"shop_telegram_subject","telegram_id":"70001"}
+        secret=self.settings.DESKTOP_AUTH_SIGNING_SECRET
+        self.settings.DESKTOP_AUTH_SIGNING_SECRET=""
+        self.assertEqual((await self.client.post(endpoint,json=req,headers=headers)).status_code,503)
+        self.settings.DESKTOP_AUTH_SIGNING_SECRET=secret
+        for _ in range(118):
+            self.assertEqual((await self.client.post(endpoint,json=req,headers=headers)).status_code,200)
+        self.assertEqual((await self.client.post(endpoint,json=req,headers=headers)).status_code,429)
+
+    async def test_explicit_telegram_choice_requires_proof_on_google_account(self):
+        response=await self.client.get("/oauth/authorize",params=authorization(self.settings)|{"method_hint":"telegram"})
+        self.assertEqual(response.status_code,303,response.text)
+        self.assertTrue(response.headers["location"].startswith("https://t.me/"))
+        self.assertIsNotNone(self.client.cookies.get(SHOP_LOGIN_COOKIE))
+
     async def test_wrong_pkce_state_redirect_client_audience_purpose_do_not_consume_valid_code(self):
         values = await self.grant()
         for mutation in ({"code_verifier":"w"*43},{"state":"wrong"},{"redirect_uri":"https://evil.example/cb"},

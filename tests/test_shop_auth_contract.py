@@ -5,7 +5,7 @@ from pathlib import Path
 import unittest
 from app.services.shop_auth_contract import evaluate_shared_auth, CONTRACT_VERSION, FIXTURE_VERSION
 
-FIXTURE = Path(__file__).parent / "fixtures/shop_auth/fixtures.v1.json"
+FIXTURE = Path(__file__).parent / "fixtures/shop_auth/fixtures.v2.json"
 DATA = json.loads(FIXTURE.read_text())
 
 
@@ -19,7 +19,7 @@ class ContractParityTests(unittest.TestCase):
 
     def test_cross_repo_fixture_exact_bytes(self):
         root = Path(os.environ.get("SHOP_AUTH_CONTRACT_ROOT", str(Path.cwd().parent / "HSK AI SHOP")))
-        canonical = root / "shared/src/auth/fixtures.v1.json"
+        canonical = root / "shared/src/auth/fixtures.v2.json"
         if not canonical.exists():
             self.skipTest("Set SHOP_AUTH_CONTRACT_ROOT for paired-repository verification")
         self.assertEqual(hashlib.sha256(FIXTURE.read_bytes()).digest(),hashlib.sha256(canonical.read_bytes()).digest())

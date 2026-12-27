@@ -1,10 +1,12 @@
-"""v1 deterministic contract parity with Shop's canonical contract.ts.
+"""v2 deterministic contract parity with Shop's canonical contract.ts.
 
 This evaluator is a contract check, never a substitute for JWT verification,
 PKCE, server sessions or database compare-and-swap in the runtime adapters.
 """
-CONTRACT_VERSION = "hsk-ai-shop-auth-contract/v1"
-FIXTURE_VERSION = "2026-12-18.v1"
+import re
+
+CONTRACT_VERSION = "hsk-ai-shop-auth-contract/v2"
+FIXTURE_VERSION = "2026-12-27.v2"
 FORBIDDEN_CLAIMS = {"global_user_id","learner_history","learner_grades","learner_pro",
     "payment_details","order_numbers","addresses","provider_access_token","provider_refresh_token","role","admin","owner"}
 
@@ -26,6 +28,8 @@ def evaluate_shared_auth(config, assertion, context):
         (a["purpose"] != "shop_customer_signin","invalid_purpose",False),
         (a["scope"] != "openid","invalid_scope",False),
         (not a["sub"].strip(),"missing_subject",False),
+        (a["verifiedMethod"] != "telegram" and a["verifiedTelegramSub"] is not None,"forbidden_claim_present",False),
+        (a["verifiedMethod"] == "telegram" and not re.fullmatch(r"[0-9a-f]{64}",a["verifiedTelegramSub"] or ""),"missing_subject",False),
         (bool(set(a["extraClaims"]) & FORBIDDEN_CLAIMS),"forbidden_claim_present",False),
         (a["alg"] not in config["allowedAlgorithms"],"unsupported_algorithm",False),
         (not any(k["kid"]==a["kid"] and k["alg"]==a["alg"] and k["status"]=="active" for k in config["activeKeys"]),"unknown_signing_key",False),
