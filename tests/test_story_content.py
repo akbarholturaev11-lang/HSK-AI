@@ -170,6 +170,35 @@ class PublishedTests(unittest.TestCase):
         old = next(item for item in content.published(True) if item.id == series.id)
         self.assertEqual([part.n for part in old.shown], list(range(1, 20)))
 
+    def test_tutu_s1e01_preserves_full_story_and_excludes_closing_credits(self):
+        series = content.load(content.ROOT / "tutu-s1e01.json")
+        manifest = json.loads((Path(__file__).parent / "fixtures/tutu-s1e01-timeline.json").read_text())
+        ranges = manifest["ranges"]
+        self.assertEqual(len(manifest["sha256"]), 64)
+        self.assertEqual(series.levels, ["hsk3", "nhsk3"])
+        self.assertEqual(len(series.parts), 19)
+        self.assertEqual(len(series.parts), len(ranges))
+        self.assertTrue(manifest["ending_credits_excluded"])
+        self.assertEqual(ranges[0][0], 0)
+        self.assertAlmostEqual(ranges[-1][1], manifest["story_end"], places=3)
+        self.assertEqual(manifest["story_end"], 700.2)
+        self.assertGreater(manifest["seconds"], manifest["story_end"])
+        for before, after in zip(ranges, ranges[1:]):
+            self.assertEqual(before[1], after[0])
+        self.assertAlmostEqual(sum(b - a for a, b in ranges), manifest["story_end"], places=3)
+        for part, (start, end) in zip(series.parts, ranges):
+            found = content.problems(series, part)
+            if part.video:
+                self.assertEqual(found, [], (series.id, part.n))
+                self.assertAlmostEqual(part.seconds, end - start, delta=0.15)
+                self.assertEqual(part.height, 526, "the whole 656x480 source frame is kept")
+            else:
+                self.assertEqual([one for one in found if one != content.NO_MEDIA], [], (series.id, part.n))
+        self.assertIn("圆圆的脑袋", series.parts[0].lines[0].zh)
+        self.assertEqual(series.parts[-1].lines[-1].zh, "拜拜！")
+        self.assertTrue(series.parts[-1].end.gaps())
+        self.assertFalse(any("出品人" in line.zh or "配音" in line.zh for p in series.parts for line in p.lines))
+
     def test_one_field_hides_a_part_or_a_series(self):
         series = demo()
         self.assertEqual(series.shown, [])
