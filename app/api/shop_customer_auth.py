@@ -135,7 +135,12 @@ def create_shop_customer_router(*, session_factory, settings_obj, shared_dispatc
     async def shop_google_callback(request: Request):
         try:
             values = query(request)
-            if set(values) - {"state","code","scope","authuser","prompt"} or not values.get("state") or not values.get("code"):
+            # Google may send the RFC 9207 authorization response issuer.
+            # Accept only Google's exact issuer; provider token verification
+            # and the original browser/state/PKCE binding remain mandatory.
+            if (set(values) - {"state","code","scope","authuser","prompt","iss"}
+                or not values.get("state") or not values.get("code")
+                or ("iss" in values and values["iss"] != "https://accounts.google.com")):
                 raise PwaAuthError("invalid_grant",status_code=400)
             async with session_factory() as db:
                 svc = ShopCustomerIssuer(db,settings_obj)

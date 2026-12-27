@@ -241,12 +241,21 @@ class CustomerIssuerTests(unittest.IsolatedAsyncioTestCase):
         state = parse_qs(urlsplit(response.headers["location"]).query)["state"][0]
         browser = self.client.cookies.get(SHOP_LOGIN_COOKIE)
         self.client.cookies.clear()
-        with patch("app.services.google_auth.exchange_code",return_value="synthetic-token"), patch(
+        callback = {"state":state,"code":"test-code","iss":"https://accounts.google.com",
+                    "scope":"openid email profile","authuser":"0","prompt":"none"}
+        with patch("app.services.google_auth.exchange_code",return_value="synthetic-token") as exchange, patch(
             "app.services.google_auth.verify_desktop_id_token",return_value=_verified(subject="new-buyer")):
-            rejected = await self.client.get("/oauth/google/callback",params={"state":state,"code":"test-code"})
+            rejected = await self.client.get("/oauth/google/callback",params=callback)
             self.assertEqual(rejected.status_code,400)
             self.client.cookies.set(SHOP_LOGIN_COOKIE,browser)
-            accepted = await self.client.get("/oauth/google/callback",params={"state":state,"code":"test-code"})
+            for params in (callback | {"iss":"https://example.invalid"}, callback | {"iss":""},
+                           callback | {"unexpected":"value"},
+                           list(callback.items()) + [("iss","https://accounts.google.com")]):
+                result = await self.client.get("/oauth/google/callback",params=params)
+                self.assertEqual(result.status_code,400,result.text)
+                self.assertNotIn("set-cookie",result.headers)
+            exchange.assert_not_called()
+            accepted = await self.client.get("/oauth/google/callback",params=callback)
             self.assertEqual(accepted.status_code,303,accepted.text)
             self.assertIsNotNone(self.client.cookies.get(SHOP_ACCOUNT_COOKIE))
             self.client.cookies.set(SHOP_LOGIN_COOKIE,browser)
