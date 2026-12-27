@@ -534,7 +534,7 @@ async def browser_checks(output, *, bounds_only=False, detail_only=False, stale_
                 for language in ('uz',):
                     await page.locator('.nav [data-route=users]').click()
                     await page.locator('[data-user-detail="2"]:visible').click()
-                    await page.locator('.profile-more-actions summary').click()
+                    await page.locator('[data-profile-actions]>summary').click()
                     await page.locator('[data-message-user="2"]').click()
                     await page.locator('#messageText').fill('QA <img src=x onerror=alert(1)>')
                     await page.set_viewport_size({'width':390,'height':844})

@@ -1,5 +1,5 @@
 """§7.1 Users platform filter: OR inside, AND with segment/search, one row per account."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import unittest
 from uuid import uuid4
 
@@ -78,6 +78,25 @@ class UsersPlatformFilterTests(unittest.IsolatedAsyncioTestCase):
         # E has only a Desktop device and F only a revoked PWA: no evidence.
         self.assertEqual(await self.ids(platforms=['unknown']), [6, 5])
         self.assertEqual(await self.ids(platforms=['pwa', 'unknown']), [6, 5, 2])
+
+    async def test_entry_platform_is_the_latest_recorded_entry_or_unknown(self):
+        # Penpot «Кириш платформаси»: newest verified entry wins; a revoked
+        # device or an account without a recorded entry is never guessed.
+        async with self.sessions() as db:
+            db.add_all([DesktopDevice(id=str(uuid4()), user_id=user_id, platform=platform, app_version='1.0',
+                                      installation_key_hash=str(uuid4()), last_seen_at=NOW - timedelta(hours=hours),
+                                      revoked_at=revoked)
+                        for user_id, platform, hours, revoked in (
+                            (2, 'pwa', 5, None), (2, 'android', 2, None), (3, 'android', 1, None),
+                            (4, 'pwa', 9, None), (6, 'pwa', 1, NOW))])
+            db.add(UserClientPresence(user_id=2, telegram_id=2002, surface='telegram_miniapp', platform='ios',
+                                      first_seen_at=NOW, last_seen_at=NOW, last_foreground_at=NOW - timedelta(hours=3)))
+            db.add(UserClientPresence(user_id=4, telegram_id=1004, surface='telegram_miniapp', platform='android',
+                                      first_seen_at=NOW, last_seen_at=NOW, last_foreground_at=NOW - timedelta(hours=1)))
+            await db.commit()
+            rows = (await users(db, UsersRequest(), None))['items']
+        self.assertEqual({row['user_id']: row['entry_platform'] for row in rows},
+                         {1: None, 2: 'android', 3: 'android', 4: 'telegram_miniapp', 5: None, 6: None})
 
     async def test_reachable_criterion_uses_current_delivery_channels(self):
         from types import SimpleNamespace
