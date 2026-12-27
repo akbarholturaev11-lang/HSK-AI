@@ -13,6 +13,7 @@ import com.pomp.hskai.data.api.OkResponse
 import com.pomp.hskai.data.local.CourseMapCacheEntity
 import com.pomp.hskai.data.local.CourseMapDao
 import com.pomp.hskai.data.repository.CourseRepository
+import com.pomp.hskai.feature.moments.LevelAnswer
 import java.io.IOException
 import java.lang.reflect.Proxy
 import java.net.SocketTimeoutException
@@ -27,6 +28,7 @@ import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import kotlinx.serialization.json.Json
+import okhttp3.ResponseBody.Companion.toResponseBody
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -340,5 +342,76 @@ class CourseRefreshQueueTest {
         runCurrent()
         assertEquals(2, f.mapCalls)
         assertTrue(vm.state.value.map!!.hsk30!!.access.allowed)
+    }
+
+    // The question about a left first lesson (openspec/changes/early-days-retention).
+    private val easier = LevelAnswer("hsk1", "first-lesson:2027-01-03", "easier")
+
+    @Test fun aLevelFromTheQuestionOpensOnlyAfterTheServersMapHasIt() = runTest(dispatcher) {
+        val f = Fixture()
+        f.nextMap().complete(Response.success(map("hsk2")))
+        val vm = f.model()
+        runCurrent()
+        val post = f.nextSwitch()
+        val confirmation = f.nextMap()
+        vm.startAtLevel(easier)
+        runCurrent()
+        assertEquals(listOf(CourseTrackSwitchRequest("hsk20", "hsk1", onlyIfNothingFinished = true)), f.switchRequests)
+        assertNull(vm.state.value.startedLevel)
+        post.complete(Response.success(OkResponse(ok = true)))
+        runCurrent()
+        assertNull(vm.state.value.startedLevel)
+        confirmation.complete(Response.success(map("hsk1")))
+        runCurrent()
+        assertEquals("hsk1", vm.state.value.map!!.level)
+        assertEquals(easier, vm.state.value.startedLevel)
+        vm.consumeStartedLevel()
+        assertNull(vm.state.value.startedLevel)
+    }
+
+    @Test fun aCourseThatWasStartedMeanwhileStaysAsItIs() = runTest(dispatcher) {
+        val f = Fixture()
+        f.nextMap().complete(Response.success(map("hsk2")))
+        val vm = f.model()
+        runCurrent()
+        val fresh = f.nextMap()
+        f.nextSwitch().complete(Response.error(409, """{"ok":false,"error":"course_already_started"}""".toResponseBody()))
+        vm.startAtLevel(easier)
+        runCurrent()
+        assertNull(vm.state.value.trackError)
+        assertFalse(vm.state.value.isSwitchingTrack)
+        fresh.complete(Response.success(map("hsk2")))
+        runCurrent()
+        assertEquals("hsk2", vm.state.value.map!!.level)
+        assertNull(vm.state.value.startedLevel)
+        assertNull(vm.state.value.completedTrackSwitch)
+        assertEquals(2, f.mapCalls)
+    }
+
+    @Test fun aRetryOfThatLevelIsStillOnlyForACourseNobodyStarted() = runTest(dispatcher) {
+        val f = Fixture()
+        f.nextMap().complete(Response.success(map("hsk2")))
+        val vm = f.model()
+        runCurrent()
+        val lost = f.nextSwitch()
+        vm.startAtLevel(easier)
+        runCurrent()
+        lost.completeExceptionally(IOException("offline"))
+        runCurrent()
+        assertEquals(ApiError.Offline, vm.state.value.trackError)
+        f.nextSwitch().complete(Response.success(OkResponse(ok = true)))
+        f.nextMap().complete(Response.success(map("hsk1")))
+        vm.retryTrackSwitch()
+        runCurrent()
+        assertEquals(listOf(true, true), f.switchRequests.map { it.onlyIfNothingFinished })
+        assertEquals(easier, vm.state.value.startedLevel)
+    }
+
+    @Test fun theOrdinaryLevelChangeSendsWhatItAlwaysSent() {
+        val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+        assertEquals(
+            """{"target_track":"hsk20","level":"hsk3"}""",
+            json.encodeToString(CourseTrackSwitchRequest.serializer(), CourseTrackSwitchRequest("hsk20", "hsk3")),
+        )
     }
 }

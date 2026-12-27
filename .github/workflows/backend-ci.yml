@@ -613,6 +613,9 @@ jobs:
           python -m playwright install --with-deps ${{ matrix.engine }}
       - name: Verify the size of Lenta and its screen in Telegram and PWA
         run: python -m pytest -q tests/test_stories_web_assets.py tests/e2e/test_stories_web.py
+      # Here and not in quests-ui, which already comes close to its limit on a slow runner.
+      - name: Verify the question about a left first lesson and the goal for the year in Telegram and PWA
+        run: python -m pytest -q tests/e2e/test_early_days_web.py
 
   miniapp-ui:
     runs-on: ubuntu-24.04

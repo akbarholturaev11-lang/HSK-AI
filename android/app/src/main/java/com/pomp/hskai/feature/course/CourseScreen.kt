@@ -774,6 +774,15 @@ private fun Hsk30PromoDialog(
     }
 }
 
+/** «I know this»: the same sheet with only [levels] of the learner's own version, which the server already allowed. */
+@Composable
+internal fun CourseLevelSheet(currentLevel: String, levels: List<String>, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    CourseChoiceSheet(
+        hsk30 = null, currentLevel = currentLevel, only = levels, onDismiss = onDismiss, onLocked = {},
+        onConfirm = { _, level -> if (level != null) onConfirm(level) },
+    )
+}
+
 /**
  * Bottom sheet shared by HSK 2.0 and HSK 3.0. Changing the version
  * preselects its saved band; tapping Confirm with this band sends null so
@@ -782,24 +791,26 @@ private fun Hsk30PromoDialog(
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun CourseChoiceSheet(
-    hsk30: com.pomp.hskai.domain.model.CourseHsk30,
+    hsk30: com.pomp.hskai.domain.model.CourseHsk30?,
     currentLevel: String,
     onDismiss: () -> Unit,
     onConfirm: (String, String?) -> Unit,
     onLocked: () -> Unit,
+    /** Only these levels, without the version row; see [CourseLevelSheet]. */
+    only: List<String>? = null,
 ) {
     val activeTrack = if (currentLevel.startsWith("nhsk")) "hsk30" else "hsk20"
     var selectedTrack by remember(activeTrack) { mutableStateOf(activeTrack) }
     fun saved(track: String): String = if (track == "hsk30") {
-        hsk30.savedLevelHsk30.takeIf { it in hsk30.liveLevels }
-            ?: hsk30.liveLevels.firstOrNull() ?: "nhsk1"
+        hsk30?.savedLevelHsk30?.takeIf { it in hsk30.liveLevels }
+            ?: hsk30?.liveLevels?.firstOrNull() ?: "nhsk1"
     } else {
-        hsk30.savedLevelHsk20.takeIf { it in listOf("hsk1", "hsk2", "hsk3", "hsk4") } ?: "hsk1"
+        hsk30?.savedLevelHsk20?.takeIf { it in listOf("hsk1", "hsk2", "hsk3", "hsk4") } ?: "hsk1"
     }
     // The active version opens at its actual band; other versions reopen at their saved band.
-    var selectedLevel by remember(activeTrack, currentLevel) { mutableStateOf(currentLevel) }
-    val available = if (selectedTrack == "hsk30") {
-        hsk30.liveLevels.filter { it in listOf("nhsk1", "nhsk2", "nhsk3") }
+    var selectedLevel by remember(activeTrack, currentLevel) { mutableStateOf(only?.firstOrNull() ?: currentLevel) }
+    val available = only ?: if (selectedTrack == "hsk30") {
+        hsk30?.liveLevels.orEmpty().filter { it in listOf("nhsk1", "nhsk2", "nhsk3") }
     } else listOf("hsk1", "hsk2", "hsk3", "hsk4")
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
@@ -815,18 +826,19 @@ private fun CourseChoiceSheet(
                 .padding(start = 18.dp, end = 18.dp, bottom = 16.dp),
         ) {
             Text(
-                stringResource(R.string.hsk_course_course_picker_title),
+                stringResource(if (only == null) R.string.hsk_course_course_picker_title else R.string.hsk_course_course_picker_level),
                 fontSize = 23.sp,
                 fontWeight = FontWeight.Bold,
                 color = PompColors.Ink,
             )
             Spacer(Modifier.height(18.dp))
+            if (only == null) {
             Text(stringResource(R.string.hsk_course_course_picker_version), color = PompColors.InkSecondary, fontSize = 14.sp)
             Spacer(Modifier.height(9.dp))
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                 listOf("hsk20", "hsk30").forEach { track ->
                     val enabled = track != "hsk30" || (
-                        hsk30.access.featureEnabled && hsk30.liveLevels.isNotEmpty()
+                        hsk30?.access?.featureEnabled == true && hsk30.liveLevels.isNotEmpty()
                     )
                     CourseChoiceOption(
                         title = if (track == "hsk30") "HSK 3.0" else "HSK 2.0",
@@ -843,6 +855,7 @@ private fun CourseChoiceSheet(
             Spacer(Modifier.height(22.dp))
             Text(stringResource(R.string.hsk_course_course_picker_level), color = PompColors.InkSecondary, fontSize = 14.sp)
             Spacer(Modifier.height(9.dp))
+            }
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 available.forEach { level ->
                     val label = "HSK " + level.removePrefix(if (selectedTrack == "hsk30") "nhsk" else "hsk")
@@ -857,7 +870,7 @@ private fun CourseChoiceSheet(
                 }
             }
             Spacer(Modifier.height(14.dp))
-            Text(
+            if (only == null) Text(
                 stringResource(R.string.course_choice_note),
                 color = PompColors.InkSecondary,
                 fontSize = 12.sp,
@@ -867,9 +880,11 @@ private fun CourseChoiceSheet(
             Button(
                 enabled = selectedLevel in available,
                 onClick = {
-                    if (selectedTrack == activeTrack && selectedLevel == currentLevel) {
+                    if (only != null) {
+                        onConfirm(selectedTrack, selectedLevel)
+                    } else if (selectedTrack == activeTrack && selectedLevel == currentLevel) {
                         onDismiss()
-                    } else if (selectedTrack == "hsk30" && !hsk30.access.allowed) {
+                    } else if (selectedTrack == "hsk30" && hsk30?.access?.allowed != true) {
                         onLocked()
                     } else {
                         onConfirm(

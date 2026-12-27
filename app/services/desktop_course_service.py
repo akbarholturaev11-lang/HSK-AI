@@ -333,6 +333,9 @@ class DesktopCourseService:
             **(await course_year_review.home_state(
                 self.session, user.id, profile, date.fromisoformat(gamification["local_date"]),
                 gamification.get("moment"),
+                # early-days-retention: Desktop is frozen and does not know these questions.
+                user=user, settings_obj=self.settings if self.CLIENT_NAMESPACE == "android" else None,
+                completed=completed,
             )),
         }
         data["user"] = {

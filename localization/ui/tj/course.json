@@ -1464,6 +1464,15 @@
     "dictionaryPage.savedEmpty": "Ҳоло калимаи нигоҳдошта нест",
     "dictionaryPage.savedEmptySub": "Дар Лента калимаро пахш карда, ситорачаро интихоб кунед.",
     "proOffer.story": "Қисмҳои бештар",
-    "stories.source": "Манбаъ: {name}"
+    "stories.source": "Манбаъ: {name}",
+    "firstReturn.title": "Идома медиҳем?",
+    "firstReturn.go": "Идома медиҳам",
+    "firstReturn.easier": "Осонтар бошад",
+    "firstReturn.harder": "Инро медонам",
+    "yearGoal.title": "Мақсади соли {year}?",
+    "yearGoal.minutes": "{n} дақиқа",
+    "yearGoal.promise": "Ваъда медиҳам",
+    "yearGoal.card": "Соли {year}: ҳар рӯз {n} дақиқа забони чинӣ",
+    "yearGoal.next": "Идома медиҳем"
   }
 }

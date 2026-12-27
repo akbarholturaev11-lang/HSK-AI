@@ -6,7 +6,9 @@ from datetime import datetime, timezone
 from app.repositories.course_progress_repo import CourseProgressRepository
 from app.repositories.course_track_state_repo import CourseTrackStateRepository
 from app.repositories.user_repo import UserRepository
+from app.services.course_lesson_start_grant import has_finished_nothing
 from app.services.course_levels import (
+    COURSE_LEVEL_SPECS,
     TRACK_HSK20,
     TRACK_HSK30,
     content_level,
@@ -243,12 +245,35 @@ class CourseTrackService:
                 completed_lessons_count=completed,
             )
 
+    async def levels_around(self, user) -> tuple[str | None, list[str]]:
+        """The nearest lower band and every higher one of the learner's own track that
+        ``change_level`` accepts from this learner today."""
+        track = self.track_for_level(getattr(user, "level", None))
+        band = getattr(level_spec(getattr(user, "level", None)), "band", 1)
+        open_levels = None
+        if track == TRACK_HSK30:
+            if not (await self.hsk30_access(user)).allowed:
+                return None, []
+            open_levels = await self.hsk30_feature.live_levels()
+        specs = [spec for spec in COURSE_LEVEL_SPECS.values()
+                 if spec.track == track and spec.selectable and not spec.entry_alias
+                 and (open_levels is None or spec.key in open_levels)]
+        lower = [spec.key for spec in specs if spec.band < band]
+        return (lower[-1] if lower else None), [spec.key for spec in specs if spec.band > band]
+
+    async def _started(self, user_id: int) -> bool:
+        """Any XP, or lessons passed by a skip test, that a new level would reset."""
+        progress = await self.progress_repo.get_by_user_id(user_id, for_update=True)
+        return bool(int(getattr(progress, "completed_lessons_count", 0) or 0)
+                    or not await has_finished_nothing(self.session, user_id))
+
     async def change_level(
         self,
         user,
         requested_level: str,
         *,
         allow_locked_hsk30: bool = False,
+        only_if_nothing_finished: bool = False,
     ) -> dict:
         """Change band inside the active course track.
 
@@ -256,9 +281,14 @@ class CourseTrackService:
         current track progress to the beginning of the selected band and keeps
         the saved track state in sync, so switching away and back restores the
         same band instead of an older one.
+
+        ``only_if_nothing_finished`` is the first-lesson question's own condition: a
+        screen that stayed open on a second phone must not reset real progress.
         """
 
         user = await self._lock_owner(user)
+        if only_if_nothing_finished and await self._started(int(user.id)):
+            raise CourseTrackError("course_already_started", status_code=409)
         current_track = self.track_for_level(getattr(user, "level", None))
         requested_spec = level_spec(requested_level)
         if (

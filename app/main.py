@@ -2848,9 +2848,10 @@ async def v3_clientlog(request: Request):
     return JSONResponse(content={"ok": True})
 
 
-async def _course_year_review_home_state(session, user_id, profile, local_date, current):
+async def _course_year_review_home_state(session, user, profile, local_date, current, completed):
     """ALR-19/30: the map's moment (today's pending moment first, then the year
-    in review or the month's recap once) and the recap badge for its window."""
+    in review or the month's recap once) and the recap badge for its window.
+    early-days-retention adds two questions, each behind its own closed switch."""
     from datetime import date as _date
 
     from app.services import course_year_review
@@ -2858,7 +2859,8 @@ async def _course_year_review_home_state(session, user_id, profile, local_date, 
     if not local_date:
         return {"moment": current, "recap_badge": None}
     return await course_year_review.home_state(
-        session, user_id, profile, _date.fromisoformat(local_date), current,
+        session, user.id, profile, _date.fromisoformat(local_date), current,
+        user=user, settings_obj=settings, completed=completed,
     )
 
 
@@ -2991,8 +2993,8 @@ async def _course_v3_map_for_user(
         # ALR-19/30: otherwise the year in review or the month's recap, once;
         # ``recap_badge`` keeps it on the course map for the rest of its window.
         **(await _course_year_review_home_state(
-            session, user.id, profile, gamification.get("local_date"),
-            gamification.get("moment"),
+            session, user, profile, gamification.get("local_date"),
+            gamification.get("moment"), completed,
         )),
     }
     # Holat markaziy dvigateldan: profil ekrani "sinov muddati" (trial),
