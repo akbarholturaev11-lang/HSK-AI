@@ -7,6 +7,7 @@ import json
 import re
 import unittest
 from datetime import date, datetime, timedelta, timezone
+from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
@@ -463,6 +464,19 @@ class LearnerChecks:
         self.assertNotIn("all", await kept(), "the exercise of that day is not done yet")
         await self.finish(noon)
         self.assertIn("all", await kept())
+
+
+class ExercisePagesTests(unittest.TestCase):
+    def test_both_web_exercises_tell_their_end_and_leaving_them_does_not(self):
+        for page, report in (("recognition", "reportWrong"), ("pronunciation", "reportResults")):
+            source = Path(f"app/static/course_v3_{page}.html").read_text(encoding="utf-8")
+            finish = source.split("function finish(){", 1)[1].split("\nfunction ", 1)[0]
+            self.assertIn(f"{report}(true)", finish, page)
+            self.assertNotIn(f"{report}()", finish, page)
+            # `pagehide` hands its event over: only a real `true` is an end.
+            self.assertIn(f'addEventListener("pagehide",{report})', source, page)
+            self.assertIn("if(done===true)body.finished=true", source, page)
+            self.assertIn("if(done!==true&&", source, page)
 
 
 class SQLiteLearnerTests(LearnerChecks, unittest.IsolatedAsyncioTestCase):
