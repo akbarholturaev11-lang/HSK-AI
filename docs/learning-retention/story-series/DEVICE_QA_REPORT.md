@@ -21,9 +21,13 @@ Bu emulyator natijasi. Haqiqiy telefonda ovozni quloq bilan eshitish va mobil ta
 
 - **1:** almashayotgan sahifa olib kelgan qismini ushlab turadi. Yuqoriga surishda ham shu chaqnash bor edi.
 - **2:** «qolmadi» sahifasida film chizilmaydi.
-- **3:** `start` javobidan oldin so'ralgan `feed` sonni o'zgartirmaydi.
+- **3:** `main` dagi #522 buni o'zi ham tuzatgan: oldindan so'ralgan `feed` qolgan sonni aytmaydi. Uning yechimi qoldi, bu shoxdan
+  faqat testi qo'shildi (himoya olib tashlansa yiqiladi).
 - **4:** pastdagi sabab to'liq emas edi: `adjustResize` ning o'zi yordam bermadi, xato xabari oynasida ham tugma klaviatura ostida edi.
   Umumiy `HskModal` tuzatildi; 320×568 da joy yetmasa sarlavhadagi qo'shimchalar yozish paytida yashirinadi.
+
+`main` (`5143af045`, #522 bilan) qo'shilgach qayta tekshirildi: unit testlar `Direct` 1316 va `Play` 1227, ekran testlari ikkalasida
+36 / 36. To'rttala xato `Direct` da ilovaning o'zida ham ko'rildi, `Play` da qo'lda qayta ko'rilmadi. Haqiqiy telefonda **sinalmagan**.
 
 ## Muhit
 
