@@ -6,6 +6,34 @@ from urllib.parse import urlsplit
 
 DOWNLOAD_PATH = "/download"
 
+# Browser return for the Shop customer issuer, not a learner or marketing page.
+SHOP_TELEGRAM_RETURN = {
+    "uz": {
+        "title": "Telegram orqali kirish",
+        "pending": "Kirish tasdiqlanmoqda…",
+        "owner_mismatch": "Bu Telegram hisobi faol HSK AI hisobingizga tegishli emas. Mos Telegram hisobidan foydalaning yoki eski hisobdan chiqib, Shop’da qayta kiring.",
+        "owner_collision": "Hisobni aniqlab bo‘lmadi. Shop’ga qayting yoki yordam xizmatiga murojaat qiling.",
+        "retry": "Kirish yakunlanmadi. Shop’ga qaytib, kirishni aynan shu brauzerda qayta boshlang.",
+        "back": "Shop’ga qaytish",
+    },
+    "ru": {
+        "title": "Вход через Telegram",
+        "pending": "Подтверждаем вход…",
+        "owner_mismatch": "Этот Telegram не связан с активным аккаунтом HSK AI. Используйте подходящий Telegram или выйдите из прежнего аккаунта и войдите в Shop заново.",
+        "owner_collision": "Не удалось определить аккаунт. Вернитесь в Shop или обратитесь в поддержку.",
+        "retry": "Вход не завершён. Вернитесь в Shop и повторите вход в том же браузере.",
+        "back": "Вернуться в Shop",
+    },
+    "tj": {
+        "title": "Воридшавӣ тавассути Telegram",
+        "pending": "Воридшавӣ тасдиқ мешавад…",
+        "owner_mismatch": "Ин Telegram ба ҳисоби фаъоли HSK AI тааллуқ надорад. Telegram-и мувофиқро истифода баред ё аз ҳисоби пешина баромада, ба Shop аз нав ворид шавед.",
+        "owner_collision": "Муайян кардани ҳисоб муяссар нашуд. Ба Shop баргардед ё ба дастгирӣ муроҷиат кунед.",
+        "retry": "Воридшавӣ анҷом нашуд. Ба Shop баргашта, дар ҳамин браузер аз нав ворид шавед.",
+        "back": "Бозгашт ба Shop",
+    },
+}
+
 # Legal notices are kept outside PAGES so they are not treated as marketing pages.
 AUTOMATIC_DIAGNOSTICS_DISCLOSURE = (
     "When enabled, Android and our browser apps automatically send technical error reports "
