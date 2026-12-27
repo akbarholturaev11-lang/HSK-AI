@@ -323,6 +323,32 @@ def _user_segment_clause(segment: str, *, now: datetime):
     return clauses[segment]
 
 
+async def _entry_platforms(db, ids):
+    """Latest verified entry per account of one bounded page (Penpot «Кириш платформаси»).
+
+    Two grouped reads over existing registries; an account without a recorded
+    entry stays absent, so the UI says «Номаълум» instead of guessing.
+    """
+    if not ids:
+        return {}
+    devices = (await db.execute(select(
+        DesktopDevice.user_id, DesktopDevice.platform, func.max(DesktopDevice.last_seen_at),
+    ).where(DesktopDevice.user_id.in_(ids), DesktopDevice.revoked_at.is_(None),
+            DesktopDevice.platform.in_(("pwa", "android", "macos", "windows")),
+            DesktopDevice.last_seen_at.is_not(None),
+            ).group_by(DesktopDevice.user_id, DesktopDevice.platform))).all()
+    opened = (await db.execute(select(
+        UserClientPresence.user_id, func.max(UserClientPresence.last_foreground_at),
+    ).where(UserClientPresence.user_id.in_(ids), UserClientPresence.surface == "telegram_miniapp",
+            UserClientPresence.last_foreground_at.is_not(None),
+            ).group_by(UserClientPresence.user_id))).all()
+    latest = {}
+    for owner, platform, seen in [*devices, *((owner, "telegram_miniapp", seen) for owner, seen in opened)]:
+        if owner not in latest or _utc(seen) > _utc(latest[owner][1]):
+            latest[owner] = (platform, seen)
+    return {owner: platform for owner, (platform, _) in latest.items()}
+
+
 def _user_platform_clause(platforms, criterion="presence", settings_obj=None):
     """Users platform filter, shared with message/campaign audiences (user_repo).
 
@@ -364,6 +390,7 @@ async def users(db, request: UsersRequest, settings_obj=None):
         or_(Payment.user_id.is_not(None), User.telegram_id > 0),
     ))).all()) if ids else set()
     now = datetime.now(timezone.utc)
+    entry_platform = await _entry_platforms(db, ids)
     paid_ids = [row.id for row in page if resolve_state(row, now=now) == "PRO_ACTIVE"]
     last_paid = {}
     if paid_ids:
@@ -395,6 +422,7 @@ async def users(db, request: UsersRequest, settings_obj=None):
                        "last_approved_plan_type": last_paid.get(row.id, (None, None))[0],
                        "last_approved_payment_method": last_paid.get(row.id, (None, None))[1],
                        "last_active_at": _iso(row.last_active_at),
+                       "entry_platform": entry_platform.get(row.id),
                        "access_expires_at": _iso(access_expires_at(
                            row, resolve_state(row, now=now), now=now))}
                       for row in page],

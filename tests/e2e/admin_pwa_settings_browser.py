@@ -329,10 +329,12 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await page.locator('[data-course-tab="tracks"]').click()
                     reads_before=len(risk_reads())
                     await page.locator('[data-course-tab="access"]').click()
-                    await expect(page.locator('#courseLimitPlan')).to_be_visible()
+                    await expect(page.locator('[data-course-limit-plan=FREE]')).to_have_attribute('aria-pressed','true')
                     assert len(risk_reads())==reads_before
                     fail_trial_read=True
                     await page.locator('[data-course-tab="trial"]').click()
+                    # Penpot «Pro синови»: the risks are one row that opens the list.
+                    await page.locator('[data-trial-risk-more]>summary').click()
                     await expect(page.locator('#courseTrialRisk')).to_contain_text("Синовлар рўйхатини юклаб бўлмади.")
                     assert len(risk_reads())==reads_before+1
                     await page.locator('#courseTrialRisk [data-action="trialRiskRefresh"]').click()
@@ -663,6 +665,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await page.locator('[data-finance-tab="portfolio"]').click()
                     # §9.4: read-only economics above the ledger; every line labelled.
                     uz=await page.evaluate('() => window.HSKAI_ADMIN_I18N.uz')
+                    await page.locator('[data-economics-more]>summary').click()
                     panels=page.locator('.economics-panel')
                     await expect(panels).to_have_count(4)
                     await expect(panels.nth(0).locator('h2')).to_have_text(uz['economicsCashFlow']+' · '+uz['monthly'])
@@ -758,7 +761,8 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await expect(save).to_have_text('Ёзувни бекор қилиш')
                     assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                     await page.set_viewport_size({"width":320,"height":680})
-                    assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                    wide=await page.evaluate("document.documentElement.scrollWidth<=innerWidth?[]:[...document.querySelectorAll('#root *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,6).map(e=>e.tagName+'.'+e.className)")
+                    assert not wide,wide
                     await page.set_viewport_size({"width":390,"height":844})
                     await page.screenshot(path=str(output/'ledger-reverse-390.png'))
                     offset=len(calls)
@@ -802,17 +806,18 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         await nav.click()
                         await page.locator('[data-user-detail="2"]:visible').click()
                         header=page.locator('.user-profile-drawer .profile-overview')
+                        study=page.locator('.user-profile-drawer [data-profile-streak]')
                         await expect(header.get_by_role('heading',name='Азиза Нурова',exact=True)).to_be_visible()
-                        await expect(header.locator('.profile-overview-identity p')).to_have_text('#2 · qa_profile_user')
+                        await expect(header.locator('.profile-overview-identity p')).to_have_text('Аккаунт ID #2 · @qa_profile_user')
                         await expect(header.locator('[data-profile-lifecycle]')).to_have_text('Янги')
-                        await expect(header.locator('[data-profile-streak]')).to_have_text('Кетма-кет ўқиш: 4 кун')
+                        await expect(study).to_have_text('4 кун')
                         await expect(header.locator('[data-profile-platforms]')).to_have_text(
-                            'Платформалар: Android · Telegram Mini App')
-                        action=header.get_by_role('button',name='Хабар юбориш',exact=True)
+                            'Android · Telegram Mini App')
+                        action=header.get_by_role('button',name='Хабар ёзиш',exact=True)
                         await expect(action).to_be_visible()
                         assert (await action.bounding_box())['height']>=44
                         await expect(page.locator('.user-profile-drawer [data-message-user]')).to_have_count(1)
-                        await expect(page.locator('.profile-more-actions [data-message-user]')).to_have_count(0)
+                        await expect(page.locator('[data-profile-actions] [data-message-user]')).to_have_count(0)
                         assert await header.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
                         assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                         if width!=320:
@@ -826,8 +831,8 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         assert not any('/messages/' in path or '/step-up/' in path for path,_ in calls[offset:])
                         await close_or_wait()
                     await page.locator('[data-user-detail="1"]:visible').click()
-                    await expect(page.locator('[data-profile-platforms]')).to_have_text('Платформалар: Номаълум')
-                    await expect(page.locator('[data-profile-streak]')).to_have_text('Кетма-кет ўқиш: 0 кун')
+                    await expect(page.locator('[data-profile-platforms]')).to_have_text('Номаълум')
+                    await expect(page.locator('[data-profile-streak]')).to_have_text('0 кун')
                     await close_or_wait()
                     assert await audit_count()==before
                     assert not errors,errors
@@ -1018,8 +1023,15 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     for width,placement in ((1280,"lesson_end"),(390,"screen_center")):
                         await page.set_viewport_size({"width":width,"height":844})
                         await navigate("marketing",width)
+                        await page.locator('[data-action="adPlacementsOpen"]').click()
                         await expect(page.get_by_role("heading",name="Реклама жойлари")).to_be_visible()
-                        await page.locator(f'.management-list [data-ad-placement="{placement}"]').click()
+                        # Penpot A1: status and seven-day views sit on the page itself.
+                        views=page.locator(".placement-views")
+                        missing=views.get_by_role("row").filter(has_text="Номаълум")
+                        await expect(missing.get_by_role("cell")).to_have_text(["1","0"])
+                        await expect(page.locator('[data-marketing-kind="limit_restore"] small')).to_have_text("Кўришлар · 7 кун: 0")
+                        await page.screenshot(path=str(output/f"ad-placement-views-{width}.png"))
+                        await page.locator(f'.placement-card[data-ad-placement="{placement}"]').click()
                         expected_title="Дарс якуни" if placement=="lesson_end" else "Экран маркази"
                         await expect(page.locator("#drawerTitle")).to_have_text(expected_title)
                         await expect(page.locator("#overlay .drawer")).to_have_count(1)
@@ -1035,14 +1047,6 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         await expect(save).to_be_disabled()
                         desktop=page.locator('[data-ad-placement-client="desktop"]')
                         await expect(desktop).to_be_disabled()
-                        await page.locator('#drawerContent summary').filter(has_text="Кўришлар · 7 кун").click()
-                        views=page.locator(".ad-placement-stats")
-                        await expect(views).to_be_visible()
-                        missing=views.get_by_role("row").filter(has_text="Номаълум")
-                        # The third column: videos watched for a lesson at the limit.
-                        assert await missing.get_by_role("cell").all_text_contents()==["1","0","0"]
-                        await views.scroll_into_view_if_needed()
-                        await page.screenshot(path=str(output/f"ad-placement-views-{width}.png"))
                         assert await page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
                         if placement=="lesson_end":
                             await expect(desktop).to_be_checked()
@@ -1088,8 +1092,8 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         "screen_center":{**baseline["placements"]["screen_center"],
                                          "clients":["android"],"skip_after_seconds":6},
                     }
-                    assert sum(path=="/api/admin/v1/settings/read" and body=={"kind":"ad_placements"}
-                               for path,body in calls)==2
+                    reads=sum(path=="/api/admin/v1/settings/read" and body=={"kind":"ad_placements"} for path,body in calls)
+                    assert reads==6,reads  # per placement: page, editor, page again after the save
                     assert not any(path.startswith("/api/admin-miniapp/") for path,_ in calls)
                     assert len([path for path,_ in calls if path.endswith("step-up/options")])==initial_options+2
                     assert await audit_count()==initial_audits+2
@@ -1727,8 +1731,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await page.set_viewport_size({'width':1440,'height':1000})
                 for operation,user_id in (('block',2),('unblock',2),('delete',1)):
                     await page.locator('[data-user-detail="'+str(user_id)+'"]:visible').click()
-                    if operation == 'delete':
-                        await page.locator('.profile-more-actions summary').click()
+                    await page.locator('[data-profile-actions]>summary').click()
                     await page.locator(f'[data-user-management="{user_id}"][data-user-operation="{operation}"]').click()
                     if operation=='delete':
                         before_prepare=len([p for p,_ in calls if p.endswith('prepare-management')])

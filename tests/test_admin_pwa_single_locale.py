@@ -20,6 +20,9 @@ ALLOWED = (
     # Android distribution channels as written in the Penpot "Admin PWA" file
     # ("Google Play сиёсати устувор", "PWA + Android Direct"), 2026-12-20.
     "Google Play", "Play", "Direct",
+    # Product and brand names exactly as the owner wrote them in the Penpot
+    # file ("macOS", "Windows", "Desktop тарғиботи", "Lava.top"), 2026-12-27.
+    "macOS", "Windows", "Desktop", "Lava.top",
 )
 # These are structural spans, not extra UI words: interpolation, markup
 # syntax, entities and the actual URL/service address.

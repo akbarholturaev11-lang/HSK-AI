@@ -136,9 +136,11 @@ async def check(output):
             await expect(title(page)).to_have_text(await copy(page, 'workspace'))
             await expect(page.locator('#content .state-panel')).to_have_count(0)
             await page.wait_for_load_state('networkidle')
+            # The Penpot home fits one screen; open its actions to have a page to scroll.
+            await page.locator('[data-action=homeActions]').click()
             await page.evaluate('window.scrollTo(0,260)')
             home_scroll = await page.evaluate('window.scrollY')
-            assert home_scroll > 100, home_scroll
+            assert home_scroll > 0, home_scroll
             await page.locator('.mobile-tabs [data-route=users]').click()
             await expect(page.locator('[data-user-detail]:visible')).to_have_count(30)
             await page.locator('[data-user-filter-toggle]').click()

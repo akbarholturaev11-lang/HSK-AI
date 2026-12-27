@@ -920,15 +920,20 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         assert any(row['name']=='__Host-hskai_admin' and row['httpOnly'] and row['secure'] for row in cookies)
         assert '__Host-hskai_admin=' not in await page.evaluate('document.cookie')
         await expect(page.locator('.metric')).to_have_count(4)
-        await expect(page.locator('.analytics-panel')).to_have_count(3)
-        await expect(page.locator('.activity-bar')).to_have_count(7)
+        # Penpot «Бошқарув маркази»: four figures, one decision and the folded actions.
+        await expect(page.locator('.home-spark')).to_have_count(1)
+        await expect(page.locator('.analytics-panel,.activity-bar')).to_have_count(0)
         await expect(page.locator('[data-action=feedback]')).to_have_count(1)
-        await expect(page.locator('.analytics-task')).to_have_count(3)
+        await expect(page.locator('.home-attention')).to_contain_text('1 та тўловни текшириш')
+        await expect(page.locator('[data-home-cohort=expiring_pro]')).to_have_count(0)
+        await page.locator('[data-action=homeActions]').click()
+        await expect(page.locator('.home-actions [data-home-cohort]')).to_have_count(3)
+        await expect(page.locator('.home-quick .tile-btn')).to_have_count(4)
         await page.locator('[data-home-cohort=expiring_pro]').click()
         await expect(page.locator('[data-user-filter-toggle]')).to_be_visible()
         assert any(path=='/api/admin/v1/users/search' and body['segment']=='expiring_pro' for path,method,body in calls if body)
         await page.locator('[data-route=home]').first.click()
-        await expect(page.locator('.activity-bar')).to_have_count(7)
+        await expect(page.locator('.home-metric')).to_have_count(4)
 
         await page.screenshot(path=str(output/'desktop-statistics.png'),full_page=True)
         for width in (1280,390):
@@ -957,24 +962,21 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await expect(page.locator('[data-action=reload]')).to_be_visible()
         fail_reads=False
         await page.locator('[data-action=reload]').click()
-        await expect(page.locator('.metric')).to_have_count(8)
+        await expect(page.locator('.activity-bar')).to_have_count(7)
         await page.locator('[data-route=users]').first.click()
         await expect(page.locator('.data-table tbody tr')).to_have_count(3)
-        await expect(page.locator('.user-table thead th')).to_have_count(7)
-        await expect(page.locator('.user-table thead')).to_contain_text('Фойдаланувчи / тариф')
-        await expect(page.locator('.user-table thead')).to_contain_text('HSK AI’да')
-        await expect(page.locator('.user-table tr[data-user-row="1"] td')).to_have_count(7)
-        await expect(page.locator('.user-table tr[data-user-row="1"] .user-date')).to_have_text('12.05.2026')
-        await expect(page.locator('.user-table tr[data-user-row="1"] .user-duration')).not_to_have_text('—')
-        await expect(page.locator('.user-table tr[data-user-row="1"] .user-selected-duration')).to_have_text('1 ой')
-        await expect(page.locator('.user-table tr[data-user-row="1"] .user-payment-method')).to_have_text('Alipay')
+        await expect(page.locator('.user-table thead th')).to_have_count(9)
+        await expect(page.locator('.user-table thead')).to_contain_text('Кириш платформаси')
+        await expect(page.locator('.user-table tr[data-user-row="1"] td')).to_have_count(9)
+        await expect(page.locator('.user-table tr[data-user-row="1"] .user-age')).not_to_have_text('—')
+        await expect(page.locator('.user-table tr[data-user-row="1"] .user-plan-method-cell')).to_have_text('1 ой · Alipay')
         await expect(page.locator('.user-table tr[data-user-row="1"] .user-status-pill')).to_have_text('Бепул')
         await expect(page.locator('.user-table tr[data-user-row="1"] .user-status-pill')).to_have_class('pill user-status-pill gray')
         await expect(page.locator('.user-table tr[data-user-row="2"] .user-status-pill')).to_have_text('Pro синови')
         await expect(page.locator('.user-table tr[data-user-row="2"] .user-status-pill')).to_have_class('pill user-status-pill amber')
         await expect(page.locator('.user-table tr[data-user-row="101"] .user-status-pill')).to_have_text('Pro')
-        await expect(page.locator('.user-table tr[data-user-row="101"] .user-status-pill')).to_have_class('pill user-status-pill blue')
-        await expect(page.locator('.user-table tr[data-user-row="101"] .user-selected-duration')).to_have_text('3 ой')
+        await expect(page.locator('.user-table tr[data-user-row="101"] .user-status-pill')).to_have_class('pill user-status-pill green')
+        await expect(page.locator('.user-table tr[data-user-row="101"] .user-plan-method-cell')).to_contain_text('3 ой')
         await expect(page.locator('.data-table img')).to_have_count(0)
         await expect(page.locator('.user-search-icon svg')).to_have_count(1)
         await page.locator('[data-user-filter-toggle]').click()
@@ -1005,9 +1007,11 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await page.locator('#searchForm button[type=submit]').click()
         await expect(page.locator('.data-table tbody tr')).to_have_count(1)
         await page.locator('.user-table [data-user-detail="1"]').click()
-        await expect(page.locator('#drawerTitle')).to_have_text('Фойдаланувчи профили')
+        await expect(page.locator('#drawerTitle')).to_have_text('Аккаунт профили')
         await expect(page.locator('#drawerContent')).to_contain_text('<img src=x onerror=alert(1)> QA account')
         await expect(page.locator('#drawerContent img')).to_have_count(0)
+        await expect(page.locator('#profilePayments')).to_be_hidden()
+        await page.locator('[data-profile-details]>summary').click()
         await expect(page.locator('#profilePayments article')).to_have_count(10)
         await page.locator('[data-profile-payments]').click()
         await expect(page.locator('#profilePayments article')).to_have_count(2)
@@ -1035,7 +1039,7 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await page.locator('.drawer-close').click()
         await page.locator('[data-route=payments]').first.click()
         await expect(page.locator('.payment-table-wrap')).to_be_visible()
-        await expect(page.locator('.payment-table thead th')).to_have_count(7)
+        await expect(page.locator('.payment-table thead th')).to_have_count(8)
         await expect(page.locator('.payment-cards')).to_be_hidden()
         # Financial review stays server-backed while the V10 tab layout moves
         # every existing financial editor out of the legacy System directory.
@@ -1045,10 +1049,14 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await expect(page.locator('[data-price-target]')).to_have_count(9)
         await expect(page.locator('.finance-tile [data-action="priceSettings"]')).to_have_count(0)
         await page.locator('[data-finance-tab="methods"]').click()
-        # Six QR tariff parents, two bank editors and two Lava management tiles.
-        await expect(page.locator('.finance-tile')).to_have_count(10)
-        await expect(page.locator('.finance-tile [data-action="lavaSettings"]')).to_have_count(1)
-        await expect(page.locator('.finance-tile [data-action="lavaPayments"]')).to_have_count(1)
+        # Penpot «Реквизитлар»: two banks, two QR cards and one Lava.top card
+        # that opens the settings and the payments.
+        await expect(page.locator('.method-card')).to_have_count(2)
+        await page.locator('[data-action="lavaMenu"]').click()
+        await expect(page.locator('#overlay [data-action="lavaSettings"]')).to_have_count(1)
+        await expect(page.locator('#overlay [data-action="lavaPayments"]')).to_have_count(1)
+        await expect(page.locator('#drawerFoot')).to_be_hidden()
+        await page.locator('.drawer-close').click()
         await expect(page.locator('[data-qr-tariff]')).to_have_count(6)
         await expect(page.locator('[data-payment-qr-target]')).to_have_count(12)
         await expect(page.locator('[data-qr-scope="subscription_20"]')).to_have_count(6)
@@ -1064,7 +1072,7 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await page.locator('[data-route=users]').first.click()
         await page.set_viewport_size({'width':390,'height':844})
         await expect(page.locator('.mobile-tabs button')).to_have_count(5)
-        assert await page.locator('.mobile-tabs button').all_text_contents()==['']*5
+        assert await page.locator('.mobile-tabs button').all_text_contents()==['Асосий','Таҳлил','Одамлар','Тўловлар','Яна']
         await expect(page.locator('.topbar [data-action=more]')).to_have_count(0)
         await expect(page.locator('.user-table-wrap')).to_be_hidden()
         await expect(page.locator('.user-cards .user-card')).not_to_have_count(0)
@@ -1098,8 +1106,11 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
             assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             await page.locator('.drawer-close').click()
         await page.locator('[data-route=stats]').last.click()
-        await expect(page.locator('[data-stats-tab]')).to_have_count(7)
-        await expect(page.locator('.stats-category-metrics .metric')).to_have_count(8)
+        await expect(page.locator('.stats-category-tabs [data-stats-tab]')).to_have_count(7)
+        await expect(page.locator('.activity-bar')).to_have_count(7)
+        # Two cards per tab; the remaining tables open once and stay open.
+        await expect(page.locator('.stats-category-content>.columns .analytics-panel')).to_have_count(2)
+        await page.locator('[data-stats-more]>summary').click()
         await page.locator('[data-stats-tab=overview]').focus()
         await page.keyboard.press('End')
         await expect(page.locator('[data-stats-tab=report]')).to_have_attribute('aria-selected','true')
@@ -1118,7 +1129,8 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await expect(activity).to_contain_text(uz['analyticsUnionOnce'])
         await page.screenshot(path=str(output/'stats-platform-activity.png'),full_page=True)
         await page.locator('[data-stats-tab=course]').click()
-        await expect(page.locator('.stats-category-metrics .metric')).to_have_count(12)
+        lead=page.locator('.stats-category-content>.double .stat-info-row')
+        await expect(lead).to_have_count(12)
         course_experiment_reads=sum(body.get('section')=='experiments' for path,method,body in calls if path=='/api/admin/v1/analytics' and body)
         # The Course > Sales A/B tab requests its own real metrics; the Stats disclosure
         # must remain lazy and issue exactly one *additional* read when expanded.
@@ -1135,10 +1147,10 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await page.screenshot(path=str(output/'v10-advanced-uz-390.png'),full_page=True)
 
         await page.locator('[data-stats-tab=funnel]').click()
-        await expect(page.locator('.stats-category-metrics .metric')).to_have_count(3)
+        await expect(lead).to_have_count(3)
         await page.locator('[data-stats-tab=money]').click()
-        await expect(page.locator('.stats-category-metrics .metric')).to_have_count(8)
-        await expect(page.locator('.analytics-panel').last).to_contain_text(await page.evaluate("new Intl.NumberFormat('uz-Cyrl',{maximumFractionDigits:8}).format(0.025)+' АҚШ доллари'"))
+        await expect(page.locator('.stats-category-content>.double .analytics-panel')).to_have_count(2)
+        await expect(page.locator('.analytics-panel').last).to_contain_text(await page.evaluate("new Intl.NumberFormat('uz-Cyrl',{minimumFractionDigits:2,maximumFractionDigits:8}).format(0.025)+' USD'"))
         await page.locator('[data-stats-tab=sources]').click()
         await expect(page.locator('.stats-category-content .analytics-panel')).to_have_count(3)
         await page.locator('[data-stats-tab=report]').click()
@@ -1170,14 +1182,14 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
                         names=await page.evaluate(f"[window.HSKAI_ADMIN_I18N.{language}.analyticsReturnD1,window.HSKAI_ADMIN_I18N.{language}.analyticsRetentionD1]")
                         assert names[0]!=names[1],names
                         for name in names:
-                            await expect(page.locator('.stats-category-metrics .metric',has_text=name)).to_have_count(1)
+                            await expect(lead.filter(has_text=name)).to_have_count(1)
                         # ALR-01: on-time recall 4/5 and the 1-day interval 3/4, in the active locale.
                         labels=await page.evaluate(f"window.HSKAI_ADMIN_I18N.{language}")
                         knowledge=page.locator('.analytics-panel',has=page.locator('h2',has_text=labels['analyticsKnowledgeRetention']))
                         await expect(knowledge).to_have_count(1)
                         await expect(knowledge.locator('tbody tr').first.locator('td')).to_have_text([labels['analyticsKnowOnTime'],'5','80%'])
                         await expect(knowledge.locator('tbody tr').nth(1).locator('td')).to_have_text([labels['analyticsKnowAfter'].replace('{days}','1'),'4','75%'])
-                        await expect(page.locator('.stats-category-metrics .metric',has_text=labels['analyticsKnowledgeRetention'])).to_contain_text('80%')
+                        await expect(lead.filter(has_text=labels['analyticsKnowledgeRetention'])).to_contain_text('80%')
                         # ALR-02: five states plus the declining subset, and D14/D30 cohort rows (Overall).
                         lifecycle=page.locator('.analytics-panel',has=page.locator('h2',has_text=labels['analyticsLifecycle']))
                         await expect(lifecycle.locator('tbody tr')).to_have_count(6)
@@ -1231,7 +1243,7 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
             for platform in ('android','telegram','iphone_pwa'):
                 await page.locator('[data-action=platform]').click()
                 await page.locator(f'[data-platform={platform}]').click()
-                await expect(page.locator('.stats-scope-chip')).not_to_contain_text(labels['all'])
+                await expect(page.locator('[data-action=platform]')).not_to_contain_text(labels['allPlatforms'])
                 await expect(loading).to_have_count(0)
                 for section in ('overview','course','platform','funnel','money','sources','report'):
                     await page.locator('[data-stats-tab='+section+']').click()
@@ -1242,16 +1254,16 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
                     omitted=page.locator('#content .analytics-omitted')
                     if section=='money':
                         # AI cost, ARPU and the ledger have no platform; revenue and payments stay.
-                        await expect(page.locator('.stats-category-metrics .metric')).to_have_count(3)
+                        await expect(page.locator('.stats-category-content>.double .analytics-panel')).to_have_count(2)
                         await expect(page.locator('.analytics-panel h2',has_text=labels['aiSpend'])).to_have_count(0)
                         await expect(omitted.locator('summary')).to_have_text(labels['analyticsOmittedForPlatform']+' · 8')
-                        await expect(omitted.locator('p[data-state=not_instrumented]')).to_contain_text(labels['analyticsStateNotInstrumented']+': '+labels['estimatedCost'])
+                        await expect(omitted.locator('p[data-state=not_instrumented]')).to_contain_text(labels['analyticsStateNotInstrumented']+': '+labels['statsAiCost'])
                         await expect(omitted.locator('p[data-state=not_applicable]')).to_contain_text(labels['analyticsStateNotApplicable']+': '+labels['analyticsManualProfit'])
                     elif section=='course':
                         # Course open: Android not_applicable, Telegram not_instrumented, PWA not
                         # audited: listed below, not drawn. R4: D1/D7 return is attributed on
                         # every platform. Telegram and PWA add Starter 0; PWA and Android add activation.
-                        await expect(page.locator('.stats-category-metrics .metric')).to_have_count({'android':3,'telegram':4,'iphone_pwa':5}[platform])
+                        await expect(lead).to_have_count({'android':3,'telegram':4,'iphone_pwa':5}[platform])
                         reasons={'android':{'not_instrumented':1,'attribution_not_audited':1,'not_applicable':1},
                             'telegram':{'not_instrumented':1},'iphone_pwa':{'not_instrumented':1,'attribution_not_audited':1}}[platform]
                         for reason in ('not_instrumented','attribution_not_audited','not_applicable'):
@@ -1277,7 +1289,7 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
                             await expect(handoff.locator('td')).to_have_text([labels['analyticsHandoffActivation'],'1','1'])
                     elif section=='funnel':
                         # Registration conversion has no platform cohort: no card grid at all.
-                        await expect(page.locator('.stats-category-metrics')).to_have_count(0)
+                        await expect(lead).to_have_count(0)
                         await expect(omitted.locator('summary')).to_have_text(labels['analyticsOmittedForPlatform']+' · 3')
                         # Task 4.2: the PWA Pro attempts panel shows under iPhone PWA only.
                         pro=page.locator('.analytics-panel',has=page.locator('h2',has_text=labels['analyticsPwaPro']))
@@ -1334,13 +1346,13 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
             await page.set_viewport_size({'width':width,'height':1000 if width==1440 else 844})
             await page.locator('[data-review]:visible').click()
             await expect(page.locator('[data-action=approve]')).to_be_enabled()
-            await expect(page.locator('#rejectReason')).to_be_hidden()
-            await expect(page.locator('[data-action=reject]')).to_have_attribute('aria-expanded','false')
+            # Penpot «Чекни текшириш»: the reason is one visible field, required only to reject.
+            await expect(page.locator('#rejectReason')).to_be_visible()
             assert any(p.endswith('/payments/inspect-review') for p,_,_ in calls)
             assert not any(p.endswith('/payments/prepare-review') for p,_,_ in calls), 'Opening a receipt must not pre-authorize approval'
             await page.locator('[data-action=reject]').click()
             await expect(page.locator('#rejectReason')).to_be_focused()
-            await expect(page.locator('[data-action=reject]')).to_have_attribute('aria-expanded','true')
+            await expect(page.locator('#rejectReason')).to_have_attribute('aria-invalid','true')
             await expect(page.get_by_role('dialog')).to_have_count(1)
             assert not any(path.endswith('step-up/options') for path,_,_ in calls)
             if width==1440:
@@ -1349,7 +1361,6 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         fail_prepare=True
         await page.locator('[data-action=approve]').click()
         await expect(page.locator('[data-action=execute]')).to_have_count(0)
-        await expect(page.locator('#rejectReason')).to_be_hidden()
         await expect(page.locator('[data-action=approve]')).to_be_enabled()
         await page.locator('.drawer-close').click()
         fail_prepare=False
@@ -1358,7 +1369,7 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await page.screenshot(path=str(output/'mobile-payment-receipt.png'),full_page=True)
         await page.locator('[data-action=approve]').click()
         await wait_step_up(page)
-        await expect(page.locator('.amount-value')).to_have_text('100 TJS')
+        await expect(page.locator('.amount-value')).to_have_text('100,00 TJS')
         await page.screenshot(path=str(output/'mobile-payment-confirmation.png'),full_page=True)
         assert len([path for path,_,_ in calls if path.endswith('step-up/options')])==1
         await finish_step_up(page)
