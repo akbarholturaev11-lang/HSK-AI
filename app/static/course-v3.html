@@ -11265,7 +11265,7 @@ window.openLessonSheet=openLessonSheet;window.startLesson=startLesson;window.App
       if(hasBootIntent||setupPending){HSK30_PROMO_PENDING=true;maybeShowAppOpenAd(adContext);return}
       /* Markaziy HSK 3.0 eslatmasi reklama bilan bir vaqtda ochilmasin.
          Eslatma ko'rsatilsa app-open reklama shu ochilishda o'tkaziladi. */
-      maybeShowHsk30Promo().then(function(promoShown){if(!promoShown&&!HSK30_PROMO_PENDING)maybeShowAppOpenAd(adContext)});
+      maybeShowHsk30Promo().then(function(promoShown){if(!promoShown)maybeShowAppOpenAd(adContext)}); /* a reminder not decided yet keeps its place before the ad in the queue */
     }
     var fs=foundationMapState();
     var foundationRequired=normalizeLevel(MAP.level)==="hsk1"&&!foundationIsComplete()&&(sp.get("foundation")==="1"||fs.required===true||fs.foundation_required===true);
@@ -11282,16 +11282,16 @@ window.openLessonSheet=openLessonSheet;window.startLesson=startLesson;window.App
    Kunlik chegara (kuniga 2) serverda — bu yerda hisoblanmaydi. */
 function maybeShowAppOpenAd(ctx){
   if(!INIT_DATA&&!PWA_COURSE_HOST)return;
-  if(!window.CourseAds||typeof CourseAds.playScreenCenter!=="function")return;
+  if(!window.CourseAds||typeof CourseAds.playScreenCenter!=="function"){if(document.readyState!=="complete")window.addEventListener("load",function(){maybeShowAppOpenAd(ctx)},{once:true});return} /* the map can come before the deferred scripts */
   CourseAds.config({requestGet:PWA_COURSE_HOST?_apiGet:null,requestPost:PWA_COURSE_HOST?_apiPost:null,lang:LANG,initData:INIT_DATA,level:(MAP&&MAP.level)||"hsk1",
-    canShow:function(){return document.visibilityState==="visible"&&!centerAdBusy()&&!foundationBlocksCourse()}});
+    canShow:function(){return document.visibilityState==="visible"&&!centerAdBusy()&&!homeWindowDue()&&!foundationBlocksCourse()}});
   /* Deep-link (dars, chellenj, tur) ustiga reklama chiqmaydi — foydalanuvchi
      bosgan amal undan ustun. Ilgari bunda reklama BUTUNLAY tashlab
      yuborilardi, va bu ko'rinmay qolishning asosiy sababi edi: profildagi
      tugma Mini App'ni `resume=1` bilan ochadi, ya'ni har doim darsga tushadi
      va markazdagi reklama hech qachon chiqmasdi. Endi u kechiktiriladi. */
   if(ctx&&(ctx.lesson>0||ctx.challenge>0||ctx.tour||ctx.friend)){CENTER_AD_PENDING=true;return}
-  setTimeout(function(){try{CourseAds.playScreenCenter()}catch(e){}},600);
+  CENTER_AD_PENDING=true;flushPendingCenterAd(); /* the queue below: after our own windows */
 }
 /* Kechiktirilgan markaz reklamasi — o'quvchi varaqni yopib xaritaga
    qaytganda. Ustida biror qatlam (dars varag'i, oqim, paywall, boshqa
@@ -11299,16 +11299,16 @@ function maybeShowAppOpenAd(ctx){
    daqiqada qayta uriniladi. Bir sessiyada bir marta (`ads.js` shuni
    ta'minlaydi), kunlik chegara esa serverda. */
 var CENTER_AD_PENDING=false,CENTER_AD_TIMER=null,PRO_EXPIRY_BOOT_READY=false,PRO_EXPIRY_DEFER_UNTIL=0,PRO_EXPIRY_SEEN=Object.create(null),OPENED_BY_PUSH=/[?&]notice=1(&|$)/.test(location.search),COURSE_CAME_FOR=""; /* the day the app was opened for something named: a lesson, a reminder, a link, a friend */
-function centerAdBusy(){try{return !!(SCREEN==="stories"||NavBack.blocked()||NavBack.top())}catch(e){return true}} function maybeShowProExpiryNotice(){var token=MAP&&MAP.pro_expiry_notice;if(!centerFree()||typeof token!=="string"||!/^[a-f0-9]{64}$/.test(token))return false;var owner=localUserScope();if(owner==="preview"||owner==="pwa:unbound")return false;var key=proExpirySeenKey();if(PRO_EXPIRY_SEEN[token])return false;try{if(localStorage.getItem(key)===token)return false}catch(e){}var title=typeof MAP.pro_expiry_title==="string"&&MAP.pro_expiry_title.length<=160&&MAP.pro_expiry_title.trim()?MAP.pro_expiry_title:courseMessage("proExpiry.title",""),body=courseMessage("proExpiry.body",""),restore=courseMessage("proExpiry.restore",""),limited=courseMessage("proExpiry.limited","");if(!title||!body||!restore||!limited)return false;PRO_EXPIRY_SEEN[token]=true;App.openSheet('<div class="pro-expiry-content"><div class="pro-expiry-panda" aria-hidden="true">'+lessonCharacterHtml("panda","wrong")+'</div><h2>'+esc(title)+'</h2><p>'+esc(body)+'</p><button type="button" class="scta" onclick="App.closeSheet();App.goPay(\'course_expired\')">'+esc(restore)+'</button><button type="button" class="pro-expiry-skip" onclick="App.closeSheet()">'+esc(limited)+'</button></div>');$("#sheet").classList.add("pro-expiry-sheet");try{localStorage.setItem(key,token)}catch(e){}return true} function centerFree(){return !(!PRO_EXPIRY_BOOT_READY||Date.now()<PRO_EXPIRY_DEFER_UNTIL||!MAP||MAP.authenticated===false||SCREEN!=="course"||document.visibilityState!=="visible"||centerAdBusy()||foundationBlocksCourse()||studySetupPending()||PWA_CHECKOUT_FRAME||CHECKOUT_NAVIGATING)} /* Lenta as a new section (owner, 2026-12-26): one window, once for the account on every device; the server decides whom. It takes the turn of the other windows of this moment. */ function storiesNews(){return (MAP&&MAP.training&&MAP.training.stories>0&&MAP.hints||[]).find(function(h){return h.key==="hint_new_stories"&&!HINTS_CLOSED[h.key]})} function maybeShowStoriesNews(){if(!storiesNews()||HSK30_PROMO_READY||HSK30_PROMO_INFLIGHT||Object.keys(PRO_EXPIRY_SEEN).length||!centerFree())return false;trainingModule().then(function(){setTimeout(function(){var h=storiesNews();if(!h||!centerFree())return;HSK30_PROMO_PENDING=CENTER_AD_PENDING=false;closeHint(h.key);HskTraining.news(h)},600)}).catch(function(){});return true}
+function centerAdBusy(){try{return !!(SCREEN==="stories"||NavBack.blocked()||NavBack.top())}catch(e){return true}} /* A celebration, a goal or the study question of the course home has not had its turn yet. */ function homeWindowDue(){return !!(STUDY_SETUP&&STUDY_SETUP.pending&&studySetupPending()||window.HSKMoments&&HSKMoments.due&&HSKMoments.due())} function maybeShowProExpiryNotice(){var token=MAP&&MAP.pro_expiry_notice;if(!centerFree()||typeof token!=="string"||!/^[a-f0-9]{64}$/.test(token))return false;var owner=localUserScope();if(owner==="preview"||owner==="pwa:unbound")return false;var key=proExpirySeenKey();if(PRO_EXPIRY_SEEN[token])return false;try{if(localStorage.getItem(key)===token)return false}catch(e){}var title=typeof MAP.pro_expiry_title==="string"&&MAP.pro_expiry_title.length<=160&&MAP.pro_expiry_title.trim()?MAP.pro_expiry_title:courseMessage("proExpiry.title",""),body=courseMessage("proExpiry.body",""),restore=courseMessage("proExpiry.restore",""),limited=courseMessage("proExpiry.limited","");if(!title||!body||!restore||!limited)return false;PRO_EXPIRY_SEEN[token]=true;App.openSheet('<div class="pro-expiry-content"><div class="pro-expiry-panda" aria-hidden="true">'+lessonCharacterHtml("panda","wrong")+'</div><h2>'+esc(title)+'</h2><p>'+esc(body)+'</p><button type="button" class="scta" onclick="App.closeSheet();App.goPay(\'course_expired\')">'+esc(restore)+'</button><button type="button" class="pro-expiry-skip" onclick="App.closeSheet()">'+esc(limited)+'</button></div>');$("#sheet").classList.add("pro-expiry-sheet");try{localStorage.setItem(key,token)}catch(e){}return true} function centerFree(){return !(!PRO_EXPIRY_BOOT_READY||Date.now()<PRO_EXPIRY_DEFER_UNTIL||!MAP||MAP.authenticated===false||SCREEN!=="course"||document.visibilityState!=="visible"||centerAdBusy()||foundationBlocksCourse()||studySetupPending()||PWA_CHECKOUT_FRAME||CHECKOUT_NAVIGATING)} /* Lenta as a new section (owner, 2026-12-26): one window, once for the account on every device; the server decides whom. It takes the turn of the other windows of this moment. */ function storiesNews(){return (MAP&&MAP.training&&MAP.training.stories>0&&MAP.hints||[]).find(function(h){return h.key==="hint_new_stories"&&!HINTS_CLOSED[h.key]})} function maybeShowStoriesNews(){if(!storiesNews()||HSK30_PROMO_READY||HSK30_PROMO_INFLIGHT||Object.keys(PRO_EXPIRY_SEEN).length||!centerFree())return false;trainingModule().then(function(){setTimeout(function(){var h=storiesNews();if(!h||!centerFree())return;HSK30_PROMO_PENDING=CENTER_AD_PENDING=false;closeHint(h.key);HskTraining.news(h)},600)}).catch(function(){});return true}
 function flushPendingCenterAd(){if(maybeShowProExpiryNotice()||maybeShowStoriesNews())return;
   if(CENTER_AD_TIMER||centerAdBusy()||(!CENTER_AD_PENDING&&!HSK30_PROMO_PENDING&&!HSK30_PROMO_READY))return;
   CENTER_AD_TIMER=setTimeout(function(){
     CENTER_AD_TIMER=null;
     if(centerAdBusy())return;
     maybeShowHsk30Promo().then(function(shown){
-      if(shown||HSK30_PROMO_PENDING||centerAdBusy()||!CENTER_AD_PENDING)return;
+      if(shown||HSK30_PROMO_PENDING||centerAdBusy()||homeWindowDue()||!CENTER_AD_PENDING)return;
       CENTER_AD_PENDING=false;
-      try{CourseAds.playScreenCenter()}catch(e){}
+      try{CourseAds.playScreenCenter().then(function(on){if(!on&&(centerAdBusy()||homeWindowDue()))CENTER_AD_PENDING=true})}catch(e){}
     });
   },600);
 }

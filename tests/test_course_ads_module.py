@@ -425,6 +425,18 @@ class AdAudienceIsTheServersDecisionTests(unittest.TestCase):
             self.COURSE[close : self.COURSE.index("openPaywall:function(", close)],
         )
 
+    def test_the_android_centre_ad_waits_for_the_windows_of_the_course_home(self):
+        """The behaviour is seen on an emulator; this keeps the order from being taken apart unnoticed."""
+        main = Path("android/app/src/main/java/com/pomp/hskai/MainActivity.kt").read_text(encoding="utf-8")
+        turn = main[main.index("val centerAdTurn = "):main.index("LaunchedEffect(centerAdTurn)")]
+        for needed in ("adsUnlockedAfterLimit", "courseState.map != null", "!courseState.isLoading",
+                       "!courseState.isRefreshing", "!homeWindowOpen", "adRequest == null"):
+            self.assertIn(needed, turn)
+        window = main[main.index("val homeWindow = "):main.index("DisposableEffect(homeWindow)")]
+        for needed in ("otherMoment", "earlyDue", "earlyDays", "openSheet", "optin?.sheet"):
+            self.assertIn(needed, window)
+        self.assertEqual(1, main.count("PLACEMENT_SCREEN_CENTER"))
+
 
 if __name__ == "__main__":
     unittest.main()

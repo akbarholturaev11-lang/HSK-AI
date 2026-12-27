@@ -124,6 +124,31 @@ class AdminPwaSettingsTests(fixtures.PaymentFixtures, unittest.IsolatedAsyncioTe
             self.assertEqual(set(json.loads(audit.result_json)),
                              {"kind", "previous_hash", "result_hash"})
 
+    async def test_the_first_limit_choice_is_signed_and_an_older_editor_keeps_it(self):
+        proposed = deepcopy(default_settings().public_payload()["placements"])
+        proposed["screen_center"]["after_first_limit"] = True
+        command = await self.prepare({"kind": "ad_placements", "version": 2, "placements": proposed})
+        reply = await self.post("save", {**command.model_dump(), "step_up_id": await self.proof(command, signed=True)})
+        self.assertEqual(reply.status_code, 200, reply.text)
+        self.assertEqual(reply.json()["setting"]["placements"], proposed)
+        # The older editor sends neither place's choice and changes one number.
+        older = deepcopy(proposed)
+        for rule in older.values():
+            del rule["after_first_limit"]
+        self.assertEqual((await self.post("prepare", {"change": {
+            "kind": "ad_placements", "version": 2, "placements": older}})).status_code, 400)
+        older["screen_center"]["daily_cap"] = 3
+        command = await self.prepare({"kind": "ad_placements", "version": 2, "placements": older})
+        reply = await self.post("save", {**command.model_dump(), "step_up_id": await self.proof(
+            command, signed=True, sign_count=2)})
+        self.assertEqual(reply.status_code, 200, reply.text)
+        proposed["screen_center"]["daily_cap"] = 3
+        self.assertEqual(reply.json()["setting"]["placements"], proposed)
+        for wrong in ("true", 1):
+            proposed["screen_center"]["after_first_limit"] = wrong
+            self.assertEqual((await self.post("prepare", {"change": {
+                "kind": "ad_placements", "version": 2, "placements": proposed}})).status_code, 400)
+
     async def test_ad_placements_reject_unsafe_scope_desktop_and_multi_placement_changes(self):
         baseline = default_settings().public_payload()["placements"]
         invalid_changes = []

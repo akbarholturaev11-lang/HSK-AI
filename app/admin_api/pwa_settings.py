@@ -130,6 +130,8 @@ class AdPlacementRuleChange(StrictModel):
     skip_after_seconds: Annotated[int, Field(ge=0, le=MAX_SKIP_SECONDS)]
     clients: Annotated[list[Literal["miniapp", "pwa", "android", "desktop"]],
                        Field(min_length=1, max_length=len(AD_CLIENTS))]
+    # Absent from an editor cached before this choice existed: the stored value stays.
+    after_first_limit: Annotated[bool, Field(strict=True)] | None = None
 
     @field_validator("clients")
     @classmethod
@@ -256,8 +258,10 @@ def _placement_state(rows):
 def _validate_placement_change(change, current):
     # The editor signs both rules, but only one placement may actually change.
     # Desktop is historical/read-only here; don't drop its existing membership.
-    proposed = change.placement_payload()["placements"]
     current_rules = current["placements"]
+    proposed = {placement: {**rule, "after_first_limit": current_rules[placement]["after_first_limit"]}
+                if rule["after_first_limit"] is None else rule
+                for placement, rule in change.placement_payload()["placements"].items()}
     changing = []
     for placement in AD_PLACEMENTS:
         previous, candidate = current_rules[placement], proposed[placement]

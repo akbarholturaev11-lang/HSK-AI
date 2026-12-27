@@ -9,7 +9,8 @@ Today the two know nothing of each other. The Shop's decision (`shop_recommendat
 - the centre always serves the oldest ad, so a second one is never seen;
 - the Android listing ignores an ad's own platform choice; such an ad is shown there and its view is refused, so the daily number never counts it;
 - Android starts ads after the first limit screen, a rule kept on the phone; the web starts at once;
-- the Android centre ad does not wait for an open celebration window (read in the code, not yet reproduced).
+- the centre ad opens before our own windows (year goal, celebration, study question) on Android and on the web, reproduced on an emulator and in both browser engines;
+- on the web an ad can be lost for the whole opening when the course map comes before the ad script.
 
 One plan is needed because the server, the web pages, Android and the admin change together. Sources: `AGENTS.md`; `openspec/changes/limit-restore-by-video`; the Shop's `PLAN.md` S12.04a, S14.01a, S14.04a; `NEXTATION.md` NXT-018; requirement S44 in `openspec/changes/unified-admin-control-center`.
 

@@ -1048,6 +1048,12 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         await expect(save).to_be_enabled()
                         await toggle.check()
                         await expect(save).to_be_disabled()
+                        after_limit=page.locator("#adPlacementAfterLimit")
+                        await expect(after_limit).not_to_be_checked()
+                        await after_limit.check()
+                        await expect(save).to_be_enabled()
+                        await after_limit.uncheck()
+                        await expect(save).to_be_disabled()
                         desktop=page.locator('[data-ad-placement-client="desktop"]')
                         await expect(desktop).to_be_disabled()
                         assert await page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
@@ -1083,6 +1089,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                             await page.locator('[data-ad-placement-client="android"]').check()
                             await expect(page.locator("#adPlacementScopeValidation")).to_be_hidden()
                             await page.locator("#adPlacementSkipAfter").fill("6")
+                            await after_limit.check()
                         await expect(save).to_be_enabled()
                         await page.screenshot(path=str(output/f"ad-placement-editor-{width}.png"))
                         await prepare_and_save("uz",f"ad-placement-sign-{width}.png")
@@ -1093,7 +1100,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     assert config["placements"]=={
                         "lesson_end":{**baseline["placements"]["lesson_end"],"daily_cap":2},
                         "screen_center":{**baseline["placements"]["screen_center"],
-                                         "clients":["android"],"skip_after_seconds":6},
+                                         "clients":["android"],"skip_after_seconds":6,"after_first_limit":True},
                     }
                     reads=sum(path=="/api/admin/v1/settings/read" and body=={"kind":"ad_placements"} for path,body in calls)
                     assert reads==6,reads  # per placement: page, editor, page again after the save

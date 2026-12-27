@@ -1397,6 +1397,7 @@
     "ui.admin_pwa.adPlacementDesktop": "Компьютер",
     "ui.admin_pwa.adPlacementClientRequired": "Камида битта платформа танланг.",
     "ui.admin_pwa.adPlacementTypes": "Реклама турлари",
+    "ui.admin_pwa.adPlacementAfterLimit": "Биринчи лимитдан кейин",
     "ui.admin_pwa.courseAdLessonEnd": "Дарс якуни",
     "ui.admin_pwa.durationSeconds": "Давомийлиги (сония)",
     "ui.admin_pwa.courseAdLink": "Ҳавола (ҲТТПС манзили ёки @username)",

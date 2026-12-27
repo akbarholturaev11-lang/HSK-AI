@@ -23,10 +23,11 @@ from datetime import datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 
-from app.services.account_identity import owner_clause, actual_telegram_id
+from app.services.account_identity import account_user_id, actual_telegram_id, owner_clause
 from app.db.models.course_ad import CourseAdView
 from app.repositories.bot_setting_repo import BotSettingRepository
 from app.services import course_daily_window
+from app.services.conversion_funnel_service import ConversionFunnelService
 from app.services.course_ad_service import CourseAdService
 
 
@@ -49,6 +50,8 @@ AUDIENCES = frozenset({AUDIENCE_FREE_ONLY, AUDIENCE_EVERYONE})
 
 MAX_DAILY_CAP = 50
 MAX_SKIP_SECONDS = 60
+#: Navbat shu davrdagi ko'rishlardan olinadi: bu akkaunt kam ko'rgan reklama oldin.
+TURN_WINDOW = timedelta(days=30)
 
 #: Reklama chiqadigan platformalar (NXT-019). `miniapp` — Telegram Mini App,
 #: `pwa` — iPhone brauzer ilovasi. Ikkalasi bitta reklama dvigateli va bitta
@@ -176,6 +179,7 @@ DEFAULT_SETTINGS = {
         "daily_cap": 1,
         "skip_after_seconds": 5,
         "clients": list(AD_CLIENTS),
+        "after_first_limit": False,
     },
     PLACEMENT_SCREEN_CENTER: {
         "enabled": True,
@@ -183,6 +187,7 @@ DEFAULT_SETTINGS = {
         "daily_cap": 1,
         "skip_after_seconds": 5,
         "clients": list(AD_CLIENTS),
+        "after_first_limit": False,
     },
 }
 
@@ -216,6 +221,8 @@ class PlacementRule:
     daily_cap: int
     skip_after_seconds: int
     clients: tuple[str, ...]
+    #: Reklama o'quvchi birinchi marta bepul limitga yetgandan keyin boshlanadi.
+    after_first_limit: bool = False
 
     def allows_client(self, client: str) -> bool:
         return not self.clients or str(client or "").strip().lower() in self.clients
@@ -227,6 +234,7 @@ class PlacementRule:
             "daily_cap": self.daily_cap,
             "skip_after_seconds": self.skip_after_seconds,
             "clients": list(self.clients),
+            "after_first_limit": self.after_first_limit,
         }
 
 
@@ -287,6 +295,7 @@ def _clean_rule(raw, placement: str, *, legacy: bool = False) -> PlacementRule:
         daily_cap=cap,
         skip_after_seconds=skip,
         clients=cleaned,
+        after_first_limit=raw.get("after_first_limit") is True,
     )
 
 
@@ -367,6 +376,13 @@ class AdPlacementService:
         # Eski Admin sahifasi (versiyasiz) yuborgan ro'yxat PWA'ni o'chirib
         # qo'ymasin: u `pwa` haqida hali bilmaydi.
         legacy = _is_legacy(payload)
+        # Xuddi shunday, `after_first_limit` ni yubormagan sahifa uni o'chirmaydi.
+        stored = await self.get_settings()
+        raw = {
+            placement: {**rule, "after_first_limit": stored.rule(placement).after_first_limit}
+            if isinstance(rule, dict) and rule.get("after_first_limit") is None else rule
+            for placement, rule in raw.items()
+        }
         settings = AdPlacementSettings(
             rules={
                 placement: _clean_rule(raw.get(placement), placement, legacy=legacy)
@@ -482,48 +498,61 @@ class AdPlacementService:
                 ads.append(ad)
         return ads
 
-    async def next_ad(
-        self,
-        user,
-        *,
-        placement: str,
-        client: str = "",
-        language: str | None = None,
-        lesson_order: int | None = None,
-    ) -> dict | None:
-        """Shu joyda ko'rsatiladigan reklama, yoki `None`.
+    async def offered(
+        self, user, *, placement: str, client: str = "", language: str | None = None,
+    ) -> list[dict]:
+        """Shu o'quvchiga hozir shu joyda chiqishi mumkin bo'lgan reklamalar, navbati bilan.
 
-        `None` qaytishi — kutilgan holat, xato emas: chegara tugagan, joy
-        o'chirilgan, foydalanuvchi obunachi yoki katalog bo'sh.
+        Uchala transport (Telegram, PWA, Android) shu javobni oladi. Bo'sh
+        ro'yxat — kutilgan holat, xato emas: joy o'chirilgan, foydalanuvchi
+        obunachi, kunlik chegara tugagan, hali limitga yetmagan yoki katalog bo'sh.
         """
         placement = normalize_placement(placement)
         rule = (await self.get_settings()).rule(placement)
         if not rule.enabled or not rule.allows_client(client):
-            return None
-
+            return []
         if rule.audience == AUDIENCE_FREE_ONLY and _has_full_access(user):
-            return None
+            return []
+        if rule.daily_cap and await self.used_today(user, placement=placement) >= rule.daily_cap:
+            return []
+        if rule.after_first_limit and not await self._reached_a_limit(user):
+            return []
+        language = language or getattr(user, "language", None)
+        ads = await self._in_turn(
+            user, await self.list_for_placement(placement, language=language, client=client))
+        # Joyi va yopish vaqti rolikdan emas, joy qoidasidan keladi.
+        return [{**self.ads.payload(ad, language=language), "placement": placement,
+                 "skip_after_seconds": rule.skip_after_seconds} for ad in ads]
 
-        if rule.daily_cap:
-            used = await self.used_today(user, placement=placement)
-            if used >= rule.daily_cap:
-                return None
+    async def next_ad(
+        self, user, *, placement: str, client: str = "", language: str | None = None,
+    ) -> dict | None:
+        """Navbatdagi bitta reklama, yoki `None`."""
+        ads = await self.offered(user, placement=placement, client=client, language=language)
+        return ads[0] if ads else None
 
-        candidates = await self.list_for_placement(
-            placement, language=language or getattr(user, "language", None), client=client
+    async def _reached_a_limit(self, user) -> bool:
+        """Akkaunt biror bepul limitga hech bo'lmasa bir marta yetganmi (har qurilmada).
+
+        Bu yozuvni limit dvigatelining o'zi qoldiradi. Yozuv yo'qolsa reklama
+        faqat kechroq boshlanadi.
+        """
+        return await ConversionFunnelService(self.session).has_event(
+            telegram_id=actual_telegram_id(user), user_id=account_user_id(user), event_name="limit_hit",
         )
-        if not candidates:
-            return None
 
-        # Dars yakunida ketma-ket bir xil reklama chiqmasin: dars raqami
-        # bo'yicha aylanma tanlov (tasodifiy emas — takrorlanadigan bo'lsin).
-        index = int(lesson_order or 0) % len(candidates)
-        payload = self.ads.payload(
-            candidates[index], language=language or getattr(user, "language", None)
-        )
-        payload["placement"] = placement
-        payload["skip_after_seconds"] = rule.skip_after_seconds
-        return payload
+    async def _in_turn(self, user, ads: list) -> list:
+        """Kam ko'rilgani oldin; teng bo'lsa eskisi oldin (`_playable` tartibi)."""
+        if len(ads) < 2:
+            return ads
+        seen = dict((await self.session.execute(
+            select(CourseAdView.ad_id, func.count(CourseAdView.id)).where(
+                owner_clause(CourseAdView, user),
+                CourseAdView.ad_id.in_([ad.id for ad in ads]),
+                CourseAdView.created_at >= datetime.now(timezone.utc) - TURN_WINDOW,
+            ).group_by(CourseAdView.ad_id)
+        )).all())
+        return sorted(ads, key=lambda ad: seen.get(ad.id, 0))
 
     async def record_view(
         self,

@@ -668,6 +668,8 @@ private fun AppRoot(
             var phrasebookOpen by remember { mutableStateOf(false) }
             var adRequest by remember { mutableStateOf<AdRequest?>(null) }
             var screenCenterAdAsked by rememberSaveable { mutableStateOf(false) }
+            // A celebration, a question or an offer of the course home is open or next.
+            var homeWindowOpen by remember { mutableStateOf(false) }
             val optin = LocalReminderOptin.current
             val adsUnlockedAfterLimit by app.appSettings.adsUnlockedAfterLimit
                 .collectAsStateWithLifecycle(initialValue = false)
@@ -1039,38 +1041,19 @@ private fun AppRoot(
             // Ads are a post-limit experience. A new learner gets the product
             // first; only after a real limit screen has appeared once may the
             // existing server-controlled ad placements start requesting ads.
-            LaunchedEffect(
-                onboardingState.completed,
-                notificationPrimerSeen,
-                widgetSession.reminderEnabled,
-                optin?.open,
-                adsUnlockedAfterLimit,
-                limitOverlayVisible,
-                courseState.map?.hsk30?.promo?.eligible,
-                courseState.isClaimingHsk30Promo,
-                courseState.hsk30PromoVisible,
-                expirySheetToken,
-                storiesNews,
-            ) {
-                if (
-                    !screenCenterAdAsked && expirySheetToken == null && storiesNews == null && !storiesNewsTurn &&
-                    adsUnlockedAfterLimit &&
-                    !limitOverlayVisible &&
-                    courseState.map?.hsk30?.promo?.eligible != true &&
-                    !courseState.isClaimingHsk30Promo &&
-                    !courseState.hsk30PromoVisible &&
-                    onboardingState.completed &&
-                    (notificationPrimerSeen || widgetSession.reminderEnabled || optin?.open == true)
-                ) {
-                    screenCenterAdAsked = true
-                    delay(SCREEN_CENTER_AD_DELAY_MS)
-                    if (adRequest == null && !limitOverlayVisible && expirySheetToken == null &&
-                        courseState.map?.hsk30?.promo?.eligible != true &&
-                        !courseState.isClaimingHsk30Promo && !courseState.hsk30PromoVisible
-                    ) {
-                        adRequest = AdRequest(placement = AdViewModel.PLACEMENT_SCREEN_CENTER)
-                    }
-                }
+            // The centre ad comes once an opening and after every window of ours:
+            // the course has to be read first, or its windows are not known yet.
+            val centerAdTurn = !screenCenterAdAsked && adsUnlockedAfterLimit && adRequest == null &&
+                courseState.map != null && !courseState.isLoading && !courseState.isRefreshing && !homeWindowOpen &&
+                expirySheetToken == null && storiesNews == null && !storiesNewsTurn && !limitOverlayVisible &&
+                courseState.map?.hsk30?.promo?.eligible != true && !courseState.isClaimingHsk30Promo &&
+                !courseState.hsk30PromoVisible && onboardingState.completed &&
+                (notificationPrimerSeen || widgetSession.reminderEnabled || optin?.open == true)
+            LaunchedEffect(centerAdTurn) {
+                if (!centerAdTurn) return@LaunchedEffect
+                delay(SCREEN_CENTER_AD_DELAY_MS)
+                screenCenterAdAsked = true
+                adRequest = AdRequest(placement = AdViewModel.PLACEMENT_SCREEN_CENTER)
             }
             var goalPickerOpen by remember { mutableStateOf(false) }
             var practiceRequest by remember { mutableStateOf<PracticeRequest?>(null) }
@@ -2453,6 +2436,12 @@ private fun AppRoot(
                                             }.await().also { saved -> if (saved) courseViewModel.load() }
                                         },
                                     )
+                                }
+                                val homeWindow = otherMoment || earlyDue != null || earlyDays != null ||
+                                    optin?.openSheet != null || optin?.sheet != null
+                                DisposableEffect(homeWindow) {
+                                    homeWindowOpen = homeWindow
+                                    onDispose { homeWindowOpen = false }
                                 }
                                 // The reminder asks of the course home, after every other moment.
                                 if (optin != null) CourseHomeAsks(

@@ -6,6 +6,7 @@ qurilmani almashtirgan yoki brauzer xotirasini tozalagan odam uchun chegara
 umuman yo'q edi. Endi u Telegram akkaunti bo'yicha serverda sanaladi.
 """
 
+import json
 import os
 import tempfile
 import unittest
@@ -19,6 +20,7 @@ from sqlalchemy.pool import StaticPool
 
 from app.db import models  # noqa: F401
 from app.db.base import Base
+from app.db.models.conversion_funnel_event import ConversionFunnelEvent
 from app.db.models.course_ad import CourseAdCreative, CourseAdView
 from app.db.models.course_miniapp_profile import CourseMiniAppProfile
 from app.db.models.user import User
@@ -572,28 +574,114 @@ class AdPlacementServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNotNone(shown)
         self.assertEqual("dars_yakuni", shown["ad_type"])
 
-    async def test_lesson_end_rotates_rather_than_repeating(self):
-        await self._seed(
-            _creative(1, placements=PLACEMENT_LESSON_END),
-            _creative(2, placements=PLACEMENT_LESSON_END),
-        )
+    async def _watch(self, service, user, *, client, placement=PLACEMENT_SCREEN_CENTER):
+        """One opening: what the place serves, watched and counted."""
+        ad = await service.next_ad(user, placement=placement, client=client)
+        await service.record_view(
+            user, placement=placement, ad_id=ad["id"], watched_seconds=5, client=client)
+        return ad["id"]
 
+    async def _unlimited(self, service, **rule):
+        await service.save_settings({"version": 2, "placements": {
+            place: {"daily_cap": 0, **rule} for place in (PLACEMENT_LESSON_END, PLACEMENT_SCREEN_CENTER)}})
+
+    async def test_ads_take_turns_in_both_places_and_across_devices(self):
+        both = "lesson_end,screen_center"
+        await self._seed(*(_creative(number, placements=both) for number in (1, 2, 3)))
         async with self.sessions() as session:
             service = AdPlacementService(session)
+            await self._unlimited(service)
             user = await self._user_row(session)
-            shown = [
-                (
-                    await service.next_ad(
-                        user,
-                        placement=PLACEMENT_LESSON_END,
-                        client="miniapp",
-                        lesson_order=order,
-                    )
-                )["id"]
-                for order in (1, 2, 3, 4)
-            ]
+            shown = [await self._watch(service, user, client=client, placement=place) for client, place in (
+                ("pwa", PLACEMENT_SCREEN_CENTER), ("miniapp", PLACEMENT_LESSON_END),
+                ("android", PLACEMENT_SCREEN_CENTER), ("pwa", PLACEMENT_LESSON_END))]
+        self.assertEqual([1, 2, 3, 1], shown)
 
-        self.assertEqual(2, len(set(shown)))
+    async def test_a_new_ad_goes_first_and_old_views_are_forgotten(self):
+        await self._seed(*(_creative(number, placements=PLACEMENT_SCREEN_CENTER) for number in (1, 2)))
+        now = datetime.now(timezone.utc)
+        async with self.sessions() as session:
+            session.add_all([
+                CourseAdView(user_id=1, ad_id=1, level="hsk1", lesson_order=0, placement=PLACEMENT_SCREEN_CENTER,
+                             created_at=now - timedelta(days=2)),
+                CourseAdView(user_id=1, ad_id=2, level="hsk1", lesson_order=0, placement=PLACEMENT_SCREEN_CENTER,
+                             created_at=now - timedelta(days=31)),
+                # Another learner's views never move this learner's turn.
+                *(CourseAdView(user_id=2, ad_id=2, level="hsk1", lesson_order=0, placement=PLACEMENT_SCREEN_CENTER,
+                               created_at=now - timedelta(days=2)) for _ in range(3)),
+            ])
+            await session.commit()
+            ads = await AdPlacementService(session).offered(
+                await self._user_row(session), placement=PLACEMENT_SCREEN_CENTER, client="pwa")
+        self.assertEqual([2, 1], [ad["id"] for ad in ads])
+
+    async def test_an_ad_chosen_for_one_platform_is_offered_only_there(self):
+        await self._seed(_creative(1, placements=PLACEMENT_SCREEN_CENTER, target_clients="pwa"))
+        async with self.sessions() as session:
+            service, user = AdPlacementService(session), await self._user_row(session)
+            offered = {client: [ad["id"] for ad in await service.offered(
+                user, placement=PLACEMENT_SCREEN_CENTER, client=client)] for client in CREATIVE_TARGET_CLIENTS}
+        self.assertEqual({"miniapp": [], "pwa": [1], "android": []}, offered)
+
+    async def test_the_text_and_the_closing_time_come_with_every_offered_ad(self):
+        ad = _creative(1, placements=PLACEMENT_SCREEN_CENTER)
+        ad.localized_copy = json.dumps({"ru": {"title": "Реклама"}, "tj": {"title": "Эълон"}})
+        await self._seed(ad)
+        async with self.sessions() as session:
+            service, user = AdPlacementService(session), await self._user_row(session)
+            await self._unlimited(service, skip_after_seconds=9)
+            for language, title in (("ru", "Реклама"), ("tj", "Эълон")):
+                served = (await service.offered(
+                    user, placement=PLACEMENT_SCREEN_CENTER, client="android", language=language))[0]
+                self.assertEqual((title, 9, PLACEMENT_SCREEN_CENTER),
+                                 (served["title"], served["skip_after_seconds"], served["placement"]))
+
+    # --- birinchi limit ---------------------------------------------------
+
+    async def test_ads_can_wait_for_the_first_limit_on_every_platform(self):
+        await self._seed(_creative(1, placements=PLACEMENT_SCREEN_CENTER))
+        async with self.sessions() as session:
+            service, user = AdPlacementService(session), await self._user_row(session)
+
+            async def served():
+                return [bool(await service.next_ad(user, placement=PLACEMENT_SCREEN_CENTER, client=client))
+                        for client in CREATIVE_TARGET_CLIENTS]
+
+            self.assertEqual([True] * 3, await served(), "settings without the choice keep today's answer")
+            await self._unlimited(service, after_first_limit=True)
+            self.assertEqual([False] * 3, await served())
+            session.add(ConversionFunnelEvent(user_id=2, telegram_id=9999, event_name="limit_hit"))
+            session.add(ConversionFunnelEvent(user_id=1, telegram_id=TELEGRAM_ID, event_name="paywall_seen"))
+            await session.commit()
+            self.assertEqual([False] * 3, await served(), "another account or event opens nothing")
+            session.add(ConversionFunnelEvent(user_id=1, telegram_id=TELEGRAM_ID, event_name="limit_hit",
+                                              created_at=datetime.now(timezone.utc) - timedelta(days=90)))
+            await session.commit()
+            self.assertEqual([True] * 3, await served())
+
+    async def test_an_account_without_telegram_reaches_its_own_limit(self):
+        await self._seed(_creative(1, placements=PLACEMENT_SCREEN_CENTER))
+        async with self.sessions() as session:
+            service, user = AdPlacementService(session), await self._user_row(session)
+            user.telegram_id = None
+            await self._unlimited(service, after_first_limit=True)
+            session.add(ConversionFunnelEvent(user_id=2, telegram_id=None, event_name="limit_hit"))
+            await session.commit()
+            self.assertIsNone(await service.next_ad(user, placement=PLACEMENT_SCREEN_CENTER, client="pwa"))
+            session.add(ConversionFunnelEvent(user_id=1, telegram_id=None, event_name="limit_hit"))
+            await session.commit()
+            self.assertIsNotNone(await service.next_ad(user, placement=PLACEMENT_SCREEN_CENTER, client="pwa"))
+
+    async def test_a_page_that_does_not_know_the_choice_leaves_it_as_it_was(self):
+        await self._seed()
+        async with self.sessions() as session:
+            service = AdPlacementService(session)
+            await self._unlimited(service, after_first_limit=True)
+            await self._unlimited(service, enabled=False)
+            rule = (await service.get_settings()).rule(PLACEMENT_LESSON_END)
+            self.assertEqual((False, True), (rule.enabled, rule.after_first_limit))
+            await self._unlimited(service, after_first_limit=False)
+            self.assertFalse((await service.get_settings()).rule(PLACEMENT_LESSON_END).after_first_limit)
 
     async def test_the_client_is_told_how_long_to_wait_before_closing(self):
         await self._seed(_creative(1, placements=PLACEMENT_SCREEN_CENTER))

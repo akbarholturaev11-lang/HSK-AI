@@ -1806,6 +1806,7 @@
     var NavBack = root.NavBack;
     return !(NavBack && (NavBack.blocked() || NavBack.top()));
   }
+  function letAd() { if (typeof root.flushPendingCenterAd === "function") root.flushPendingCenterAd(); }
   /* The facts are fetched only when the server offers the review (the
      moment once, or the course map badge for the rest of the window). */
   function loadYear(moment, fromBadge) {
@@ -1820,7 +1821,7 @@
       if (owner !== ledger() || !review || review.key !== moment.key) return;
       if (!fromBadge && (isHandled(moment.key) || !homeIdle())) return;
       renderStory("year", review, closeOverlay);
-    }).catch(function () { loadYear.busy = false; });
+    }).catch(function () { loadYear.busy = false; }).then(letAd);
   }
   function candidate() {
     if (valid(pending) && !isHandled(pending.key)) return pending;
@@ -1874,7 +1875,7 @@
      with which rows. They are drawn on the page's own sheet, so back, a swipe and Escape close them. */
   var LEFT_KEY = /^first-lesson:\d{4}-\d{2}-\d{2}$/, PLAN_KEY = /^year-goal:(\d{4})$/, LEVEL = /^n?hsk[1-9]$/;
   /* asking: the open question; offered: the map that had its turn; busyDay: another moment came today. */
-  var asking = null, offered = null, busyDay = "";
+  var asking = null, offered = null, turned = null, busyDay = "";
   function mapDay() { return String((root.MAP && root.MAP.progress && root.MAP.progress.local_date) || ""); }
   function homeMoment(kind, form) {
     var moment = root.MAP && root.MAP.progress && root.MAP.progress.moment;
@@ -2096,9 +2097,10 @@
     home: function () {
       var owner = ledger();
       setTimeout(function () {
-        if (owner.ready) owner.ready.then(offer);
-        else offer();
+        if (owner.ready) owner.ready.then(turn);
+        else turn();
       }, 900);
+      function turn() { offer(); turned = root.MAP; letAd(); }
       function offer() {
         if (owner !== ledger()) return;
         /* A map has one turn for the left first lesson, when it arrives: never later, over another window
@@ -2135,6 +2137,8 @@
         }
       }
     },
+    /* The centre ad waits while the home has not been checked for this map, or a story is loading. */
+    due: function () { return turned !== root.MAP || !!loadYear.busy; },
     /* The page's own opening asks here before Starter 0 opens by itself. True: the question takes it
        from here, and `boot.go` (the ordinary opening) or `boot.ready` (nothing opens by itself)
        follows the answer. */

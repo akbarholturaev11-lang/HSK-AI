@@ -39,6 +39,11 @@ The server SHALL name a product only for a skill in which the learner has repeat
 - **WHEN** the card was shown on one device and the learner finishes a lesson on another within the pause
 - **THEN** no Shop card is offered there
 
+#### Scenario: The country is not in the request
+
+- **WHEN** no trusted country comes with the request
+- **THEN** the phone's time zone decides by the rule of the limit window's video, and an unknown place gets no card
+
 #### Scenario: A Pro learner
 
 - **WHEN** the learner has Pro or an active Trial
@@ -103,6 +108,11 @@ An offer SHALL not open over another window, and SHALL not close one.
 
 - **WHEN** a streak, year goal, recap, reminder, new-section or Pro notice window is open or due
 - **THEN** the offer waits until the course screen is free again
+
+#### Scenario: The course arrives before the ad script
+
+- **WHEN** the course is drawn while the page is still loading its scripts
+- **THEN** the ad is shown later in the same opening, not lost
 
 #### Scenario: The network is slow
 

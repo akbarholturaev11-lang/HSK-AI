@@ -637,6 +637,8 @@ jobs:
         run: python -m pytest -q tests/e2e/test_path_steps_web.py
       - name: Verify the question about a left first lesson and the goal for the year in Telegram and PWA
         run: python -m pytest -q tests/e2e/test_early_days_web.py
+      - name: Verify that the centre ad waits for the course home's own windows in Telegram and PWA
+        run: python -m pytest -q tests/e2e/test_centre_ad_web.py
 
   miniapp-ui:
     runs-on: ubuntu-24.04

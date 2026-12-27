@@ -3439,9 +3439,10 @@ function adPlacementRule(draft){
   const daily=$('adPlacementDailyCap'),skip=$('adPlacementSkipAfter'),audience=$('adPlacementAudience')?.value;
   if(!daily?.validity.valid||!skip?.validity.valid||!Object.hasOwn(adPlacementAudiences,audience))return null;
   const clients=[...before.clients.filter(client=>client==='desktop'||scope.includes(client)),...scope.filter(client=>!before.clients.includes(client))];
-  const rule={enabled:$('adPlacementEnabled').checked,audience,daily_cap:Number(daily.value),skip_after_seconds:Number(skip.value),clients};
+  const rule={enabled:$('adPlacementEnabled').checked,audience,daily_cap:Number(daily.value),skip_after_seconds:Number(skip.value),clients,after_first_limit:$('adPlacementAfterLimit').checked};
   const globalOff=before.enabled&&!rule.enabled&&clients.length===before.clients.length&&
-    rule.audience===before.audience&&rule.daily_cap===before.daily_cap&&rule.skip_after_seconds===before.skip_after_seconds;
+    rule.audience===before.audience&&rule.daily_cap===before.daily_cap&&rule.skip_after_seconds===before.skip_after_seconds&&
+    rule.after_first_limit===(before.after_first_limit===true);
   return scope.length||globalOff?rule:null;
 }
 async function editAdPlacement(placement){
@@ -3467,6 +3468,7 @@ async function editAdPlacement(placement){
       <div class="placement-types"><small>${esc(t('adPlacementTypes'))}</small><p>${Object.values(courseAdTypeLabels).map(key=>esc(t(key))).join(', ')}</p></div>
       <fieldset class="placement-clients"><legend>${esc(t('statsTabPlatforms'))}</legend>${clients}<p class="alert" id="adPlacementScopeValidation" role="alert" hidden>${esc(t('adPlacementClientRequired'))}</p></fieldset>
       <div class="form-field"><label for="adPlacementAudience">${esc(t('adPlacementAudience'))}</label>${segmentedSelect('adPlacementAudience',Object.entries(adPlacementAudiences).map(([id,key])=>[id,t(key)]),rule.audience)}</div>
+      <label class="switch-row"><span>${esc(t('adPlacementAfterLimit'))}</span><input class="switch" id="adPlacementAfterLimit" type="checkbox" ${rule.after_first_limit===true?'checked':''}></label>
       <div class="management-form-pair">${field('adPlacementDailyCap','dailyLimit',rule.daily_cap,50,'adPlacementUnlimited')}${field('adPlacementSkipAfter','adPlacementSkip',rule.skip_after_seconds,60,'adPlacementImmediate')}</div>
     </form>`;
     drawer(label,fields,btn('saveChanges','managementPrepare','primary'));

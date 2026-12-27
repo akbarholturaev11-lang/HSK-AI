@@ -4,22 +4,22 @@ A checkbox records verified local evidence only. Merge, deploy, a setting in pro
 
 ## 1. Ordinary ads on the server (stage A)
 
-- [ ] 1.1 Take turns in `AdPlacementService` for `next_ad` and the Android list. Verify: `tests/test_ad_placement_service.py`, three ads and three openings give three ads.
-- [ ] 1.2 Pass the platform in the Android listing. Verify: an ad for `pwa` is absent on Android; a counted view reaches the daily number.
-- [ ] 1.3 Check the report of a PWA view by permission, not by a second choice. Verify: two devices, both views counted; a foreign, inactive or other-platform ad is still refused.
-- [ ] 1.4 Add `after_first_limit` to the place's rule, read from `limit_hit`. Verify: absent keeps today's answer; on, with and without a reached limit, on the three transports.
-- [ ] 1.5 Measure the new reads on real PostgreSQL with a large table. Verify: the plan uses the existing indexes; times are written in the pull request.
+- [x] 1.1 Take turns in `AdPlacementService` for `next_ad` and the Android list. Verify: `tests/test_ad_placement_service.py`, three ads and three openings give three ads.
+- [x] 1.2 Pass the platform in the Android listing. Verify: an ad for `pwa` is absent on Android; a counted view reaches the daily number.
+- [x] 1.3 Check the report of a PWA view by permission, not by a second choice. Verify: two devices, both views counted; a foreign, inactive or other-platform ad is still refused.
+- [x] 1.4 Add `after_first_limit` to the place's rule, read from `limit_hit`. Verify: absent keeps today's answer; on, with and without a reached limit, on the three transports.
+- [x] 1.5 Measure the new reads on real PostgreSQL with a large table. Verify: the plan uses the existing indexes; times are written in the pull request. Local PostgreSQL 15 with 600 000 and 400 000 rows: 1.6 ms and 4.2 ms for the busiest account, 0.04 ms for an ordinary one.
 
 ## 2. Ordinary ads in the admin and on Android (stage A)
 
-- [ ] 2.1 One switch in the Admin PWA place editor, following its Penpot board. Verify: the signed save path, an older cached editor keeps the stored value, screenshots at 390 and 320 px.
-- [ ] 2.2 Reproduce the Android centre ad over an open celebration in a test; if it happens, make the ad wait. Verify: the test fails before and passes after; an emulator run.
-- [ ] 2.3 Prove on the web that the centre ad waits for the moment windows, year goal and recap. Verify: Chromium and WebKit.
+- [x] 2.1 One switch in the Admin PWA place editor, following its Penpot board. Verify: the signed save path, an older cached editor keeps the stored value, screenshots at 390 and 320 px.
+- [x] 2.2 Reproduce the Android centre ad over an open celebration in a test; if it happens, make the ad wait. Verify: the test fails before and passes after; an emulator run.
+- [x] 2.3 Prove on the web that the centre ad waits for the moment windows, year goal and recap. Verify: Chromium and WebKit, `tests/e2e/test_centre_ad_web.py`; five of its cases fail on the page before this change.
 
 ## 3. The Shop card on the server (stage B)
 
 - [ ] 3.1 Migration: nullable `offer_ref` on `course_ad_views`. Verify: up, down and up on PostgreSQL with rows present.
-- [ ] 3.2 The learner's repeated skills, the ranked products and the call of `decide`; the country by the owner's answer to the open question. Verify: every NO_SHOW reason, both Shop sources off and on, another level, a missing title.
+- [ ] 3.2 The learner's repeated skills, the ranked products and the call of `decide`; the country by `phone_place` and any other sign the product already holds (owner, 2026-12-28). Verify: every NO_SHOW reason, both Shop sources off and on, another level, a missing title.
 - [ ] 3.3 `next_offer`: Shop, ordinary ad, nothing; the shared daily number; the `offers=1` client mark; the report of a shown card. Verify: every scenario of the spec; the lesson's answer is unchanged when the Shop part fails.
 - [ ] 3.4 Count Shop cards apart from ordinary ads in the admin's view totals. Verify: the analytics and monitoring registries.
 

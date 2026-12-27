@@ -112,20 +112,24 @@ def create_miniapp_ads_router(
                 service = AdPlacementService(session)
                 # Same placements and account-wide caps as the Mini App; the
                 # Admin platform switch for the iPhone PWA is its own.
-                ad = await service.next_ad(
-                    user, placement=placement, client=CLIENT_PWA, lesson_order=lesson,
-                    language=payload.get("lang") if isinstance(payload.get("lang"), str) and payload["lang"] in {"uz", "ru", "tj"} else user.language,
-                )
+                language = payload.get("lang") if payload.get("lang") in ("uz", "ru", "tj") else user.language
                 if writing:
-                    if not ad or ad["id"] != ad_id:
+                    # The report asks whether this ad belongs here, not whether it would
+                    # be chosen again: a view on another device moves the turn on.
+                    if ad_id not in {ad.id for ad in await service.list_for_placement(
+                            placement, language=language, client=CLIENT_PWA)}:
                         raise PwaAuthError("ad_not_available", status_code=409)
                     result = await service.record_view(
                         user, placement=placement, ad_id=ad_id, watched_seconds=watched,
                         level=str(payload.get("level") or "hsk1")[:16], lesson_order=lesson,
                         client=CLIENT_PWA,
                     )
+                    if not result.get("ok"):
+                        raise PwaAuthError("ad_not_available", status_code=409)
                     await session.commit()
                 else:
+                    ad = await service.next_ad(
+                        user, placement=placement, client=CLIENT_PWA, language=language)
                     result = {"ok": True, "ad": ad, "placement": placement}
                 headers["X-HSK-PWA-User-ID"] = str(user.id)
                 return JSONResponse(result, headers=headers)
@@ -146,11 +150,6 @@ def create_miniapp_ads_router(
             # Imzosiz chaqiruvga reklama berilmaydi: chegara akkauntga bog'liq.
             return JSONResponse(content={"ok": True, "ad": None, "placement": placement})
 
-        try:
-            lesson_order = int(request.query_params.get("lesson") or 0)
-        except (TypeError, ValueError):
-            lesson_order = 0
-
         async with session_factory() as session:
             user = await UserRepository(session).get_by_telegram_id(telegram_id)
             if not user:
@@ -168,7 +167,6 @@ def create_miniapp_ads_router(
                 placement=placement,
                 client=CLIENT,
                 language=chosen_lang,
-                lesson_order=lesson_order,
             )
             status = await service.status(user, placement=placement, client=CLIENT)
 

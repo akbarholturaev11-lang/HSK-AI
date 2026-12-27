@@ -181,6 +181,32 @@ class PwaLearningParityTests(unittest.IsolatedAsyncioTestCase):
                 # NXT-019: the browser view is attributed to the PWA, not the Mini App.
                 self.assertEqual(rows[0].client, 'pwa')
 
+    async def test_pwa_ad_report_counts_the_ad_that_was_shown_whatever_another_device_saw(self):
+        self.client._transport.app.include_router(create_miniapp_ads_router(session_factory=self.sessions, settings_obj=self.settings))
+        headers = await self.login()
+        async with self.sessions() as db:
+            db.add_all([_creative(1, placements='screen_center'), _creative(2, placements='screen_center'),
+                        _creative(3, placements='screen_center', target_clients='android'),
+                        _creative(4, placements='lesson_end')])
+            await db.commit()
+        with patch.object(CourseAdService, 'ensure_media_available', new=AsyncMock(return_value=(True, ''))):
+            shown = (await self.client.get('/api/v3/pwa/ad?placement=screen_center')).json()['ad']['id']
+            self.assertEqual(shown, 1)
+            async with self.sessions() as db:
+                # Meanwhile the phone shows the same ad and uses the day's number.
+                await AdPlacementService(db).record_view(
+                    await db.get(User, 1), placement='screen_center', ad_id=1, watched_seconds=5, client='android')
+                await db.commit()
+            report = {'placement': 'screen_center', 'watched_seconds': 5}
+            saved = await self.client.post('/api/v3/pwa/ad/view', headers=headers, json={**report, 'ad_id': 1})
+            self.assertEqual(saved.status_code, 200, saved.text)
+            for foreign in (3, 4, 99):
+                refused = await self.client.post('/api/v3/pwa/ad/view', headers=headers, json={**report, 'ad_id': foreign})
+                self.assertEqual((refused.status_code, refused.json()['error']), (409, 'ad_not_available'))
+        async with self.sessions() as db:
+            rows = (await db.scalars(select(CourseAdView).order_by(CourseAdView.id))).all()
+            self.assertEqual([(row.ad_id, row.client) for row in rows], [(1, 'android'), (1, 'pwa')])
+
     async def test_compact_context_feedback_reuses_bot_record_reward_and_admin_categories(self):
         headers = await self.login()
         context = {'kind': 'lesson', 'level': 'hsk1', 'lesson_id': 1}

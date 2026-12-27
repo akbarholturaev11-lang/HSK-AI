@@ -83,13 +83,11 @@ from app.services.course_miniapp_practice_service import CourseMiniAppPracticeSe
 from app.services.course_mistake_service import CourseMistakeService
 from app.services.desktop_auth_service import DesktopAuthError, DesktopAuthService
 from app.services.desktop_subscription_service import DesktopSubscriptionError, DesktopSubscriptionService
-from app.services.entitlements.state import has_full_access, resolve_state
 from app.services.miniapp_hint_service import MiniAppHintService
 from app.services import mistake_drill_factory as drills
 from app.services import pro_offer
 from app.services.ad_placement_service import (
     AD_PLACEMENTS,
-    AUDIENCE_FREE_ONLY,
     AdPlacementService,
     normalize_placement as normalize_ad_placement,
 )
@@ -812,29 +810,8 @@ def create_android_features_router(
                 # qurilmaga emas, Telegram akkauntga: telefonda ikkitasini
                 # ko'rgan odamda desktopda nol qoladi.
                 placements = AdPlacementService(session)
-                status = await placements.status(user, placement=slot, client="android")
-                if not status.get("enabled"):
-                    raise AndroidFeatureError("course_ad_not_found", status_code=404)
-                remaining = status.get("remaining")
-                if remaining is not None and remaining <= 0:
-                    raise AndroidFeatureError("course_ad_not_found", status_code=404)
-
-                rule = (await placements.get_settings()).rule(slot)
-                if rule.audience == AUDIENCE_FREE_ONLY and has_full_access(
-                    resolve_state(user)
-                ):
-                    raise AndroidFeatureError("course_ad_not_found", status_code=404)
-
-                service = placements.ads
-                ads = []
-                for ad in await placements.list_for_placement(
-                    slot, language=getattr(user, "language", None)
-                ):
-                    payload = service.payload(ad, language=getattr(user, "language", None))
-                    payload["placement"] = slot
-                    payload["skip_after_seconds"] = rule.skip_after_seconds
-                    ads.append(payload)
-                if service.media_backup_changed:
+                ads = await placements.offered(user, placement=slot, client="android")
+                if placements.ads.media_backup_changed:
                     await session.commit()
             ads = [ad for ad in ads if ad.get("ad_type") in allowed_types]
             if not ads:
