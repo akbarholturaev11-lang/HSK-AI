@@ -61,7 +61,8 @@ class TelegramMonitoringChainTests(unittest.IsolatedAsyncioTestCase):
                                            ("learning_rewards", "save_unconfirmed", "course_v3"),
                                            ("voice_practice", "load_failed", "mic_unavailable"),
                                            ("friends", "load_failed", "friends"),
-                                           ("story_series", "load_failed", "stories_media")):
+                                           ("story_series", "load_failed", "stories_media"),
+                                           ("course_ads", "load_failed", "shop_scene")):
                 await assert_monitoring_chain(
                     self, platform="telegram", feature=feature, failure=failure, site=site,
                     sessions=sessions, client=client, intake_route="/api/miniapp/event",
