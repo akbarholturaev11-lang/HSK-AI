@@ -15,7 +15,7 @@ position:relative;width:var(--w);height:var(--h);margin:0 auto;overflow:hidden;b
 /* the page that comes under a finger */
 .le-come{position:absolute;left:0;right:0;top:0;z-index:4;background:#101a24}
 /* ---------- the picture ---------- */
-.le-pic{position:relative;height:calc(min(calc(var(--w) / var(--r,1.184)),calc(var(--h) * .42)) + var(--safe-t));overflow:hidden;background:#1b2733;touch-action:none;cursor:pointer}
+.le-pic{position:relative;height:calc(min(calc(var(--w) / var(--r,1.184)),calc(var(--h) * .42)) + var(--safe-t));overflow:hidden;background:#1b2733 center/cover;touch-action:none;cursor:pointer}
 .le-pic video,.le-pic img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .le-pic video::-webkit-media-controls{display:none!important}
 .le-loading .le-pic::before{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 30%,#ffffff14 50%,transparent 70%);animation:le-shine 1.4s linear infinite}

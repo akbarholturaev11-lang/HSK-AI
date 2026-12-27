@@ -42,10 +42,10 @@ class PracticeUIAdoptionTests(unittest.TestCase):
                         (ROOT / f"localization/ui/{locale}/course.json").read_text(encoding="utf-8")
                     )["messages"]
                     self.assertEqual(len(old), count)
-                    self.assertEqual(len(catalog), 1435)
+                    self.assertEqual(len(catalog), 1462)
                     for key, label in old.items():
                         self.assertEqual(catalog[f"{'mistakesPage' if page == 'mistakes' else page}.{key}"], label)
-            self.assertLess(source.index("hsk-course-i18n.js?v=20261224-c51b477d6b7a"),
+            self.assertLess(source.index("hsk-course-i18n.js?v=20261227-3e548264b859"),
                             source.index("var L={"))
             self.assertEqual(source.count("var L={"), 1)
 

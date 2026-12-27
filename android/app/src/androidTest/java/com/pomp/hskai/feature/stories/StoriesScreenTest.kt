@@ -33,7 +33,6 @@ import com.pomp.hskai.data.api.StoryLineDto
 import com.pomp.hskai.data.api.StoryPartDto
 import com.pomp.hskai.data.api.StoryWordDto
 import com.pomp.hskai.feature.limit.LimitGate
-import com.pomp.hskai.feature.limit.LimitGateState
 import java.lang.reflect.Proxy
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -228,18 +227,18 @@ class StoriesScreenTest {
         assertEquals("next", asked.last())
     }
 
-    @Test fun theLimitOffersProOnlyWhereTheBuildMaySellIt() {
-        state = state.copy(rolling = false, panel = StoryPanel.Limit(ApiError.LimitReached(null, "2099-01-01T00:00:00Z", R.string.hsk_course_stories_limit), "cafe" to 1))
-        var gate by mutableStateOf(LimitGate()) // Google Play: nothing is sold.
-        compose.setContent {
-            PompHskAiTheme { StoriesScreen(state, MutableStateFlow(1f), MutableStateFlow(9f), MutableSharedFlow(), null, actions, gate, onBack = {}, onOpenTraining = {}) }
-        }
+    @Test fun theLimitOpensTheWindowOfTheAppOverThePart() {
+        val panel = StoryPanel.Limit(ApiError.LimitReached(null, "2099-01-01T00:00:00Z", R.string.hsk_course_stories_limit), "cafe" to 1)
+        state = state.copy(rolling = false, panel = panel)
+        show()
+        compose.onNodeWithTag("section-limit-sheet").assertIsDisplayed()
+        compose.onNodeWithContentDescription(text(R.string.hsk_common_action_close)).performClick()
+        assertEquals(listOf("closeLimit"), asked)
+        state = state.copy(panel = panel.copy(open = false))
+        compose.onNodeWithTag("section-limit-sheet").assertDoesNotExist()
         compose.onNodeWithText(text(R.string.hsk_course_stories_limit)).assertIsDisplayed()
-        compose.onNodeWithText(text(R.string.hsk_course_stories_pro)).assertDoesNotExist()
         compose.onNodeWithText(text(R.string.hsk_course_stories_again)).performClick()
-        assertEquals(listOf("watchAgain"), asked)
-        gate = LimitGate(LimitGateState(canSubscribe = true))
-        compose.onNodeWithText(text(R.string.hsk_course_stories_pro)).assertIsDisplayed()
+        assertEquals("watchAgain", asked.last())
     }
 
     @Test fun whatNeedsNoLoadingIsThereFromTheStart() {
