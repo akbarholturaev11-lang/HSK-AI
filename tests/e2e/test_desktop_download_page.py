@@ -1041,3 +1041,52 @@ def test_search_articles_fit_the_screen_and_lead_on(desktop_download_url, browse
         page.wait_for_url(origin + "/uz/hsk-3-0-vs-2-0/")
         assert errors == []
         context.close()
+
+
+@pytest.mark.parametrize("path, lang, words", [
+    ("/uz/", "uz", "118 ta dars"), ("/ru/", "ru", "118 уроков"), ("/tj/", "tg", "118 дарс"),
+])
+def test_home_page_shows_the_recorded_product_in_its_own_language(desktop_download_url, browser, path, lang, words):
+    """The stills load at their real size and the clip is as long as the scenes of public-site-media.js expect."""
+    context, page, errors = _page(browser, viewport={"width": 390, "height": 844}, reduced_motion="reduce")
+    try:
+        page.goto(desktop_download_url.replace("/desktop-download", path))
+        assert words in page.locator("main").inner_text()
+        stills = page.locator("[data-media-slot] img")
+        assert stills.count() == 3
+        for index in range(3):
+            still = stills.nth(index)
+            still.scroll_into_view_if_needed()
+            page.wait_for_function("image => image.complete && image.naturalWidth === 390 && image.naturalHeight === 844",
+                                   arg=still.element_handle())
+        media = page.eval_on_selector_all(
+            "[data-media-slot] img, [data-product-video]", "all => all.flatMap(e => [e.getAttribute('src') || e.dataset.src, e.poster]).filter(Boolean)")
+        assert len(media) == 5 and all(f"/product-{lang}-" in url for url in media)
+        assert len({url.split("?v=")[1] for url in media}) == 1, "one new recording, one new cache key"
+        assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
+        assert errors == []
+    finally:
+        context.close()
+    clip = (STATIC_ROOT / f"assets/site-preview/product-{lang}-hero.mp4").read_bytes()
+    header = clip.index(b"mvhd") + 4  # version 0: created, modified, time scale, duration
+    scale, duration = (int.from_bytes(clip[header + at:header + at + 4], "big") for at in (12, 16))
+    script = (STATIC_ROOT / "public-site-media.js").read_text(encoding="utf-8")
+    scenes = [float(second) for second in re.findall(r"seconds < ([\d.]+)", script)]
+    assert scenes == sorted(scenes) and scenes[-1] < duration / scale
+    assert duration / scale == pytest.approx(20, abs=0.1)
+
+
+@pytest.mark.parametrize("path, words", [
+    ("/download", "в браузере без установки"), ("/uz/download/", "Brauzerda o‘rnatmasdan"),
+    ("/tj/download/", "Дар браузер бе насб"),
+])
+def test_download_page_says_that_the_browser_needs_no_install(desktop_download_url, browser, path, words):
+    context, page, errors = _page(browser)
+    try:
+        page.goto(desktop_download_url.replace("/desktop-download", path))
+        assert words in page.locator('meta[name="description"]').get_attribute("content")
+        # The words are true: the header has the browser entry.
+        assert page.locator('a[data-site-nav="start"]').first.get_attribute("href").startswith("/iphone-pwa?login=1")
+        assert errors == []
+    finally:
+        context.close()
