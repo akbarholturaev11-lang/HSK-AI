@@ -138,6 +138,9 @@ import com.pomp.hskai.domain.model.CourseMilestone
 import com.pomp.hskai.domain.model.CourseUnit
 import com.pomp.hskai.domain.model.LessonAccess
 import com.pomp.hskai.domain.model.LessonStatus
+import com.pomp.hskai.domain.model.PathStep
+import com.pomp.hskai.domain.model.PathStepKind
+import com.pomp.hskai.domain.model.PathStepState
 import com.pomp.hskai.domain.model.QuestChestState
 import com.pomp.hskai.domain.model.QuestDouble
 import com.pomp.hskai.domain.model.TodayTask
@@ -162,6 +165,8 @@ fun CourseScreen(
     /** A lesson not reached yet: the host offers the Mini App's skip test. */
     onLockedLesson: (CourseLesson) -> Unit = {},
     onTodayTask: (TodayTask) -> Unit,
+    /** A step between the lessons: the screen of Trenirovka or Lenta it stands for. */
+    onPathStep: (PathStepKind) -> Unit = {},
     onOpenChest: () -> Unit,
     onChestRewardConsumed: () -> Unit,
     onUnlockAnimationConsumed: () -> Unit = {},
@@ -221,6 +226,7 @@ fun CourseScreen(
 
                     else -> {
                         val rows = remember(map) { map.toRows() }
+                        val newStep = map.pathSteps.firstOrNull { it.state == PathStepState.OPEN }
                         val listState = rememberLazyListState()
                         val viewportHeight = listState.layoutInfo.viewportSize.height
                         val foundationVisible = map.level.equals("hsk1", ignoreCase = true) && map.foundation != null
@@ -323,6 +329,8 @@ fun CourseScreen(
                                             },
                                             onLockedLesson = onLockedLesson,
                                             onOpenChest = onOpenChest,
+                                            newStep = newStep,
+                                            onPathStep = onPathStep,
                                         )
                                     }
                                 }
@@ -1311,6 +1319,9 @@ private fun PathRow(
     /** A lesson not reached yet — the Mini App offers a skip test here. */
     onLockedLesson: (CourseLesson) -> Unit,
     onOpenChest: () -> Unit,
+    /** The step that says it is new. */
+    newStep: PathStep?,
+    onPathStep: (PathStepKind) -> Unit,
 ) {
     val offsetX = coursePathOffsetDp(row.unitIndex, row.nodeIndex, swing).dp
     val pandaPrompts = stringArrayResource(R.array.course_panda_prompts)
@@ -1400,6 +1411,8 @@ private fun PathRow(
                     }
 
                     is PathItem.Boss -> BossNodeFace()
+
+                    is PathItem.Step -> PathStepNode(item.step, new = item.step == newStep) { onPathStep(item.step.kind) }
                 }
             }
 
@@ -1434,6 +1447,14 @@ private fun PathRow(
                 }
 
                 PathItem.Chest -> Unit
+                is PathItem.Step -> Text(
+                    text = pathStepName(item.step.kind),
+                    style = MaterialTheme.typography.labelMedium
+                        .copy(fontSize = 12.sp, lineHeight = 15.sp),
+                    color = if (item.step.state == PathStepState.NEXT) PompColors.InkDisabled else PompColors.InkSecondary,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                )
                 is PathItem.Boss -> Text(
                     text = item.milestone.title.substringBefore(' ').ifBlank { item.milestone.title },
                     style = MaterialTheme.typography.labelMedium
@@ -1975,6 +1996,7 @@ private sealed interface PathItem {
     data class Lesson(val lesson: CourseLesson) : PathItem
     data object Chest : PathItem
     data class Boss(val milestone: CourseMilestone) : PathItem
+    data class Step(val step: PathStep) : PathItem
 }
 
 private sealed interface CourseRow {
@@ -1999,6 +2021,10 @@ private fun CourseMap.toRows(): List<CourseRow> = buildList {
         if (!unit.isLocked && unit.milestone != null) {
             nodes.add(minOf(3, nodes.size), PathItem.Chest)
             nodes.add(PathItem.Boss(unit.milestone))
+        }
+        pathSteps.forEach { step ->
+            val place = nodes.indexOfLast { (it as? PathItem.Lesson)?.lesson?.order == step.after || (it as? PathItem.Step)?.step?.after == step.after }
+            if (place >= 0) nodes.add(place + 1, PathItem.Step(step))
         }
         nodes.forEachIndexed { nodeIndex, item ->
             val pandaPrompt = if (

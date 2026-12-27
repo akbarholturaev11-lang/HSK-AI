@@ -194,6 +194,7 @@ import com.pomp.hskai.core.settings.DailyGoal
 import com.pomp.hskai.core.settings.PinyinVisibility
 import com.pomp.hskai.domain.model.CourseLesson
 import com.pomp.hskai.domain.model.LessonAccess
+import com.pomp.hskai.domain.model.PathStepKind
 import com.pomp.hskai.domain.model.TodayTask
 import com.pomp.hskai.feature.lesson.LessonOutcome
 import com.pomp.hskai.feature.lesson.LessonEntryOverlay
@@ -1345,6 +1346,12 @@ private fun AppRoot(
                 storiesEntry = PracticeEntry.TAB
                 storiesFound = true
             }
+            /** Lenta from the course screen; back leads there again. */
+            fun openStories(entry: PracticeEntry) {
+                storiesEntry = entry
+                storiesFrom = MainTab.COURSE
+                requestedTab = MainTab.STORIES
+            }
             // The call opens over the tab. A spent allowance is said before it, as on the AI Voice tab.
             var voiceSpentOpen by remember { mutableStateOf(false) }
             fun openVoiceCall(entry: PracticeEntry) {
@@ -1508,7 +1515,21 @@ private fun AppRoot(
                         task.role?.takeIf { it.isNotBlank() }?.let(voiceViewModel::selectRole)
                         if (training != null) openVoiceCall(PracticeEntry.COURSE) else requestedTab = MainTab.VOICE
                     }
+
+                    "story" -> openStories(PracticeEntry.COURSE)
                 }
+            }
+
+            fun openPathStep(kind: PathStepKind) {
+                val request = when (kind) {
+                    PathStepKind.STORY -> return openStories(PracticeEntry.PATH)
+                    PathStepKind.VOICE -> return openVoiceCall(PracticeEntry.PATH)
+                    PathStepKind.RECOGNITION -> PracticeRequest.RECOGNITION
+                    PathStepKind.PRONUNCIATION -> PracticeRequest.PRONUNCIATION
+                    PathStepKind.MISTAKES -> PracticeRequest.MISTAKES
+                }
+                practiceRequest = request
+                openPracticeTab(PracticeEntry.PATH)
             }
 
             LaunchedEffect(requestedDestination, onboardingState.completed, offline) {
@@ -2082,6 +2103,7 @@ private fun AppRoot(
                                         if (offline) lessonNeedsInternet() else skipTestLesson = lesson
                                     },
                                     onTodayTask = ::openTodayTask,
+                                    onPathStep = ::openPathStep,
                                     onOpenChest = courseViewModel::openRewardChest,
                                     onChestRewardConsumed = courseViewModel::consumeChestReward,
                                     onUnlockAnimationConsumed = courseViewModel::consumeLessonUnlock,
@@ -2292,9 +2314,7 @@ private fun AppRoot(
                                         news = news,
                                         onTry = {
                                             storiesNewsOpen = null
-                                            storiesEntry = PracticeEntry.COURSE
-                                            storiesFrom = MainTab.COURSE
-                                            requestedTab = MainTab.STORIES
+                                            openStories(PracticeEntry.COURSE)
                                         },
                                         onDismiss = { storiesNewsOpen = null },
                                     )
