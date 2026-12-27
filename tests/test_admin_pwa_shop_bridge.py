@@ -589,7 +589,7 @@ def test_frontend_shop_context_keeps_four_sections_and_seven_hsk_routes():
     assert "if(next==='shop'&&!shopBridgeAvailable())return;" in app_js
     # Switching never carries Shop reads, drawers or back steps across contexts.
     assert "closeDrawer();sectionBackStack.length=0;" in app_js
-    assert "shopBridgeState.me=null;shopBridgeState.overview=null;" in app_js
+    assert "shopBridgeState.overview=null;shopBridgeState.pauses=null;" in app_js
     # The separate /pauses read was folded into /overview (no duplicate read).
     assert "shopBridgeApi('/pauses')" not in app_js
     assert "shopBearerInFlight" in app_js

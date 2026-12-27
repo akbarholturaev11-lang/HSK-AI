@@ -2590,8 +2590,24 @@ Order of connection (each step needs the owner; keys never go through chat):
 Undo: `ADMIN_PWA_SHOP_BRIDGE_ENABLED=false`; the Shop side can also set the
 operator's `status` to `disabled`.
 
+Connected on 2026-12-27 with the owner's approval; the owner's iPhone opened the
+Shop sections. Owner, 2026-12-28: no shared block above every section. The
+operator name, session time and always-present refresh button are gone (a
+section reads again whenever it opens); a pause shows only while something is
+stopped, and refresh only where a read failed.
+
 Analytics Impact: none. Monitoring Impact: not applicable (owner-only shell).
 Not covered: a real iPhone and production settings.
+
+#### 16.8.26 Loading placeholders and in-memory section cache (2026-12-28)
+
+Owner, 2026-12-28: skeletons while the interface loads, with caching. No Penpot
+board covers section loading, so the shapes follow the existing screens (owner
+rule of 2026-12-21). Rules: `BROWSER_UI_CONTRACT.md`, «Loading placeholders and
+section cache». Measured at 390 px with a 300 ms round trip: opening a section
+again 313 ms before, 2 ms now; a first visit still takes one round trip.
+Evidence: `tests/e2e/admin_pwa_loading_browser.py`. No server, route, migration
+or dependency change. Analytics Impact: none. Monitoring Impact: not applicable.
 
 ## 17. Screen inventory and Penpot mockup plan
 

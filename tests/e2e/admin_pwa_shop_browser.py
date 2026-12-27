@@ -103,7 +103,7 @@ async def check(output):
                     create_admin_pwa_marketing_router):
         app.include_router(factory(settings_obj=fixture.settings,session_factory=fixture.sessions))
     app.include_router(create_admin_pwa_shop_bridge_router(settings_obj=fixture.settings,session_factory=fixture.sessions))
-    shop_calls=[];failures=[];broken={'batches':False}
+    shop_calls=[];failures=[];broken={'batches':False};paused={'new_orders':True}
     cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type',
           'Access-Control-Allow-Methods':'GET, POST','Cache-Control':'private, no-store','Vary':'Origin'}
 
@@ -121,8 +121,9 @@ async def check(output):
             payload={'token':'shop-owner-token','expires_at':(NOW+timedelta(minutes=15)).isoformat()}
         else:
             assert request.headers.get('authorization')=='Bearer shop-owner-token', request.headers
-            if path=='/api/v1/owner/me':payload={'display_name':'QA Оператор','session_expires_at':(NOW+timedelta(minutes=15)).isoformat()}
-            elif path=='/api/v1/owner/overview':payload=shop_overview()
+            if path=='/api/v1/owner/overview':
+                payload=shop_overview()
+                payload['pauses'][1]['active']=paused['new_orders']
             elif path=='/api/v1/owner/products':payload=PRODUCTS
             elif path=='/api/v1/owner/recommendations/demand':
                 params=dict(item.split('=',1) for item in query.split('&'))
@@ -165,12 +166,11 @@ async def check(output):
             await page.goto(ORIGIN+'/admin/');await authenticate_fresh_launch(page)
             errors.clear();failures.clear()
             # Owner UX 2026-12-21: tapping the business name opens the choice.
-            loading=await copy(page,'loading')
             async def settled():
                 # A load that finishes re-renders the whole shell and closes an
                 # open menu (the next tap would reopen it). Open menus only
                 # once the current screen has finished loading.
-                await expect(page.locator('#root .state-panel h2').filter(has_text=loading)).to_have_count(0,timeout=15000)
+                await expect(page.locator('#root .skeleton')).to_have_count(0,timeout=15000)
             async def choose(context,place='side'):
                 await settled()
                 await page.locator(f'[data-menu-toggle=contextMenu-{place}]').click()
@@ -209,7 +209,10 @@ async def check(output):
             await expect(page.locator('.shop-product-row').nth(1)).to_contain_text('Карточки HSK 2')
             await expect(page.locator('.shop-queue-row')).to_have_count(1)
             await expect(page.locator('.shop-queue-row .pill')).to_have_text(await copy(page,'shopReason_effect_unknown'))
+            # Only what is stopped is announced; the running automation is not.
+            await expect(page.locator('.shop-pauses .pill')).to_have_count(1)
             await expect(page.locator('.shop-pauses .pill.red')).to_contain_text(await copy(page,'shopPause_new_orders'))
+            await expect(page.locator('[data-action=shopRefresh]')).to_have_count(0)
             assert shop_calls.count('/api/v1/owner-bridge')==1, shop_calls
             assert await page.evaluate("!document.body.innerText.includes('unreviewed_new_key')")
             await page.screenshot(path=str(output/'shop-products-1280.png'),full_page=True)
@@ -224,11 +227,20 @@ async def check(output):
 
             # A failed section list keeps counts, queue and pauses visible.
             broken['batches']=True
-            await page.locator('[data-action=shopRefresh]').click()
+            await page.locator('.sidebar .nav [data-route=shopBatches]').click()
             await expect(page.locator('.shop-page .alert')).to_have_text(await copy(page,'shopSectionError'))
             await expect(page.locator('.shop-metrics .metric')).to_have_count(3)
-            await expect(page.locator('.shop-pauses .pill')).to_have_count(2)
-            broken['batches']=False
+            await expect(page.locator('.shop-pauses .pill')).to_have_count(1)
+            # The refresh button exists only where a read failed. A working Shop
+            # has no shared header: each section starts with its own figures.
+            broken['batches']=False;paused['new_orders']=False
+            await page.locator('[data-action=shopRefresh]').click()
+            await expect(page.locator('.shop-batch-row')).to_have_count(1)
+            await expect(page.locator('.shop-page .alert,.shop-pauses,[data-action=shopRefresh]')).to_have_count(0)
+            await page.locator('.sidebar .nav [data-route=shopProducts]').click()
+            await expect(page.locator('.shop-product-row')).to_have_count(2)
+            assert await page.evaluate("document.querySelector('.shop-page').firstElementChild.classList.contains('shop-metrics')")
+            paused['new_orders']=True
             failures.clear();errors.clear()
 
             await page.locator('.sidebar .nav [data-route=shopDemand]').click()
@@ -335,6 +347,35 @@ async def check(output):
             await expect(page.locator('.shop-product-row')).to_have_count(2)
             assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             await page.screenshot(path=str(output/'shop-products-390.png'),full_page=True)
+            # The owner stays in the Shop: leaving the app locks it and drops every
+            # figure, and a new Face ID returns to the same section.
+            shop_tabs=['shopProducts','shopBatches','shopFinance','shopDemand','more']
+            mobile_tabs=lambda:page.locator('.mobile-tabs button').evaluate_all('(b)=>b.map(x=>x.dataset.route||x.dataset.action)')
+            set_hidden='''value=>{for(const [name,state] of [['hidden',value],['visibilityState',value?'hidden':'visible']])
+                Object.defineProperty(document,name,{configurable:true,get:()=>state});
+                document.dispatchEvent(new Event('visibilitychange'));}'''
+            await page.locator('.mobile-tabs [data-route=shopBatches]').click()
+            await expect(page.locator('.shop-batch-row')).to_have_count(1)
+            await page.evaluate(set_hidden,True)
+            await expect(page.locator('.shop-batch-row')).to_have_count(0)
+            await page.evaluate(set_hidden,False)
+            await authenticate_fresh_launch(page)
+            await expect(page.locator('.shop-batch-row')).to_have_count(1)
+            assert await mobile_tabs()==shop_tabs, await mobile_tabs()
+            # Reopened or updated: the business is kept, and it is the only word stored.
+            await page.reload();await authenticate_fresh_launch(page)
+            await expect(page.locator('.shop-product-row')).to_have_count(2)
+            assert await mobile_tabs()==shop_tabs, await mobile_tabs()
+            assert await page.evaluate('JSON.stringify({...localStorage})')=='{"hskai.admin.business":"shop"}'
+            # Without a bridge the Shop cannot open, so HSK AI does; it returns with it.
+            fixture.settings.ADMIN_PWA_SHOP_BRIDGE_ENABLED=False
+            await page.reload();await authenticate_fresh_launch(page)
+            assert await mobile_tabs()==['home','stats','users','payments','more'], await mobile_tabs()
+            fixture.settings.ADMIN_PWA_SHOP_BRIDGE_ENABLED=True
+            await page.reload();await authenticate_fresh_launch(page)
+            await expect(page.locator('.shop-product-row')).to_have_count(2)
+            failures.clear();errors.clear()
+
             await page.locator('.mobile-tabs [data-action=more]').click()
             sheet=page.locator('#drawerContent .context-dropdown')
             await sheet.locator('.brand-switch').click()
