@@ -61,6 +61,7 @@ class AdViewModelTest {
         private val started: Boolean = true,
         var quiet: Long = 0L,
         private val view: CompletableDeferred<Unit> = CompletableDeferred(Unit),
+        private val line: CompletableDeferred<Unit> = CompletableDeferred(Unit),
     ) {
         var asked = 0
         var offers: Int? = null
@@ -73,7 +74,10 @@ class AdViewModelTest {
                 "ads" -> {
                     asked++
                     offers = args!!.filterIsInstance<Int>().lastOrNull { it == SHOP_SCENE_FORMAT }
-                    if (answer == null) Response.error<AndroidAdListResponse>(503, "{}".toResponseBody()) else Response.success(answer)
+                    (suspend {
+                        line.await()
+                        if (answer == null) Response.error(503, "{}".toResponseBody()) else Response.success(answer)
+                    }).startCoroutineUninterceptedOrReturn(args.last() as Continuation<Response<AndroidAdListResponse>>)
                 }
                 "adView" -> {
                     reports += args!!.filterIsInstance<AndroidAdViewRequest>().single()
@@ -149,6 +153,15 @@ class AdViewModelTest {
     @Test fun `a failed request does not silence the next one`() = check {
         val phone = Phone(null)
         assertTrue(phone.open().let { runCurrent(); it.state.value.unavailable })
+        assertEquals(0L, phone.quiet)
+    }
+
+    @Test fun `a slow line lets the course go on after eight seconds`() = check {
+        val phone = Phone(AndroidAdListResponse(ok = true, offer = offer), line = CompletableDeferred())
+        val model = phone.open(); advanceTimeBy(7_900)
+        assertTrue(model.state.value.isLoading)
+        advanceTimeBy(200)
+        assertTrue(model.state.value.unavailable)
         assertEquals(0L, phone.quiet)
     }
 

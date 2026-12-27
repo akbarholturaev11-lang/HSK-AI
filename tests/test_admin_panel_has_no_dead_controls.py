@@ -326,7 +326,7 @@ class TheAdVideoDoesNotOwnTimingOrLimitsTests(unittest.TestCase):
     def test_the_placement_rule_is_the_only_source(self):
         # Hamma klient bitta javobni oladi va u yopish vaqtini joy qoidasidan qo'yadi.
         self.assertIn('"skip_after_seconds": rule.skip_after_seconds} for ad in ads]', self.PLACEMENTS)
-        self.assertIn('placements.offered(user, placement=slot, client="android")', self.ANDROID)
+        self.assertIn('placements.serve(user, placement=slot, client="android", advice=advice)', self.ANDROID)
         self.assertNotIn("skip_after_seconds", self.ANDROID)
         # Kunlik chegara esa ko'rilgan qatorlardan sanaladi.
         self.assertIn("if rule.daily_cap and await self.used_today(", self.PLACEMENTS)

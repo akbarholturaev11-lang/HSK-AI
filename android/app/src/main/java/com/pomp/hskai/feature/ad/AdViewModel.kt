@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import java.time.OffsetDateTime
 
 data class AdUiState(
@@ -91,7 +92,9 @@ class AdViewModel(
         viewModelScope.launch {
             if (now() < quietUntil()) return@launch nothing()
             // A missing ad is not a broken screen: the caller simply carries on.
-            val listing = (repository.ads(placement) as? ApiResult.Success)?.value ?: return@launch nothing()
+            // Nor does the course wait for it: the next part's sheet comes after the answer.
+            val listing = withTimeoutOrNull(ASK_MILLIS) { (repository.ads(placement) as? ApiResult.Success)?.value }
+                ?: return@launch nothing()
             val offer = listing.offer?.takeIf { it.scene.format in 1..SHOP_SCENE_FORMAT && it.scene.layers.isNotEmpty() }
             if (offer != null) {
                 _state.update { it.copy(isLoading = false, offer = offer) }
@@ -201,6 +204,7 @@ class AdViewModel(
     companion object {
         /** One block after a finished lesson. */
         const val PLACEMENT_LESSON_END = "lesson_end"
+        private const val ASK_MILLIS = 8_000L
         private const val UNNAMED_REST_MILLIS = 60 * 60 * 1_000L
         private const val LONGEST_REST_MILLIS = 26 * 60 * 60 * 1_000L
 
