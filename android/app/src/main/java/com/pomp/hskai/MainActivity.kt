@@ -249,6 +249,7 @@ import com.pomp.hskai.feature.course.QuestBeganDialog
 import com.pomp.hskai.feature.course.studySetupMayShow
 import kotlinx.coroutines.flow.first
 import com.pomp.hskai.widget.*
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -2408,8 +2409,10 @@ private fun AppRoot(
                                         onStarter = { context.startActivity(FoundationActivity.intent(context, cardShell)) },
                                         onLevel = courseViewModel::startAtLevel,
                                         onPromise = { goal, minutes ->
-                                            app.studyPreferencesRepository.promiseMinutes(goal.key, minutes)
-                                                .also { saved -> if (saved) courseViewModel.load() }
+                                            // The window may be closed before the answer; the promise is still kept.
+                                            app.applicationScope.async {
+                                                app.studyPreferencesRepository.promiseMinutes(goal.key, minutes)
+                                            }.await().also { saved -> if (saved) courseViewModel.load() }
                                         },
                                     )
                                 }
