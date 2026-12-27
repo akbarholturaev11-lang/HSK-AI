@@ -108,18 +108,23 @@ class AdViewModel(
                     ),
                 )
             }
-            startTicker()
         }
     }
 
-    private fun startTicker() {
-        ticker?.cancel()
+    /** The ad is on the screen: its seconds count while it can be seen, until the learner leaves it. */
+    fun onShown() {
+        if (ticker?.isActive == true) return
         ticker = viewModelScope.launch {
-            while (isActive && !_state.value.canContinue) {
+            while (isActive && !_state.value.isFinishing) {
                 delay(1_000)
                 _state.update { it.copy(elapsedSeconds = it.elapsedSeconds + 1) }
             }
         }
+    }
+
+    /** The learner went to the ad's link or to another app. */
+    fun onHidden() {
+        ticker?.cancel()
     }
 
     /**

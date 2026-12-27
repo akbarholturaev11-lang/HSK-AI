@@ -1,247 +1,128 @@
 package com.pomp.hskai.feature.ad
 
-import android.view.ViewGroup
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.LinearProgressIndicator
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.ui.Alignment
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LifecycleStartEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.PlayerView
-import coil.compose.AsyncImage
+import coil.compose.AsyncImagePainter
+import coil.compose.rememberAsyncImagePainter
+import coil.request.ImageRequest
 import com.pomp.hskai.R
-import com.pomp.hskai.core.design.PompColors
-import com.pomp.hskai.core.design.components.HskGlassButton
-import com.pomp.hskai.core.design.components.HskGlassSurface
-import com.pomp.hskai.core.design.components.HskPrimaryButton
 
 /**
- * The lesson-end placement owns a full-screen ad surface; screen_center stays
- * a compact modal card above the current content. The backend still owns
- * audience, daily cap and the dismissal countdown for both placements.
+ * An ad in either of its two places, in the look of the video that gives a
+ * lesson back (owner, 2026-12-28): the picture over the whole window, a ring
+ * that becomes the cross, the sound of a video and the ad's link.
+ *
+ * The learner keeps seeing the app until a picture is loaded, and one that
+ * cannot be shown is left out silently: an ad is never a wall.
  */
 @Composable
 fun AdScreen(
     state: AdUiState,
+    onShown: () -> Unit,
+    onHidden: () -> Unit,
     onContinue: () -> Unit,
     onClose: () -> Unit,
     onOpenLink: (String) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val mediaUrl = state.mediaUrl
-    if (state.isLoading || state.unavailable || mediaUrl == null) return
-
-    if (state.placement == AdViewModel.PLACEMENT_LESSON_END) {
-        // Edge-to-edge lesson-end creative: no centered card or dimmed backdrop.
-        // System bars remain unobstructed and CTA stays below the media.
-        Box(
-            modifier = modifier.fillMaxSize().background(Color(0xFF080B10)),
-        ) {
-            AdContent(
-                state = state,
-                mediaUrl = mediaUrl,
-                onContinue = onContinue,
-                onClose = onClose,
-                onOpenLink = onOpenLink,
-                fullScreen = true,
-            )
-        }
-    } else {
-        Box(
-            modifier = modifier
-                .fillMaxSize()
-                .background(PompColors.Ink.copy(alpha = SCRIM_ALPHA))
-                .statusBarsPadding()
-                .padding(20.dp),
-            contentAlignment = Alignment.Center,
-        ) {
-            HskGlassSurface(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                shadowElevation = 8.dp,
-            ) {
-                AdContent(
-                    state = state,
-                    mediaUrl = mediaUrl,
-                    onContinue = onContinue,
-                    onClose = onClose,
-                    onOpenLink = onOpenLink,
-                )
-            }
-        }
-    }
-}
-
-/** Dark enough to say the app is paused, light enough to still see it. */
-private const val SCRIM_ALPHA = 0.62f
-
-@Composable
-private fun AdContent(
-    state: AdUiState,
-    mediaUrl: String,
-    onContinue: () -> Unit,
-    onClose: () -> Unit,
-    onOpenLink: (String) -> Unit,
-    fullScreen: Boolean = false,
 ) {
     val ad = state.ad
-    val isPhoto = ad?.mediaType == "photo"
-    val title = ad?.title?.takeIf { it.isNotBlank() }
-    val link = ad?.linkUrl?.takeIf { it.isNotBlank() }
-    val linkLabel = ad?.buttonText?.takeIf { it.isNotBlank() }
-    Column(
-        modifier = if (fullScreen) {
-            Modifier
-                .fillMaxSize()
-                .statusBarsPadding()
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp, vertical = 12.dp)
-        } else {
-            Modifier.fillMaxWidth().padding(18.dp)
-        },
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(
-                text = stringResource(R.string.ad_title),
-                style = MaterialTheme.typography.labelLarge,
-                color = if (fullScreen) Color.White.copy(alpha = 0.82f) else PompColors.InkSecondary,
-                modifier = Modifier.weight(1f),
-            )
-            Text(
-                text = if (state.canContinue) {
-                    stringResource(R.string.hsk_common_action_done)
-                } else {
-                    stringResource(R.string.ad_wait_seconds, state.remainingSeconds)
-                },
-                style = MaterialTheme.typography.labelLarge,
-                color = if (fullScreen) Color.White else PompColors.CinnabarDark,
-            )
-        }
+    val mediaUrl = state.mediaUrl
+    if (state.isLoading || state.unavailable || ad == null || mediaUrl == null) return
 
-        Spacer(Modifier.height(10.dp))
-        Box(
-            modifier = if (fullScreen) {
-                Modifier
-                    .fillMaxWidth()
-                    .weight(1f)
-                    .heightIn(min = 120.dp)
-                    .background(Color.Black)
-            } else {
-                Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-            },
-            contentAlignment = Alignment.Center,
-        ) {
-            if (isPhoto) {
-                AsyncImage(
-                    model = mediaUrl,
-                    contentDescription = title,
-                    contentScale = ContentScale.Fit,
-                    modifier = Modifier.fillMaxSize(),
-                )
-            } else {
-                AdVideo(url = mediaUrl, modifier = Modifier.fillMaxSize())
-            }
-        }
+    val link = ad.linkUrl?.takeIf { it.isNotBlank() }
+    val label = link?.let { ad.buttonText?.takeIf(String::isNotBlank) ?: stringResource(R.string.ad_learn_more) }
+    val part by animateFloatAsState(state.progress, tween(1_000, easing = LinearEasing), label = "ad-ring")
+    val leave = { if (state.canContinue) onContinue() }
 
-        Spacer(Modifier.height(10.dp))
-        LinearProgressIndicator(
-            progress = { state.progress },
-            color = PompColors.Cinnabar,
-            trackColor = PompColors.Divider,
-            modifier = Modifier.fillMaxWidth(),
+    if (ad.mediaType == "photo") {
+        val painter = rememberAsyncImagePainter(
+            ImageRequest.Builder(LocalContext.current).data(mediaUrl).size(MAX_WIDTH, MAX_HEIGHT).build(),
         )
-
-        if (title != null) {
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                color = if (fullScreen) Color.White else PompColors.Ink,
-            )
+        val picture = painter.state
+        LaunchedEffect(picture) {
+            if (picture is AsyncImagePainter.State.Error) onClose()
         }
-
-        if (link != null) {
-            Spacer(Modifier.height(10.dp))
-            HskGlassButton(
-                text = linkLabel ?: stringResource(R.string.ad_learn_more),
-                onClick = { onOpenLink(link) },
-                modifier = Modifier.fillMaxWidth(),
-            )
+        if (picture !is AsyncImagePainter.State.Success) return
+        CountWhileSeen(onShown, onHidden)
+        FilmWindow(onBack = leave) {
+            FilmScreen(
+                part = part, seconds = state.requiredSeconds, playing = true, closable = state.canContinue, muted = null,
+                linkText = label, onToggle = {}, onSound = {}, onLink = { link?.let(onOpenLink) }, onClose = leave,
+            ) { Image(painter, ad.title.ifBlank { null }, Modifier.fillMaxSize(), contentScale = ContentScale.Fit) }
         }
-
-        Spacer(Modifier.height(14.dp))
-        HskPrimaryButton(
-            text = stringResource(R.string.hsk_common_action_continue),
-            onClick = onContinue,
-            enabled = state.canContinue && !state.isFinishing,
-            loading = state.isFinishing,
-            modifier = Modifier.fillMaxWidth(),
-        )
-
-        val error = state.error
-        if (error != null) {
-            Spacer(Modifier.height(10.dp))
-            Text(
-                text = stringResource(error.messageRes),
-                style = MaterialTheme.typography.bodyMedium,
-                color = PompColors.Flame,
-            )
+    } else {
+        var playing by remember { mutableStateOf(true) }
+        // A video that comes by itself starts silent; the learner turns the sound on.
+        var muted by remember { mutableStateOf(true) }
+        val player = rememberAdPlayer(mediaUrl, onPlaying = { playing = it }, onBroken = onClose)
+        CountWhileSeen(onShown, onHidden)
+        FilmWindow(onBack = leave) {
+            FilmScreen(
+                part = part, seconds = state.requiredSeconds, playing = playing, closable = state.canContinue, muted = muted,
+                linkText = label,
+                onToggle = { if (player.isPlaying) player.pause() else player.play() },
+                onSound = { muted = !muted; player.volume = if (muted) 0f else 1f },
+                onLink = { player.pause(); link?.let(onOpenLink) }, onClose = leave,
+            ) { FilmPicture(player) }
         }
     }
 }
 
-@androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 @Composable
-private fun AdVideo(url: String, modifier: Modifier = Modifier) {
+private fun CountWhileSeen(onShown: () -> Unit, onHidden: () -> Unit) = LifecycleStartEffect(Unit) {
+    onShown()
+    onStopOrDispose { onHidden() }
+}
+
+/** Large enough for any phone; the server keeps the pictures small. */
+private const val MAX_WIDTH = 1_440
+private const val MAX_HEIGHT = 3_200
+
+@Composable
+private fun rememberAdPlayer(url: String, onPlaying: (Boolean) -> Unit, onBroken: () -> Unit): ExoPlayer {
     val context = LocalContext.current
-    val player = remember { ExoPlayer.Builder(context).build() }
-
-    DisposableEffect(url) {
-        player.setMediaItem(MediaItem.fromUri(url))
-        player.repeatMode = Player.REPEAT_MODE_ONE
-        player.playWhenReady = true
-        player.prepare()
-        onDispose { player.release() }
+    val broken by rememberUpdatedState(onBroken)
+    val player = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            volume = 0f
+            repeatMode = Player.REPEAT_MODE_ONE
+            addListener(object : Player.Listener {
+                // Buffering is not a pause: the play button is only for a video that waits for the learner.
+                override fun onPlayWhenReadyChanged(playWhenReady: Boolean, reason: Int) = onPlaying(playWhenReady)
+                override fun onPlayerError(error: PlaybackException) = broken()
+            })
+            setMediaItem(MediaItem.fromUri(url))
+            playWhenReady = true
+            prepare()
+        }
     }
-
-    AndroidView(
-        modifier = modifier,
-        factory = { viewContext ->
-            PlayerView(viewContext).apply {
-                useController = false
-                layoutParams = ViewGroup.LayoutParams(
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                    ViewGroup.LayoutParams.MATCH_PARENT,
-                )
-                setPlayer(player)
-            }
-        },
-    )
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    DisposableEffect(player, lifecycle) {
+        val observer = LifecycleEventObserver { _, event -> if (event == Lifecycle.Event.ON_PAUSE) player.pause() }
+        lifecycle.addObserver(observer)
+        onDispose { lifecycle.removeObserver(observer); player.release() }
+    }
+    return player
 }

@@ -15,6 +15,7 @@ A checkbox records verified local evidence only. Merge, deploy, a setting in pro
 - [x] 2.1 One switch in the Admin PWA place editor, made of the editor's own switch row (its Penpot board could not be opened). Verify: the signed save path, an older cached editor keeps the stored value, the signed save in Chromium at 1280 and 390 px.
 - [x] 2.2 Reproduce the Android centre ad over an open celebration in a test; if it happens, make the ad wait. Verify: the test fails before and passes after; an emulator run.
 - [x] 2.3 Prove on the web that the centre ad waits for a celebration, the goal for the year and the study question. Verify: Chromium and WebKit, `tests/e2e/test_centre_ad_web.py`; five of its cases fail on the page before this change.
+- [x] 2.4 The look of an ad on the web and Android. Verify: `tests/e2e/test_centre_ad_web.py` at 390 and 320 px in Chromium and WebKit; on an emulator the picture, the video, the sound, the link, Back and the counted seconds. The end of a lesson was opened on the web only.
 
 ## 3. The Shop card on the server (stage B)
 

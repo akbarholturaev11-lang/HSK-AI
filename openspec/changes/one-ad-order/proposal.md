@@ -22,6 +22,7 @@ One plan is needed because the server, the web pages, Android and the admin chan
 - An ad meant for one platform is listed only there, Android included.
 - Ordinary ads can wait for the learner's first reached limit, on every platform. The owner sets it for each place in the admin; stored settings keep today's behaviour.
 - No ad opens over another window.
+- An ad looks like the video that gives a lesson back (owner, 2026-12-28): the picture over the whole window, a ring that becomes the cross, the sound of a video, and the ad's own link when the admin set one.
 
 ## Capabilities
 

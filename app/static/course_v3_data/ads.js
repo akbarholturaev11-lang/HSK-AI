@@ -139,36 +139,26 @@
   /* Chiqish (X) — faqat limit-promoda, o\'ng yuqori burchakda */
   +'.caa-x{position:absolute;top:calc(10px + env(safe-area-inset-top,0px));right:12px;width:34px;height:34px;border-radius:50%;background:rgba(255,255,255,.1);border:1px solid rgba(255,255,255,.16);color:#fff;display:none;align-items:center;justify-content:center;font-size:18px;z-index:6;cursor:pointer;-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px)}'
   +'.caa-ov.limit .caa-x{display:flex}'
-  /* App reklamasi — Mini App ochilganda MARKAZDA chiqadigan alohida modal.
-     Boshqa reklama oqimlariga tegmaydi, o\'z overlayida ishlaydi. */
-  +'.caa-app{position:fixed;inset:0;z-index:9100;display:none;align-items:center;justify-content:center;padding:18px;background:rgba(10,8,6,.72);-webkit-backdrop-filter:blur(4px);backdrop-filter:blur(4px);font-family:inherit}'
+  /* Ikkala joydagi reklama bitta ko'rinishda (egasi, 2026-12-28): dars evaziga
+     ko'riladigan rolik oynasi kabi (hsk-pro-offer.css, .po-video). Rasm yoki
+     video butun ekranda; ustida faqat to'lib xochga aylanadigan halqa, videoda
+     ovoz va pastda havola. */
+  +'.caa-app{position:fixed;inset:0;z-index:9100;display:none;justify-content:center;background:#000;color:#fff;font-family:inherit}'
   +'.caa-app.on{display:flex}'
-  +'.caa-app-card{position:relative;width:100%;max-width:340px;background:#15120f;border:1px solid rgba(255,255,255,.14);border-radius:20px;padding:14px;display:grid;gap:12px;box-shadow:0 18px 48px rgba(0,0,0,.5);color:#fff}'
-  +'.caa-app-media{position:relative;width:100%;aspect-ratio:9/16;max-height:52vh;border-radius:14px;overflow:hidden;background:#000}'
-  +'.caa-app-media video,.caa-app-media img{width:100%;height:100%;object-fit:contain;display:block}'
-  +'.caa-app-media video[hidden],.caa-app-media img[hidden]{display:none!important}'
-  +'.caa-app-t{font-size:15px;font-weight:700;line-height:1.35;text-align:center;margin:0}'
-  +'.caa-app-cta{width:100%;border:none;border-radius:13px;padding:14px;font-family:inherit;font-size:15px;font-weight:700;background:#fff;color:#211D17;cursor:pointer}'
-  +'.caa-app-cta:active{transform:translateY(1px)}'
-  +'.caa-app-sub{width:100%;border:1px solid rgba(255,255,255,.18);border-radius:13px;padding:13px;font-family:inherit;font-size:14px;font-weight:600;background:rgba(255,255,255,.08);color:#fff;cursor:pointer}'
-  +'.caa-app-sub[hidden],.caa-app-promo[hidden]{display:none!important}'
-  +'.caa-app-x{position:absolute;top:-10px;right:-10px;width:34px;height:34px;border-radius:50%;background:#15120f;border:1px solid rgba(255,255,255,.22);color:#fff;display:none;align-items:center;justify-content:center;font-size:18px;cursor:pointer;z-index:2}'
-  +'.caa-app-x.on{display:flex}'
-  +'.caa-app-wait{position:absolute;top:-10px;right:-10px;min-width:34px;height:34px;padding:0 10px;border-radius:20px;background:rgba(0,0,0,.72);border:1px solid rgba(255,255,255,.18);color:rgba(255,255,255,.82);display:flex;align-items:center;justify-content:center;font-size:12px;font-weight:600;white-space:nowrap;z-index:2}'
-  +'.caa-app-wait[hidden]{display:none!important}'
-  /* Dars yakuni — to'liq ekran. Ekran markazidagi reklama esa yuqoridagi
-     o'zgarmagan caa-app-card modalida qoladi. TG/iPhone safe-area hisobga olinadi. */
-  +'.caa-app.lesson-end{padding:0;align-items:stretch;justify-content:stretch;background:#080b10;backdrop-filter:none;-webkit-backdrop-filter:none}'
-  +'.caa-app.lesson-end .caa-app-card{width:100%;max-width:none;height:100%;height:100dvh;min-height:0;max-height:none;margin:0;border:0;border-radius:0;box-shadow:none;display:flex;flex-direction:column;align-items:stretch;gap:10px;overflow-y:auto;overscroll-behavior:contain;'
-  +'padding:calc(64px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));background:#080b10}'
-  +'.caa-app.lesson-end .caa-app-media{width:100%;flex:1 1 auto;height:100%;min-height:160px;max-height:none;aspect-ratio:auto;border-radius:0;background:#000}'
-  +'.caa-app.lesson-end .caa-app-media video,.caa-app.lesson-end .caa-app-media img{width:100%;height:100%;object-fit:contain}'
-  +'.caa-app.lesson-end .caa-app-x,.caa-app.lesson-end .caa-app-wait{top:calc(14px + env(safe-area-inset-top,0px));right:16px;width:auto;min-width:42px;height:42px;border-radius:14px}'
-  +'.caa-app.lesson-end .caa-app-x{width:42px}'
-  +'.caa-app.lesson-end .caa-app-t{flex:none;font-size:17px;text-align:left;line-height:1.35}'
-  +'.caa-app.lesson-end .caa-app-cta,.caa-app.lesson-end .caa-app-sub{flex:none;min-height:46px}'
-  +'.caa-app.lesson-end .caa-app-promo:not([hidden]){flex:none}'
-  +'@media(max-height:580px){.caa-app.lesson-end .caa-app-card{padding-top:calc(55px + env(safe-area-inset-top,0px));gap:7px}.caa-app.lesson-end .caa-app-media{min-height:120px}}'
+  +'.caa-app-card{position:relative;width:100%;max-width:560px;height:100%}'
+  +'.caa-app-card>video,.caa-app-card>img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}'
+  +'.caa-app [hidden]{display:none!important}'
+  +'.caa-app button{border:0;font-family:inherit;color:inherit;cursor:pointer}'
+  +'.caa-app button:focus-visible{outline:3px solid #fff;outline-offset:2px}'
+  +'.caa-app-x,.caa-app-sound{position:absolute;top:calc(12px + max(env(safe-area-inset-top,0px),var(--safe-t,0px)));display:grid;place-items:center;width:44px;height:44px;padding:0;border-radius:50%;background:rgba(0,0,0,.45)}'
+  +'.caa-app-x{left:14px}.caa-app-x:disabled{cursor:default}.caa-app-x svg{width:44px;height:44px}'
+  +'.caa-app-x path{opacity:0;transform:scale(.4);transform-origin:center;transition:opacity .2s,transform .2s}.caa-app-x:enabled path{opacity:1;transform:none}'
+  +'.caa-app-part{stroke-dasharray:1;stroke-dashoffset:calc(1 - var(--caa-part,0));transform:rotate(-90deg);transform-origin:center;transition:stroke-dashoffset .25s linear}'
+  +'.caa-app-sound{right:14px}.caa-app-sound svg{width:25px;height:25px}.caa-app-off,.caa-app-mute .caa-app-on{display:none}.caa-app-mute .caa-app-off{display:inline}'
+  +'.caa-app-play{position:absolute;left:50%;top:50%;display:grid;place-items:center;width:76px;height:76px;margin:-38px;padding:0;border-radius:50%;background:rgba(0,0,0,.6)}.caa-app-play svg{width:44px;height:44px}'
+  +'.caa-app-foot{position:absolute;left:16px;right:16px;bottom:calc(18px + max(env(safe-area-inset-bottom,0px),var(--safe-b,0px)));display:grid;gap:8px}'
+  +'.caa-app .caa-app-cta{min-height:50px;padding:8px 12px;border-radius:16px;background:#fff;color:#1d1a16;font-size:16px;font-weight:800}'
+  +'.caa-app .caa-app-sub{min-height:44px;padding:8px 12px;border-radius:16px;background:rgba(0,0,0,.45);font-size:15px;font-weight:800}'
   /* Reklama turiga qarab video ostidagi knopka bloki (hamkorlik / bot) */
   +'.caa-ps{display:none;gap:8px;text-align:left}'
   +'.caa-ps.on{display:grid}'
@@ -590,20 +580,21 @@
     if(appEls) return appEls;
     ensureDom();
     var ov=document.createElement("div"); ov.className="caa-app"; ov.setAttribute("aria-hidden","true");
+    ov.setAttribute("role","dialog");ov.setAttribute("aria-modal","true");
     ov.innerHTML=''
       +'<div class="caa-app-card">'
-      +'<button class="caa-app-x" aria-label="close"><i class="ti ti-x"></i></button>'
-      +'<span class="caa-app-wait" hidden></span>'
-      +'<div class="caa-app-media"><video muted playsinline webkit-playsinline preload="auto"></video><img alt="" hidden></div>'
-      +'<p class="caa-app-t"></p>'
-      +'<button class="caa-app-cta"></button>'
-      +'<button class="caa-app-sub" hidden></button>'
-      +'<div class="caa-app-promo" hidden></div>'
+      +'<video muted loop playsinline webkit-playsinline preload="auto"></video><img alt="" hidden>'
+      +'<button type="button" class="caa-app-play" hidden><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z" fill="currentColor"/></svg></button>'
+      +'<button type="button" class="caa-app-x" disabled><svg viewBox="0 0 44 44" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" aria-hidden="true"><circle cx="22" cy="22" r="17" opacity=".35"/><circle class="caa-app-part" cx="22" cy="22" r="17" pathLength="1"/><path d="M16.5 16.5l11 11M27.5 16.5l-11 11"/></svg></button>'
+      +'<button type="button" class="caa-app-sound caa-app-mute"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 9.5v5h3.4L12 18.4V5.6L7.4 9.5z" fill="currentColor"/><path class="caa-app-on" d="M15.4 9.2a4 4 0 010 5.6M17.9 6.7a7.5 7.5 0 010 10.6"/><path class="caa-app-off" d="M16 9.6l4.8 4.8M20.8 9.6L16 14.4"/></svg></button>'
+      +'<div class="caa-app-foot"><button type="button" class="caa-app-cta" hidden></button>'
+      +'<button type="button" class="caa-app-sub" hidden></button>'
+      +'<div class="caa-app-promo" hidden></div></div>'
       +'</div>';
     document.body.appendChild(ov);
     var q=function(s){return ov.querySelector(s)};
-    appEls={ov:ov,card:q(".caa-app-card"),x:q(".caa-app-x"),wait:q(".caa-app-wait"),
-      video:q("video"),photo:q(".caa-app-media img"),title:q(".caa-app-t"),cta:q(".caa-app-cta"),
+    appEls={ov:ov,x:q(".caa-app-x"),sound:q(".caa-app-sound"),play:q(".caa-app-play"),
+      video:q("video"),photo:q("img"),cta:q(".caa-app-cta"),
       sub:q(".caa-app-sub"),promo:q(".caa-app-promo")};
     return appEls;
   }
@@ -615,52 +606,65 @@
        sanaladi, klientning localStorage hisoblagichidan emas. */
     try{
       if(appState.ad){
-        recordView(appState.ad,appState.placement||"screen_center",appState.watched||0);
+        recordView(appState.ad,appState.placement||"screen_center",Math.min(3600,Math.floor(appState.watched||0)));
         appState.ad=null;
       }
     }catch(err){}
     if(appState.timer){ clearInterval(appState.timer); appState.timer=null; }
+    appEls.video.onerror=appEls.video.onpause=appEls.video.onplaying=null;
     try{ appEls.video.pause(); appEls.video.removeAttribute("src"); appEls.video.load(); }catch(e){}
-    try{ appEls.photo.removeAttribute("src"); appEls.photo.hidden=true; appEls.video.hidden=false; }catch(e){}
-    appEls.ov.classList.remove("on","lesson-end");
+    appEls.photo.removeAttribute("src");
+    appEls.ov.classList.remove("on");
     appEls.ov.setAttribute("aria-hidden","true");
     appState.open=false;
     if(typeof onClose==="function")onClose();
   }
 
-  function openAppLink(url){
-    if(!url) return;
-    try{
-      var tg=window.Telegram&&window.Telegram.WebApp;
-      if(tg&&typeof tg.openLink==="function") tg.openLink(url);
-      else window.open(url,"_blank","noopener");
-    }catch(err){}
+  /* Rasm avval yuklanadi, keyin oyna ochiladi: qora ekran ham, bo'sh kutish ham
+     bo'lmasin. Yuklanmagan rasm jim o'tkazib yuboriladi. Video kutilmaydi:
+     iPhone yashirin videoni yuklamaydi. */
+  function mediaReady(ad){
+    if(!isPhotoAd(ad)) return Promise.resolve(true);
+    return new Promise(function(resolve){
+      var image=new window.Image(),timer=setTimeout(function(){resolve(false)},4000);
+      image.onload=function(){clearTimeout(timer);resolve(true)};
+      image.onerror=function(){clearTimeout(timer);resolve(false)};
+      image.src=ad.media_url;
+    });
   }
 
   function showCenterAd(ad,placement){
     var e=ensureAppDom(), t=T();
-    var lessonEnd=placement==="lesson_end";
+    var lessonEnd=placement==="lesson_end", photo=isPhotoAd(ad);
     var skip=Math.max(0,Math.min(60,Number(ad&&ad.skip_after_seconds)||0));
+    var msg=window.courseMessage||function(key,fallback){return fallback};
     appState.ad=ad;
     appState.onClose=lessonEnd?CFG.onClose:null;
     appState.placement=lessonEnd?"lesson_end":"screen_center";
-    e.ov.classList.toggle("lesson-end",lessonEnd);
     appState.watched=0;
-    e.title.textContent=String(ad.title||"");
-    e.cta.textContent=String(ad.button_text||t.appCta);
-    e.cta.style.display=ad.link_url?"":"none";
-    e.cta.onclick=function(){ openAppLink(ad.link_url); };
-    e.x.classList.remove("on");
+    e.ov.setAttribute("aria-label",[msg("proOffer.watchAd",""),String(ad.title||"")].filter(Boolean).join(": "));
+    /* Tashqi havola faqat admin uni qo'ygan bo'lsa chiqadi. */
+    e.cta.textContent=String(ad.button_text||{hamkorlik:t.psWrite,bot:t.psTry}[ad.ad_type]||t.adVisit);
+    e.cta.hidden=!ad.link_url;
+    e.cta.onclick=function(){ e.video.pause(); openUrl(ad.link_url); };
+    e.x.disabled=true;
     e.x.onclick=closeCenterAd;
-    /* Surat reklamasi bo'lsa <img>, aks holda avvalgidek <video>. */
-    if(isPhotoAd(ad)){
-      e.video.hidden=true;e.photo.hidden=false;
-      try{ e.video.pause(); e.video.removeAttribute("src"); }catch(err){}
-      try{ e.photo.src=ad.media_url; }catch(err){}
-    }else{
-      e.photo.hidden=true;e.video.hidden=false;
-      try{ e.photo.removeAttribute("src"); }catch(err){}
-      try{ e.video.src=ad.media_url; e.video.currentTime=0; e.video.play().catch(function(){}); }catch(err){}
+    e.video.hidden=e.sound.hidden=photo;e.photo.hidden=!photo;e.play.hidden=true;
+    if(photo) e.photo.src=ad.media_url;
+    else{
+      /* O'zi chiqadigan rolik ovozsiz boshlanadi; ovozni o'quvchi yoqadi. */
+      var hear=function(){
+        e.sound.classList.toggle("caa-app-mute",e.video.muted);
+        e.sound.setAttribute("aria-label",msg(e.video.muted?"beginnerIntro.voiceOff":"beginnerIntro.voiceOn",""));
+      };
+      var roll=function(){ var going=e.video.play(); if(going)going.catch(function(){ e.play.hidden=false; }); };
+      e.video.muted=true;hear();
+      e.sound.onclick=function(){ e.video.muted=!e.video.muted; hear(); };
+      e.play.onclick=roll;e.play.setAttribute("aria-label",msg("proOffer.watchPlay",""));
+      e.video.onplaying=function(){ e.play.hidden=true; };
+      e.video.onpause=function(){ e.play.hidden=!appState.open; };
+      e.video.onerror=function(){ if(appState.open){ appState.ad=null; closeCenterAd(); } };
+      e.video.src=ad.media_url;roll();
     }
     /* Dars yakunida obuna taklifi chiqadi — bu joyning butun ma'nosi.
        Ekran markazida esa chiqmaydi: u shunchaki reklama. */
@@ -675,9 +679,6 @@
         if(typeof CFG.onSubscribe==="function")CFG.onSubscribe();
       };
       if(!CFG.paid&&typeof CFG.onOffer==="function"){try{CFG.onOffer()}catch(err){}}
-      /* Tashqi CTA (hamkorlik havolasi) modalning O'Z tugmasi orqali chiqadi
-         — yuqoridagi `e.cta`. Eski overlayning `renderLessonEndExternal` i
-         endi ko'rsatilmaydigan elementga yozardi. */
       /* Desktop ilova promosi — ilgari reklama overlayining oxirida edi. */
       try{
         /* Global nomi `PompDesktopDownload` — `desktop-download.js` aynan
@@ -705,21 +706,21 @@
     e.ov.setAttribute("aria-hidden","false");
     appMarkSeen(ad.id);
 
-    /* X taymer: `skip` soniya kutiladi, keyin yopish tugmasi ochiladi. */
-    if(skip<=0){ e.wait.hidden=true; e.x.classList.add("on"); return; }
-    var left=skip;
-    e.wait.hidden=false;
-    e.wait.textContent=String(t.appCloseIn||"{s}").replace("{s}",left);
-    appState.timer=setInterval(function(){
-      left=Math.max(0,left-1);
-      appState.watched=skip-left;
-      if(left<=0){
-        clearInterval(appState.timer); appState.timer=null;
-        e.wait.hidden=true; e.x.classList.add("on");
-        return;
-      }
-      e.wait.textContent=String(t.appCloseIn||"{s}").replace("{s}",left);
-    },1000);
+    /* Halqa `skip` soniyada to'ladi va xochga aylanadi. Faqat ekran ko'rinib
+       turgan vaqt sanaladi; yopilgunicha ko'rilgan soniyalar serverga ketadi. */
+    var last=Date.now();
+    function tick(){
+      var now=Date.now(),open;
+      if(document.visibilityState==="visible") appState.watched+=Math.min(500,now-last)/1000;
+      last=now;open=appState.watched>=skip;
+      e.x.style.setProperty("--caa-part",skip?Math.min(1,appState.watched/skip):1);
+      e.x.disabled=!open;
+      var label=open?msg("proOffer.watchClose","")
+        :String(t.appCloseIn).replace("{s}",Math.ceil(skip-appState.watched));
+      if(e.x.getAttribute("aria-label")!==label) e.x.setAttribute("aria-label",label);
+    }
+    tick();
+    appState.timer=setInterval(tick,200);
   }
 
   /* Mini App ochilganda chaqiriladi. Reklama bo'lmasa jimgina qaytadi. */
@@ -732,9 +733,11 @@
     if(appState.open||appState.shownInSession||appState.loading) return Promise.resolve(false);
     CFG.slot="";appState.loading=true;
     return fetchPlacementAd("screen_center").then(function(ad){
-      if(!ad||CFG.canShow&&!CFG.canShow()) return false;
-      showCenterAd(ad,"screen_center");
-      return true;
+      return !!ad&&mediaReady(ad).then(function(ready){
+        if(!ready||CFG.canShow&&!CFG.canShow()) return false;
+        showCenterAd(ad,"screen_center");
+        return true;
+      });
     }).finally(function(){appState.loading=false});
   }
 
@@ -746,9 +749,11 @@
        shu bayroqqa qaraydi. */
     CFG.slot="lesson_end";appState.loading=true;
     return fetchPlacementAd("lesson_end").then(function(ad){
-      if(!ad||CFG.canShow&&!CFG.canShow()) return false;
-      showCenterAd(ad,"lesson_end");
-      return true;
+      return !!ad&&mediaReady(ad).then(function(ready){
+        if(!ready||CFG.canShow&&!CFG.canShow()) return false;
+        showCenterAd(ad,"lesson_end");
+        return true;
+      });
     }).finally(function(){appState.loading=false});
   }
 

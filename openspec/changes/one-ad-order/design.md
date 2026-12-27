@@ -30,6 +30,8 @@ See `proposal.md` for the reasons. `AdPlacementService` already owns the places,
 
 **The report of a view.** `POST /api/v3/pwa/ad/view` chooses the ad again and refuses any other id. With turns, a view on a second device would change the choice in between and the first view would be lost. The report therefore checks that this ad is allowed for this learner, place and platform, and no longer that it would be chosen again. Telegram and Android already work this way.
 
+**How an ad looks.** Both places use the window of `limit-restore-by-video`. On Android it is one composable (`FilmScreen`) for both uses; on the web `ads.js` repeats its few style rules, because that module also serves pages without the offer's style sheet. The ad's title is not on the picture: a screen reader says it. A video starts silent, since nobody asked for it. A picture is loaded before the window opens, and one that does not load in 4 seconds is left out. At the end of a lesson the web keeps the approved Pro button under the link.
+
 **What the card says.** The skill the learner repeats, the product's title in the learner's language and one button to the Shop. The snapshot stores titles in Tajik and Russian and sometimes Uzbek; without a title in the learner's language there is no card. A preorder is called a preorder. The layout is drawn and shown to the owner before it is coded.
 
 **Installed apps.** The Shop card comes in a new field `offer`; `ad` keeps its shape. A client says that it can draw the card (`offers=1`); without that the server skips the Shop and records nothing.
@@ -38,6 +40,7 @@ See `proposal.md` for the reasons. `AdPlacementService` already owns the places,
 
 - [The country is unknown] → The server receives no trusted country header. The time zone decides instead; a wrong guess costs one card, never money or Pro.
 - [More ads after stage A] → On the web an ad was lost when the course map came before the ad script, or while the HSK 3.0 reminder was undecided. Now it is shown. The daily number in the admin is the owner's brake.
+- [A full window on Google Play] → Its policy wants an unasked full-screen ad to be closable within 15 seconds. The owner's number today is 5; the admin allows up to 60, so on Play it has to stay at 15 or less.
 - [Few learners qualify] → Expected: the Shop card is rare by design, and ordinary ads fill the place.
 - [The new column] → Nullable, no backfill. The old code ignores it, so a rollback of the code is safe.
 - [One more query at a lesson's end] → Bounded by the learner's own rows; measured on PostgreSQL before the merge.

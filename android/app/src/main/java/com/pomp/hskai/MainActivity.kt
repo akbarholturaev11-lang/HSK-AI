@@ -2842,6 +2842,8 @@ private fun AppRoot(
                         }
                         AdScreen(
                             state = adState,
+                            onShown = adViewModel::onShown,
+                            onHidden = adViewModel::onHidden,
                             onContinue = adViewModel::onContinue,
                             onClose = { adRequest = null },
                             onOpenLink = openSignedInExternal,

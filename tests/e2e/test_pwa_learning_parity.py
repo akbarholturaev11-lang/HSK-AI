@@ -346,7 +346,7 @@ def test_existing_ads_two_placements_use_pwa_transport_and_resume_after_close():
                 window.adReturned=0;playLessonEndAd(function(){window.adReturned++});
             }""")
             ad.wait_for(state='visible')
-            assert 'lesson-end' in ad.get_attribute('class')
+            assert ad.locator('.caa-app-sub').is_visible()  # Pro is offered at the end of a lesson only
             ad.locator('.caa-app-x').click()
             page.wait_for_function('window.adReturned === 1')
             page.evaluate('CourseAds.closeCenterAd()')

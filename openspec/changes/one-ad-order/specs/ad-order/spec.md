@@ -100,6 +100,30 @@ The owner SHALL be able to choose for each place that ordinary ads begin only af
 - **WHEN** the learner finishes the very first lesson
 - **THEN** no offer follows it, whatever the settings
 
+### Requirement: An ad shows only itself
+
+In both places an ad SHALL fill the window. On it SHALL stand only a ring that fills until the ad may be closed and then becomes the cross, a sound button for a video, and a button that opens the external address when the admin set one. The end of a lesson MAY add the Pro button.
+
+#### Scenario: An ad with a link
+
+- **WHEN** the admin set an address
+- **THEN** one button with the ad's own words opens it outside the course, and the ad stays until the learner closes it
+
+#### Scenario: An ad without a link
+
+- **WHEN** no address is set
+- **THEN** there is no such button
+
+#### Scenario: Seconds that were not seen
+
+- **WHEN** the learner is at the ad's address or in another app
+- **THEN** those seconds are not counted as watched
+
+#### Scenario: The picture does not load
+
+- **WHEN** the picture cannot be loaded
+- **THEN** no window opens and no view is counted
+
 ### Requirement: Learning windows go first
 
 An offer SHALL not open over another window, and SHALL not close one.

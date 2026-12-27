@@ -10,8 +10,9 @@ import pytest
 from tests.e2e.test_course_quests_web import PATHS, STATIC, browser  # noqa: F401
 from tests.e2e.test_early_days_web import GOAL, HOSTS, Early
 
-AD = {"id": 1, "title": "Ad", "media_type": "photo", "media_url": "/assets/brand/hsk-ai-logo.png", "ad_type": "odiy",
+AD = {"id": 1, "title": "Ad", "media_type": "photo", "media_url": "/ad.svg", "ad_type": "odiy",
       "link_url": None, "duration_seconds": 7, "skip_after_seconds": 0, "placement": "screen_center"}
+PICTURE = '<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920"><rect width="1080" height="1920" fill="#B23530"/></svg>'
 SHOWN = ".caa-app.on"
 # Asks for the held ad script only after the page has had its map for a while.
 RELEASE = """<script>const wait = setInterval(() => { if (typeof MAP === 'undefined' || !MAP || !MAP.units) return;
@@ -21,9 +22,10 @@ RELEASE = """<script>const wait = setInterval(() => { if (typeof MAP === 'undefi
 class Centre(Early):
     """The course home with one ad for its centre; `late` lets the ad script in after the page has opened."""
 
-    def __init__(self, browser, host, moment, *, setup=False, late=False):  # noqa: F811
-        self.setup, self.late, self.held, self.asked, self.viewed = setup, late, None, 0, 0
-        super().__init__(browser, host, moment, wait=False)
+    def __init__(self, browser, host, moment, *, setup=False, late=False, ad=None, width=390):  # noqa: F811
+        self.setup, self.late, self.held, self.asked, self.viewed, self.watched = setup, late, None, 0, 0, None
+        self.creative = {**AD, **(ad or {})}
+        super().__init__(browser, host, moment, wait=False, width=width)
 
     def map(self):
         payload = super().map()
@@ -36,9 +38,11 @@ class Centre(Early):
         path = urlsplit(route.request.url).path.replace("/api/v3/pwa/", "/api/v3/")
         if path == "/api/v3/ad":
             self.asked += 1
-            route.fulfill(json={"ok": True, "ad": AD, "placement": "screen_center"}, headers={"X-HSK-PWA-User-ID": "31"})
+            route.fulfill(json={"ok": True, "ad": self.creative, "placement": "screen_center"}, headers={"X-HSK-PWA-User-ID": "31"})
+        elif path == "/ad.svg":
+            route.fulfill(content_type="image/svg+xml", body=PICTURE)
         elif path == "/api/v3/ad/view":
-            self.viewed += 1
+            self.viewed, self.watched = self.viewed + 1, route.request.post_data_json["watched_seconds"]
             route.fulfill(json={"ok": True}, headers={"X-HSK-PWA-User-ID": "31"})
         elif self.late and path == PATHS["telegram"]:
             route.fulfill(content_type="text/html", body=(STATIC / "course-v3.html").read_text(encoding="utf-8").replace(
@@ -78,6 +82,35 @@ def test_an_ordinary_opening_shows_the_ad_once_and_counts_it(centre):
     web.page.evaluate("() => { MAP = {...MAP}; renderAll(); }")
     web.page.wait_for_timeout(2200)
     assert (web.ad().count(), web.asked, web.viewed) == (0, 1, 1)
+
+
+@pytest.mark.parametrize("width", (320, 390))
+def test_the_picture_fills_the_window_and_only_a_set_link_has_a_button(centre, width):
+    web = centre(None, ad={"link_url": "https://example.com/a", "button_text": "Ochish", "skip_after_seconds": 2}, width=width)
+    web.ad().wait_for()
+    page, ring, link = web.page, web.page.locator(".caa-app-x"), web.page.locator(".caa-app-cta")
+    assert ring.is_disabled() and link.inner_text() == "Ochish" and page.locator(".caa-app-sound").is_hidden()
+    box = page.locator(".caa-app img").bounding_box()
+    assert (box["width"], box["height"]) == (width, page.viewport_size["height"])
+    page.evaluate("() => { window.went = []; if (window.Telegram) Telegram.WebApp.openLink = u => went.push(u); window.open = u => went.push(u); }")
+    link.click()
+    assert page.evaluate("went") == ["https://example.com/a"] and web.ad().count() == 1
+    page.wait_for_function("() => !document.querySelector('.caa-app-x').disabled")
+    ring.click()
+    page.wait_for_function("s => !document.querySelector(s)", arg=SHOWN)
+    assert web.watched >= 2
+
+
+def test_without_a_link_there_is_no_button(centre):
+    web = centre(None)
+    web.ad().wait_for()
+    assert web.page.locator(".caa-app-foot button:visible").count() == 0
+
+
+def test_a_picture_that_does_not_load_is_left_out(centre):
+    web = centre(None, ad={"media_url": "/no-such-picture.png"})
+    web.page.wait_for_timeout(2500)
+    assert (web.asked, web.ad().count(), web.viewed) == (1, 0, 0)
 
 
 def test_the_goal_for_the_year_comes_first_and_the_ad_waits_for_it(centre):
