@@ -583,7 +583,20 @@ class PostgreSQLEarlyDaysTests(EarlyDaysChecks, unittest.IsolatedAsyncioTestCase
 
     async def test_two_first_openings_at_one_moment_keep_one_row(self):
         import asyncio
-        self.assertTrue(any(await asyncio.gather(*(self.start(order=order) for order in (0, 0, 1, 1)))))
+
+        async def opened(order):
+            async with self.sessions() as session:
+                kept = await starts.remember_left_start(session, OPEN, user_id=1, telegram_id=1001, level="hsk1",
+                                                        lesson_order=order)
+                await session.commit()
+                return kept
+
+        # One clock for all four: patches that overlap in time would not put the real one back.
+        with patch.object(starts, "datetime", wraps=datetime) as clock:
+            clock.now.return_value = NOW
+            kept = await asyncio.gather(*map(opened, (0, 0, 1, 1)))
+        self.assertTrue(any(kept))
+        self.assertIs(starts.datetime, datetime)
         async with self.sessions() as session:
             self.assertEqual(await session.scalar(select(func.count(CourseMiniAppEvent.id))), 1)
 

@@ -6,35 +6,56 @@ Two stages, one draft pull request each. Stage B starts only after stage A was r
 
 ## 0. Before the first line of code
 
-- [ ] 0.1 Read `AGENTS.md`, `AI_RULES.md`, `PROJECT_MEMORY.md`, `localization/README.md`, `docs/PERFORMANCE_PWA_PROGRESSIVE_LOADING.md`, `.agents/skills/hsk-ai-ui/SKILL.md`, and `openspec/changes/` `course-streak-journey`, `course-reminder-optin`, `course-quests-hub`, `first-study-day`, `smart-reminder-sole-sender`.
-- [ ] 0.2 Check every file and name of `design.md` against the current `main`. When something differs, the code is right: correct the design in the same pull request and say so.
+- [x] 0.1 Read `AGENTS.md`, `AI_RULES.md`, `PROJECT_MEMORY.md`, `localization/README.md`, `docs/PERFORMANCE_PWA_PROGRESSIVE_LOADING.md`, `.agents/skills/hsk-ai-ui/SKILL.md`, and `openspec/changes/` `course-streak-journey`, `course-reminder-optin`, `course-quests-hub`, `first-study-day`, `smart-reminder-sole-sender`.
+  - Read completely before the first edit, with `CLAUDE.md`, `NEXTATION.md` and `ANDROID_CONTEXT.md`. Reading has no command to show.
+- [x] 0.2 Check every file and name of `design.md` against the current `main`. When something differs, the code is right: correct the design in the same pull request and say so.
+  - Every file and name was looked up in the code; what differs is in `design.md`, "What the code changed in this design".
+  - `npx @fission-ai/openspec validate early-days-retention --strict`: valid.
 
 ## Stage A
 
 ### 1. R1 — the reminder
 
-- [ ] 1.1 One renewed record of the last start for the three hosts and Starter 0, `last_lesson_start` and `first_lesson_left` in `course_lesson_start_grant.py`; the switch in `app/config.py`.
-- [ ] 1.2 The kind `unfinished` in `smart_reminder_messages.py`; six texts in the canonical notification catalogs, UZ/RU/TJ, generated.
-- [ ] 1.3 Migration for the situation check; model `SITUATIONS`; the Admin label and its Uzbek Cyrillic, Russian and Tajik text.
-- [ ] 1.4 Tests: every scenario of the spec, the order of kinds, a retry keeps its text, Telegram, PWA and Android delivery, an Admin custom text still wins, SQLite and PostgreSQL. Migration up, down and up on PostgreSQL.
+- [x] 1.1 One renewed record of the last start for the three hosts and Starter 0, `last_lesson_start` and `first_lesson_left` in `course_lesson_start_grant.py`; the switch in `app/config.py`.
+  - `python -m pytest -q tests/test_early_days_return.py tests/test_early_days_platforms.py` with the PostgreSQL URLs: all pass, see 4.3. The first file covers the record, its edges and the closed switch; the second the real routes of Telegram, PWA and Android, and that the record never lets a lesson be finished.
+- [x] 1.2 The kind `unfinished` in `smart_reminder_messages.py`; six texts in the canonical notification catalogs, UZ/RU/TJ, generated.
+  - `python3 scripts/i18n_build_all_catalogs.py --check`: 118 artifacts, 0 stale.
+  - The texts in the three languages: `docs/learning-retention/early-days/README.md`.
+- [x] 1.3 Migration for the situation check; model `SITUATIONS`; the Admin label and its Uzbek Cyrillic, Russian and Tajik text.
+  - Migration `0185_smart_unfinished_situation` after `0184_feedback_topic`. The Admin label is written only in Uzbek Cyrillic: `ui.admin_pwa.*` has one language by the rule of `localization/README.md`, so there is no Russian or Tajik text to add.
+  - `python -m pytest -q tests/test_admin_pwa_shell.py tests/test_admin_pwa_single_locale.py`: pass. The changed list of texts was not opened in a browser.
+- [x] 1.4 Tests: every scenario of the spec, the order of kinds, a retry keeps its text, Telegram, PWA and Android delivery, an Admin custom text still wins, SQLite and PostgreSQL. Migration up, down and up on PostgreSQL.
+  - `python -m pytest -q tests/test_smart_reminder_messages.py tests/test_early_days_return.py`: pass on SQLite and on PostgreSQL 16; migration down, refusal with kept rows, and up again are `test_the_migration_only_changes_the_check_and_keeps_the_history`.
+  - No real message was sent: delivery is proven up to the sender with synthetic accounts.
 
 ### 2. R2 — the question
 
-- [ ] 2.1 The moment, its rows and its count in `course_moments.py` and `home_state`; `easier` and `harder` in the three `MomentAck` contracts; the optional condition of the three track switches and its refusal when XP exists.
-- [ ] 2.2 Web, both hosts: the window in `course-moments.js`, before Starter 0's own opening; back, swipe and Escape close it.
-- [ ] 2.3 Android: the same window in `feature/moments`, before `foundation.mustComeFirst` opens Starter 0.
-- [ ] 2.4 Tests: rules at their edges, the number of statements for an ordinary learner, another account, both web hosts in Chromium and WebKit, Android unit tests; the shipped Android parser ignores the unknown kind.
+- [x] 2.1 The moment, its rows and its count in `course_moments.py` and `home_state`; `easier` and `harder` in the three `MomentAck` contracts; the optional condition of the three track switches and its refusal when XP exists.
+  - `tests/test_early_days_return.py`, `tests/test_early_days_platforms.py`: pass (4.3).
+- [x] 2.2 Web, both hosts: the window in `course-moments.js`, before Starter 0's own opening; back, swipe and Escape close it.
+  - `python -m pytest -q tests/e2e/test_early_days_web.py`: 82 passed in Chromium and 82 in WebKit; both hosts, UZ/RU/TJ, 320 and 390 px, reduced motion, back, swipe, Escape and a tap outside.
+- [x] 2.3 Android: the same window in `feature/moments`, before `foundation.mustComeFirst` opens Starter 0.
+  - `EarlyDaysPlan.kt`, `EarlyDaysSheets.kt`, `CourseViewModel.startAtLevel`. Android opens Starter 0 by itself only after onboarding, so the question stands on the idle course home (`design.md`).
+  - Compiled for both flavours; drawn with layoutlib (`docs/learning-retention/early-days/android.jpg`). Not run on an emulator or a phone: this machine has no `/dev/kvm`.
+- [x] 2.4 Tests: rules at their edges, the number of statements for an ordinary learner, another account, both web hosts in Chromium and WebKit, Android unit tests; the shipped Android parser ignores the unknown kind.
+  - Server and web as above. Statements of an ordinary learner: `tests/test_early_days_return.py` counts them; with the switches closed the counts of the map, the lesson start and the reminder equal those of `main`.
+  - `./gradlew testPlayDebugUnitTest testDirectDebugUnitTest --tests "*EarlyDaysPlanTest" --tests "*CourseRefreshQueueTest" --tests "*StudyPreferencesRepositoryTest"`: 8, 13 and 2 tests pass. The version already installed cannot be changed or run here: its parser is set to ignore unknown fields and it draws only the kinds it names; the test proves the same with an unknown kind and unknown fields on the new one.
 
 ### 3. R3 — the goal for the year
 
-- [ ] 3.1 The offer, the window and the two showings on the server; the key in the three contracts.
-- [ ] 3.2 Web and Android screens, the existing share, the failed save.
-- [ ] 3.3 Tests: days at the edges in three time zones, December and January, a daily goal set by hand, the year in review first.
+- [x] 3.1 The offer, the window and the two showings on the server; the key in the three contracts.
+  - `tests/test_early_days_return.py`, `tests/test_early_days_platforms.py`: pass (4.3).
+- [x] 3.2 Web and Android screens, the existing share, the failed save.
+  - `tests/e2e/test_early_days_web.py` (saved in one request, a failed save stays, share only by a tap); Android `StudyPreferencesRepositoryTest` and the pictures.
+- [x] 3.3 Tests: days at the edges in three time zones, December and January, a daily goal set by hand, the year in review first.
+  - `tests/test_early_days_return.py`: 26 and 27 December, 31 January and 1 February in three time zones, a daily XP goal set by hand, the year in review first.
 
 ### 4. Finish stage A
 
-- [ ] 4.1 Analytics and monitoring registries, `PROJECT_MEMORY.md`, the impact statement of the pull request.
-- [ ] 4.2 Pictures of every new screen in UZ, RU and TJ at 320 and 390 px, web and Android, in `docs/learning-retention/early-days/`.
+- [x] 4.1 Analytics and monitoring registries, `PROJECT_MEMORY.md`, the impact statement of the pull request.
+  - `python scripts/check_analytics_coverage.py --base origin/main --head HEAD --mode pull_request`: registry valid, 127 projection keys, 24 flows.
+- [x] 4.2 Pictures of every new screen in UZ, RU and TJ at 320 and 390 px, web and Android, in `docs/learning-retention/early-days/`.
+  - `docs/learning-retention/early-days/`: web, Android and Android with a large font. The level sheet on Android is the existing one with fewer levels and has no picture.
 - [ ] 4.3 The affected server, web and Android suites; what fails on `main` too is named with proof. Draft pull request, required CI green. Stop and report.
 
 ## Stage B
