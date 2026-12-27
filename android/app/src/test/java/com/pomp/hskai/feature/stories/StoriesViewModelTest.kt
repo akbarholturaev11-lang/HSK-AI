@@ -68,12 +68,14 @@ class StoriesViewModelTest {
     private class FakeStore : StoryStore {
         val here = mutableSetOf<String>()
         val brought = mutableListOf<String>()
+        val begun = mutableListOf<Pair<String, Long>>()
         var speed: Long? = 1_000
         var takes = 0L
         override fun has(url: String) = url in here
-        override suspend fun bring(url: String): Long? {
-            brought += url
+        override suspend fun bring(url: String, bytes: Long?): Long? {
+            if (bytes == null) brought += url else begun += url to bytes
             delay(takes)
+            if (bytes != null) return speed
             if (speed != null) here += url
             return speed
         }
@@ -190,8 +192,8 @@ class StoriesViewModelTest {
         source.feedTakes = 200
         filmAt(6f)
         advanceTimeBy(500)
-        assertEquals("the feed of the next part was asked too", 2, source.feeds.size)
         ended(model)
+        assertTrue("the next part was asked for behind the start", ("a" to 1) in source.feeds)
         model.answer(1)
         advanceTimeBy(900)
         assertEquals(StoryPanel.More(next = 2, left = 0), model.state.value.panel)
@@ -258,6 +260,7 @@ class StoriesViewModelTest {
         val model = entered()
         filmAt(5.1f)
         assertEquals("the next part is brought whole", listOf(film("a", 2)), store.brought)
+        assertEquals("of the film that a swipe brings only the beginning", listOf(film("b", 1) to 600_000L), store.begun)
         ended(model)
         model.answer(0)
         assertEquals("before the server has heard of it", 0 to 1, (model.state.value.panel as StoryPanel.Check).run { chosen to right })
@@ -272,7 +275,7 @@ class StoriesViewModelTest {
         model.next()
         runCurrent()
         assertEquals(2, model.state.value.part?.part)
-        assertEquals("no second request for it", 1, source.feeds.size)
+        assertEquals("no second request for it", listOf(null to null, "b" to 1), source.feeds)
         assertEquals(film("a", 2) to 0f, player.opened.last())
         model.leave()
     }
@@ -334,11 +337,12 @@ class StoriesViewModelTest {
         store.takes = 60_000
         val model = entered()
         filmAt(5.1f)
-        assertEquals(1, store.brought.size)
+        assertEquals(1, store.begun.size)
         player.listener.onStanding()
         advanceTimeBy(600)
         filmAt(6f)
-        assertEquals("asked for again when there is room", 2, store.brought.size)
+        assertEquals("asked for again when there is room", 2, store.begun.size)
+        assertTrue("one after another", store.brought.isEmpty())
         model.leave()
     }
 
@@ -379,7 +383,7 @@ class StoriesViewModelTest {
         val model = entered()
         assertEquals(film("a", 1, "light"), player.url)
         filmAt(6f)
-        assertTrue(store.brought.isEmpty())
+        assertTrue(store.brought.isEmpty() && store.begun.isEmpty())
         model.leave()
     }
 

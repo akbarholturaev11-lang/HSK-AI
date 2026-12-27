@@ -110,9 +110,6 @@ class StoriesViewModel(
     /** What was watched to its end here, also before the server has heard of it. */
     private val behind = mutableSetOf<String>()
     private var left: Int? = null
-
-    /** Grows with every new part the server has counted; a feed asked before that has an older number. */
-    private var counted = 0
     private var cur: Playing? = null
 
     /** Grows with every change of the part; an older answer is dropped. */
@@ -210,9 +207,10 @@ class StoriesViewModel(
 
     // ---------- the feed ----------
 
-    private fun learn(answer: StoriesFeedDto, asked: Int) {
+    /** What is asked for [ahead] crosses the count of the part on the screen, so it does not say how many are left. */
+    private fun learn(answer: StoriesFeedDto, ahead: Boolean = false) {
         answer.parts.forEach { parts[key(it.series, it.part)] = it }
-        if (asked == counted) left = answer.limit.remaining
+        if (!ahead) left = answer.limit.remaining
         _state.update { state ->
             val fresh = answer.series.associateBy { it.series }
             state.copy(
@@ -245,13 +243,12 @@ class StoriesViewModel(
         }
         val mine = clear(card)
         scope.launch {
-            val asked = counted
             val result = source.feed(language, series, part)
             if (mine != turn) return@launch
             when (result) {
                 is ApiResult.Success -> {
                     if (series == null) _state.update { it.copy(series = emptyList(), seen = emptySet(), again = false) }
-                    learn(result.value, asked)
+                    learn(result.value)
                     val first = result.value.parts.firstOrNull()
                     val to = _state.value.pick(-1)
                     when {
@@ -457,25 +454,34 @@ class StoriesViewModel(
         trouble(R.string.hsk_course_stories_video_failed) { show(part); play() }
     }
 
-    /** This part is here, so the line is free: the text and the whole film of the next one. With data saver only the text. */
+    /**
+     * This part is here, so the line is free for the two that can come next: the text and the beginning of the film that a
+     * swipe brings, then the text and the whole film of the next part of the series. With data saver only the texts.
+     */
     private fun ahead(part: Playing) {
         part.ahead = true
-        val card = _state.value.card ?: return
-        val next = card.parts.getOrNull(card.parts.indexOf(part.part.part) + 1) ?: return
-        val mine = turn
+        val state = _state.value
+        val card = state.card ?: return
+        val swiped = state.beside(1)?.takeIf { it.card.series != card.series }
+        val next = card.parts.getOrNull(card.parts.indexOf(part.part.part) + 1)
         bringing = scope.launch {
-            if (parts[key(card.series, next)]?.video == null) {
-                val asked = counted
-                val answer = source.feed(language, card.series, part.part.part) as? ApiResult.Success ?: return@launch
-                if (mine != turn) return@launch
-                learn(answer.value, asked)
-            }
-            val coming = parts[key(card.series, next)] ?: return@launch
-            if (coming.video == null || tools.connection().saving) return@launch
-            val url = MediaUrl.story(if (thin()) coming.light ?: coming.video else coming.video) ?: return@launch
+            if (swiped != null) coming(swiped.card.series, swiped.part, swiped.part)?.let { tools.store.bring(it, BEGINNING) }
+            val url = next?.let { coming(card.series, it, part.part.part) } ?: return@launch
             val speed = tools.store.bring(url) ?: return@launch
             if (_state.value.look.light && speed >= FAST) look { it.copy(light = false) }
         }
+    }
+
+    /** The film of a part that can come next. Its text is asked for with the part [from] when it is not here yet. */
+    private suspend fun coming(series: String, number: Int, from: Int): String? {
+        val mine = turn
+        if (parts[key(series, number)]?.video == null) {
+            val answer = source.feed(language, series, from) as? ApiResult.Success ?: return null
+            if (mine != turn) return null
+            learn(answer.value, ahead = true)
+        }
+        val part = parts[key(series, number)]?.takeIf { it.video != null && !tools.connection().saving } ?: return null
+        return MediaUrl.story(if (thin()) part.light ?: part.video else part.video)
     }
 
     /** What is still on its way ahead gives the line back, and is asked for again later. */
@@ -496,10 +502,7 @@ class StoriesViewModel(
                     part.lightVideo = answer.light
                     parts[part.key] = part.part.copy(video = answer.video, light = answer.light)
                 }
-                answer.remaining?.let {
-                    left = it
-                    counted += 1
-                }
+                answer.remaining?.let { left = it }
                 ApiResult.Success(answer.check)
             }
             is ApiResult.Failure -> {
@@ -980,6 +983,9 @@ class StoriesViewModel(
 
         /** The next part is brought when this many seconds are ready ahead. */
         const val ENOUGH_AHEAD = 12f
+
+        /** What a swipe brings starts from these bytes of its film: some seven seconds, with the index before them. */
+        const val BEGINNING = 600_000L
 
         /** Bytes a millisecond at which the full copies come back. */
         const val FAST = 150L

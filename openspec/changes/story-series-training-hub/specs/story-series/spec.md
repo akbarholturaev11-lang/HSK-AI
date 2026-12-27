@@ -144,26 +144,45 @@ Media SHALL be delivered from a separate media host. Watching, tapping words and
 
 ### Requirement: The feed does not slow the course
 
-Opening the course SHALL NOT download the code or the media of the feed. Only the video of the next part SHALL be loaded ahead, only after the part on the screen has arrived, and none when the learner's device asks to save data.
+Opening the course SHALL NOT download the code or the media of the feed for a learner who has not opened it and is not asked to try it. For the others its code, its feed and the beginning of its first video MAY come after the course is drawn and idle. Of the videos that can come next only the beginnings, and the rest of the next part of the series, SHALL be loaded ahead, only while the part on the screen has enough, and none when the learner's device asks to save data.
 
 #### Scenario: A learner who never opens the tab
 
 - **WHEN** the course opens and the learner stays on it
 - **THEN** no request for the feed, its code or its media is made
 
+#### Scenario: A learner who comes back to the tab
+
+- **WHEN** the learner opened the feed on an earlier visit and the course page has been idle for a moment
+- **THEN** the feed opens from what is already on the device
+
 ### Requirement: A slow connection still plays
 
-A video SHALL start with what has arrived and load on while it plays. Every part SHALL have a light copy; a video that stands still SHALL go on with it from the same second, and the next parts SHALL begin with it until the connection is good again. The next part SHALL wait whole on the device when the connection allows it. A video that still receives data SHALL NOT be reported as failed.
+A video SHALL start with what has arrived and load on while it plays. Every part SHALL have a light copy; a video that stands still SHALL go on with it from the same second, and the next parts SHALL begin with it until the connection is good again. A video that still receives data SHALL NOT be reported as failed.
 
 #### Scenario: The connection gets weak in the middle of a part
 
 - **WHEN** the video stands still for more than two and a half seconds, or for the second time in the part
 - **THEN** its light copy goes on from that second without a question to the learner
 
+### Requirement: The next video starts at once
+
+The beginnings of the two videos that can come next, by a swipe and by «go on watching», SHALL wait on the device when the connection allows it, and the next part of the series whole. A device that cannot play a video in pieces SHALL get it as a file from the same second.
+
 #### Scenario: The internet is gone between two parts
 
 - **WHEN** the next part has been loaded ahead and the learner opens it without a connection to the media host
 - **THEN** it plays
+
+#### Scenario: A swipe
+
+- **WHEN** the part on the screen has some seconds ready ahead and the learner swipes to another series
+- **THEN** its video starts from the device and the rest of it comes while it plays
+
+#### Scenario: A phone that takes no pieces
+
+- **WHEN** the player refuses the pieces of a video or shows nothing of them
+- **THEN** the same part goes on from its file without a question to the learner, and the failure is reported as recovered
 
 ### Requirement: Use and failures are visible to the owner
 
@@ -215,6 +234,20 @@ Publishing SHALL refuse a part without all three translations, without its light
 
 - **WHEN** the owner names a maker or a licence
 - **THEN** the settings of the part show them to the learner
+
+### Requirement: A part is long enough for a scene
+
+A part cut from a film SHALL take about one to one and a half minutes and SHALL end between two lines. The last part of a film MAY take up to 100 seconds, so that no crumb is left behind it. When a published series gets longer parts, it SHALL come out under a new id with every line, translation and frame of the old one, and the old parts SHALL leave the feed while their records stay.
+
+#### Scenario: A film of eleven and a half minutes
+
+- **WHEN** the tool divides a film of 692 seconds
+- **THEN** it makes nine parts, none of them shorter than a minute
+
+#### Scenario: A series gets longer parts
+
+- **WHEN** neighbouring parts of a published series are joined
+- **THEN** the sound goes on over the seam without a hole, and the learner meets the film once, from its first long part
 
 ### Requirement: A part is opened by its own command
 

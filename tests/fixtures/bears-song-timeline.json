@@ -1,0 +1,450 @@
+{
+ "source_sha256": "7680d644d6334355bff39885e7561b88e06d84b6087fc9a090f0cfee0bc1f555",
+ "source_seconds": 780.051156,
+ "story_from": 92,
+ "story_to": 692,
+ "story_seconds": 600,
+ "excluded_opening": [
+  0,
+  92
+ ],
+ "excluded_credits": [
+  692,
+  780.051156
+ ],
+ "subtitle_mask": [
+  0,
+  416,
+  600,
+  64
+ ],
+ "ranges": [
+  [
+   0,
+   37.2
+  ],
+  [
+   37.2,
+   76.24
+  ],
+  [
+   76.24,
+   113.04
+  ],
+  [
+   113.04,
+   148
+  ],
+  [
+   148,
+   184
+  ],
+  [
+   184,
+   218.08
+  ],
+  [
+   218.08,
+   253.92
+  ],
+  [
+   253.92,
+   291.52
+  ],
+  [
+   291.52,
+   329
+  ],
+  [
+   329,
+   369.04
+  ],
+  [
+   369.04,
+   405.84
+  ],
+  [
+   405.84,
+   442
+  ],
+  [
+   442,
+   480.32
+  ],
+  [
+   480.32,
+   521.44
+  ],
+  [
+   521.44,
+   561.2
+  ],
+  [
+   561.2,
+   600
+  ]
+ ],
+ "render_verification": {
+  "source_decode": "absolute source offsets, both streams decoded before output, no stream-copy pre-roll",
+  "main_seconds": 600.05,
+  "light_seconds": 600.05,
+  "sample_count": 96,
+  "minimum_audio_correlation": 0.924036,
+  "maximum_audio_lag_seconds": 0.0,
+  "maximum_masked_picture_mae": 5.739063,
+  "parts": [
+   {
+    "n": 1,
+    "main_seconds": 37.2,
+    "light_seconds": 37.2,
+    "assets": {
+     "1-light.mp4": {
+      "name": "bears-song/1-b7a0dcfdd515.mp4",
+      "sha256": "b7a0dcfdd515427f053b2300a1dabdad7b3997e2fb9d2ccaa15a53d63f4feb6c",
+      "bytes": 728196
+     },
+     "1.mp4": {
+      "name": "bears-song/1-484b9a6536b0.mp4",
+      "sha256": "484b9a6536b0dd92bd5fb9123ddc216483fdc4b566cdf7cce24622ec8759a706",
+      "bytes": 2354935
+     },
+     "1.webp": {
+      "name": "bears-song/1-3ffebf9a5bea.webp",
+      "sha256": "3ffebf9a5bea0e01f560ee816d9338ff764829812cb27571cc3638804a201fe9",
+      "bytes": 18946
+     }
+    }
+   },
+   {
+    "n": 2,
+    "main_seconds": 39.04,
+    "light_seconds": 39.04,
+    "assets": {
+     "2-light.mp4": {
+      "name": "bears-song/2-41906b758558.mp4",
+      "sha256": "41906b758558eaec7bbcf212c6b216f39f8e423dc115d94819b0d94a67d490ef",
+      "bytes": 688455
+     },
+     "2.mp4": {
+      "name": "bears-song/2-dd7bee016021.mp4",
+      "sha256": "dd7bee016021ffaca3ef740349b4eaaa52d47d604a01d7d2e898ca3db41ff100",
+      "bytes": 2075747
+     },
+     "2.webp": {
+      "name": "bears-song/2-ed4eb5939a69.webp",
+      "sha256": "ed4eb5939a694702aa824a6e5bb85497d6503360393795cf88c3df360bd944b7",
+      "bytes": 26106
+     }
+    }
+   },
+   {
+    "n": 3,
+    "main_seconds": 36.8,
+    "light_seconds": 36.8,
+    "assets": {
+     "3-light.mp4": {
+      "name": "bears-song/3-c1058445d50c.mp4",
+      "sha256": "c1058445d50ca7ad1e3506e1326cf32ac407c093e43527256ecbe35dd389a28b",
+      "bytes": 728253
+     },
+     "3.mp4": {
+      "name": "bears-song/3-859b89b9ac62.mp4",
+      "sha256": "859b89b9ac62da74c6e08de75f6fafd39a672a54427c8435edf565f142b86d53",
+      "bytes": 2275920
+     },
+     "3.webp": {
+      "name": "bears-song/3-7eed1a457208.webp",
+      "sha256": "7eed1a4572087a215bbf1872876d9e09075baa885c9c1594a6bc3fd6342e076b",
+      "bytes": 28752
+     }
+    }
+   },
+   {
+    "n": 4,
+    "main_seconds": 34.97,
+    "light_seconds": 34.97,
+    "assets": {
+     "4-light.mp4": {
+      "name": "bears-song/4-54bd2bf6a14c.mp4",
+      "sha256": "54bd2bf6a14cfab124e717fcc2071c24cf6fdc205199733cb12922a31623cfe4",
+      "bytes": 765018
+     },
+     "4.mp4": {
+      "name": "bears-song/4-c3683d8b8322.mp4",
+      "sha256": "c3683d8b8322ba1a138675940d75ec104080efed05d8927e6e267ecc495d133e",
+      "bytes": 2625680
+     },
+     "4.webp": {
+      "name": "bears-song/4-6364cbdecbc9.webp",
+      "sha256": "6364cbdecbc9f81df4ef1af1d5ebb45df5886b7cd2a00013f31ebbffe6020438",
+      "bytes": 27224
+     }
+    }
+   },
+   {
+    "n": 5,
+    "main_seconds": 36.0,
+    "light_seconds": 36.0,
+    "assets": {
+     "5-light.mp4": {
+      "name": "bears-song/5-ae2d042a0fc2.mp4",
+      "sha256": "ae2d042a0fc289115ea9c290068151e6cbaf22b66d68b04fab769be56dadddca",
+      "bytes": 783811
+     },
+     "5.mp4": {
+      "name": "bears-song/5-e1117b17d8b3.mp4",
+      "sha256": "e1117b17d8b305f36855e8d99af51f8c8823a6bc7d2162e1cb675512a9089515",
+      "bytes": 2608165
+     },
+     "5.webp": {
+      "name": "bears-song/5-744dc77c8330.webp",
+      "sha256": "744dc77c83306b69d433d28c4838d349f0ce41819e0fcf1b9a628477261b7482",
+      "bytes": 24428
+     }
+    }
+   },
+   {
+    "n": 6,
+    "main_seconds": 34.08,
+    "light_seconds": 34.08,
+    "assets": {
+     "6-light.mp4": {
+      "name": "bears-song/6-33aefee15202.mp4",
+      "sha256": "33aefee152028df59baa19fd165e06ba916ce1036989c6ed4a82c7365334df1c",
+      "bytes": 752784
+     },
+     "6.mp4": {
+      "name": "bears-song/6-a946d5952e60.mp4",
+      "sha256": "a946d5952e60a55c262bc59e4c3326fde458f8029b4df243418fb4dfed88671d",
+      "bytes": 2661806
+     },
+     "6.webp": {
+      "name": "bears-song/6-30286cfe8f90.webp",
+      "sha256": "30286cfe8f90046ac93e9d443fed857a2199b9ceda6da44da04556f7cfbbdecb",
+      "bytes": 32886
+     }
+    }
+   },
+   {
+    "n": 7,
+    "main_seconds": 35.84,
+    "light_seconds": 35.84,
+    "assets": {
+     "7-light.mp4": {
+      "name": "bears-song/7-8d2a847b8057.mp4",
+      "sha256": "8d2a847b8057a02b16d9915d4eac779914cda1aae4a02c39515b65cb092941a9",
+      "bytes": 748711
+     },
+     "7.mp4": {
+      "name": "bears-song/7-b927488d47f7.mp4",
+      "sha256": "b927488d47f79742d7d00667d0a7670cb699539a789ddd070d5b00a8f8ecc2dc",
+      "bytes": 2591429
+     },
+     "7.webp": {
+      "name": "bears-song/7-867eb5cb1061.webp",
+      "sha256": "867eb5cb1061dee0efb792b2ffd7e8f507244606839eb047ea4165cfca1d6ac4",
+      "bytes": 19862
+     }
+    }
+   },
+   {
+    "n": 8,
+    "main_seconds": 37.6,
+    "light_seconds": 37.6,
+    "assets": {
+     "8-light.mp4": {
+      "name": "bears-song/8-64922bb3aafd.mp4",
+      "sha256": "64922bb3aafda80a57f1d5b12d6789000390afccd136b32e9b6fdbc991abba08",
+      "bytes": 815368
+     },
+     "8.mp4": {
+      "name": "bears-song/8-2fcf887e4277.mp4",
+      "sha256": "2fcf887e4277f25f21f9eff79cd9f01aaba055b7bb1660e333522a388fba2c59",
+      "bytes": 2809200
+     },
+     "8.webp": {
+      "name": "bears-song/8-3999e86bb0a8.webp",
+      "sha256": "3999e86bb0a81119a09d6bc5b180181939e1a8dd262fca229c8662420673baf6",
+      "bytes": 21846
+     }
+    }
+   },
+   {
+    "n": 9,
+    "main_seconds": 37.48,
+    "light_seconds": 37.48,
+    "assets": {
+     "9-light.mp4": {
+      "name": "bears-song/9-bebededb4885.mp4",
+      "sha256": "bebededb48859a19256527f78d7cc5c30a986dbf78423e7f0de5352ee6b4148a",
+      "bytes": 788379
+     },
+     "9.mp4": {
+      "name": "bears-song/9-f2b2dfd58caf.mp4",
+      "sha256": "f2b2dfd58caf78eeee124d5a6ae30d70aee91055d8568ae51a12465966178e9a",
+      "bytes": 2730592
+     },
+     "9.webp": {
+      "name": "bears-song/9-6fe835ce1dc8.webp",
+      "sha256": "6fe835ce1dc8bab725eb11ae7cd4db903bdb203899af69150c90770b2aa69904",
+      "bytes": 17002
+     }
+    }
+   },
+   {
+    "n": 10,
+    "main_seconds": 40.04,
+    "light_seconds": 40.04,
+    "assets": {
+     "10-light.mp4": {
+      "name": "bears-song/10-9cbd0131f1b3.mp4",
+      "sha256": "9cbd0131f1b3e0ea92d5851767333e3e6a8f769922bbd67aa18e461d5761adb4",
+      "bytes": 820332
+     },
+     "10.mp4": {
+      "name": "bears-song/10-176093d83480.mp4",
+      "sha256": "176093d8348045ad8c16c8dcbf37411a468d8d5a5df60951d9305cd2a3522ee0",
+      "bytes": 2639218
+     },
+     "10.webp": {
+      "name": "bears-song/10-cc7eac9c2ad8.webp",
+      "sha256": "cc7eac9c2ad833028e4c7c7f5896fcb44571d2dcf7ae4bdf204868e70e0f0532",
+      "bytes": 5468
+     }
+    }
+   },
+   {
+    "n": 11,
+    "main_seconds": 36.8,
+    "light_seconds": 36.8,
+    "assets": {
+     "11-light.mp4": {
+      "name": "bears-song/11-3d71981b9ee7.mp4",
+      "sha256": "3d71981b9ee7cb63c20e44d4e16f392750eb8b00d3986d6f8aa73924738f17d6",
+      "bytes": 764872
+     },
+     "11.mp4": {
+      "name": "bears-song/11-62b3a9c17267.mp4",
+      "sha256": "62b3a9c17267daddd3d5f35fe0a7193ecf6b4a95e731013da569c24ab6ab8c8a",
+      "bytes": 2497439
+     },
+     "11.webp": {
+      "name": "bears-song/11-5cbb53939ad1.webp",
+      "sha256": "5cbb53939ad153e34f51fd8000ea9b7a8eb35c84f6e923720acfc7a7b868e050",
+      "bytes": 28310
+     }
+    }
+   },
+   {
+    "n": 12,
+    "main_seconds": 36.17,
+    "light_seconds": 36.17,
+    "assets": {
+     "12-light.mp4": {
+      "name": "bears-song/12-46ca640494c8.mp4",
+      "sha256": "46ca640494c8b90ccca01fda43ca03b25bbe24c80c346795faf8f891a4f9c656",
+      "bytes": 776189
+     },
+     "12.mp4": {
+      "name": "bears-song/12-e44d019f31b9.mp4",
+      "sha256": "e44d019f31b95eb50456e8d2b55ea8e1a2a95a1f77b0efc259f6900e49c5a0da",
+      "bytes": 2763890
+     },
+     "12.webp": {
+      "name": "bears-song/12-e5892cb3dddd.webp",
+      "sha256": "e5892cb3ddddb67aba94160fe7e83bbf0dce0a9ac88f91f4fec1977905f2dd11",
+      "bytes": 25610
+     }
+    }
+   },
+   {
+    "n": 13,
+    "main_seconds": 38.33,
+    "light_seconds": 38.33,
+    "assets": {
+     "13-light.mp4": {
+      "name": "bears-song/13-74011ef25641.mp4",
+      "sha256": "74011ef25641b33f5594626ed89ba5e3fe4049f51f27aeec8e28873a1eb85c70",
+      "bytes": 772543
+     },
+     "13.mp4": {
+      "name": "bears-song/13-2514a36b8976.mp4",
+      "sha256": "2514a36b897650fae6ba45f213403ae85f5875c54f1295ddd16d376480b4acb7",
+      "bytes": 2600611
+     },
+     "13.webp": {
+      "name": "bears-song/13-513904fa7df0.webp",
+      "sha256": "513904fa7df018f6a641469304bb153e33791d63ba27fa7cf5fe37ed1b7f5650",
+      "bytes": 28496
+     }
+    }
+   },
+   {
+    "n": 14,
+    "main_seconds": 41.13,
+    "light_seconds": 41.13,
+    "assets": {
+     "14-light.mp4": {
+      "name": "bears-song/14-c63ea338e327.mp4",
+      "sha256": "c63ea338e327612ff857df315f60d50896857bbab898000b8dbb86c9e25b9cdb",
+      "bytes": 894367
+     },
+     "14.mp4": {
+      "name": "bears-song/14-b642c58f1f43.mp4",
+      "sha256": "b642c58f1f439aa06d3e8192a977c48391ce63a612489fbb15cda6cfee1d4411",
+      "bytes": 3075410
+     },
+     "14.webp": {
+      "name": "bears-song/14-faea2f4412f0.webp",
+      "sha256": "faea2f4412f048b5d7c73afe5dbe4b25148d7f36e461834345700dbcce423f37",
+      "bytes": 19934
+     }
+    }
+   },
+   {
+    "n": 15,
+    "main_seconds": 39.77,
+    "light_seconds": 39.77,
+    "assets": {
+     "15-light.mp4": {
+      "name": "bears-song/15-b2a3c41cf471.mp4",
+      "sha256": "b2a3c41cf47117644970ade567eba9103fc2111e950600146bb4b8183dbdc2d1",
+      "bytes": 855310
+     },
+     "15.mp4": {
+      "name": "bears-song/15-ca9333f20d50.mp4",
+      "sha256": "ca9333f20d50efa9f57e943e2685b575d9665d7d95f922fe2e8765430c7dd0b9",
+      "bytes": 2807952
+     },
+     "15.webp": {
+      "name": "bears-song/15-8e828cb185d1.webp",
+      "sha256": "8e828cb185d1739164084f3c58547ef7a96cf8aa9e89ca5a06239d2afd6e3b3a",
+      "bytes": 20424
+     }
+    }
+   },
+   {
+    "n": 16,
+    "main_seconds": 38.8,
+    "light_seconds": 38.8,
+    "assets": {
+     "16-light.mp4": {
+      "name": "bears-song/16-ced609fc006a.mp4",
+      "sha256": "ced609fc006a577c05501316485ca3725bbae7c8f48b7a01a2016f0ace938784",
+      "bytes": 792714
+     },
+     "16.mp4": {
+      "name": "bears-song/16-62d1c3349bb5.mp4",
+      "sha256": "62d1c3349bb510f3884edd2e1807721fb091b08cb4d6f5fcdd7ab0f59f555f87",
+      "bytes": 2572908
+     },
+     "16.webp": {
+      "name": "bears-song/16-80a206bfae06.webp",
+      "sha256": "80a206bfae067315c658f4f938a626305d3a0fa938ab057ee208e5ab2eddcd1f",
+      "bytes": 24546
+     }
+    }
+   }
+  ]
+ }
+}

@@ -28,6 +28,35 @@ OFFER = {"door": "story_part", "offer": "trial", "opens_at": "2099-12-26T19:00:0
          "back_to": "stories", "practice": True}
 
 
+def in_pieces(gap=300_000):
+    """The small video as a long one that a page can play piece by piece: empty bytes between its clusters of five seconds."""
+    film, at, out = (FIXTURES / "story_part.webm").read_bytes(), 48, b""
+
+    def number(i, whole=False):
+        size = 9 - film[i].bit_length()
+        value = int.from_bytes(film[i:i + size], "big")
+        return (value if whole else value & ~(1 << 7 * size)), size
+
+    out += film[:40] + b"\x01" + b"\xff" * 7  # the length of the whole is not said
+    while at < len(film):
+        name, first = number(at, whole=True)
+        long, second = number(at + first)
+        end = at + first + second + long
+        if name in (0x1549A966, 0x1654AE6B, 0x1F43B675):  # what it is, its tracks, its clusters
+            out += film[at:end]
+        if name == 0x1F43B675:
+            out += b"\xec" + (gap - 9 | 1 << 56).to_bytes(8, "big") + bytes(gap - 9)
+        at = end
+    return out
+
+
+#: The page asks for H.264 in pieces; the small video of the tests is another kind.
+SAME_KIND = """() => { const own = 'video/webm; codecs="vp8,vorbis"', of = kind => kind.includes('avc1') ? own : kind;
+    const can = MediaSource.isTypeSupported.bind(MediaSource), add = MediaSource.prototype.addSourceBuffer;
+    MediaSource.isTypeSupported = kind => can(of(kind)); MediaSource.prototype.addSourceBuffer = function (kind) { return add.call(this, of(kind)) };
+    return can(own) }"""
+
+
 def text(lang, key):
     found = json.loads((quests.STATIC.parents[1] / f"localization/ui/{lang}/course.json").read_text(encoding="utf-8"))
     return found["messages"][key]
@@ -37,7 +66,7 @@ class Lenta(Course):
     """A learner in front of two series: three parts and two parts, all made of the demo part."""
 
     def __init__(self, browser, host, *, left=2, parts=((FIRE, 3), (MOON, 2)), done=(), new=("担心",), due=("热",),  # noqa: F811
-                 offer=None, stories=2, movie=True, module_ok=True, height=608, **kwargs):
+                 offer=None, stories=2, movie=True, module_ok=True, height=608, flow=False, **kwargs):
         self.left, self.parts, self.new, self.due = left, dict(parts), new, due
         self.offer, self.movie, self.module_ok, self.height = offer, movie, module_ok, height
         self.started, self.finished = set(done), set(done)
@@ -45,7 +74,7 @@ class Lenta(Course):
         self.commands, self.fails, self.trials, self.sounds = [], {}, [], []
         self.ask_steps = ["processing", "done"]
         self.films, self.credit = [], "HSK AI · own drawing"  # the videos the page has asked for
-        self.blobs = []
+        self.blobs, self.flow, self.pieces = [], in_pieces() if flow else b"", []  # what the page has asked for in pieces
         self.feedback, self.asks = [], False
         kwargs.setdefault("training", {"stories": stories, "recognition": 12})
         super().__init__(browser, host, **kwargs)
@@ -55,7 +84,8 @@ class Lenta(Course):
         zh, title = NAMES.get(series, (DEMO.zh, DEMO.title.model_dump()))
         piece = DEMO.parts[0].model_copy(update={
             "n": n, "hidden": False, "seconds": 31.0, "height": self.height, "video": f"{series}/{n}.mp4",
-            "light": f"{series}/{n}-light.mp4", "poster": f"{series}/{n}.webp"})
+            "light": f"{series}/{n}-light.mp4", "poster": f"{series}/{n}.webp",
+            **({"flow": f"{series}/{n}-flow.mp4", "flow_light": f"{series}/{n}-light-flow.mp4"} if self.flow else {})})
         item = DEMO.model_copy(update={"id": series, "zh": zh, "title": story_content.Text(**title), "parts": [piece]})
         return item, piece
 
@@ -172,6 +202,15 @@ class Lenta(Course):
             super().serve(route)
 
     def media(self, route, path, whole=False):
+        if "-flow" in path:
+            start, end = (int(one) for one in route.request.headers["range"][6:].split("-"))
+            self.pieces.append((path, start, end + 1 - start))
+            if self.movie == "refused":
+                route.abort()
+            elif self.movie != "never":
+                part = self.flow[start:end + 1]
+                route.fulfill(status=206 if part else 416, body=part, headers={"Content-Type": "video/mp4", "Access-Control-Allow-Origin": "*"})
+            return
         name = path + (" whole" if whole else "")
         if not path.endswith(".webp") and name not in self.films:
             self.films.append(name)
@@ -295,7 +334,7 @@ def test_a_part_from_the_tab_to_the_next_one(lenta, lang):
     it.to(12)
     it.wait("document.querySelector('.le-ln.on').dataset.line === '3'")
     page.wait_for_timeout(300)
-    assert it.commands == ["feed", "start"]
+    assert sorted(it.commands) == ["feed", "feed", "start"], "counted, and the text of the video that a swipe brings"
     box = page.locator(".le-text").bounding_box()
     line = page.locator(".le-ln.on").bounding_box()
     assert box["y"] <= line["y"] and line["y"] + line["height"] <= box["y"] + box["height"], "the text follows the voice"
@@ -305,7 +344,7 @@ def test_a_part_from_the_tab_to_the_next_one(lenta, lang):
     it.shot("word")
     page.locator(".le-dim").click(position={"x": 20, "y": 20})
     it.to_end()
-    assert it.commands == ["feed", "start"], "the next part came with the first answer"
+    assert sorted(it.commands) == ["feed", "feed", "start"], "the next part came with the first answer"
     options = page.locator(".le-end .le-opts button")
     assert page.locator(".le-big").inner_text() == "热" and page.locator(".le-end p").inner_text() == text(lang, "stories.which")
     assert options.count() == 3
@@ -323,7 +362,7 @@ def test_a_part_from_the_tab_to_the_next_one(lenta, lang):
     page.locator(".le-go").click()
     it.playing()
     assert page.locator(".le video").get_attribute("aria-label").endswith(" · 2") and src(it).startswith("blob:")
-    assert it.commands == ["feed", "start", "finish"], "the next part was already here"
+    assert sorted(it.commands) == ["feed", "feed", "finish", "start"], "the next part was already here"
 
 
 def test_a_word_stops_the_part_and_explains_itself(lenta):
@@ -949,6 +988,157 @@ def test_a_part_that_stands_still_goes_on_with_its_light_copy(lenta):
     assert it.films[3:] == [f"/{FIRE}/3.mp4 whole"], "the full copy again"
 
 
+def pieces(lenta, **kwargs):
+    it = lenta(flow=True, **kwargs)
+    it.spy()
+    it.can = it.page.evaluate(SAME_KIND)
+    return it
+
+
+def test_what_can_come_next_starts_from_the_device(lenta):
+    it = pieces(lenta)
+    page = it.enter()
+    it.playing()
+    if not it.can:  # this browser takes no pieces: a file, as before
+        assert src(it) == f"{MEDIA}/{FIRE}/1.mp4" and it.pieces == []
+        return
+    page.wait_for_function("() => document.querySelector('.le video').buffered.length && document.querySelector('.le video').buffered.end(0) > 30")
+    page.wait_for_timeout(NEVER)
+    first, swiped, same = f"/{FIRE}/1-flow.mp4", f"/{MOON}/1-flow.mp4", f"/{FIRE}/2-flow.mp4"
+    assert src(it).startswith("blob:") and it.films == [] and it.commands == ["feed", "feed"], "passing by costs no part of a day"
+    # The first seconds of this one, then the beginnings of the two that can come next, then the rest.
+    assert it.pieces[:3] == [(first, 0, 500000), (swiped, 0, 480000), (same, 0, 480000)]
+    assert [one for one in it.pieces if one[0] == swiped] == [(swiped, 0, 480000)], "a swipe is not certain: only its beginning"
+    got = 0
+    for path, start, count in [one for one in it.pieces if one[0] == first]:
+        assert start == got
+        got += count
+    assert len(it.flow) <= got < len(it.flow) + 500000
+    asked = list(it.pieces)
+    it.movie = "never"  # the internet is gone
+    it.drag(200, 250, 205, 120)
+    it.series(MOON)
+    it.playing()
+    page.wait_for_function("() => document.querySelector('.le video').currentTime > .3")
+    it.drag(200, 120, 205, 250)
+    it.series(FIRE)
+    it.playing()
+    assert it.films == [] and not {first, swiped} & {one[0] for one in it.pieces[len(asked):]}, "the first one is still here as well"
+    # What the phone has thrown away after it was watched is given to it again.
+    page.evaluate("document.querySelector('.le video').currentTime = 29")
+    page.locator(".le-ln").first.locator(".le-t").click()
+    it.playing()
+    assert page.evaluate("document.querySelector('.le video').currentTime") < 5 and it.films == [] and it.told() == []
+
+
+def test_every_piece_is_given_once(lenta):
+    """The player says that it has taken a piece a little later than it is ready for the next one."""
+    it = pieces(lenta)
+    if not it.can:
+        return
+    it.page.evaluate("""() => { window.given = []; const all = SourceBuffer.prototype, give = all.appendBuffer, on = all.addEventListener;
+        all.appendBuffer = function (piece) { given.push(piece.byteLength); return give.call(this, piece) };
+        all.addEventListener = function (name, heard) { on.call(this, name, name === 'updateend' ? () => setTimeout(heard, 40) : heard) } }""")
+    page = it.enter()
+    page.wait_for_function("all => given.reduce((sum, one) => sum + one, 0) >= all", arg=len(it.flow))
+    page.wait_for_timeout(NEVER)
+    assert page.evaluate("given.reduce((sum, one) => sum + one, 0)") == len(it.flow) and it.told() == []
+
+
+def test_what_is_asked_for_ahead_does_not_change_the_count(lenta):
+    it = lenta()
+    feed = it.feed
+
+    def late(body):  # it was answered before the start of this part had been counted
+        answer = feed(body)
+        return {**answer, "limit": {**answer["limit"], "remaining": 9}} if len(it.commands) > 1 else answer
+    it.feed = late
+    page = it.enter()
+    it.to_end()
+    it.answer()
+    page.locator(".le-go").wait_for()
+    assert it.commands.count("feed") == 2 and page.locator(".le-end p").inner_text() == text("uz", "stories.left").replace("{n}", "1")
+
+
+def test_a_far_line_is_reached_through_the_file(lenta):
+    it = pieces(lenta)
+    page = it.enter()
+    it.playing()
+    if not it.can:
+        return
+    it.movie = "never"  # what comes in pieces stops here
+    page.wait_for_timeout(100)
+    assert page.evaluate("document.querySelector('.le video').buffered.end(0)") < 25
+    it.movie = True
+    page.locator(".le-ln").last.locator(".le-t").click()
+    it.playing()
+    assert src(it) == f"{MEDIA}/{FIRE}/1.mp4"
+    assert page.evaluate("document.querySelector('.le video').currentTime") >= DEMO.parts[0].lines[-1].at
+
+
+@pytest.mark.parametrize("trouble", ("refused", "closed", "empty"))
+def test_a_phone_that_plays_no_pieces_gets_the_file(lenta, trouble):
+    """The request is refused, the player does not take the pieces, or it takes them and shows nothing."""
+    it = pieces(lenta)
+    page = it.page
+    if trouble == "refused":
+        it.movie = "refused"
+    elif trouble == "closed":
+        page.evaluate("() => { MediaSource.prototype.addSourceBuffer = () => { throw new DOMException('no', 'NotSupportedError') } }")
+    else:
+        it.flow = bytes(900_000)
+    page = it.enter()
+    if trouble == "refused":
+        if it.can:
+            page.wait_for_function("() => (document.querySelector('.le video').currentSrc || '').startsWith('http')")
+        it.movie = True
+        page.evaluate("document.querySelector('.le video').load(); document.querySelector('.le video').play()")
+    it.playing()
+    assert src(it) == f"{MEDIA}/{FIRE}/1.mp4"
+    assert it.told() == ([["story_series", "load_failed", "stories_media", "recovered"]] if it.can and trouble != "refused" else [])
+    asked = list(it.pieces)
+    it.to(5.2)
+    it.wait("document.querySelector('.le-bar').style.getPropertyValue('--here') === '100%'")
+    page.wait_for_timeout(NEVER)
+    assert it.pieces == asked and it.films[-1] == f"/{FIRE}/2.mp4 whole", "the next one is a whole file, as before"
+
+
+def test_lenta_is_ready_before_it_is_opened_for_who_knows_it(lenta):
+    it = lenta()
+    page = it.page
+    page.wait_for_timeout(NEVER)
+    assert it.commands == [] and page.locator("script[src*='course-stories']").count() == 0, "nobody else loads anything of it"
+    it.enter()
+    it.playing()
+    it.commands.clear()
+    it.films.clear()
+    with page.expect_request(lambda request: request.url.endswith(f"{FIRE}/1.webp")):
+        it.go("again=1")
+    page.wait_for_timeout(NEVER)
+    assert it.commands == ["feed"] and it.films == [] and it.screen()[0] == "course", "its text and picture; no video without pieces"
+    it.enter()
+    it.playing()
+    assert it.commands == ["feed"], "the same answer is used"
+
+
+def test_the_first_video_waits_on_the_device_too(lenta):
+    it = pieces(lenta)
+    page = it.page
+    if not it.can:
+        return
+    page.add_init_script(f"({SAME_KIND})()")
+    page.evaluate("localStorage.setItem('hsk_v3_lenta', '{\"pinyin\":1,\"gloss\":1,\"tr\":1,\"slow\":0,\"light\":0}')")
+    with page.expect_request(lambda request: "-flow" in request.url):
+        it.go("again=1")
+    page.wait_for_timeout(NEVER)
+    assert it.pieces == [(f"/{FIRE}/1-flow.mp4", 0, 480000)] and it.commands == ["feed"]
+    it.movie = "never"
+    it.enter()
+    it.playing()
+    page.wait_for_function("() => document.querySelector('.le video').currentTime > .3")
+    assert it.films == []
+
+
 def test_a_stop_in_the_middle_goes_on_from_the_same_second(lenta):
     it = lenta()
     page = it.enter()
@@ -1004,7 +1194,7 @@ def test_a_start_that_did_not_arrive_is_sent_again_at_the_end(lenta):
     page = it.enter()
     it.to_end()
     page.locator(".le-big").wait_for()
-    assert it.commands == ["feed", "start", "start"] and it.started == {(FIRE, 1)}
+    assert [one for one in it.commands if one != "feed"] == ["start", "start"] and it.started == {(FIRE, 1)}
 
 
 def test_an_answer_does_not_wait_for_the_server(lenta):
@@ -1028,7 +1218,8 @@ def test_an_answer_does_not_wait_for_the_server(lenta):
     # The start of the next part comes after the end of this one.
     it.to_end()
     page.locator(".le-big").wait_for()
-    assert it.commands.index("finish") < it.commands.index("start", 2) and it.started == {(FIRE, 1), (FIRE, 2)}
+    done = [one for one in it.commands if one != "feed"]
+    assert done.index("finish") < done.index("start", 1) and it.started == {(FIRE, 1), (FIRE, 2)}
 
 
 def test_an_answer_refused_for_good_is_not_sent_again(lenta):
