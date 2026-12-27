@@ -144,7 +144,8 @@
       text: q(".le-text"), end: q(".le-end"), dim: q(".le-dim"), word: q(".le-word"), ai: q(".le-ai"), set: q(".le-set") };
     wire(q);
     show_look();
-    if (typeof ResizeObserver === "function") new ResizeObserver(keyboard).observe(el.le);
+    // In the next frame: what it changes may change this size once more.
+    if (typeof ResizeObserver === "function") new ResizeObserver(function () { root.requestAnimationFrame(keyboard); }).observe(el.le);
   }
   function show_look() {
     el.le.classList.toggle("le-nopin", !look.pinyin);
