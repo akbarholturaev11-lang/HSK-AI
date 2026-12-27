@@ -126,7 +126,17 @@ The server SHALL decide whether a new part may start, by the daily limit of the 
 #### Scenario: The free limit is spent
 
 - **WHEN** a free learner has used today's new parts and asks for one more
-- **THEN** the server refuses it, the learner sees when the next part opens, and earlier parts still play
+- **THEN** the limit window of the app opens over the part that waits, with the words of Lenta, and after it is left the learner sees when the next part opens, and earlier parts still play
+
+#### Scenario: The window is ready before it is needed
+
+- **WHEN** the last free part of the day starts
+- **THEN** the server's answer carries the refusal of the next one with its offer, the client loads the window and its plans while the video plays, and the tap on the next part opens it without waiting for the network
+
+#### Scenario: Access has changed on another device
+
+- **WHEN** the window opened from the refusal that came ahead, and the server now lets the learner in
+- **THEN** the part is open under the window
 
 #### Scenario: Limit inside a part
 

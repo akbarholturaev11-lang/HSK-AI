@@ -19,6 +19,7 @@ import com.pomp.hskai.data.api.StoryPartDto
 import com.pomp.hskai.data.api.StoryStartDto
 import com.pomp.hskai.data.api.StoryWordDto
 import com.pomp.hskai.data.repository.StoriesSource
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.delay
@@ -90,11 +91,12 @@ class StoriesViewModelTest {
         val stars = mutableListOf<Pair<String, Boolean>>()
         var feed: (String?, Int?) -> ApiResult<StoriesFeedDto> = { series, part -> ApiResult.Success(feedOf(series, part)) }
         var start: (Int) -> ApiResult<StoryStartDto> = { ApiResult.Success(started()) }
+        var waiting: CompletableDeferred<ApiResult<StoryStartDto>>? = null
         var finish: (Int?) -> ApiResult<StoryFinishDto> = { ApiResult.Success(StoryFinishDto(ok = true, correct = it == 1, right = 1, next = 2)) }
         var save: ApiResult<SavedWordsDto> = ApiResult.Success(SavedWordsDto(ok = true))
         var answers = ArrayDeque<ApiResult<StoryAskDto>>()
         override suspend fun feed(language: String, series: String?, part: Int?): ApiResult<StoriesFeedDto> { feeds += series to part; return feed(series, part) }
-        override suspend fun start(language: String, series: String, part: Int): ApiResult<StoryStartDto> { starts += part; return start(part) }
+        override suspend fun start(language: String, series: String, part: Int): ApiResult<StoryStartDto> { starts += part; return waiting?.await() ?: start(part) }
         override suspend fun finish(series: String, part: Int, answer: Int?, lookups: Map<String, Int>): ApiResult<StoryFinishDto> {
             finishes += Triple(part, answer, lookups.toMap())
             return finish(answer)
@@ -380,6 +382,31 @@ class StoriesViewModelTest {
         runCurrent()
         assertNull(model.state.value.panel)
         assertTrue(player.playing)
+        model.leave()
+    }
+
+    @Test
+    fun `the refusal comes with the last free part and opens the limit window at once`() = runTest(dispatcher) {
+        val refusal = StoriesLimitDto(0, allowed = false, limitText = "Ertaga ochiladi", resetAt = "2099-01-01T00:00:00Z")
+        source.feed = { series, from -> ApiResult.Success(feedOf(series, from).let { feed -> feed.copy(parts = feed.parts.map { if (it.part == 1) it else part("a", it.part, closed = true) }) }) }
+        source.start = { ApiResult.Success(started(remaining = 0).copy(limit = refusal)) }
+        val model = entered()
+        ended(model)
+        model.answer(1)
+        advanceTimeBy(900)
+        runCurrent()
+        // The server is silent now; when it answers, it says the same.
+        val answer = CompletableDeferred<ApiResult<StoryStartDto>>()
+        source.waiting = answer
+        model.next()
+        runCurrent()
+        val panel = model.state.value.panel as StoryPanel.Limit
+        assertEquals("Ertaga ochiladi", panel.error.limitText)
+        assertTrue(panel.open)
+        model.closeLimit()
+        answer.complete(ApiResult.Failure(panel.error))
+        runCurrent()
+        assertEquals("the window opens once", panel.copy(open = false), model.state.value.panel)
         model.leave()
     }
 

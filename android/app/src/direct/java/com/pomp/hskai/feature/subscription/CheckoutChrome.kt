@@ -1,5 +1,6 @@
 package com.pomp.hskai.feature.subscription
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -110,25 +111,49 @@ internal fun CheckoutPrimary(label: String, busy: Boolean = false, enabled: Bool
     }
 }
 
+private class LimitWords(@StringRes val title: Int, @StringRes val text: Int, @StringRes val lines: Int)
+
+/**
+ * One limit screen for the whole app, with the words of the section that sent the learner here (owner, 2026-12-27); the same
+ * texts and sections as `SECTIONS` of the web's inline Pro screen. Another place keeps the common words.
+ */
+private fun limitWords(source: String): LimitWords? = when (source) {
+    "course_limit", "course_lesson_limit" ->
+        LimitWords(R.string.hsk_course_limit_pro_lesson_title, R.string.hsk_course_limit_pro_lesson_text, R.string.hsk_course_limit_pro_lesson_lines)
+    "course_icon" ->
+        LimitWords(R.string.hsk_course_limit_pro_crown_title, R.string.hsk_course_limit_pro_crown_text, R.string.hsk_course_limit_pro_crown_lines)
+    "story_limit" ->
+        LimitWords(R.string.hsk_course_limit_pro_story_title, R.string.hsk_course_limit_pro_story_text, R.string.hsk_course_limit_pro_story_lines)
+    "voice_limit" ->
+        LimitWords(R.string.hsk_course_limit_pro_voice_title, R.string.hsk_course_limit_pro_voice_text, R.string.hsk_course_limit_pro_voice_lines)
+    "recognition_limit" -> LimitWords(R.string.hsk_course_limit_pro_recognition_title, R.string.hsk_course_limit_pro_recognition_text,
+        R.string.hsk_course_limit_pro_recognition_lines)
+    "pronunciation_limit" -> LimitWords(R.string.hsk_course_limit_pro_pronunciation_title, R.string.hsk_course_limit_pro_pronunciation_text,
+        R.string.hsk_course_limit_pro_pronunciation_lines)
+    "practice_placement", "practice_mock" ->
+        LimitWords(R.string.hsk_course_limit_pro_test_title, R.string.hsk_course_limit_pro_test_text, R.string.hsk_course_limit_pro_test_lines)
+    "practice_mistakes" ->
+        LimitWords(R.string.hsk_course_limit_pro_mistakes_title, R.string.hsk_course_limit_pro_mistakes_text, R.string.hsk_course_limit_pro_mistakes_lines)
+    else -> null
+}
+
 @Composable
 internal fun LimitOfferHero(source: String) {
     Column(Modifier.fillMaxWidth().padding(bottom = 20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         CheckoutPanda(Modifier.size(148.dp).testTag("limit-panda"))
-        Text(stringResource(R.string.checkout_limit_title), color = ProColors.Ink,
+        val words = limitWords(source)
+        Text(stringResource(words?.title ?: R.string.checkout_limit_title), color = ProColors.Ink,
             fontSize = 28.sp, lineHeight = 32.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-        Text(stringResource(R.string.checkout_limit_subtitle), color = ProColors.Muted,
+        Text(stringResource(words?.text ?: R.string.checkout_limit_subtitle), color = ProColors.Muted,
             fontSize = 16.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp, bottom = 20.dp))
-        val benefit = when {
-            source.contains("mistake") -> R.string.hsk_course_learning_pro_mistakes
-            source.contains("course") || source.contains("lesson") -> R.string.hsk_course_learning_pro_lesson
-            else -> R.string.checkout_benefit_lessons
-        }
+        val lines = words?.let { stringResource(it.lines).split('|') }
+            ?: listOf(R.string.checkout_benefit_lessons, R.string.checkout_benefit_voice, R.string.checkout_benefit_ads).map { stringResource(it) }
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            listOf(benefit, R.string.checkout_benefit_voice, R.string.checkout_benefit_ads).forEach { res ->
+            lines.forEach { line ->
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Icon(Icons.Default.Check, null, tint = PompColors.Jade,
                         modifier = Modifier.size(22.dp).background(PompColors.JadeSoft, CircleShape).padding(4.dp))
-                    Text(stringResource(res), color = ProColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                    Text(line, color = ProColors.Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
                 }
             }
         }

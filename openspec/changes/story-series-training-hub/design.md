@@ -94,6 +94,8 @@ One router factory for the three surfaces (the `course_friends.py` pattern):
 
 **Limit:** action `story.part` in the existing configuration, free 3 new parts a day, trial 10, Pro without a limit; watching again is free. One entry in `DOORS`, closed until the owner opens it.
 
+**The limit window (owner, 2026-12-27):** Lenta has no limit screen of its own. A refused part opens the one limit screen of the app at once, with Lenta's words (`limitPro.story.*`); on Google Play its own screen. The offer window comes only when the owner opens the door `story_part`. So that nobody waits, `start` of the last free part and a feed without a part left carry the same refusal ahead (`limit`); it is good for five minutes, until its reset and until the access changes. The client loads the window's code and plans when the video on the screen has enough ahead. The start is asked all the same behind the window: it counts the reached limit, and it opens the part when Pro came on another device. Under the window stay the picture of the part, when the next one opens, and the way to the watched ones.
+
 ### 6. Budgets
 
 | What | Limit |
