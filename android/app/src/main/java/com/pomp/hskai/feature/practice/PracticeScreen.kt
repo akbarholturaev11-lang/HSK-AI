@@ -1,5 +1,6 @@
 package com.pomp.hskai.feature.practice
 
+import android.widget.Toast
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.BorderStroke
@@ -67,6 +68,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -138,6 +140,8 @@ fun PracticeScreen(
     offline: Boolean = false,
     hsk30Locked: Boolean = false,
     onUnlockHsk30: () -> Unit = {},
+    /** Trenirovka in place of this screen's own list; it opens a tool by its section. */
+    hub: (@Composable (open: (PracticeSection) -> Unit) -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
     var mistakesOpen by rememberSaveable { mutableStateOf(false) }
@@ -145,7 +149,8 @@ fun PracticeScreen(
     AssistantScreen(
         practiceAssistantContext(state, level, mistakesOpen),
         bottomBar = !state.isImmersive,
-        showButton = !state.isImmersive,
+        // Trenirovka fills the page: a floating button would lie on its last card.
+        showButton = !state.isImmersive && (hub == null || mistakesOpen),
     )
 
     HskSceneSurface(
@@ -230,6 +235,7 @@ fun PracticeScreen(
                 offline = offline,
                 hsk30Locked = hsk30Locked,
                 onUnlockHsk30 = onUnlockHsk30,
+                hub = hub,
             ) }
         }
 
@@ -343,6 +349,7 @@ private fun PracticeHome(
     offline: Boolean,
     hsk30Locked: Boolean,
     onUnlockHsk30: () -> Unit,
+    hub: (@Composable (open: (PracticeSection) -> Unit) -> Unit)?,
 ) {
     var openGroup by rememberSaveable { mutableStateOf<PracticeGroup?>(null) }
     val openTests = {
@@ -379,6 +386,23 @@ private fun PracticeHome(
     }
 
     BackHandler(enabled = openGroup != null) { openGroup = null }
+
+    if (hub != null && openGroup == null) {
+        val context = LocalContext.current
+        hub { section ->
+            when {
+                section == PracticeSection.DICTIONARY -> onOpenDictionary()
+                offline -> Toast.makeText(context, R.string.offline_section_title, Toast.LENGTH_SHORT).show()
+                hsk30Locked -> onUnlockHsk30()
+                state.isStarting -> Unit
+                section == PracticeSection.TESTS -> openTests()
+                section == PracticeSection.RECOGNITION -> onOpenDrill(DrillMode.RECOGNITION)
+                section == PracticeSection.PRONUNCIATION -> onOpenDrill(DrillMode.PRONUNCIATION)
+                section == PracticeSection.MISTAKES -> onOpenMistakes()
+            }
+        }
+        return
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize(),

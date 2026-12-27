@@ -5,6 +5,7 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from app.bot.utils.i18n import t
 from tests.e2e import test_course_quests_web as quests
 from tests.e2e.test_course_quests_web import STATIC, browser  # noqa: F401
 
@@ -103,6 +104,33 @@ def test_the_page_of_the_approved_mock(course, lang):
     it.shot("hub")
 
 
+TAB = """tab => { const b = document.querySelector(`#nav [data-s="${tab}"]`), i = b.querySelector('.ti'), n = b.querySelector('[data-i]'),
+    at = e => { const r = e.getBoundingClientRect(); return [r.top, r.width, r.height].map(Math.round) }, c = getComputedStyle(b);
+    return {button: at(b), sign: at(i)[0], name: at(n)[0], cut: n.getBoundingClientRect().width > b.clientWidth, colours: [i, n].map(e => getComputedStyle(e).color),
+            back: c.backgroundImage + c.backgroundColor, shadow: c.boxShadow, letters: getComputedStyle(n).font} }"""
+
+
+@pytest.mark.parametrize("width", [320, 390])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_trenirovka_is_a_tab_like_the_others(course, width, theme):
+    """No raised red button: it stands, and is chosen, exactly like its neighbours."""
+    it = course(lang="ru", width=width, theme=theme)
+    page = it.page
+    page.add_style_tag(content="#nav, #nav * { transition: none !important }")
+    tabs = ["stories", "voice", "rating"]
+    idle = [page.evaluate(TAB, tab) for tab in tabs]
+    assert idle[0] == idle[1] == idle[2] and not idle[1]["cut"]
+    it.shot(f"tabs-{width}-{theme}")
+    chosen = []
+    for tab in tabs:
+        it.tab(tab)
+        chosen.append(page.evaluate(TAB, tab))
+    assert chosen[0] == chosen[1] == chosen[2] != idle[0]
+    # The next launch shows it so before the map arrives; a closed switch gives the call its red button back.
+    page.evaluate("() => { MAP.training = null; syncTabs() }")
+    assert page.locator("#nav .center .fab").bounding_box()["height"] >= 55
+
+
 @pytest.mark.parametrize("width", [320, 360, 430])
 @pytest.mark.parametrize("theme", ["light", "dark"])
 def test_the_six_cards_fit_one_screen(course, width, theme):
@@ -145,10 +173,10 @@ def test_a_wide_screen_gives_the_cards_the_stage_beside_the_rail(course, size, t
         .filter(t => t.scrollWidth > t.clientWidth + 1 || t.getBoundingClientRect().right > t.closest('button').getBoundingClientRect().right)
         .map(t => t.textContent)""") == []
     assert page.evaluate("getComputedStyle(document.querySelector('#s-voice')).backgroundColor") != "rgb(0, 0, 0)"
-    # Its own sign in the rail, in the colour of its name, and the "New" label beside the rail.
-    sign, name = page.evaluate("""() => ['.fab svg', '.lbl'].map(q => { const e = document.querySelector('#nav .center ' + q);
-        return [getComputedStyle(e).color, e.getBoundingClientRect().width] })""")
-    assert sign[0] == name[0] and sign[1] >= 20
+    # Its own sign in the rail, like the sign of every tab, and the "New" label beside the rail.
+    signs = page.evaluate("""() => ['stories', 'voice'].map(tab => { const b = document.querySelector(`#nav [data-s="${tab}"]`);
+        return [b.offsetHeight, b.querySelector('svg').getBoundingClientRect().width, getComputedStyle(b.querySelector('[data-i]')).fontSize] })""")
+    assert signs[0] == signs[1] and signs[0][1] >= 20
     assert page.evaluate("[...document.querySelectorAll('#nav .hsk-ntag')].every(e => e.getBoundingClientRect().left >= document.querySelector('#nav').getBoundingClientRect().right - 8)")
     it.shot(f"wide-{size[0]}-{theme}")
     it.tab("stories")
@@ -379,3 +407,122 @@ def test_both_new_tabs_say_so_above_their_names(browser):  # noqa: F811
         it.shot(f"new-{key}")
         page.wait_for_function("key => !document.querySelector(`#nav [data-ntag=${key}]`)", arg=key)
     it.close()
+
+
+NEWS = {"key": "hint_new_stories", "section": "stories", "title": "Yangi bo‘lim: Lenta", "action": "Sinab ko‘rish",
+        "body": "Qisqa seriallarni tomosha qilib, xitoycha o‘rganing.",
+        "image": "https://media.hskai.app/fire-mountain/1-0123456789ab.webp"}
+
+
+class News(Course):
+    """The account that has not seen Lenta yet: the server sends the window with the hints of the map."""
+
+    def __init__(self, browser, host, hints=(NEWS,), **kwargs):  # noqa: F811
+        self.closed, self.hints = [], list(hints)
+        super().__init__(browser, host, training={"stories": 1}, **kwargs)
+
+    def map(self):
+        return {**super().map(), "hints": self.hints}
+
+    def serve(self, route):
+        path = urlsplit(route.request.url).path
+        if path.endswith("/hints/dismiss"):
+            self.closed.append(json.loads(route.request.post_data)["hint"])
+            route.fulfill(json={"ok": True, "saved": True})
+        elif path == urlsplit(NEWS["image"]).path:
+            route.fulfill(path=STATIC / "assets/hsk30-course-books.jpg")
+        else:
+            super().serve(route)
+
+
+@pytest.fixture(params=list(quests.PATHS))
+def news(request, browser):  # noqa: F811
+    made = []
+
+    def make(**kwargs):
+        made.append(News(browser, request.param, **kwargs))
+        return made[-1]
+
+    yield make
+    for item in made:
+        item.close()
+
+
+@pytest.mark.parametrize("width", [320, 390])
+@pytest.mark.parametrize("theme", ["light", "dark"])
+def test_lenta_is_shown_once_as_a_new_section_and_its_button_opens_it(news, width, theme):
+    it = news(width=width, theme=theme)
+    page = it.page
+    window = page.locator("#sheet.on .tn-news")
+    window.wait_for()
+    page.wait_for_timeout(300)
+    it.shot(f"news-{width}-{theme}")
+    assert window.locator("h2").inner_text() == NEWS["title"] and window.locator("p").inner_text() == NEWS["body"]
+    card, picture, go = (page.locator(one).bounding_box() for one in ("#sheet .si", ".tn-news-pic", ".tn-news .hsk30-promo-action"))
+    height = page.viewport_size["height"]
+    assert abs(card["y"] + card["height"] / 2 - height / 2) < 12 and card["y"] > 0, "in the middle"
+    assert abs(picture["y"] - card["y"]) <= 1 and abs(picture["width"] - card["width"]) <= 2
+    assert go["y"] > picture["y"] + picture["height"] and card["y"] + card["height"] - go["y"] - go["height"] < 40, "the button is last"
+    assert page.locator("#sheet .si").evaluate("e => e.scrollHeight <= e.clientHeight + 1"), "nothing to scroll"
+    assert [box for box in page.locator("#sheet .si button:visible").all() if min(box.bounding_box()["width"], box.bounding_box()["height"]) < 44] == []
+    assert it.closed == [NEWS["key"]], "seen is written when it is shown"
+    page.get_by_role("button", name=NEWS["action"]).click()
+    page.wait_for_function("SCREEN === 'stories'")
+    assert not page.locator("#sheet.on").count()
+    page.wait_for_function("() => true")
+    assert it.opened_sections == [("stories", "course")]
+    page.evaluate("App.show('course')")
+    page.wait_for_timeout(1500)
+    assert not page.locator("#sheet .tn-news:visible").count() and it.closed == [NEWS["key"]]
+
+
+@pytest.mark.parametrize("lang", list(TEXTS))
+@pytest.mark.parametrize("width", [320, 390])
+def test_the_window_is_one_name_and_at_most_two_short_lines(news, lang, width):
+    it = news(lang=lang, width=width, hints=[{**NEWS, **{part: t(f"hint_new_stories_{part}", lang) for part in ("title", "body", "action")}}])
+    page = it.page
+    page.locator("#sheet.on .tn-news").wait_for()
+    page.evaluate("document.fonts.ready")
+    lines = page.eval_on_selector_all(".tn-news h2,.tn-news p", """all => all.map(e => { const r = document.createRange();
+        r.selectNodeContents(e); return new Set([...r.getClientRects()].map(b => Math.round(b.top))).size })""")
+    assert lines[0] == 1 and lines[1] <= 2, lines
+    assert page.locator("#sheet .si").inner_text().strip().count("\n\n") <= 2, "nothing else is written"
+    it.shot(f"news-{lang}-{width}")
+
+
+def test_the_window_can_be_closed_and_does_not_come_back(news):
+    it = news()
+    page = it.page
+    page.locator("#sheet.on .tn-news-x").click()
+    page.wait_for_function("() => !document.querySelector('#sheet').classList.contains('on')")
+    assert it.screen()[0] == "course" and it.opened_sections == []
+    for tab in ("rating", "course"):
+        it.tab(tab)
+    page.wait_for_timeout(1500)
+    assert not page.locator("#sheet.on").count() and it.closed == [NEWS["key"]]
+
+
+def test_whoever_finds_lenta_alone_gets_neither_the_window_nor_a_block_over_the_film(news):
+    it = news()
+    page = it.page
+    page.locator("#sheet.on .tn-news").wait_for()
+    it.closed.clear()
+    it.go("tab=stories")
+    page.wait_for_function("SCREEN === 'stories'")
+    assert page.locator("#hint-float").evaluate("e => e.childElementCount") == 0
+    page.evaluate("App.show('course')")
+    page.wait_for_timeout(1500)
+    assert not page.locator("#sheet.on").count() and it.closed == []
+
+
+def test_no_window_without_a_series_and_a_lost_picture_leaves_the_card_whole(news):
+    it = news()
+    page = it.page
+    page.locator("#sheet.on .tn-news").wait_for()
+    page.eval_on_selector(".tn-news-pic img", "e => e.dispatchEvent(new Event('error'))")
+    assert not page.locator(".tn-news-pic img").count() and page.locator(".tn-news-pic").bounding_box()["height"] > 150
+    it.training = {"stories": 0}
+    it.closed.clear()
+    it.go("again=1")
+    page.wait_for_timeout(1500)
+    assert not page.locator("#sheet.on").count() and it.closed == []

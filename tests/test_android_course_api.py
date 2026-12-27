@@ -248,6 +248,17 @@ class AndroidCourseServiceTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("friends", closed)
         self.assertIs(tester["friends"], True)
 
+    async def test_map_says_trenirovka_only_when_it_is_open_for_the_learner(self):
+        """The tabs of the Android app follow the same switch and numbers as the Mini App's."""
+        async with self.sessions() as session:
+            token = await self._token(session)
+            closed = await AndroidCourseService(session, _settings()).course_map(token)
+            settings = _settings()
+            settings.COURSE_STORIES_ALLOWLIST = "1"
+            tester = await AndroidCourseService(session, settings).course_map(token)
+        self.assertNotIn("training", closed)
+        self.assertEqual({"stories": 0, "recognition": 0, "pronunciation": 0, "mistakes": 0}, tester["training"])
+
     async def test_study_preferences_refuse_an_unknown_streak_goal(self):
         async with self.sessions() as session:
             token = await self._token(session)

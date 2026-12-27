@@ -73,5 +73,23 @@
     };
   }
 
-  root.HskTraining = { screen: screen };
+  /* Lenta as a new section: the window in the middle that the page shows once. Its words come from the server. */
+  function news(hint) {
+    root.App.openSheet('<div class="tn-news"><div class="tn-news-pic"><img alt="" src="' + root.esc(hint.image) + '"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12z" fill="#fff" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg>'
+      + '<button type="button" class="tn-news-x" aria-label="' + root.esc(msg("sheet.closeLabel")) + '"><i class="ti ti-x" aria-hidden="true"></i></button></div>'
+      + '<h2 class="hsk30-promo-title">' + root.esc(hint.title) + '</h2><p class="hsk30-promo-copy">' + root.esc(hint.body) + "</p>"
+      + '<button type="button" class="hsk30-promo-action">' + root.esc(hint.action) + "</button></div>");
+    root.document.getElementById("sheet").classList.add("hsk30-promo-center", "hsk30-book-card");
+    var box = root.document.querySelector("#sheet-body .tn-news"), picture = box.querySelector("img");
+    picture.onerror = function () { picture.remove(); };
+    box.querySelector(".tn-news-x").onclick = function () { root.App.closeSheet(); };
+    box.querySelector(".hsk30-promo-action").onclick = function () {
+      root.App.closeSheet();
+      root.PRACTICE_TAB_SEEN = "stories"; // counted here, as opened from the course, and not again as a tab
+      root.practiceOpened("stories", "course");
+      root.App.show("stories");
+    };
+  }
+
+  root.HskTraining = { screen: screen, news: news };
 })(typeof window === "undefined" ? null : window);

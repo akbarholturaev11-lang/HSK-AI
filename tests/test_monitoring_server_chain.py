@@ -681,6 +681,33 @@ class ServerMonitoringChainTests(unittest.IsolatedAsyncioTestCase):
                             sessions=sessions, reporter=reporter, trigger=trigger,
                             inbox_route="/api/admin/v1/inbox/list")
 
+    async def test_a_lost_feedback_answer_reaches_inbox_without_its_words(self):
+        import tests.test_pwa_browser_auth as pwa
+        from app.api.android_features import create_android_features_router
+        from app.services.activity_feedback_service import ActivityFeedbackService
+        from app.services.desktop_auth_service import DesktopAuthService
+
+        settings = pwa.settings()
+        learner = SimpleNamespace(user=SimpleNamespace(id=1, telegram_id=1001))
+        async with pg_sessions(PG_URL) as sessions:
+            reporter = reporter_for(sessions)
+            app = FastAPI()
+            app.include_router(create_android_features_router(session_factory=sessions, settings_obj=settings))
+            app.add_middleware(DiagnosticMiddleware, reporter_obj=reporter)
+
+            async def trigger():
+                with (patch.object(DesktopAuthService, "authenticate", AsyncMock(return_value=learner)),
+                      patch.object(ActivityFeedbackService, "submit", AsyncMock(side_effect=RuntimeError("private words")))):
+                    async with AsyncClient(transport=ASGITransport(app=app), base_url="http://test") as client:
+                        response = await client.post("/api/v3/android/feedback/submit", headers={"Authorization": "Bearer x"}, json={
+                            "feedback_id": 1, "liked_code": "other", "liked_other_text": "private words", "disliked_code": "fast"})
+                self.assertEqual((response.status_code, response.json()), (503, {"ok": False, "error": "feedback_unavailable"}))
+
+            with patch.object(backend, "reporter", reporter):
+                await assert_monitoring_chain(
+                    self, platform="server", feature="feedback", failure="server_exception", site="v3_android_feedback_submit",
+                    sessions=sessions, reporter=reporter, trigger=trigger, inbox_route="/api/admin/v1/inbox/list")
+
     async def test_saturated_backend_writer_reports_its_drop_to_inbox(self):
         async with pg_sessions(PG_URL) as sessions:
             reporter = BackendReporter(session_factory=sessions, settings_obj=SimpleNamespace(MONITORING_MODE="all"),

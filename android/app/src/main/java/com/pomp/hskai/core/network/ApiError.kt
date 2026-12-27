@@ -181,6 +181,29 @@ sealed interface ApiError {
                 "friends_unavailable",
                 -> R.string.hsk_course_friends_action_error
 
+                "saved_words_full" -> R.string.hsk_course_stories_full
+
+                // A feedback the server will not take, however often it is sent: nobody waits for it.
+                "feedback_already_completed",
+                "feedback_not_available",
+                "feedback_state_changed",
+                "pwa_request_invalid",
+                // Lenta reads these itself and says them in its own words.
+                "stories_closed",
+                "story_part_order",
+                "story_not_started",
+                "story_not_found",
+                "story_word_unknown",
+                "assistant_busy",
+                "access_blocked",
+                "daily_limit_reached",
+                "subscription_required",
+                "ai_budget_exhausted",
+                "ai_budget_depleted",
+                "ai_budget_cooldown",
+                "ai_cooldown",
+                -> R.string.error_unknown
+
                 "practice_questions_not_found" -> R.string.error_challenge_questions
 
                 "android_challenge_unavailable" -> R.string.error_challenge_unavailable

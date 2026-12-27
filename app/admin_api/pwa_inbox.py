@@ -260,7 +260,7 @@ async def unified_inbox(db, request: InboxRequest):
                         _MAX_MESSAGE).label("message"),
             func.substr(BotFeedback.liked_text, 1, _MAX_MESSAGE).label("liked_detail"),
             func.substr(BotFeedback.disliked_text, 1, _MAX_MESSAGE).label("disliked_detail"),
-            BotFeedback.liked_code.label("liked_code"),
+            BotFeedback.liked_code.label("liked_code"), BotFeedback.topic.label("topic"),
             BotFeedback.disliked_code.label("disliked_code"),
             BotFeedback.disliked_attachment_file_id.is_not(None).label("has_attachment"),
             and_(BotFeedback.disliked_attachment_file_id.is_not(None),
@@ -302,6 +302,7 @@ async def unified_inbox(db, request: InboxRequest):
                     # Paid-plan follow-up reuses disliked_* columns to hold the
                     # subscriber's *reason*, even for a positive rating.
                     "paid": bool(row.liked_code and row.liked_code.startswith("paid_")),
+                    "topic": row.topic,
                 },
                 **_triage(row),
                 "rating": None, "notification_delivery": None, "app_version": None, "screen": None,
@@ -689,7 +690,7 @@ async def inbox_feedback_detail(db, request: InboxFeedbackDetailRequest):
             "feedback_parts": {
                 "liked": (feedback.liked_text or feedback.liked_code or "")[:_MAX_MESSAGE],
                 "disliked": (feedback.disliked_text or feedback.disliked_code or "")[:_MAX_MESSAGE],
-                "paid": paid,
+                "paid": paid, "topic": feedback.topic,
             },
             "reward_granted": bool(feedback.reward_granted_at) if not paid else None,
             "has_attachment": bool(feedback.disliked_attachment_file_id),

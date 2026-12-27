@@ -380,6 +380,8 @@ class CrossPlatformFeedbackAttributionTests(unittest.IsolatedAsyncioTestCase):
             self.assertIn("📱 Platforma: <b>Telegram bot</b>", bot_text)
             self.assertIn("⏱ Botda:", bot_text)
 
+            fb.topic = "stories"
+            self.assertIn("📝 <b>Yangi bot otzivi: Lenta</b>", notify.build_bot_feedback_text(fb, user))
             churn_text = notify.build_bot_feedback_text(churn_fb, user)
             self.assertIn("📱 Platforma: <b>Telegram bot</b>", churn_text)
 
@@ -432,6 +434,9 @@ assert.deepEqual(Object.keys(ctx.window.HSKAI_ADMIN_I18N), ["uz"]);
   assert.equal(sandbox.inboxKind({{source:"bot", platform:"android"}}), dict.androidFeedback);
   assert.equal(sandbox.inboxKind({{source:"bot", platform:"iphone_pwa"}}), dict.pwaFeedback);
   assert.equal(sandbox.inboxKind({{source:"android", platform:"iphone_pwa"}}), dict.inboxPwaReport);
+  // An answer about Lenta says so on every client.
+  assert.equal(sandbox.inboxKind({{source:"bot", platform:"android", feedback_parts:{{topic:"stories"}}}}), dict.inboxStoriesFeedbackTitle);
+  assert(sandbox.inboxDetails({{source:"bot", source_id:3, platform:"iphone_pwa", feedback_parts:{{liked:"A", disliked:"B", paid:false, topic:"stories"}}, bot_days:5}}).includes(dict.inboxStoriesFeedbackTitle));
   const androidHtml = sandbox.inboxDetails({{source:"bot", source_id:1, platform:"android", feedback_parts:{{liked:"A", disliked:"B", paid:false}}, bot_days:5}});
   assert(androidHtml.includes(dict.inboxAndroidFeedbackTitle));
   assert(androidHtml.includes(dict.inboxPlatformAge));

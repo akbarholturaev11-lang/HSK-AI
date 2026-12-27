@@ -275,6 +275,11 @@ def test_feedback_is_lesson_contextual_and_uses_csrf():
         page.wait_for_function(
             "document.querySelector('#hsk-pwa-feedback-submit').hidden === true"
         )
+        # The thanks do not wait for the server; the answer reaches it behind them.
+        for _ in range(100):
+            if posts:
+                break
+            page.wait_for_timeout(100)
         assert len(posts) == 1
         assert posts[0]["headers"].get("x-hsk-pwa-csrf") == "browser-csrf"
         assert posts[0]["body"] == {

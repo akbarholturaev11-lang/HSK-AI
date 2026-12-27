@@ -6,9 +6,16 @@ package com.pomp.hskai.core.network
  * Ad media is fetched by the image and video players, which do not go through
  * the Retrofit stack and so are not covered by [OriginGuardInterceptor]. This
  * is the guard for those requests: anything that does not resolve to the
- * app's own API origin returns null and simply is not loaded.
+ * app's own API origin, or for Lenta to its media host, returns null and
+ * simply is not loaded.
  */
 object MediaUrl {
+
+    /** Lenta's films and pictures live on a host of their own (`COURSE_STORIES_MEDIA_URL`). */
+    private const val STORIES_ORIGIN = "https://media.hskai.app"
+
+    /** A film or a picture of Lenta, or null when the address points anywhere else. */
+    fun story(url: String?): String? = resolve(url?.takeIf { it.isNotBlank() }, STORIES_ORIGIN)
 
     // Anything that opens with a scheme ("https:", "file:", "javascript:") is
     // a URL, not a media path. Only our own origin is accepted as a URL.

@@ -39,7 +39,7 @@ They are not in the owner's layout, so Trenirovka has no card for them. Their fi
 
 ### 3. A part
 
-- **File:** MP4, H.264, 720 wide and 404–608 high, 30 fps, AAC mono 64 kbit/s, fast start, 10–75 seconds, at most 95 KB a second (3 MB for half a minute, usually half of that). Poster: WebP, at most 40 KB. The name contains the content hash. A second, light copy has the same picture 480 wide at about 150 kbit/s (section 3a). The height is that of the clip: a wide film gets a lower picture and more text under it, and nothing is cut off without need.
+- **File:** MP4, H.264, 720 wide and 404–608 high, 30 fps, AAC mono 64 kbit/s, fast start, one to one and a half minutes (owner, 2026-12-27; the last part of a film and a short clip may differ, 10–100 seconds), at most 95 KB a second (about 5 MB for a part, 1.5 MB for its light copy). Poster: WebP, at most 40 KB. The name contains the content hash. A second, light copy has the same picture 480 wide at about 150 kbit/s (section 3a). The height is that of the clip: a wide film gets a lower picture and more text under it, and nothing is cut off without need.
 - **Layer:** lines with times; words with pinyin, meaning and their dictionary rows; the translation in the asked language; one to three ready questions with answers per line; the end question. It comes with the feed, about 5 KB compressed a part, so nothing on the screen needs another request. The check comes with Start: its word depends on what the learner looks up, and the right answer never travels before the learner has answered.
 - **Whose film it is:** what the owner gives counts as the owner's own (decision of 2026-12-26), so nothing is asked and nothing is shown. A maker or a licence that must be named has fields in the series; the learner sees them in the settings of the part.
 - **Text:** one file per series in `app/course_content/stories`, checked and completed by `scripts/story_part.py`. `levels` names one level of a course, or the same level of both courses (HSK 1 and HSK 3.0 1). A series without a media host in the settings (`COURSE_STORIES_MEDIA_URL`) is not shown.
@@ -47,21 +47,32 @@ They are not in the owner's layout, so Trenirovka has no card for them. Their fi
 
 *Rejected:* our web animation in the clients (Android would need a second drawing engine); an embedded YouTube player (its rules, no clean picture, blocked in Russia, a video can disappear).
 
-### 3a. A slow connection
+### 3a. A slow connection, and no waiting between two videos
 
-A plain MP4 with its index in front already starts with what has arrived. Three things keep it going:
+A plain MP4 with its index in front already starts with what has arrived. Four things keep it going:
 
 - **The light copy.** The client takes it when the phone reports a slow line or data saver, or when the video stood still here before, for 2.5 seconds or twice in a part; in the middle of a part it goes on from the same second. The full copy comes back when a part loaded ahead arrived at 150 KB a second or more. An iPhone reports nothing about its connection, so what the player sees itself decides.
-- **The next part whole on the device.** When the part on the screen has arrived (or 12 seconds are ready ahead), the next one is fetched as one piece and plays from memory. The hidden second player of the first version did not load on an iPhone. The fetch stops when the part on the screen needs the line, and when the learner leaves. It needs the bucket's CORS answer.
+- **What can come next starts from the device** (owner, 2026-12-27: the first opening and the next part felt slow). Two videos can come next: the one a swipe brings and the next part of the series. A video is published once more in pieces of half a second (`flow`, the same frames; the tool writes their times itself, because FFmpeg's own made a browser drop every twentieth), which a web page gives to its one player with MediaSource (ManagedMediaSource on an iPhone from iOS 17.1). One request at a time, in this order: the part on the screen until six seconds are ready ahead; the first 480 KB (170 KB of a light copy), some seven seconds, of the two that can come next; the part on the screen until forty seconds are ready; the rest of the next part of the series. What has arrived is never thrown away when a part is opened, and at most four videos are kept. The fetch stops when the part on the screen needs the line, and when the learner leaves. It needs the bucket's CORS answer.
+- **A phone that takes no pieces** (iOS before 17.1, a refused request, a player that shows nothing for 2.5 seconds) gets the file from the same second, and the next part of the series is fetched whole as before. After the third time the phone is not asked again. Android has no pieces: its player reads any part of a file, so the first 600 KB of the video a swipe brings go into its cache, then the whole next part.
+- **The first opening.** For a learner who has opened Lenta before, or who is shown the window about it, its code, its feed and the beginning of its first video come while the course page is idle; the answer is used for five minutes. Nobody else loads anything.
 - **Patience.** «The video did not open» comes after 10 seconds without data, not without a picture.
 
-*Rejected:* HLS or DASH with short pieces: parts of half a minute do not need it, Android WebViews need 100 KB of code for it, and it brings many small files; a quality menu: the learner should not have to think about it.
+What is asked for ahead crosses the count of the part on the screen, so its answer does not change how many parts are left today.
+
+*Rejected:* a second hidden player (an iPhone does not load it, and allows sound only for the element a tap has started); whole files of both videos (three times the data of a learner who only swipes); HLS or DASH with short pieces: parts of a minute or so do not need it, Android WebViews need 100 KB of code for it, and it brings many small files; a quality menu: the learner should not have to think about it.
 
 ### 4. One help sheet
 
 The word and the line open the same sheet with the same parts: ready questions, answers, a field. Ready answers are data. A typed question goes to `AssistantService` with the lines up to the current one as context, under the existing limit `ai.text`. All three surfaces use one Lenta route, so the context is written by the server and not by a client; the client repeats the same request until the answer is there, and one id is one question.
 
 The small question inside a word's answer is graded on the device and sent nowhere. Only the check at the end of a part counts, so there is one way for an answer to reach spaced repetition.
+
+### 4a. Under a finger (owner, 2026-12-26)
+
+- **The page turns like a feed of short films.** The part on the screen moves with the finger, and the next series comes right behind it: its picture and the shape of its text. A pull of 16 % of the screen or a throw turns it, less brings it back. Up brings another series at its own next part, «go on watching» the next part of the same one; down brings back what was there before (owner, 2026-12-27). What a visit has shown does not come a second time, and what was watched to its end not at all. Behind the last one the place of the video says that nothing new is left, with the button to watch again. The client keeps this list itself: it knows of a finished part before the server does. There is no "Another video" button in the settings; it stays at the end of a part and beside a failure, for those who do not swipe.
+- **An answer does not wait.** The start of a part brings the place of the right answer with the check, so the client colours it at once. The answer goes behind and is repeated until it has arrived; the start of the next part goes after it, because the server opens a part only behind a finished one. An answer that was still on its way when the page was closed is lost, and the part is simply asked again. A question left without an answer sends the end of the part alone, so the video does not come back; it can still be answered once later.
+- **The keyboard is measured on the page itself.** An iPhone moves the page up behind the keyboard; Telegram makes the page lower, and `innerHeight` hears of that later. So only the box of the screen and the seen part of the page count.
+- **Nothing changes colour while it loads.** What needs no data is there from the first frame, and an empty place has the shape of what comes.
 
 ### 5. Server
 
@@ -70,12 +81,12 @@ One router factory for the three surfaces (the `course_friends.py` pattern):
 | Request | Does |
 |---|---|
 | Feed | Up to 40 series by name, the full layer of the next 2 parts, what is left today; a series and a part can be asked for by name |
-| Start | Checks the order and the limit of a new part, writes the row, gives the check |
+| Start | Checks the order and the limit of a new part, writes the row, gives the check with the place of its right answer |
 | Finish | First answer of the check and the looked-up words, once; safe to repeat |
 | Words | The saved words, with a description of those the dictionary does not have; sets or clears one |
 | Ask | A typed question (section 4) |
 
-**Order of the feed,** a plain sort: the series in progress; then those of the learner's level with 85–95 % known words; among them more words due for review. A swipe takes the next one.
+**Order of the feed,** a plain sort: the series in progress; then those of the learner's level with 85–95 % known words; among them more words due for review. A swipe takes the next one that has an unwatched part.
 
 **Tables:** `story_part_progress` (learner + series + part: platform, started, finished, first answer) and `user_words` (learner + word: saved time, number of lookups, last lookup). Both are bounded by the content and by 500 saved words, so no clean-up job is needed. Both go with the account on deletion and reset.
 
@@ -92,7 +103,7 @@ One router factory for the three surfaces (the `course_friends.py` pattern):
 | Feed | 40 KB compressed; at most 10 reads, the same number for any number of series |
 | First picture | The poster in reserved space, no layout shift |
 | Video start after a tap | p75 1.5 s in the lab, 2.5 s in the field |
-| Preloading | The next part only, after the current one has arrived, never with data saver |
+| Preloading | Seven seconds of the two videos that can come next, then the rest of the next part of the series; the video on the screen comes first; never with data saver |
 
 The first plan said 4 SQL statements for the feed. The rules it follows (who the learner is, the free policy, the limit, progress, level, due words, saved words) are each one short read of rows of one learner, and they stay in the services that own them. `tests/test_story_series.py` holds the number.
 
@@ -113,9 +124,15 @@ Flow `story_series`, read from `story_part_progress`; sections `stories` and `vo
 
 `hub` starts to count Trenirovka and `voice` becomes a card of it; Admin names the date of the change, old rows are not rewritten.
 
+What learners say: `bot_feedbacks.topic = 'stories'`, written by the existing feedback on every client and left out of its ordinary numbers; the panel «Лента» counts the good and bad sides by `submitted_platform`.
+
+How the new look is received: the first round of the scheduler with `COURSE_STORIES_ENABLED` keeps the moment in `bot_settings.course_stories_opened_at`. The panel «Янги кўриниш: олдин ва кейин» then compares equal whole days (whole weeks from the first one on, four at most) from records that exist already. It is Overall only: one account may use several clients, and before the change the same tabs did not exist. It is a comparison in time, not a controlled test, so a first small difference proves nothing.
+
 ### 8. Monitoring Impact
 
 Feature `story_series`, one `ROUTE_MAP` line per route, existing codes only: `load_failed` (feed; media after 10 s without data while online), `save_unconfirmed` (finish), `api_5xx`, crashes. A report carries the series and part, never words or answers. Trenirovka itself adds no failure of its own: every tool keeps its feature.
+
+The existing feature `feedback` tells of an answer that never reached the server after the learner was thanked: `save_unconfirmed` from the client, once, after its last attempt and only with a network; `server_exception` from the route.
 
 ### 9. Content
 
@@ -123,12 +140,12 @@ The owner gives a film, an agent brings it out by `.agents/skills/hsk-ai-lenta-c
 
 A found clip is not written for our dictionary, so a word outside it is allowed with its own pinyin and meanings; its sound comes once from the app's voice and is kept. The new-word share is descriptive. It never rejects material or removes part of the film. Narrative songs, titles, silence and original language remain. Closing credits, their names/roles and credit-only end animations are not study material. Preserve any final dialogue that overlaps credits, cover only its credit pixels, and cut after the last story line. Record the inspected story endpoint in split/make. Only the owner may request additional edits. The check asks only words of the course, because its answer moves a review.
 
-A published part is hidden until it is opened by its own command; giving the film is the word to do that. Until then only the accounts of `COURSE_STORIES_ALLOWLIST` get it, of any level. One field hides a part or a series again. Lenta opens for testers with 3 finished series.
+A published part is hidden until it is opened by its own command; giving the film is the word to do that. Until then only the accounts of `COURSE_STORIES_ALLOWLIST` get it, of any level. One field hides a part or a series again. Another one, `replaced_by`, names the whole film that takes the place of a shorter copy: nobody gets the copy, not even the accounts that check, and its records keep their name in Admin. The same way a series gets longer parts: `join` puts its published neighbouring parts together under a new id, without the film. The frames are copied as they are, the texts stay, and the question of the last short part is the question of the long one. Lenta opens for testers with 3 finished series.
 
 ## Risks / Trade-offs
 
 - **Too little content** → the switch stays closed below 3 finished series.
-- **Somebody else claims a film** → the owner answers for what is given; the agent names a foreign mark in the picture; one field hides a part at once.
+- **Somebody else claims a film** → the owner confirms the right to a film by giving it and answers for it, so agents neither ask nor warn; one field hides a part at once.
 - **A machine mishears a line** → the agent reads every line against the frames and names what it was not sure about; one edit corrects it.
 - **Lenta takes time from lessons** → no XP, a daily number, a guard number with a stop.
 - **AI Voice gets less visible** → it is the first and largest card of the centre tab; a guard number.

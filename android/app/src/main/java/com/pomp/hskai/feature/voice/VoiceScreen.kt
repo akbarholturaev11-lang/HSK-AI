@@ -81,16 +81,7 @@ fun VoiceScreen(
     onRetryStatus: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
-    // A pending start must be cancellable before its late response opens a
-    // conversation in the background; the open V8 screen owns Back itself.
-    BackHandler(enabled = state.isStarting && !state.hasSession, onBack = onEndSession)
-    val endSessionOnExit by rememberUpdatedState(onEndSession)
-    val sessionActiveOnExit by rememberUpdatedState(state.hasSession || state.isStarting)
-    DisposableEffect(Unit) {
-        onDispose {
-            if (sessionActiveOnExit) endSessionOnExit()
-        }
-    }
+    VoiceSessionEnds(state, onEndSession)
     AssistantScreen(
         voiceAssistantContext(state, level),
         bottomBar = true,
@@ -125,22 +116,43 @@ fun VoiceScreen(
             !canStartVoice(state) &&
             !limitDismissed
         ) {
-            SectionLimitOverlay(
-                sectionTitle = stringResource(R.string.nav_ai),
-                sourceKey = "voice_limit",
-                limit = limit,
-                reason = state.status?.limitStatus?.limitText ?: stringResource(R.string.limit_voice_reason),
-                // The server says when the daily allowance reopens; the hour
-                // is never assumed on the client.
-                resetAt = state.status?.resetAt,
-                onClose = {
-                    limitDismissed = true
-                    onDismissLimit()
-                },
-            )
+            VoiceLimitOverlay(state, limit) {
+                limitDismissed = true
+                onDismissLimit()
+            }
         }
       }
     }
+}
+
+/** A call never outlives the page it was opened from. */
+@Composable
+internal fun VoiceSessionEnds(state: VoiceUiState, onEndSession: () -> Unit) {
+    // A pending start must be cancellable before its late response opens a
+    // conversation in the background; the open V8 screen owns Back itself.
+    BackHandler(enabled = state.isStarting && !state.hasSession, onBack = onEndSession)
+    val endSessionOnExit by rememberUpdatedState(onEndSession)
+    val sessionActiveOnExit by rememberUpdatedState(state.hasSession || state.isStarting)
+    DisposableEffect(Unit) {
+        onDispose {
+            if (sessionActiveOnExit) endSessionOnExit()
+        }
+    }
+}
+
+/** Today's free call time is spent. */
+@Composable
+internal fun VoiceLimitOverlay(state: VoiceUiState, limit: LimitGate, onClose: () -> Unit) {
+    SectionLimitOverlay(
+        sectionTitle = stringResource(R.string.nav_ai),
+        sourceKey = "voice_limit",
+        limit = limit,
+        reason = state.status?.limitStatus?.limitText ?: stringResource(R.string.limit_voice_reason),
+        // The server says when the daily allowance reopens; the hour
+        // is never assumed on the client.
+        resetAt = state.status?.resetAt,
+        onClose = onClose,
+    )
 }
 
 /**
@@ -481,7 +493,7 @@ internal fun ErrorPill(text: String) {
     }
 }
 
-private fun canStartVoice(state: VoiceUiState): Boolean {
+internal fun canStartVoice(state: VoiceUiState): Boolean {
     val status = state.status ?: return false
     return status.isPaid || status.remainingVoiceLimit != 0
 }

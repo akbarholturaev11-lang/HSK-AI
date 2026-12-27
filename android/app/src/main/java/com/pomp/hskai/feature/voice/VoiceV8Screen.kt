@@ -1,9 +1,7 @@
 package com.pomp.hskai.feature.voice
 
 import android.Manifest
-import android.app.Activity
 import android.content.Context
-import android.content.ContextWrapper
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -138,7 +136,6 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -166,12 +163,12 @@ import androidx.compose.ui.unit.min
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
-import androidx.core.view.WindowCompat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.pomp.hskai.HskAiApplication
 import com.pomp.hskai.R
+import com.pomp.hskai.core.design.components.DarkSystemBars
 import com.pomp.hskai.core.network.ApiError
 import com.pomp.hskai.feature.assistant.AssistantHidden
 import com.pomp.hskai.feature.feedback.BugReportDialog
@@ -438,20 +435,7 @@ fun VoiceV8Screen(
     // Opening the screen talks to the topic's partner.
     LaunchedEffect(topic) { if (!latestState.hasSession) latestActions.selectRole(topic.role) }
 
-    // Dark system bars over the black call surface; restored on leave.
-    val view = LocalView.current
-    DisposableEffect(view) {
-        val window = view.context.findActivity()?.window
-        val controller = window?.let { WindowCompat.getInsetsController(it, view) }
-        val lightStatus = controller?.isAppearanceLightStatusBars
-        val lightNav = controller?.isAppearanceLightNavigationBars
-        controller?.isAppearanceLightStatusBars = false
-        controller?.isAppearanceLightNavigationBars = false
-        onDispose {
-            lightStatus?.let { controller.isAppearanceLightStatusBars = it }
-            lightNav?.let { controller.isAppearanceLightNavigationBars = it }
-        }
-    }
+    DarkSystemBars()
 
     // A hidden app ends a Live call and drops an unfinished recording.
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -2323,9 +2307,3 @@ private fun Modifier.insetTopHighlight(alpha: Float, shape: androidx.compose.ui.
         val crescent = Path().apply { op(box, shifted, androidx.compose.ui.graphics.PathOperation.Difference) }
         drawPath(crescent, Color.White.copy(alpha = alpha))
     }
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}

@@ -35,7 +35,7 @@ class Element {
 }
 function makeHarness({page = "/iphone-pwa/course",ordinary = null,release = [],
                       prepared = null,account = 11} = {}) {
-  const requests=[], navigation=[];
+  const requests=[], navigation=[], timers=[];
   let root, sessionGate = null, resumeSession = null, now = 1000;
   const doc={
     body:{appendChild:(node)=>{root=node;}},
@@ -44,7 +44,7 @@ function makeHarness({page = "/iphone-pwa/course",ordinary = null,release = [],
     addEventListener:()=>{}
   };
   const location={pathname:page,replace:(v)=>navigation.push(v)};
-  const window={};
+  const reports=[], window={HskDiag:{report:(...told)=>reports.push(told)}};
   const routes={
     "/api/v3/pwa/feedback/available": {ok:true,ordinary,release},
     "/api/v3/pwa/feedback/lesson/prepare": {ok:true,ordinary:prepared===null?ordinary:prepared},
@@ -66,15 +66,17 @@ function makeHarness({page = "/iphone-pwa/course",ordinary = null,release = [],
       assert.equal(opt.headers["X-HSK-PWA-CSRF"],"csrf-token");
       assert.equal(opt.headers["Content-Type"],"application/json");
     }
-    return {ok:true,json:async()=>routes[url]};
+    if(routes[url]==="offline") throw new TypeError("Load failed");
+    return {ok:!routes[url].status,status:routes[url].status||200,json:async()=>routes[url]};
   }
   vm.runInNewContext(source,{
     document:doc,window,location,fetch,
     pwaCourseActor:async()=>({user_id:account}),
     commonMessage:(key)=>key, courseMessage:(key)=>key,
-    LANG:"uz",App:{},Number,Promise,Array,String,JSON,Set,setTimeout,Date:{now:()=>now}
+    LANG:"uz",App:{},navigator:{onLine:true},Number,Promise,Array,String,JSON,Set,Object,Date:{now:()=>now},
+    setTimeout:(call,ms)=>{timers.push({call,ms})}
   },{filename:"iphone-pwa-feedback.js",timeout:1000});
-  return {root:()=>root,window,requests,navigation,advance(ms){now+=ms;},
+  return {root:()=>root,window,requests,navigation,timers,reports,advance(ms){now+=ms;},
     respond(path, data){routes[path]=data;},
     pauseSession(){sessionGate=new Promise(resolve=>{resumeSession=resolve;});},
     releaseSession(){if(resumeSession)resumeSession();sessionGate=null;resumeSession=null;},
@@ -104,6 +106,7 @@ function makeHarness({page = "/iphone-pwa/course",ordinary = null,release = [],
   };
 }
 function choices(items) {return items.map(([code,label])=>({code,label}));}
+const settled=()=>new Promise(setImmediate);
 async function main(){
   const lessonContext={confirmed:true,lessonId:3,level:"hsk1"};
   const mini=makeHarness({page:"/course-v3.html"});
@@ -152,7 +155,7 @@ async function main(){
   await ordinary.send();
   assert.equal(ordinary.requests.filter(r=>r.url.endsWith("/ordinary/submit")).length,0,"mandatory detail");
   ordinary.type("bot.releaseFeedback.commentButton","Better exercises");
-  await ordinary.send();
+  ordinary.send(); await settled();
   const freePost=ordinary.requests.filter(r=>r.url.endsWith("/ordinary/submit"));
   assert.equal(freePost.length,1);
   assert.equal(JSON.parse(freePost[0].opt.body).feedback_id,41);
@@ -170,7 +173,7 @@ async function main(){
   assert.equal(partial.selects().find(f=>f.symbol==="👍").input.value,"course");
   assert.equal(partial.selects().find(f=>f.symbol==="👎").input.value,"price");
   partial.choose("›","lessons");
-  await partial.send();
+  partial.send(); await settled();
   assert.equal(partial.requests.filter(r=>r.url.endsWith("/ordinary/submit")).length,1,
     "previous canonical selections should remain selectable without forcing a change");
 
@@ -187,7 +190,7 @@ async function main(){
   await paid.send();
   assert.equal(paid.requests.filter(r=>r.url.endsWith("/ordinary/submit")).length,0);
   paid.type("bot.releaseFeedback.commentButton","Slow");
-  await paid.send();
+  paid.send(); await settled();
   const paidPost=paid.requests.filter(r=>r.url.endsWith("/ordinary/submit"));
   assert.equal(paidPost.length,1);
   assert.equal(JSON.parse(paidPost[0].opt.body).paid_sub_code,"other");
@@ -198,15 +201,10 @@ async function main(){
   }});
   await cancellation.window.HskPwaFeedback.open(lessonContext);
   cancellation.choose("👍","course");cancellation.choose("👎","price");
-  cancellation.pauseSession();
-  const pendingSubmit = cancellation.send();
-  await Promise.resolve();
-  await Promise.resolve();
   cancellation.window.HskPwaFeedback.close();
-  cancellation.releaseSession();
-  await pendingSubmit;
+  await settled();
   assert.equal(cancellation.requests.filter(r=>r.url.endsWith("/ordinary/submit")).length,0,
-    "a closed dialog must not submit after delayed authenticated session");
+    "a dialog closed without the last tap sends nothing");
   await cancellation.window.HskPwaFeedback.open(lessonContext);
   assert(cancellation.root().hidden,"Not now keeps the 24-hour cooldown in the same session");
   cancellation.advance(24*60*60*1000);
@@ -214,7 +212,12 @@ async function main(){
   assert.equal(cancellation.root().querySelector("#hsk-pwa-feedback-submit").disabled,false,
     "reopened dialog must not keep stale busy state");
   cancellation.choose("👍","course");cancellation.choose("👎","price");
-  await cancellation.send();
+  cancellation.pauseSession();
+  cancellation.send();
+  assert.equal(cancellation.root().querySelector("#hsk-pwa-feedback-title").textContent,"bot.releaseFeedback.thanks",
+    "the thanks do not wait for the server");
+  cancellation.window.HskPwaFeedback.close();
+  cancellation.releaseSession(); await settled();
   assert.equal(cancellation.requests.filter(r=>r.url.endsWith("/ordinary/submit")).length,1,
     "reopened dialog should still accept its authorized feedback");
 
@@ -235,7 +238,7 @@ async function main(){
   assert.equal(guided.form().children[0].children.length,1,"question is in the heading, without a duplicate line");
   assert.equal(guided.selects().length,1,"one bot question at a time");
   assert.deepEqual(JSON.parse(guided.requests.find(r=>r.url.endsWith("/ordinary/prepare")).opt.body),
-    {context:{kind:"practice",level:"hsk1"},presentation:"bot"});
+    {context:{kind:"practice",level:"hsk1"},presentation:"bot",topics:["stories"]});
   guided.choose("👍","practice");
   assert.equal(guided.selects()[0].symbol,"›");
   assert.equal(guided.root().querySelector("#hsk-pwa-feedback-back").hidden,false);
@@ -277,15 +280,46 @@ async function main(){
   assert.equal(details.selects()[0].symbol,"👎");
   details.choose("👎","other");
   details.type("bot.releaseFeedback.commentButton","Audio failed");
-  details.respond("/api/v3/pwa/feedback/ordinary/submit",{ok:false,error:"temporary"});
-  await details.send();
-  assert.equal(details.status(),"subscriptionPage.error");
-  assert.equal(details.selects()[0].input.value,"Audio failed","failed writes retain text");
+  const sent=()=>details.requests.filter(r=>r.url.endsWith("/ordinary/submit")).map(r=>r.opt.body);
+  const again=async()=>{details.timers.filter(t=>t.ms>=2000&&!t.done).forEach(t=>{t.done=true;t.call()});await settled();};
+  details.respond("/api/v3/pwa/feedback/ordinary/submit","offline");
+  details.send(); await settled();
+  assert.equal(details.root().querySelector("#hsk-pwa-feedback-title").textContent,"bot.releaseFeedback.thanks");
+  assert.equal(details.status(),"","a failure in the background is not the learner's work");
+  details.window.HskPwaFeedback.close();
+  details.respond("/api/v3/pwa/feedback/ordinary/submit",{ok:false,error:"busy",status:503});
+  await again();
   details.respond("/api/v3/pwa/feedback/ordinary/submit",{ok:true,completed:true});
-  await details.send();
-  const attempts=details.requests.filter(r=>r.url.endsWith("/ordinary/submit"));
-  assert.equal(attempts.length,2);
-  assert.equal(attempts[0].opt.body,attempts[1].opt.body,"retry preserves the complete answer");
-  console.log("PWA feedback UI: 13 contextual/authentication/bot questionnaire scenarios passed");
+  await again(); await again();
+  assert.equal(sent().length,3,"sent again until it is taken, and not once more");
+  assert(sent().every(body=>body===sent()[0]&&JSON.parse(body).disliked_detail_text==="Audio failed"),"the same whole answer");
+
+  const answered=makeHarness({ordinary:canonical});
+  answered.respond("/api/v3/pwa/feedback/ordinary/submit",{ok:false,error:"feedback_already_completed",status:409});
+  await answered.window.HskPwaFeedback.open(activity);
+  answered.choose("👍","practice");answered.choose("›","daily");answered.choose("👎","limits");
+  await settled();
+  assert.equal(answered.requests.filter(r=>r.url.endsWith("/ordinary/submit")).length,1);
+  assert.equal(answered.timers.filter(t=>t.ms>=2000).length,0,"a refused answer is not sent again");
+  assert.deepEqual([details.reports,answered.reports],[[],[]],"neither is a failure of ours");
+
+  const never=makeHarness({ordinary:canonical});
+  never.respond("/api/v3/pwa/feedback/ordinary/submit",{ok:false,error:"busy",status:503});
+  await never.window.HskPwaFeedback.open(activity);
+  never.choose("👍","practice");never.choose("›","daily");never.choose("👎","limits");
+  for(let i=0;i<6;i++){await settled();never.timers.filter(t=>t.ms>=2000&&!t.done).forEach(t=>{t.done=true;t.call()});}
+  await settled();
+  assert.equal(never.requests.filter(r=>r.url.endsWith("/ordinary/submit")).length,5);
+  assert.deepEqual(never.reports,[["feedback","save_unconfirmed","feedback",503]],"told once, after the last attempt, without the answer");
+
+  const lenta=makeHarness({ordinary:{...canonical,topic:"stories",questions:{liked:"What is good in Lenta?",disliked:"What is bad in Lenta?"},
+    choices:{liked:choices([["story","Story"]]),liked_sub:{},disliked:choices([["fast","Fast"]]),disliked_detail_required:["other"]}}});
+  await lenta.window.HskPwaFeedback.open({...activity,kind:"stories"});
+  assert.equal(lenta.root().querySelector("#hsk-pwa-feedback-title").textContent,"What is good in Lenta?");
+  lenta.choose("👍","story");
+  assert.equal(lenta.root().querySelector("#hsk-pwa-feedback-title").textContent,"What is bad in Lenta?");
+  lenta.choose("👎","fast"); await settled();
+  assert.deepEqual([JSON.parse(lenta.requests.find(r=>r.url.endsWith("/ordinary/submit")).opt.body)].map(b=>[b.liked_code,b.disliked_code]),[["story","fast"]]);
+  console.log("PWA feedback UI: 16 contextual/authentication/bot questionnaire scenarios passed");
 }
 main().catch(err=>{console.error(err);process.exitCode=1;});
