@@ -89,6 +89,9 @@ class ActivityFeedbackDialogTest {
         val keyboard = standingKeyboardTop { compose.mainClock.advanceTimeByFrame(); compose.waitForIdle() }
         assumeTrue("a device with a keyboard of its own shows none", keyboard != null)
         assertTrue("the button ends at ${low()}, the keyboard begins at $keyboard", low() <= keyboard!!)
+        // On a small phone the button must not take the last room from what is being written.
+        val seen = field.fetchSemanticsNode().boundsInRoot.height / context.resources.displayMetrics.density
+        assertTrue("only $seen dp of the field are seen", seen >= 40)
         button.performClick()
         assertEquals(1, next)
     }

@@ -89,6 +89,8 @@ private fun modalBadgeColors(tone: HskModalTone): Pair<Color, Color> = when (ton
     HskModalTone.SUCCESS -> PompColors.JadeSoft to PompColors.JadeInk
 }
 
+private val CRAMPED_BELOW = 320.dp
+
 /**
  * Shared centered modal container following `hsk-ai-ui` guidelines:
  * - Warm PaperRaised / Paper surface, 24dp radius, subtle 1dp Divider border
@@ -168,6 +170,8 @@ fun HskCenteredModal(
                 contentAlignment = Alignment.Center,
             ) {
                 val scrollState = rememberScrollState()
+                // Above the keyboard of a small phone there is room for the field or for the extras, not for both.
+                val cramped = adjustResize && maxHeight < CRAMPED_BELOW
                 Surface(
                     modifier = modifier
                         .padding(horizontal = PompSpacing.Large)
@@ -319,7 +323,7 @@ fun HskCenteredModal(
                                     )
                                 }
 
-                                if (headerExtra != null) {
+                                if (headerExtra != null && !cramped) {
                                     Spacer(Modifier.height(PompSpacing.Medium))
                                     headerExtra()
                                 }
