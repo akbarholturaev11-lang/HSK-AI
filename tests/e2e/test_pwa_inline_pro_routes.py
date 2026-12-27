@@ -126,15 +126,15 @@ def test_real_learner_documents_keep_named_country_and_visible_other_plans(lang,
         browser.close()
 
 
-@pytest.mark.parametrize("pathname,invoke,original", [
-    ("/iphone-pwa/practice/voice","showPaywall()",0),
-    ("/iphone-pwa/practice/recognition","showLimitNow()",0),
-    ("/iphone-pwa/practice/memorize","showLimitNow()",0),
-    ("/iphone-pwa/practice/pronunciation","showLimitNow()",0),
-    ("/iphone-pwa/practice/test","showLimitNow()",0),
-    ("/iphone-pwa/practice/mistakes","showLimitNow()",0),
+@pytest.mark.parametrize("pathname,invoke,original,title", [
+    ("/iphone-pwa/practice/voice","showPaywall()",0,"Бесплатный разговор закончился"),
+    ("/iphone-pwa/practice/recognition","showLimitNow()",0,"Иероглифы на сегодня закончились"),
+    ("/iphone-pwa/practice/memorize","showLimitNow()",0,"Заучивание на сегодня закончилось"),
+    ("/iphone-pwa/practice/pronunciation","showLimitNow()",0,"Произношение на сегодня закончилось"),
+    ("/iphone-pwa/practice/test","showLimitNow()",0,"Бесплатный тест закончился"),
+    ("/iphone-pwa/practice/mistakes","showLimitNow()",0,"Бесплатная попытка закончилась"),
 ])
-def test_inline_offer_is_entered_from_each_limit(pathname,invoke,original):
+def test_inline_offer_is_entered_from_each_limit(pathname,invoke,original,title):
     with playwright.sync_playwright() as pw:
         browser = getattr(pw,os.getenv("PWA_E2E_ENGINE","chromium")).launch()
         page = browser.new_context(**pw.devices["iPhone 13"]).new_page()
@@ -144,7 +144,7 @@ def test_inline_offer_is_entered_from_each_limit(pathname,invoke,original):
         page.goto(ORIGIN+pathname)
         page.evaluate(invoke)
         page.locator("#hsk-inline-pro button.hip-plan").first.wait_for()
-        assert page.get_by_role("heading",name="Лимит исчерпан").is_visible()
+        assert page.get_by_role("heading",name=title).is_visible()
         assert page.locator("#hsk-inline-pro .hip-benefit").count()==3
         assert page.evaluate("oldCalls")==original
         page.locator("#hsk-inline-pro .hip-close").click()
@@ -208,7 +208,7 @@ def test_manual_flow_stays_in_same_pwa_modal():
         assert page.locator("#hsk-inline-pro .hip-back").is_hidden()
         assert page.locator("#hsk-inline-pro .hip-close").is_hidden()
         page.evaluate("HSKPwaInlinePro.closeEmbeddedCheckout(document.querySelector('#hsk-inline-pro iframe').contentWindow)")
-        assert page.get_by_role("heading",name="Лимит исчерпан").is_visible()
+        assert page.get_by_role("heading",name="Уроки на сегодня закончились").is_visible()
         assert page.locator('#hsk-inline-pro .hip-region').input_value() == 'tj'
         assert page.locator("#hsk-inline-pro iframe").count()==0
         browser.close()
@@ -326,7 +326,7 @@ def test_real_manual_checkout_fills_screen_with_stepwise_back_and_bottom_button(
         frame.locator('[data-screen="method"].active').wait_for()
         assert page.locator("#hsk-inline-pro iframe").count() == 1
         frame.locator("#pwaCheckoutBackBtn").click()
-        page.get_by_role("heading", name="Другие тарифы" if selected_plan == "3_months" else "Лимит исчерпан").wait_for()
+        page.get_by_role("heading", name="Другие тарифы" if selected_plan == "3_months" else "Уроки на сегодня закончились").wait_for()
         assert page.locator("#hsk-inline-pro iframe").count() == 0
         assert not errors, errors
         browser.close()

@@ -267,6 +267,7 @@ class StoryRules:
                          (False, "free_feature_limit_reached", 3, 0, False))
         self.assertTrue(refused["reset_at"])
         self.assertEqual(len(await self.rows(StoryPartProgress)), 3)
+        self.assertEqual((await self.call(ALI, "feed"))["limit"]["error"], "free_feature_limit_reached")
         await self.call(ALI, "start", series=FIRE, part=4)
         hits = await self.rows(ConversionFunnelEvent, ConversionFunnelEvent.event_name == "limit_hit")
         self.assertEqual([row.source.split(":")[0] for row in hits], ["story.part"])  # once a day
@@ -282,6 +283,21 @@ class StoryRules:
         for number in (1, 2):
             await self.watch(ALI, number)
         self.assertEqual((await self.watch(ALI, 3, answer=await self.answer_index(ALI, 3, right=True)))["correct"], True)
+
+    async def test_the_last_free_part_brings_the_refusal_of_the_next_one(self):
+        self.assertNotIn("limit", await self.call(ALI, "start", series=FIRE, part=1))
+        await self.call(ALI, "finish", series=FIRE, part=1, answer=0)
+        await self.watch(ALI, 2)
+        door = settings(PRO_OFFER_DOORS="story_part")
+        last = await self.call(ALI, "start", series=FIRE, part=3, settings_obj=door)
+        self.assertEqual((last["ok"], last["remaining"]), (True, 0))
+        self.assertEqual(await self.rows(ConversionFunnelEvent, ConversionFunnelEvent.event_name == "limit_hit"), [])  # not asked yet
+        await self.call(ALI, "finish", series=FIRE, part=3, answer=0)
+        refused = await self.call(ALI, "start", series=FIRE, part=4, settings_obj=door)
+        self.assertEqual({**last["limit"], "recorded": None}, {**refused, "recorded": None})
+        self.assertEqual(refused["offer"]["door"], "story_part")
+        self.assertEqual((await self.call(ALI, "feed", settings_obj=door))["limit"]["offer"], refused["offer"])
+        self.assertNotIn("limit", await self.call(ALI, "start", series=FIRE, part=3, settings_obj=door))
 
     async def test_a_feed_shows_only_as_many_new_videos_as_are_left(self):
         for number in (1, 2):

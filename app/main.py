@@ -6671,21 +6671,10 @@ async def subscription_miniapp_overview(request: Request):
             campaign_id=_positive_int(payload.get("campaign_id")),
             feedback_id=_positive_int(payload.get("feedback_id")),
         )
-        inline_preview = payload.get("inline_preview") is True
-        if result.get("ok") and inline_preview:
+        if result.get("ok") and payload.get("inline_preview") is True:
             # NXT-019: the shared inline Pro sheet only asks for prices here;
             # its real opening is recorded by /inline-opened below.
             user = await UserRepository(session).get_by_telegram_id(telegram_id)
-            if (
-                user is not None
-                and str(payload.get("mode") or "") == "subscription"
-                and payload.get("source") in {"v3_locked_lesson", "v3_mistake_review"}
-            ):
-                from app.services.entitlements.state import EntitlementState, resolve_state
-                result["learning_pro_eligible"] = (
-                    not result.get("pending_payment")
-                    and resolve_state(user) in {EntitlementState.FREE, EntitlementState.EXPIRED}
-                )
         elif result.get("ok"):
             user = await UserRepository(session).get_by_telegram_id(telegram_id)
             source = _checkout_text(payload.get("source") or payload.get("mode") or "subscription_miniapp", 80)

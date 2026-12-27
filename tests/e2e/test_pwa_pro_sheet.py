@@ -257,11 +257,13 @@ def test_preview_lesson_prefetch_records_no_analytics_and_the_half_opens_at_once
     stop_probe(page)
 
 
-def test_course_prefetches_only_at_a_preview_lesson_start_and_on_profile():
+def test_course_prefetches_only_at_a_preview_lesson_start_on_profile_and_before_lentas_limit():
     from pathlib import Path
     source = (Path(__file__).resolve().parents[2] / "app/static/course-v3.html").read_text(encoding="utf-8")
     assert source.count("HSKPwaInlinePro.prefetch(") == 1
-    assert source.count(".prefetch({source:") == 2
+    assert source.count(".prefetch({source:") == 3
+    # Lenta: the day's last free part is playing, so the limit screen comes next (owner, 2026-12-27).
+    assert source.count('.prefetch({source:"v3_story_limit"') == 1
     assert ('Flow.previewHalf=!!l.preview_half;if(Flow.previewHalf&&PWA_COURSE_HOST&&window.HSKPwaInlinePro'
             '&&HSKPwaInlinePro.prefetch)HSKPwaInlinePro.prefetch({source:"v3_locked_lesson"});') in source
     # Owner decision (2026-11-30): Profile fetches the checkout's prices for a
