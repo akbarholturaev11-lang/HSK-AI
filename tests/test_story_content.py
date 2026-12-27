@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+import re
 import shutil
 import subprocess
 import tempfile
@@ -73,7 +74,7 @@ class PartTests(unittest.TestCase):
         self.part.lines[3].ask = []
         self.refused("line 4: 0 ready questions")
         self.part.lines = self.part.lines[:1]
-        self.refused("lines: 1, a part has 2-20")
+        self.refused("lines: 1, a part has 2-40")
 
     def test_new_word_share_is_reported_without_rejecting_the_original_film(self):
         with patch.object(content, "is_new", return_value=True):
@@ -87,7 +88,7 @@ class PartTests(unittest.TestCase):
         self.assertEqual(content.credit(self.series), "Blender Foundation · CC BY 3.0")
 
     def test_the_length_and_the_shape_of_the_video(self):
-        for seconds, height, said in ((8.0, 608, "video: 8.0 seconds"), (90.0, 608, "video: 90.0 seconds"),
+        for seconds, height, said in ((8.0, 608, "video: 8.0 seconds"), (120.0, 608, "video: 120.0 seconds"),
                                       (31.0, 1280, "video: 1280 high"), (31.0, 405, "video: 405 high")):
             self.part.seconds, self.part.height = seconds, height
             self.refused(said)
@@ -167,8 +168,40 @@ class PublishedTests(unittest.TestCase):
         self.assertTrue(last.end.gaps())
         self.assertFalse(any("Titrdagi" in line.tr.uz for p in series.shown for line in p.lines))
         # Even the canary must not expose retired credits; progress IDs 1..19 remain unchanged.
-        old = next(item for item in content.published(True) if item.id == series.id)
-        self.assertEqual([part.n for part in old.shown], list(range(1, 20)))
+        self.assertEqual([part.n for part in series.parts], list(range(1, 20)))
+
+    def test_peppa_s1_complete_story_preserves_all_13_episodes_without_gaps_or_end_card(self):
+        manifest = json.loads((Path(__file__).parent / "fixtures/peppa-s1-timeline.json").read_text())
+        self.assertEqual(len(manifest["sha256"]), 64)
+        self.assertEqual(len(manifest["episodes"]), 13)
+        self.assertGreater(manifest["source_seconds"], manifest["story_end"])
+        self.assertEqual(manifest["excluded_post_story"], [manifest["story_end"], manifest["source_seconds"]])
+        all_ranges = []
+        for episode in manifest["episodes"]:
+            series = content.load(content.ROOT / f"{episode['series']}.json")
+            ranges = episode["ranges"]
+            self.assertEqual(series.levels, ["hsk2", "nhsk2"])
+            self.assertEqual(len(series.parts), len(ranges))
+            self.assertEqual(ranges[0][0], episode["from"])
+            self.assertEqual(ranges[-1][1], episode["to"])
+            for part, (start, end) in zip(series.parts, ranges):
+                found = content.problems(series, part)
+                if part.video:
+                    self.assertEqual(found, [], (series.id, part.n))
+                    self.assertAlmostEqual(part.seconds, end - start, delta=0.15)
+                    self.assertEqual(part.height, 404, "the whole 1280x720 source frame is kept")
+                else:
+                    self.assertEqual([one for one in found if one != content.NO_MEDIA], [], (series.id, part.n))
+                all_ranges.append((start, end))
+        self.assertEqual(len(all_ranges), 92)
+        last = content.load(content.ROOT / "peppa-s1e52.json").parts[-1]
+        self.assertEqual(last.lines[-1].zh, "是的，我知道你会的。")
+        self.assertLess(last.lines[-1].to, manifest["story_end"] - all_ranges[-1][0])
+        self.assertEqual(all_ranges[0][0], 0)
+        self.assertAlmostEqual(all_ranges[-1][1], manifest["story_end"], places=3)
+        for before, after in zip(all_ranges, all_ranges[1:]):
+            self.assertEqual(before[1], after[0])
+        self.assertAlmostEqual(sum(b - a for a, b in all_ranges), manifest["story_end"], places=3)
 
     def test_one_field_hides_a_part_or_a_series(self):
         series = demo()
@@ -192,16 +225,48 @@ class PublishedTests(unittest.TestCase):
 
     def test_the_same_film_is_there_once(self):
         """The four parts brought out first are the parts 4-7 of the whole film, so nobody meets a scene twice."""
-        short, whole = (content.load(content.ROOT / f"{name}.json") for name in ("xin-linju", "xin-linju-full"))
+        short, whole, film = (content.load(content.ROOT / f"{name}.json") for name in ("xin-linju", "xin-linju-full", "xin-linju-film"))
         self.assertEqual([[line.zh for line in part.lines] for part in short.parts],
                          [[line.zh for line in part.lines] for part in whole.parts[3:7]])
         for preview in (False, True):
             shown = {one.id for one in content.published(preview)}
-            self.assertIn(whole.id, shown)
-            self.assertNotIn(short.id, shown)
+            self.assertIn(film.id, shown)
+            self.assertFalse({short.id, whole.id, "mimimishki-star"} & shown)
         self.assertEqual(content.names()[short.id], "新邻居")  # its records keep their name in Admin
         for one in content.everything():
             self.assertTrue(not one.replaced_by or one.replaced_by in content.names(), one.id)
+
+    def test_longer_parts_say_everything_the_short_ones_said(self):
+        """The owner, 2026-12-27: a part takes one to one and a half minutes. Nothing of the film or its texts is lost."""
+        editions = [(old, content.load(content.ROOT / f"{old.replaced_by}.json")) for old in content.everything()
+                    if old.replaced_by and old.id != "xin-linju"]  # its four parts are in the whole film
+        self.assertEqual(len(editions), 17)
+        for old, new in editions:
+            self.assertEqual((new.levels, new.zh, new.title, new.replaced_by), (old.levels, old.zh, old.title, ""))
+            self.assertEqual(len(new.parts), len(new.shown))
+            rest = list(old.parts)
+            for part in new.parts:
+                some, begin, lines = [], 0.0, iter(part.lines)
+                while sum(len(one.lines) for one in some) < len(part.lines):
+                    some.append(rest.pop(0))
+                with self.subTest(series=new.id, part=part.n):
+                    # A part that no neighbour fits stays as it was: only whole parts are joined, a scene is not cut anew.
+                    self.assertTrue((57 if len(some) > 1 else 38) <= part.seconds <= 97, part.seconds)
+                    self.assertAlmostEqual(part.seconds, sum(one.seconds for one in some), delta=0.25)
+                    self.assertEqual((part.end, part.height), (some[-1].end, some[0].height))
+                    self.assertIn(part.check[0], some[-1].check)
+                    for one in some:
+                        for line in one.lines:
+                            now = next(lines)
+                            self.assertEqual((now.zh, now.tr, now.ask), (line.zh, line.tr, line.ask))
+                            if now.words != line.words:  # another line of the same part made one word of two, as 给我 in an order
+                                self.assertTrue(set(now.words) - set(line.words) - set(one.words), line.zh)
+                            self.assertAlmostEqual(now.at, line.at + begin, delta=0.25)
+                            self.assertAlmostEqual(now.to - now.at, line.to - line.at, delta=0.02)
+                        self.assertLessEqual(set(one.words), set(part.words))
+                        begin += one.seconds
+                    self.assertIsNone(next(lines, None))
+            self.assertEqual(rest, [], new.id)
 
     def test_the_answer_of_the_check_never_leaves_with_the_part(self):
         series = demo()
@@ -214,7 +279,18 @@ class PublishedTests(unittest.TestCase):
         closed = content.layer(series, series.parts[0], "uz", "https://media.test", closed=True)
         self.assertEqual((closed["video"], closed["light"], closed["poster"], closed["ratio"]),
                          (None, None, f"https://media.test/{POSTER}", 1.184))
-        self.assertEqual(shown["light"], f"https://media.test/{LIGHT}")
+        self.assertEqual((shown["light"], "flow" in shown), (f"https://media.test/{LIGHT}", False))
+        series.parts[0].flow, series.parts[0].flow_light = VIDEO, LIGHT
+        shown = content.layer(series, series.parts[0], "uz", "https://media.test")
+        self.assertEqual((shown["flow"], shown["flow_light"]), (f"https://media.test/{VIDEO}", f"https://media.test/{LIGHT}"))
+        self.assertNotIn("flow", content.layer(series, series.parts[0], "uz", "https://media.test", closed=True))
+
+    def test_what_learners_see_starts_from_its_first_piece(self):
+        for path in content.ROOT.glob("*.json"):
+            series = content.load(path)
+            if not series.replaced_by:
+                for part in series.shown:
+                    self.assertTrue(part.flow and part.flow_light, f"{series.id} {part.n}")
 
 
 FILM = {"codec": "h264", "size": (720, 608), "pixels": "yuv420p", "fps": 30.0, "sound": ("aac", 1), "loudness": -17.0,
@@ -328,7 +404,7 @@ class PlanTests(unittest.TestCase):
             self.assertEqual(p["to"], after["from"])
         for p in chosen:
             self.assertGreater(p["to"], p["from"])
-            self.assertLessEqual(p["to"] - p["from"], story_part.BEST[1] + 0.01)
+            self.assertLessEqual(p["to"] - p["from"], content.SECONDS[1] if len(chosen) == 1 else story_part.BEST[1] + 0.01)
 
     def test_whole_film_in_order_with_no_lost_or_repeated_lines(self):
         chosen = story_part.plan(self.TALK, [], 200)
@@ -338,10 +414,21 @@ class PlanTests(unittest.TestCase):
             for line in self.TALK:
                 self.assertFalse(line.at < p["to"] < line.to, (p, line))
 
+    def test_a_part_takes_one_to_one_and_a_half_minutes_and_the_last_one_is_no_crumb(self):
+        for seconds in (45, 95, 100, 101, 130, 165, 171, 180, 200, 324, 692, 1500):
+            lengths = [one["to"] - one["from"] for one in story_part.plan([], [], seconds)]
+            with self.subTest(seconds=seconds, lengths=lengths):
+                self.assert_full(story_part.plan([], [], seconds), seconds)
+                self.assertEqual(len(lengths) == 1, seconds <= content.SECONDS[1])
+                if seconds > 171:
+                    self.assertGreaterEqual(min(lengths), 59)
+                elif len(lengths) > 1:
+                    self.assertGreaterEqual(min(lengths), 40)
+
     def test_a_boundary_prefers_a_scene_change_in_the_pause(self):
-        chosen = story_part.plan([], [33.4], 100)
-        self.assert_full(chosen, 100)
-        self.assertEqual(chosen[0]["to"], 33.4)
+        chosen = story_part.plan([], [71.4], 160)
+        self.assert_full(chosen, 160)
+        self.assertEqual(chosen[0]["to"], 71.4)
 
     def test_silence_music_and_hard_words_are_all_retained(self):
         quiet = heard(*((at, "嗯。", "neutral") for at in range(120, 240, 14)))
@@ -403,6 +490,14 @@ class DraftTests(unittest.TestCase):
             with self.assertRaises(SystemExit):  # a part learners already have is never written over
                 self.draft(path, 1)
 
+    def test_a_host_that_asks_to_slow_down_is_asked_again(self):
+        answers = [(429, {}, b""), (200, {}, b"")]
+        with patch.object(story_part, "_ask", side_effect=lambda *_, **__: answers.pop(0)), \
+                patch.object(story_part, "_account", return_value="one"), patch.object(story_part, "served", return_value=[]), \
+                patch.object(story_part.time, "sleep") as slept:
+            self.assertEqual(story_part.upload({"a/1.mp4": Path(__file__)}), [])
+        self.assertEqual((slept.call_args.args, answers), ((10,), []))
+
     def test_a_model_that_is_not_the_known_one_is_removed(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(story_part, "MODELS", Path(folder)):
             (Path(folder) / "tokens.txt").write_text("other")
@@ -436,6 +531,11 @@ class CommandTests(unittest.TestCase):
                         "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-ac", "2", *options, str(path)], check=True)
         return str(path)
 
+    def pictures(self, video):
+        return [line.split(",")[-1] for line in subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(video), "-map", "0:v", "-fps_mode", "passthrough", "-f", "framemd5", "-"],
+            check=True, capture_output=True, text=True).stdout.splitlines() if not line.startswith("#")]
+
     def run_it(self, command, *options, part="1", name="fire-mountain"):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -452,6 +552,17 @@ class CommandTests(unittest.TestCase):
         part = series.parts[0]
         self.assertTrue(all((self.folder / "out" / one).is_file() for one in (part.video, part.light, part.poster)))
         self.assertAlmostEqual(part.seconds, 28, delta=0.2)
+        for whole, flow in ((part.video, part.flow), (part.light, part.flow_light)):
+            whole, flow = (self.folder / "out" / one for one in (whole, flow))
+            self.assertEqual((flow.read_bytes().count(b"elst"), flow.read_bytes().count(b"moof") > 28), (0, True))
+            self.assertEqual(self.pictures(flow), self.pictures(whole))
+            # A player of pieces reads only these times: both begin at zero, and an uneven length costs a picture.
+            self.assertEqual(story_part.from_zero(flow.read_bytes()), flow.read_bytes())
+            pictures, sound = (sorted(float(one.strip(",")) for one in story_part._run(
+                "ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "packet=pts_time", "-of", "csv=p=0",
+                str(flow)).stdout.split()) for stream in "va")
+            steps = [b - a for a, b in zip(pictures, pictures[1:])]
+            self.assertEqual((sound[0], max(steps) - min(steps) < 2e-5), (0, True))
         self.assertEqual((part.height, series.shown), (404, []))
         self.assertEqual(self.run_it("show"), (0, "fire-mountain 1: open to learners\n"))
         self.assertEqual([one.n for one in content.load(self.file).shown], [1])
@@ -460,7 +571,7 @@ class CommandTests(unittest.TestCase):
         self.run_it("cut", self.clip(), "--from", "0:02", "--to", "0:30")
         with patch.object(story_part, "upload", return_value=["https://media.hskai.app/x: answers 404"]) as sent:
             code, said = self.run_it("publish")
-        self.assertEqual((code, len(sent.call_args.args[0])), (1, 3))
+        self.assertEqual((code, len(sent.call_args.args[0])), (1, 5))
         self.assertIn("answers 404", said)
         self.assertEqual(content.load(self.file).parts[0].video, "")
 
@@ -477,6 +588,48 @@ class CommandTests(unittest.TestCase):
         work = self.folder / "out/work/long-film"
         self.assertEqual(sorted(one.name for one in work.iterdir()), ["1-light.mp4", "1.mp4", "1.webp", "plan.json"])
         self.assertEqual(self.run_it("check", part="all", name="long-film")[0], 1)  # the agent's texts are missing
+
+    def test_published_parts_become_a_longer_one(self):
+        series = content.load(self.file)
+        series.parts.append(series.parts[0].model_copy(update={"n": 2}))
+        series.parts[0].end = series.parts[1].end = content.Text(uz="a?", ru="b?", tj="c?")
+        self.file.write_text(series.model_dump_json(), encoding="utf-8")
+        film = self.clip()
+        for part, start, end in (("1", "0", "28"), ("2", "4", "32")):
+            self.run_it("cut", film, "--from", start, "--to", end, part=part)
+            if part == "2":  # encoded with another header, as two parts of the first film were
+                video = self.folder / "out/work/fire-mountain/2.mp4"
+                other = video.with_name("other.mp4")
+                subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-c:a", "copy", "-c:v", "libx264", "-profile:v", "main",
+                                "-crf", "20", "-g", "60", "-movflags", "+faststart", str(other)], check=True)
+                other.replace(video)
+                self.assertNotEqual(story_part._header(video), story_part._header(video.with_name("1.mp4")))
+            self.assertIn("published", self.run_it("publish", "--local", part=part)[1])
+        for wrong in (["1"], ["2", "1"], ["1", "1-2"]):
+            with self.assertRaisesRegex(SystemExit, "name each one once and in order"):
+                self.run_it("join", "fire-mountain", *wrong, part=None, name="longer")
+        code, said = self.run_it("join", "fire-mountain", "1-2", part=None, name="longer")
+        self.assertEqual(code, 0, said)
+        old, new = content.load(self.file), content.load(self.folder / "stories/longer.json")
+        self.assertEqual((old.replaced_by, len(old.parts), len(new.parts), new.shown), ("longer", 2, 1, []))
+        part, count = new.parts[0], len(old.parts[0].lines)
+        self.assertEqual([line.zh for line in part.lines], [line.zh for one in old.parts for line in one.lines])
+        self.assertAlmostEqual(part.lines[count].at, old.parts[1].lines[0].at + 28, places=2)
+        video = self.folder / "out/work/longer/1.mp4"
+        self.assertEqual(story_part._pictures(video), 56)
+        hole = subprocess.run(["ffmpeg", "-nostats", "-i", str(video), "-vn", "-af", "silencedetect=n=-60dB:d=0.012", "-f", "null", "-"],
+                              capture_output=True, text=True, check=True).stderr
+        self.assertFalse([one for one in re.findall(r"silence_start: ([\d.]+)", hole) if float(one) > 1])  # it goes on over the seam
+        sound = subprocess.run(["ffmpeg", "-v", "error", "-i", str(video), "-vn", "-ac", "1", "-ar", "8000", "-f", "u8", "-"],
+                               capture_output=True, check=True).stdout
+        self.assertAlmostEqual(len(sound) / 8000, 56, delta=0.03)  # and none of it is lost, so it stays with the picture
+        self.assertIn("ready", self.run_it("check", name="longer")[1])
+        with self.assertRaisesRegex(SystemExit, "is there already"):
+            self.run_it("join", "fire-mountain", "1-2", part=None, name="longer")
+        with tempfile.TemporaryDirectory() as folder:  # the other one may also be the first
+            other, plain = (self.folder / f"out/work/fire-mountain/{one}.mp4" for one in (2, 1))
+            self.assertEqual([story_part._header(one) for one in story_part._alike([other, plain], Path(folder))],
+                             [story_part._header(plain)] * 2)
 
     def test_split_excludes_post_story_credits_and_make_requires_same_endpoint(self):
         lines = [story_part.Heard(3, 4, "你好！"), story_part.Heard(20, 22, "再见！"),
