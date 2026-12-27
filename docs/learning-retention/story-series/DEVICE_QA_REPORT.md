@@ -15,6 +15,16 @@ tegilmagan, faqat test kodi tuzatilgan (`83e4b6532`). Talablar: [`spec.md`](../.
 
 Bu emulyator natijasi. Haqiqiy telefonda ovozni quloq bilan eshitish va mobil tarmoqda ko'rish egasida qoladi (tasks.md 4.2, 5.2).
 
+## Tuzatishlar (2026-12-27, `fix/lenta-android-1-4-20261227`)
+
+1–4-xatolar tuzatildi, har biriga eski kodda yiqiladigan test bor. 5–9-xatolar ochiq. Yuqoridagi xulosa tuzatishgacha bo'lgan kodniki.
+
+- **1:** almashayotgan sahifa olib kelgan qismini ushlab turadi. Yuqoriga surishda ham shu chaqnash bor edi.
+- **2:** «qolmadi» sahifasida film chizilmaydi.
+- **3:** `start` javobidan oldin so'ralgan `feed` sonni o'zgartirmaydi.
+- **4:** pastdagi sabab to'liq emas edi: `adjustResize` ning o'zi yordam bermadi, xato xabari oynasida ham tugma klaviatura ostida edi.
+  Umumiy `HskModal` tuzatildi; 320×568 da joy yetmasa sarlavhadagi qo'shimchalar yozish paytida yashirinadi.
+
 ## Muhit
 
 - AVD `hsk_lenta_36`: Android 16 (API 36, Google APIs, arm64), Pixel 8, 1080×2400, 420 dpi, 3 GB, port 5580.
