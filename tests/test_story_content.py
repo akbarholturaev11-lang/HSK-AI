@@ -170,6 +170,39 @@ class PublishedTests(unittest.TestCase):
         old = next(item for item in content.published(True) if item.id == series.id)
         self.assertEqual([part.n for part in old.shown], list(range(1, 20)))
 
+    def test_peppa_s1_complete_story_preserves_all_13_episodes_without_gaps_or_end_card(self):
+        manifest = json.loads((Path(__file__).parent / "fixtures/peppa-s1-timeline.json").read_text())
+        self.assertEqual(len(manifest["sha256"]), 64)
+        self.assertEqual(len(manifest["episodes"]), 13)
+        self.assertGreater(manifest["source_seconds"], manifest["story_end"])
+        self.assertEqual(manifest["excluded_post_story"], [manifest["story_end"], manifest["source_seconds"]])
+        all_ranges = []
+        for episode in manifest["episodes"]:
+            series = content.load(content.ROOT / f"{episode['series']}.json")
+            ranges = episode["ranges"]
+            self.assertEqual(series.levels, ["hsk2", "nhsk2"])
+            self.assertEqual(len(series.parts), len(ranges))
+            self.assertEqual(ranges[0][0], episode["from"])
+            self.assertEqual(ranges[-1][1], episode["to"])
+            for part, (start, end) in zip(series.parts, ranges):
+                found = content.problems(series, part)
+                if part.video:
+                    self.assertEqual(found, [], (series.id, part.n))
+                    self.assertAlmostEqual(part.seconds, end - start, delta=0.15)
+                    self.assertEqual(part.height, 404, "the whole 1280x720 source frame is kept")
+                else:
+                    self.assertEqual([one for one in found if one != content.NO_MEDIA], [], (series.id, part.n))
+                all_ranges.append((start, end))
+        self.assertEqual(len(all_ranges), 92)
+        last = content.load(content.ROOT / "peppa-s1e52.json").parts[-1]
+        self.assertEqual(last.lines[-1].zh, "是的，我知道你会的。")
+        self.assertLess(last.lines[-1].to, manifest["story_end"] - all_ranges[-1][0])
+        self.assertEqual(all_ranges[0][0], 0)
+        self.assertAlmostEqual(all_ranges[-1][1], manifest["story_end"], places=3)
+        for before, after in zip(all_ranges, all_ranges[1:]):
+            self.assertEqual(before[1], after[0])
+        self.assertAlmostEqual(sum(b - a for a, b in all_ranges), manifest["story_end"], places=3)
+
     def test_one_field_hides_a_part_or_a_series(self):
         series = demo()
         self.assertEqual(series.shown, [])
