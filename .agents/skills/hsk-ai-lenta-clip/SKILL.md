@@ -30,10 +30,11 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
    credit pixels until the last spoken story line ends, then cut. Keep the supplied source untouched.
    Record source duration, exact inspected story endpoint and excluded credit interval; use
    `split my-series film.mp4 --story-end <time>` and the same endpoint with `make`.
-   A plan covers every frame from zero to that endpoint without gaps, normally in 25–45 second parts.
+   A plan covers every frame from zero to that endpoint without gaps, in parts of 60–90 seconds (the owner, 2026-12-27: half a minute was too short
+   for a story). The last part may take up to 100 seconds; a film that short stays one part.
    The owner’s 2026-12-27 episode review also excludes non-narrative opening themes, logos and title cards
    where the owner has requested this edit. Preserve narrative openings, even when a song or title appears.
-   Inspect the first narrative frame and prepare a reviewed source copy from that frame to the story endpoint.
+   If there are no closing credits, the story ends with the source. Inspect the first narrative frame and prepare a reviewed source copy from that frame to the story endpoint.
    Record both original source times and the excluded opening/closing intervals. Run split/make on that reviewed
    copy with its duration as --story-end. Keep all narrative scenes, story songs and silence.
 2. Read the plan and place boundaries between sentences or at scene changes. Every boundary is shared by two
@@ -65,7 +66,8 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
    - `check`: three to five words of the part, the asked one first, no two with the same short meaning;
    - `end`: the question that makes the next part wanted. The last part of a series needs none.
 5. `check my-series all` names what is missing. Repeat until it is silent, then read every line once more.
-6. `publish my-series all` uploads the video, its light copy for a slow connection and the poster, reads each back from
+6. `publish my-series all` uploads the video, its light copy for a slow connection, both once more in small pieces (the web
+   page starts from the first of them) and the poster, reads each back from
    `https://media.hskai.app` as a phone does, and saves the file. It needs the environment's network secret for
    `api.cloudflare.com`; without it ask with `request_credential`, never for a key in the chat.
 7. `show my-series all` opens the parts. Run `tests/test_story_content.py`, commit, release.
@@ -81,6 +83,9 @@ Texts follow the language rules of `AGENTS.md`: human Uzbek (Latin, o‘ g‘ �
 
 - A text: edit the file, `check`, commit. Learners get it after the deploy, at the next opening of Lenta.
 - The media: `cut` and `publish` again; the new file gets a new name, so no cache shows the old one.
+- Longer parts for a series that is out: `join my-series-2 my-series 1-2 3-4 5-7`. It puts the published neighbouring
+  parts together under a new id, keeps every frame, line and translation, and writes `replaced_by` into the old file.
+  Correct the words it names, read the `check` of every part, then `check`, `publish` and `show` as above.
 - Hide at once: `"hidden": true` on the part or the series. Do this first when somebody complains, then ask.
 - The number of a part and the id of a series never change: learners' progress is kept under them.
 
