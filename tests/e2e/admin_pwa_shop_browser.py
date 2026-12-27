@@ -48,12 +48,15 @@ def shop_overview():
                 'offers_published':3,'offers_stale':1,'sources_need_check':0,'unreviewed_new_key':9}},
             {'section':'orders','available':False,'as_of':None,
              'counts':{'needs_action':None,'open':None,'batches_open':None}},
-            {'section':'finance','available':False,'as_of':None,
-             'counts':{'payments_to_confirm':None,'refunds_due':None,'payouts_pending':None}},
+            {'section':'finance','available':True,'as_of':NOW.isoformat(),
+             'counts':{'payments_to_confirm':1,'refunds_due':0}},
             {'section':'demand','available':False,'as_of':None,
              'counts':{'requests_open':None,'unmet_searches':None}},
         ],
-        'queue':{'total':1,'items':[{
+        'queue':{'total':2,'items':[{
+            'action_id':'payment:p1','job_id':None,'section':'finance','kind':'payment_receipt_review',
+            'target_kind':'payment','target_ref':'QA-1001','order_ref':'QA-1001','reason':'receipt_pending',
+            'blocker_code':None,'priority':2,'created_at':NOW.isoformat(),'age_seconds':60},{
             'action_id':'job:j1','job_id':'j1','section':'products','kind':'offer.refresh',
             'target_kind':'offer','target_ref':'ofr_x','reason':'effect_unknown','blocker_code':None,
             'priority':1,'created_at':NOW.isoformat(),'age_seconds':30}]},
@@ -298,6 +301,13 @@ async def check(output):
             await page.locator('.sidebar .nav [data-route=shopFinance]').click()
             await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopFinance'))
             await expect(page.locator('.shop-product-row,.shop-batch-row,.shop-funnel')).to_have_count(0)
+            # A receipt that waits for the owner reads as words, with its order.
+            await expect(page.locator('.shop-metrics .metric-value')).to_have_text(['1','0'])
+            receipt=page.locator('.shop-queue-row')
+            await expect(receipt).to_have_count(1)
+            await expect(receipt).to_contain_text(await copy(page,'shopKind_payment_receipt_review'))
+            await expect(receipt).to_contain_text('QA-1001')
+            await expect(receipt.locator('.pill')).to_have_text(await copy(page,'shopReason_receipt_pending'))
 
             # Section search stays inside the active context.
             await page.keyboard.press('Control+k')

@@ -127,8 +127,15 @@ def create_admin_pwa_bootstrap_router(*, settings_obj: Any, session_factory: Cal
         error = gate(request)
         if error is not None:
             return error
-        version = hashlib.sha256(b"".join((_ASSETS / name).read_bytes()
-            for name in ("index.html", *_PUBLIC_ASSETS))).hexdigest()[:16]
+        from app.admin_api.pwa_shop_bridge import shop_bridge_origin
+        # The worker caches the shell together with its CSP header. Connecting
+        # or disconnecting the Shop changes that header without changing any
+        # file, so the origin is part of the version; otherwise an installed
+        # PWA keeps the old policy and its browser blocks every Shop request.
+        version = hashlib.sha256(b"".join((
+            *((_ASSETS / name).read_bytes() for name in ("index.html", *_PUBLIC_ASSETS)),
+            (shop_bridge_origin(settings_obj) or "").encode("utf-8"),
+        ))).hexdigest()[:16]
         body = (_ASSETS / "sw.js").read_text().replace("__SHELL_VERSION__", version)
         return Response(body, media_type="text/javascript", headers={
             "Cache-Control": "no-cache", "Service-Worker-Allowed": "/admin/",

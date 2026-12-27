@@ -1621,8 +1621,8 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
 async def worker_checks(output):
     """Real loopback HTTP (secure-context localhost) SW; no auth bypass in app."""
     public=FastAPI()
-    public.include_router(create_admin_pwa_bootstrap_router(settings_obj=SimpleNamespace(
-        ADMIN_PWA_ENABLED=True,ADMIN_PWA_PUBLIC_ORIGIN=ORIGIN),session_factory=None))
+    settings=SimpleNamespace(ADMIN_PWA_ENABLED=True,ADMIN_PWA_PUBLIC_ORIGIN=ORIGIN)
+    public.include_router(create_admin_pwa_bootstrap_router(settings_obj=settings,session_factory=None))
     @public.api_route('/api/admin/v1/cache-probe',methods=['GET','POST'])
     async def probe():
         return JSONResponse({'synthetic_private':'must-never-cache'},headers={'Cache-Control':'no-store'})
@@ -1689,6 +1689,18 @@ async def worker_checks(output):
                 await page.locator('[data-action=update]').click()
             names=await page.evaluate('caches.keys()')
             assert len(names)==1 and names[0].startswith('hsk-admin-public-qa-update-'),names
+            # Connecting the Shop changes no file, only the CSP header cached with
+            # the shell: the installed PWA must be offered that new shell too.
+            cached_csp="caches.match('/admin/').then(r=>r.headers.get('content-security-policy'))"
+            assert "connect-src 'self';" in await page.evaluate(cached_csp)
+            settings.ADMIN_PWA_SHOP_BRIDGE_ENABLED=True
+            settings.ADMIN_PWA_SHOP_API_ORIGIN='https://shop.example.test'
+            settings.ADMIN_PWA_SHOP_BRIDGE_PRIVATE_KEY=base64.urlsafe_b64encode(bytes(range(32))).decode()
+            await page.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update())')
+            await expect(page.locator('[data-action=update]')).to_be_visible(timeout=10000)
+            async with page.expect_navigation():
+                await page.locator('[data-action=update]').click()
+            assert "connect-src 'self' https://shop.example.test;" in await page.evaluate(cached_csp)
             await browser.close()
         print('Service worker: installable manifest, narrow scope, public-only cache, offline shell, explicit update passed')
     finally:

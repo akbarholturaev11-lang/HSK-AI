@@ -513,6 +513,56 @@ def test_bootstrap_me_and_csp_expose_shop_origin_only_when_enabled():
         engine.dispose()
 
 
+def _worker_version(**env) -> str:
+    client, _, _, session, engine = _build_env(**env)
+    try:
+        worker = client.get("/admin/sw.js")
+        assert worker.status_code == 200
+        return re.search(r"const VERSION = '([0-9a-f]{16})'", worker.text).group(1)
+    finally:
+        session.close()
+        engine.dispose()
+
+
+def test_worker_version_follows_the_shop_connection():
+    """The worker caches the shell with its CSP. If the version stayed the same,
+    an installed PWA would keep ``connect-src 'self'`` and block the Shop."""
+    off = _worker_version(bridge_enabled=False)
+    on = _worker_version(bridge_enabled=True)
+    assert off == _worker_version(bridge_enabled=False)
+    assert on == _worker_version(bridge_enabled=True)
+    assert on != off
+    # An incomplete setup leaves the policy, and so the version, unchanged.
+    assert _worker_version(bridge_enabled=True, shop_origin="http://insecure.example.com") == off
+
+
+def test_every_shop_count_and_queue_reason_has_an_owner_label():
+    """Names the Shop's ``/overview`` sends (HSK AI SHOP ``overview.ts`` and
+    ``QUEUE_REASONS``). An unlisted count is hidden and an unlisted reason
+    reads as unknown, so a missing label loses real work for the owner."""
+    labels = json.loads(Path("localization/ui/uz/miniapp.json").read_text(encoding="utf-8"))
+    flat: dict[str, str] = {}
+
+    def collect(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if isinstance(value, str):
+                    flat[key] = value
+                collect(value)
+
+    collect(labels)
+    counts = (
+        "products_draft", "products_published", "products_unpublished", "offers_published", "offers_stale",
+        "sources_need_check", "open", "to_quote", "to_purchase", "in_transit", "at_warehouse", "batches_open",
+        "support_open", "payments_to_confirm", "refunds_due", "requests_open", "unmet_searches",
+    )
+    reasons = ("effect_unknown", "blocked", "owner_holding", "receipt_pending", "refund_pending")
+    kinds = ("payment_receipt_review", "refund_review")
+    expected = [f"ui.admin_pwa.shop{group}_{name}" for group, names in
+                (("Count", counts), ("Reason", reasons), ("Kind", kinds)) for name in names]
+    assert [key for key in expected if not flat.get(key, "").strip()] == []
+
+
 def test_frontend_gates_shop_section_behind_flag_and_uses_owner_bridge_contract():
     app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
     assert "function shopBridgeAvailable()" in app_js
