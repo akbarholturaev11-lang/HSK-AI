@@ -74,7 +74,8 @@ data class StudyTimeDto(
 
 /**
  * `MomentAck`: the moment key and what the learner did (`shown`, `goal`,
- * `close`; ALR-19 adds `share` and `done` and the story card it came from).
+ * `close`; ALR-19 adds `share` and `done` and the story card it came from;
+ * the question about a left first lesson adds `easier` and `harder`).
  */
 @Serializable
 data class MomentAckDto(

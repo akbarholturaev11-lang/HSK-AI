@@ -2,6 +2,7 @@ package com.pomp.hskai.data.api
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.JsonElement
 
 /**
  * Exact CourseGamificationService snapshot returned after a Course v3 completion.
@@ -161,6 +162,16 @@ data class CourseMomentDto(
     /** ALR-33: the streak that `earnback_done` brought back and its missed days of the last week. */
     @SerialName("lost") val lost: Int = 0,
     @SerialName("returned") val returned: List<String> = emptyList(),
+    /**
+     * The two questions of early-days-retention. `first_lesson`: what «go on»
+     * opens ([starter] or the [lesson]) and its answers as objects. `year_goal`:
+     * the minutes a day as numbers and the learner's own ([current]). One name,
+     * two shapes, so [choices] is read by `EarlyDaysPlan`.
+     */
+    @SerialName("starter") val starter: Boolean = false,
+    @SerialName("lesson") val lesson: Int? = null,
+    @SerialName("current") val current: Int? = null,
+    @SerialName("choices") val choices: List<JsonElement> = emptyList(),
 )
 
 /** ALR-31: the time tomorrow's button names; null after midnight, when it names none. */

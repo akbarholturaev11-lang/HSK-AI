@@ -70,6 +70,7 @@ import androidx.compose.ui.res.stringArrayResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
@@ -225,22 +226,22 @@ private fun JourneyHero(
 
 /** White words with a tail that points down to the Panda. */
 @Composable
-internal fun JourneyBubble(words: String, modifier: Modifier = Modifier) {
+internal fun JourneyBubble(words: String, modifier: Modifier = Modifier, title: Boolean = false) {
     val short = shortScreen()
     Box(modifier) {
         Box(Modifier.align(Alignment.BottomCenter).offset(x = 28.dp, y = 6.dp).size(16.dp).rotate(45f).background(Color.White, RoundedCornerShape(3.dp)))
         Text(
             text = words,
             color = HybridLooks.Ink,
-            fontSize = if (short) 15.sp else 17.sp,
-            lineHeight = if (short) 19.sp else 22.sp,
-            fontWeight = FontWeight.Bold,
+            fontSize = if (title) (if (short) 19.sp else 21.sp) else if (short) 15.sp else 17.sp,
+            lineHeight = if (title) (if (short) 24.sp else 26.sp) else if (short) 19.sp else 22.sp,
+            fontWeight = if (title) FontWeight.ExtraBold else FontWeight.Bold,
             textAlign = TextAlign.Center,
             style = androidx.compose.ui.text.TextStyle(lineBreak = LineBreak.Heading),
             modifier = Modifier
                 .background(Color.White, RoundedCornerShape(17.dp))
                 .padding(horizontal = if (short) 13.dp else 17.dp, vertical = if (short) 8.dp else 11.dp)
-                .semantics { liveRegion = LiveRegionMode.Polite }
+                .semantics { if (title) heading() else liveRegion = LiveRegionMode.Polite }
                 .testTag("journey-words"),
         )
     }
@@ -248,7 +249,7 @@ internal fun JourneyBubble(words: String, modifier: Modifier = Modifier) {
 
 /** A small phone: the scene and the words give their room to the button, as below 640 px on the web. */
 @Composable
-private fun shortScreen(): Boolean = LocalConfiguration.current.screenHeightDp in 1 until 640
+internal fun shortScreen(): Boolean = LocalConfiguration.current.screenHeightDp in 1 until 640
 
 @Composable
 private fun JourneyPage(modifier: Modifier, hero: @Composable (Modifier) -> Unit, footer: @Composable () -> Unit, body: @Composable ColumnScope.() -> Unit) {

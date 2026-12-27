@@ -203,6 +203,8 @@ data class CourseHsk30Dto(
 data class CourseTrackSwitchRequest(
     @SerialName("target_track") val targetTrack: String,
     @SerialName("level") val level: String? = null,
+    /** The question about a left first lesson: refused (409) once anything was finished. */
+    @SerialName("only_if_nothing_finished") val onlyIfNothingFinished: Boolean? = null,
 )
 
 @Serializable
