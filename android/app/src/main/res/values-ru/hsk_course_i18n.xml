@@ -418,28 +418,28 @@
     <string name="hsk_course_limit_pro_ask_lines" formatted="false">Больше вопросов AI|Объяснение слов и фраз|Новые части без ограничений</string>
     <string name="hsk_course_limit_pro_ask_text" formatted="false">Спрашивайте дальше с Pro</string>
     <string name="hsk_course_limit_pro_ask_title" formatted="false">Вопросы AI закончились</string>
-    <string name="hsk_course_limit_pro_crown_lines" formatted="false">Уроки без ограничений|Работа над ошибками без лимита|Учёба без рекламы</string>
+    <string name="hsk_course_limit_pro_crown_lines" formatted="false">Уроки без ограничений|Разбор ошибок без лимита|Учёба без рекламы</string>
     <string name="hsk_course_limit_pro_crown_text" formatted="false">С Pro учитесь сколько хотите</string>
     <string name="hsk_course_limit_pro_crown_title" formatted="false">Уроки без дневного лимита</string>
-    <string name="hsk_course_limit_pro_lesson_lines" formatted="false">Уроки без ограничений|Работа над ошибками без лимита|Учёба без рекламы</string>
+    <string name="hsk_course_limit_pro_lesson_lines" formatted="false">Уроки без ограничений|Разбор ошибок без лимита|Учёба без рекламы</string>
     <string name="hsk_course_limit_pro_lesson_text" formatted="false">Продолжайте сейчас с Pro</string>
     <string name="hsk_course_limit_pro_lesson_title" formatted="false">Уроки на сегодня закончились</string>
     <string name="hsk_course_limit_pro_memorize_lines" formatted="false">Заучивание слов без лимита|Повторение слов без лимита|Иероглифы без ограничений</string>
     <string name="hsk_course_limit_pro_memorize_text" formatted="false">Тренируйтесь дальше с Pro</string>
     <string name="hsk_course_limit_pro_memorize_title" formatted="false">Заучивание на сегодня закончилось</string>
-    <string name="hsk_course_limit_pro_mistakes_lines" formatted="false">Работа над ошибками без лимита|Повторение трудных слов|Тесты HSK без ограничений</string>
+    <string name="hsk_course_limit_pro_mistakes_lines" formatted="false">Разбор ошибок без лимита|Повторение трудных слов|Тесты HSK без ограничений</string>
     <string name="hsk_course_limit_pro_mistakes_text" formatted="false">Разбирайте ошибки дальше с Pro</string>
     <string name="hsk_course_limit_pro_mistakes_title" formatted="false">Бесплатная попытка закончилась</string>
     <string name="hsk_course_limit_pro_pronunciation_lines" formatted="false">Произношение без ограничений|Работа над тонами|Разговор с AI каждый день</string>
     <string name="hsk_course_limit_pro_pronunciation_text" formatted="false">Тренируйтесь дальше с Pro</string>
     <string name="hsk_course_limit_pro_pronunciation_title" formatted="false">Произношение на сегодня закончилось</string>
-    <string name="hsk_course_limit_pro_recognition_lines" formatted="false">Иероглифы без ограничений|Повторение слов без лимита|Работа над ошибками без лимита</string>
+    <string name="hsk_course_limit_pro_recognition_lines" formatted="false">Иероглифы без ограничений|Повторение слов без лимита|Разбор ошибок без лимита</string>
     <string name="hsk_course_limit_pro_recognition_text" formatted="false">Тренируйтесь дальше с Pro</string>
     <string name="hsk_course_limit_pro_recognition_title" formatted="false">Иероглифы на сегодня закончились</string>
     <string name="hsk_course_limit_pro_story_lines" formatted="false">Новые части без ограничений|Сериал без ожидания|Больше вопросов AI</string>
     <string name="hsk_course_limit_pro_story_text" formatted="false">Смотрите дальше с Pro</string>
     <string name="hsk_course_limit_pro_story_title" formatted="false">Части на сегодня закончились</string>
-    <string name="hsk_course_limit_pro_test_lines" formatted="false">Тесты HSK без ограничений|Работа над ошибками без лимита|Уроки без ограничений</string>
+    <string name="hsk_course_limit_pro_test_lines" formatted="false">Тесты HSK без ограничений|Разбор ошибок без лимита|Уроки без ограничений</string>
     <string name="hsk_course_limit_pro_test_text" formatted="false">Решайте тесты дальше с Pro</string>
     <string name="hsk_course_limit_pro_test_title" formatted="false">Бесплатный тест закончился</string>
     <string name="hsk_course_limit_pro_voice_lines" formatted="false">Разговор с AI каждый день|Живая речь на китайском|Произношение без ограничений</string>

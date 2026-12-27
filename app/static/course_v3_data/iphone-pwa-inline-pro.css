@@ -265,14 +265,16 @@
   #hsk-inline-pro .hip-benefits{gap:7px;margin-bottom:16px}
 }
 @media(max-height:640px){
-  #hsk-inline-pro .hip-panda{width:84px;height:84px}
-  #hsk-inline-pro .hip-panda svg{width:70px;height:74px}
+  #hsk-inline-pro .hip-panda{width:72px;height:72px}
+  #hsk-inline-pro .hip-panda svg{width:60px;height:64px}
   #hsk-inline-pro .hip-summary{margin-top:4px}
-  #hsk-inline-pro .hip-benefits{margin-bottom:10px}
+  #hsk-inline-pro .hip-body{padding-top:8px}
+  #hsk-inline-pro .hip-benefits{gap:4px;margin-bottom:10px}
   #hsk-inline-pro .hip-plan{min-height:92px;padding-top:11px;padding-bottom:10px}
 }
 @media(max-width:350px){
   #hsk-inline-pro .hip-header{padding-left:16px;padding-right:16px}
+  #hsk-inline-pro .hip-benefit{gap:8px;font-size:13px}
   #hsk-inline-pro .hip-body{padding-left:14px;padding-right:14px}
   #hsk-inline-pro .hip-plans{gap:8px}
   #hsk-inline-pro .hip-plan{padding-left:10px;padding-right:10px}
