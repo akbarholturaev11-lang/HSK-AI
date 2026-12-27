@@ -636,8 +636,11 @@ def test_the_panda_behind_the_hero_changes_with_the_colour(desktop_download_url,
         playwright.expect(layer).to_have_css("pointer-events", "none")
         shown = layer.locator(".is-on")
         playwright.expect(shown).to_have_attribute("data-pose", "cheer")
-        for seconds, scene, pose in ((2, "path", "teach"), (5, "word", "write"), (8, "voice", "listen"),
-                                     (12, "dialogue", "say"), (16, "ai", "ask"), (0, "map", "cheer")):
+        for seconds, scene, pose in ((2, "path", "teach"), (5, "word", "front"), (7, "voice", "listen"),
+                                     (12, "writing", "write"), (15, "lenta", "cheer"), (23, "dictionary", "teach"),
+                                     (29, "dialogue", "say"), (32, "training", "front"), (36, "test", "write"),
+                                     (40, "ai", "ask"), (44, "tasks", "cheer"), (47, "rating", "front"),
+                                     (0, "map", "cheer")):
             page.evaluate("""seconds => {
               const video = document.querySelector("[data-product-video]");
               Object.defineProperty(video, "currentTime", {get: () => seconds, configurable: true});
@@ -941,7 +944,8 @@ def test_localized_home_movie_and_actions(desktop_download_url, browser, enabled
                 # The static fixture does not support byte-range seeks. Play through
                 # the actual scene boundaries and verify the wrap to the course map.
                 video.evaluate("v => v.playbackRate = 3")
-                for scene in ("word", "voice", "dialogue", "ai", "map"):
+                for scene in ("word", "voice", "writing", "lenta", "dictionary", "dialogue", "training", "test", "ai",
+                              "tasks", "rating", "map"):
                     page.wait_for_function("name => document.body.dataset.scene === name", arg=scene, timeout=8000)
                 video.press("Space")
                 assert video.evaluate("v => v.paused && v.muted")
@@ -1053,15 +1057,15 @@ def test_home_page_shows_the_recorded_product_in_its_own_language(desktop_downlo
         page.goto(desktop_download_url.replace("/desktop-download", path))
         assert words in page.locator("main").inner_text()
         stills = page.locator("[data-media-slot] img")
-        assert stills.count() == 3
+        assert stills.count() == 3 and page.locator("video").count() == 1, "without motion every section is a still"
         for index in range(3):
             still = stills.nth(index)
             still.scroll_into_view_if_needed()
             page.wait_for_function("image => image.complete && image.naturalWidth === 390 && image.naturalHeight === 844",
                                    arg=still.element_handle())
         media = page.eval_on_selector_all(
-            "[data-media-slot] img, [data-product-video]", "all => all.flatMap(e => [e.getAttribute('src') || e.dataset.src, e.poster]).filter(Boolean)")
-        assert len(media) == 5 and all(f"/product-{lang}-" in url for url in media)
+            "[data-media-slot] img, [data-product-video]", "all => all.flatMap(e => [e.getAttribute('src') || e.dataset.src, e.dataset.clip, e.poster]).filter(Boolean)")
+        assert len(media) == 8 and all(f"/product-{lang}-" in url for url in media)
         assert len({url.split("?v=")[1] for url in media}) == 1, "one new recording, one new cache key"
         assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
         assert errors == []
@@ -1071,9 +1075,56 @@ def test_home_page_shows_the_recorded_product_in_its_own_language(desktop_downlo
     header = clip.index(b"mvhd") + 4  # version 0: created, modified, time scale, duration
     scale, duration = (int.from_bytes(clip[header + at:header + at + 4], "big") for at in (12, 16))
     script = (STATIC_ROOT / "public-site-media.js").read_text(encoding="utf-8")
-    scenes = [float(second) for second in re.findall(r"seconds < ([\d.]+)", script)]
-    assert scenes == sorted(scenes) and scenes[-1] < duration / scale
-    assert duration / scale == pytest.approx(20, abs=0.1)
+    scenes = [float(second) for second in re.findall(r"\[([\d.]+), \"\w+\", \"\w+\"\]", script)]
+    assert len(scenes) == 13 and scenes == sorted(scenes) and scenes[-1] < duration / scale
+    assert duration / scale == pytest.approx(49.4, abs=0.2)
+
+
+def test_a_section_plays_its_clip_on_the_screen_and_keeps_its_still_when_it_cannot(desktop_download_url, browser):
+    context, page, errors = _page(browser, viewport={"width": 390, "height": 844})
+    asked = []
+    page.on("request", lambda request: asked.append(request.url) if ".mp4" in request.url else None)
+    context.route("**/product-uz-rating.mp4*", lambda route: route.abort())
+    playing = "slot => { const v = document.querySelector(`[data-media-slot=${slot}] video`); return !!v && !v.paused && v.currentTime > 0 }"
+    try:
+        page.goto(desktop_download_url.replace("/desktop-download", "/uz/guide/features/"))
+        course = page.locator("[data-media-slot=path]")
+        course.scroll_into_view_if_needed()
+        page.wait_for_function(playing, arg="path")
+        assert page.locator("[data-media-slot]").count() == 12 and not [url for url in asked if "lenta" in url], "each in its turn"
+        lenta = page.locator("[data-media-slot=lenta]")
+        lenta.scroll_into_view_if_needed()
+        page.wait_for_function(playing, arg="lenta")
+        assert lenta.locator("img").count() == 0
+        clip = lenta.locator("video")
+        assert clip.get_attribute("aria-label") == "Lenta" and clip.evaluate("v => v.muted && v.loop && v.playsInline")
+        assert course.locator("video").evaluate("v => v.paused"), "what left the screen stands"
+        clip.press("Space")
+        assert clip.evaluate("v => v.paused")
+        rating = page.locator("[data-media-slot=rating]")
+        rating.scroll_into_view_if_needed()
+        page.wait_for_function("() => performance.now() > 0 && !document.querySelector('[data-media-slot=rating] video')")
+        page.wait_for_timeout(300)
+        assert rating.locator("img").count() == 1 and rating.locator("video").count() == 0
+        page.wait_for_function("() => document.querySelector('[data-media-slot=lenta] video').paused")
+        assert [error for error in errors if "ERR_FAILED" not in error and "Failed to load" not in error] == []
+    finally:
+        context.close()
+
+
+@pytest.mark.parametrize("path", ["/uz/", "/uz/download/"])
+def test_the_language_button_has_no_arrow(desktop_download_url, browser, path):
+    """The owner, 2026-12-27: only the globe and the name of the language."""
+    context, page, errors = _page(browser, viewport={"width": 1280, "height": 720})
+    try:
+        page.goto(desktop_download_url.replace("/desktop-download", path))
+        summary = page.locator(".site-header .language-switch summary")
+        assert summary.evaluate("e => ['::before', '::after', '::marker'].map(part => getComputedStyle(e, part).content).every(c => c === 'none' || c === 'normal')")
+        summary.click()
+        playwright.expect(page.locator(".site-header .language-menu")).to_be_visible()
+        assert errors == []
+    finally:
+        context.close()
 
 
 @pytest.mark.parametrize("path, words", [

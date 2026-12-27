@@ -5,7 +5,9 @@ import android.graphics.Bitmap
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.LocalActivityResultRegistryOwner
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.CompositionLocalProvider
@@ -92,6 +94,9 @@ class LessonWritingUiTest {
     private var built: List<String>? = null
     private val said = mutableListOf<String>()
 
+    /** The height of the keyboard the page is laid out for; it grows and shrinks while the keyboard slides. */
+    private var underPage = 0
+
     @After fun light() = PompColors.useDarkTheme(false)
 
     private fun task(recall: Boolean = false): WritingTask {
@@ -119,7 +124,8 @@ class LessonWritingUiTest {
             val config = Configuration(LocalConfiguration.current).apply {
                 setLocale(Locale.forLanguageTag(this@LessonWritingUiTest.locale)); screenWidthDp = this@LessonWritingUiTest.width; screenHeightDp = this@LessonWritingUiTest.height
             }
-            SideEffect { PompColors.useDarkTheme(dark) }
+            val keyboard = WindowInsets.ime.getBottom(LocalDensity.current)
+            SideEffect { PompColors.useDarkTheme(dark); underPage = keyboard }
             CompositionLocalProvider(
                 LocalContext provides base.createConfigurationContext(config), LocalConfiguration provides config,
                 LocalDensity provides Density(LocalDensity.current.density, type), LocalActivityResultRegistryOwner provides compose.activity, LocalCardShell provides true,
@@ -232,14 +238,26 @@ class LessonWritingUiTest {
 
     private fun button(id: Int) = compose.onNode(hasText(text(id), ignoreCase = true) and hasClickAction())
 
+    private fun insets() = ViewCompat.getRootWindowInsets(compose.activity.window.decorView)
+
     /** A device with a keyboard of its own shows none, so this only waits. */
     private fun keyboardUp() {
-        runCatching {
-            compose.waitUntil(4_000) {
-                ViewCompat.getRootWindowInsets(compose.activity.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) == true
-            }
-        }
+        runCatching { compose.waitUntil(4_000) { insets()?.isVisible(WindowInsetsCompat.Type.ime()) == true } }
+        pageStands()
+    }
+
+    /**
+     * The window knows at once how high the keyboard will be, the page follows while it slides. Until both agree
+     * the button moves away from under the finger, and its touch is lost.
+     */
+    private fun pageStands() {
+        compose.waitUntil(5_000) { (insets()?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0) == underPage }
         compose.waitForIdle()
+    }
+
+    private fun press(id: Int) {
+        pageStands()
+        button(id).performClick()
     }
 
     /** The phone's own keyboard takes half of the screen; the words still have to be on it. */
@@ -257,25 +275,26 @@ class LessonWritingUiTest {
         val field = compose.onNodeWithTag(TYPING_FIELD_TAG)
         field.performTextReplacement("gaoxing")
         keyboardUp()
-        button(R.string.hsk_course_check).performClick()
+        press(R.string.hsk_course_check)
         seen(text(R.string.writing_card_type_latin))
         shoot("6-type-latin")
         field.performTextReplacement("兴高")
-        button(R.string.hsk_course_check).performClick()
+        press(R.string.hsk_course_check)
         seen(text(R.string.hsk_course_test_exam_tf_false))
         shoot("7-type-wrong")
         field.performTextReplacement(" 高兴。")
         field.performImeAction()
         compose.waitUntil(5_000) { compose.onAllNodesWithTextCount(text(R.string.hsk_common_action_continue)) > 0 }
         shoot("8-type-right")
-        button(R.string.hsk_common_action_continue).performClick()
+        press(R.string.hsk_common_action_continue)
         assertEquals(1, continued)
 
         compose.runOnUiThread { typing = TypingTask("谢谢", "xièxie") }
         compose.waitForIdle()
         repeat(3) {
             field.performTextReplacement("错")
-            button(R.string.hsk_course_check).performClick()
+            if (it == 0) keyboardUp()
+            press(R.string.hsk_course_check)
             compose.waitForIdle()
         }
         seen(text(R.string.hsk_common_action_done))
