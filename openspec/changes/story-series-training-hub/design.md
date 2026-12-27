@@ -47,15 +47,19 @@ They are not in the owner's layout, so Trenirovka has no card for them. Their fi
 
 *Rejected:* our web animation in the clients (Android would need a second drawing engine); an embedded YouTube player (its rules, no clean picture, blocked in Russia, a video can disappear).
 
-### 3a. A slow connection
+### 3a. A slow connection, and no waiting between two videos
 
-A plain MP4 with its index in front already starts with what has arrived. Three things keep it going:
+A plain MP4 with its index in front already starts with what has arrived. Four things keep it going:
 
 - **The light copy.** The client takes it when the phone reports a slow line or data saver, or when the video stood still here before, for 2.5 seconds or twice in a part; in the middle of a part it goes on from the same second. The full copy comes back when a part loaded ahead arrived at 150 KB a second or more. An iPhone reports nothing about its connection, so what the player sees itself decides.
-- **The next part whole on the device.** When the part on the screen has arrived (or 12 seconds are ready ahead), the next one is fetched as one piece and plays from memory. The hidden second player of the first version did not load on an iPhone. The fetch stops when the part on the screen needs the line, and when the learner leaves. It needs the bucket's CORS answer.
+- **What can come next starts from the device** (owner, 2026-12-27: the first opening and the next part felt slow). Two videos can come next: the one a swipe brings and the next part of the series. A video is published once more in pieces of half a second (`flow`, the same frames; the tool writes their times itself, because FFmpeg's own made a browser drop every twentieth), which a web page gives to its one player with MediaSource (ManagedMediaSource on an iPhone from iOS 17.1). One request at a time, in this order: the part on the screen until six seconds are ready ahead; the first 480 KB (170 KB of a light copy), some seven seconds, of the two that can come next; the part on the screen until forty seconds are ready; the rest of the next part of the series. What has arrived is never thrown away when a part is opened, and at most four videos are kept. The fetch stops when the part on the screen needs the line, and when the learner leaves. It needs the bucket's CORS answer.
+- **A phone that takes no pieces** (iOS before 17.1, a refused request, a player that shows nothing for 2.5 seconds) gets the file from the same second, and the next part of the series is fetched whole as before. After the third time the phone is not asked again. Android has no pieces: its player reads any part of a file, so the first 600 KB of the video a swipe brings go into its cache, then the whole next part.
+- **The first opening.** For a learner who has opened Lenta before, or who is shown the window about it, its code, its feed and the beginning of its first video come while the course page is idle; the answer is used for five minutes. Nobody else loads anything.
 - **Patience.** «The video did not open» comes after 10 seconds without data, not without a picture.
 
-*Rejected:* HLS or DASH with short pieces: parts of a minute or so do not need it, Android WebViews need 100 KB of code for it, and it brings many small files; a quality menu: the learner should not have to think about it.
+What is asked for ahead crosses the count of the part on the screen, so its answer does not change how many parts are left today.
+
+*Rejected:* a second hidden player (an iPhone does not load it, and allows sound only for the element a tap has started); whole files of both videos (three times the data of a learner who only swipes); HLS or DASH with short pieces: parts of a minute or so do not need it, Android WebViews need 100 KB of code for it, and it brings many small files; a quality menu: the learner should not have to think about it.
 
 ### 4. One help sheet
 
@@ -99,7 +103,7 @@ One router factory for the three surfaces (the `course_friends.py` pattern):
 | Feed | 40 KB compressed; at most 10 reads, the same number for any number of series |
 | First picture | The poster in reserved space, no layout shift |
 | Video start after a tap | p75 1.5 s in the lab, 2.5 s in the field |
-| Preloading | The next part only, after the current one has arrived, never with data saver |
+| Preloading | Seven seconds of the two videos that can come next, then the rest of the next part of the series; the video on the screen comes first; never with data saver |
 
 The first plan said 4 SQL statements for the feed. The rules it follows (who the learner is, the free policy, the limit, progress, level, due words, saved words) are each one short read of rows of one learner, and they stay in the services that own them. `tests/test_story_series.py` holds the number.
 

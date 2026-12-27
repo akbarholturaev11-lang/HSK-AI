@@ -43,6 +43,7 @@ import subprocess
 import sys
 import tarfile
 import tempfile
+import time
 import urllib.error
 import urllib.request
 from functools import lru_cache
@@ -203,6 +204,56 @@ def cut(raw: Path, video: Path, poster: Path, start: float, end: float, *, crop=
                 break
     still.unlink()
     lighten(video)
+
+
+def flow_of(video: Path) -> Path:
+    return video.with_name(f"{video.stem}-flow.mp4")
+
+
+def pieces(video: Path) -> Path:
+    """The same frames and sound in pieces of half a second, for a web page that plays what has arrived (MediaSource).
+
+    Such a player reads no edit list: the picture has to begin at zero by its own times, and the sound without the silent
+    packet that every AAC stream begins with.
+    """
+    flow = flow_of(video)
+    _run("ffmpeg", "-v", "error", "-y", "-i", str(video), "-map", "0:v", "-map", "0:a", "-map_metadata", "-1", "-c", "copy",
+         "-bsf:a", "noise=drop=eq(n\\,0)", "-frag_duration", "500000",
+         "-movflags", "+empty_moov+default_base_moof+frag_keyframe+negative_cts_offsets", str(flow))
+    flow.write_bytes(from_zero(flow.read_bytes()))
+    return flow
+
+
+def boxes(data, at: int, end: int):
+    """The boxes of an MP4 between two places: the name, where its content begins and where it ends."""
+    while at < end:
+        size = int.from_bytes(data[at:at + 4], "big")
+        yield bytes(data[at + 4:at + 8]), at + 8, at + size
+        at += size
+
+
+def from_zero(film: bytes) -> bytes:
+    """The pictures of the first track shown earlier by what the first one waits for its order of decoding. FFmpeg moves only
+    their beginnings, and then their lengths are uneven and a browser drops every twentieth."""
+    film, shift = bytearray(film), None
+    for name_, start, end in boxes(film, 0, len(film)):
+        if name_ != b"moof":
+            continue
+        tracks = [{one: a for one, a, _ in boxes(film, *inside)} for one, *inside in boxes(film, start, end) if one == b"traf"]
+        pictures = next((one for one in tracks if film[one[b"tfhd"] + 7] == 1), None)
+        if not pictures:
+            continue  # the sound may end a moment later
+        at = pictures[b"trun"]
+        flags, count = int.from_bytes(film[at + 1:at + 4], "big"), int.from_bytes(film[at + 4:at + 8], "big")
+        if film[at] != 1 or not flags & 0x800:
+            raise SystemExit("a piece without the times of its pictures")
+        at += 8 + 4 * bool(flags & 1) + 4 * bool(flags & 4)
+        row = 4 * sum(bool(flags & one) for one in (0x100, 0x200, 0x400, 0x800))
+        for time_ in range(at + row - 4, at + row * count, row):
+            late = int.from_bytes(film[time_:time_ + 4], "big", signed=True)
+            shift = late if shift is None else shift
+            film[time_:time_ + 4] = (late - shift).to_bytes(4, "big", signed=True)
+    return bytes(film)
 
 
 def light_of(video: Path) -> Path:
@@ -596,8 +647,12 @@ def upload(files: dict[str, Path]) -> list[str]:
     """
     found = []
     for target, file in files.items():
-        status, _, body = _ask("PUT", f"{API}/accounts/{_account()}/r2/buckets/{BUCKET}/objects/{target}", file.read_bytes(),
-                               Authorization=_key(), Content_Type=_kind(target), Cache_Control=CACHE)
+        for wait in (10, 60, 0):  # «slow down» is the answer to many files at once
+            status, _, body = _ask("PUT", f"{API}/accounts/{_account()}/r2/buckets/{BUCKET}/objects/{target}", file.read_bytes(),
+                                   Authorization=_key(), Content_Type=_kind(target), Cache_Control=CACHE)
+            if status != 429 or not wait:
+                break
+            time.sleep(wait)
         found += [f"upload: {target}: {status} {body[:200].decode(errors='replace')}"] if status != 200 else served(target, file.stat().st_size)
     return found
 
@@ -744,8 +799,8 @@ def _finish(args, number: int) -> int:
             lighten(video)
         facts = measure(video, poster)
         found = media_problems(facts)
-        files = {name(series.id, part.n, file): file for file in (video, light, poster)}
-        part.video, part.light, part.poster = files
+        files = {name(series.id, part.n, file): file for file in (video, light, pieces(video), pieces(light), poster)}
+        part.video, part.light, part.flow, part.flow_light, part.poster = files
         part.seconds, part.height = facts["seconds"], facts["size"][1]
     found = content.problems(series, part) + found
     if args.command == "check" and not part.video:

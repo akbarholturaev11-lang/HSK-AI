@@ -55,7 +55,8 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
    - `check`: three to five words of the part, the asked one first, no two with the same short meaning;
    - `end`: the question that makes the next part wanted. The last part of a series needs none.
 5. `check my-series all` names what is missing. Repeat until it is silent, then read every line once more.
-6. `publish my-series all` uploads the video, its light copy for a slow connection and the poster, reads each back from
+6. `publish my-series all` uploads the video, its light copy for a slow connection, both once more in small pieces (the web
+   page starts from the first of them) and the poster, reads each back from
    `https://media.hskai.app` as a phone does, and saves the file. It needs the environment's network secret for
    `api.cloudflare.com`; without it ask with `request_credential`, never for a key in the chat.
 7. `show my-series all` opens the parts. Run `tests/test_story_content.py`, commit, release.

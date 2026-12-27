@@ -12,9 +12,14 @@
   var doc = root.document, KEEP = "hsk_v3_lenta";
   /* A part is counted by the day's limit only after this many seconds: passing by costs nothing. */
   var COUNTED_AFTER = 5, ASK_EVERY_MS = 1500, ASK_TRIES = 60;
-  /* The video: without a byte for so long, it has failed; standing for so long, or twice, its light copy goes on. The next part
-     is loaded when this many seconds are ready ahead; at this many bytes a millisecond the full copies come back. */
+  /* The video: without a byte for so long, it has failed; standing for so long, or twice, its light copy goes on. What can come
+     next is loaded when this many seconds are ready ahead; at this many bytes a millisecond the full copies come back. */
   var NO_DATA_MS = 10000, STANDS_MS = 2500, ENOUGH_AHEAD = 12, FAST = 150;
+  /* A video in small pieces (`flow`) plays from the first of them. When NEAR seconds of the part on the screen are ready ahead,
+     the first seven seconds of what can come next are loaded; then it goes on until FAR_AHEAD. Seconds and bytes; MOST is the
+     most a second takes. A phone that takes no pieces gets files. */
+  var Source = root.ManagedMediaSource || root.MediaSource, KIND = 'video/mp4; codecs="avc1.4D401F,mp4a.40.2"';
+  var BEGINNING = 480000, LIGHT_BEGINNING = 170000, STEP = 500000, NEAR = 6, FAR_AHEAD = 40, MOST = 95000, KEPT = 4, FRESH_MS = 300000;
   /* An answer that did not arrive is sent again after this time. A page turns after this share of the screen, or when it is thrown. */
   var RESEND_MS = 8000, TURNS_AT = 0.16, TURN_MS = 240;
   var ICON = {
@@ -51,7 +56,8 @@
   var frame = 0, overTimer = 0, slowTimer = 0, lightTimer = 0, waitTimer = 0, touchedAt = 0, here = false;
   var unsent = [], sending = null, resend = 0; // answers on their way to the server
   var pull = null, turning = false;            // the finger that turns the page
-  var spare = null, held = ""; // the next part, whole on the device; the address of the one that plays from there
+  var boxes = {}, line = null; // the videos on this device, whole or their beginnings, and the one that is loading now
+  var held = "", early = null, fled = false; // the address of the file that plays from the device; the feed asked for before the tab
   var look = read();
 
   /* ---------- small helpers ---------- */
@@ -151,7 +157,8 @@
 
   /* ---------- the feed ---------- */
   function key(series, part) { return series + ":" + part; }
-  function learn(answer) {
+  /* What is asked for ahead crosses the count of the part on the screen, so it does not say how many are left. */
+  function learn(answer, ahead) {
     answer.series.forEach(function (card) {
       if (order.indexOf(card.series) < 0) order.push(card.series);
       cards[card.series] = Object.assign(cards[card.series] || {}, card); // the part on the screen holds the same card
@@ -161,7 +168,7 @@
     answer.saved.forEach(function (one) { saved[one] = true; });
     answer.new.forEach(function (one) { marks[one] = "new"; });
     answer.due.forEach(function (one) { marks[one] = "due"; });
-    left = answer.limit.remaining;
+    if (!ahead) left = answer.limit.remaining;
     var host = answer.series.length ? new URL(answer.series[0].poster, root.location.href).origin : look.host;
     if (host !== look.host) { look.host = host; keep(); }
   }
@@ -177,13 +184,32 @@
     link.rel = "preconnect"; link.href = look.host;
     doc.head.appendChild(link);
   }
+  /* Before the tab is opened, for a learner who knows Lenta or is asked to try it: the feed and the beginning of its first video. */
+  function warm() {
+    if (el || early || !online()) return;
+    meet();
+    var mine = early = { who: whose(), at: Date.now(), answer: post("feed", {}) };
+    mine.answer.then(function (answer) {
+      var layer = answer.parts[0];
+      if (!layer || !layer.video || saving()) return;
+      new root.Image().src = layer.poster;
+      if (flows(layer)) carry(box_of(layer, thin()), beginning());
+    }).catch(function () { if (early === mine) early = null; });
+  }
+  function whose() { return root.localUserScope() + ":" + root.LANG; }
+  function first_feed() {
+    var one = early;
+    early = null;
+    if (!one || one.who !== whose() || Date.now() - one.at > FRESH_MS) return post("feed", {});
+    return one.answer.catch(function () { return post("feed", {}); });
+  }
   /* Opens a part: at once when it is already here, otherwise behind its picture and an empty text. */
   function open(series, part, playing) {
     var card = cards[series], number = part || card && (card.next || card.parts[0]), ready = card && layers[key(series, number)];
     chosen = series || chosen;
     if (ready) { put(ready); if (playing) play(); return; }
     var mine = clear(card);
-    post("feed", series ? Object.assign({ series: series }, part ? { part: part } : {}) : {}).then(function (answer) {
+    (series ? post("feed", Object.assign({ series: series }, part ? { part: part } : {})) : first_feed()).then(function (answer) {
       if (mine !== turn) return;
       if (!series) { order = []; seen = {}; again = false; }
       learn(answer);
@@ -240,7 +266,7 @@
     shown(layer);
     var card = cards[layer.series], place = places[key(layer.series, layer.part)] || 0;
     chosen = layer.series;
-    cur = { layer: layer, card: card, line: -1, lookups: {}, begun: null, check: null, ahead: false, at: place, until: 0, light: thin(), stood: 0 };
+    cur = { layer: layer, card: card, line: -1, lookups: {}, begun: null, check: null, ahead: false, asks: 0, same: null, swiped: null, box: null, at: place, until: 0, light: thin(), stood: 0 };
     el.le.classList.toggle("le-shut", !layer.video);
     shape(layer);
     el.video.setAttribute("aria-label", card.title + " · " + layer.part);
@@ -260,38 +286,181 @@
     over(true);
     if (!layer.video && here) spent();
   }
-  /* Gives the player its video: the whole one that waits on the device, otherwise the copy that fits the connection.
-     Either starts with what has arrived and loads on while it plays. */
-  function film(layer) {
-    var old = held, whole = layer && spare && spare.key === key(layer.series, layer.part) ? spare.url : "";
-    held = whole;
-    if (whole) spare = null; else if (layer) drop();
+  /* Gives the player its video: in pieces, as they come; the whole file that waits on the device; otherwise (`plain`) the copy
+     on the host that fits the connection, which starts with what has arrived and loads on while it plays. */
+  function film(layer, plain) {
+    var old = held, box = null;
+    held = "";
     replay(false);
-    if (layer && layer.video) el.video.src = whole || (cur.light ? layer.light : layer.video);
-    else el.video.removeAttribute("src");
-    el.video.load();
+    if (cur) cur.box = null;
+    if (layer && layer.video) {
+      box = boxes[key(layer.series, layer.part)];
+      if (!plain && flows(layer)) box = box || box_of(layer, cur.light);
+      if (plain || box && !(box.all || box.flow && cur.at * MOST <= box.got)) box = null;
+      if (line && line.box !== box) cut();
+    }
+    if (box && box.flow) stream(box);
+    else {
+      if (box) held = root.URL.createObjectURL(box.pieces[0]);
+      if (layer && layer.video) el.video.src = held || (cur.light ? layer.light : layer.video);
+      else el.video.removeAttribute("src");
+      el.video.load();
+    }
     if (old) root.URL.revokeObjectURL(old);
     loaded();
+    supply();
   }
-  function drop() {
-    if (!spare) return;
-    if (spare.url) root.URL.revokeObjectURL(spare.url); else if (spare.stop) spare.stop.abort();
-    spare = null;
+  /* Gives the player the pieces of a box one after another. It waits for more until the box has them all. */
+  function stream(box) {
+    var mine = cur, source = new Source(), url = root.URL.createObjectURL(source), buffer = null;
+    function on() { return cur === mine && mine.box === box; }
+    function give() {
+      if (!on() || !buffer || buffer.updating || source.readyState !== "open") return;
+      try {
+        if (box.given < box.pieces.length) buffer.appendBuffer(box.pieces[box.given++]); // counted here: it says «taken» later
+        else if (box.all) source.endOfStream();
+        else supply();
+      } catch (error) { flee(); }
+    }
+    mine.box = box;
+    box.given = box.taken = 0;
+    box.give = give;
+    source.addEventListener("sourceopen", function () {
+      root.URL.revokeObjectURL(url);
+      if (!on() || buffer) return;
+      try { buffer = source.addSourceBuffer(KIND); } catch (error) { flee(); return; }
+      buffer.addEventListener("updateend", function () {
+        if (!on()) return;
+        box.taken = box.given;
+        if (source.readyState === "open" && !buffer.updating && !isFinite(source.duration)) source.duration = mine.layer.seconds;
+        loaded();
+        give();
+      });
+      buffer.addEventListener("error", function () { if (on()) flee(); });
+      give();
+    });
+    el.video.disableRemotePlayback = true; // an iPhone takes pieces only so
+    el.video.src = url;
   }
-  /* What is still on its way ahead gives the line back, and is asked for again later. */
-  function yield_line() { if (spare && !spare.url) { drop(); if (cur) cur.ahead = false; } }
+  /* The phone does not play the pieces after all: files until the next launch, and for good after the third time. */
+  function flee() {
+    if (!cur || !cur.box) return;
+    fled = true;
+    look.plain = (look.plain || 0) + 1; keep();
+    report("load_failed", "recovered", "stories_media");
+    as_file();
+  }
+  /* The part on the screen goes on from the same second out of its file on the host. */
+  function as_file() {
+    var going = !el.le.classList.contains("le-paused") || !!waitTimer;
+    if (fled) boxes = {};
+    cur.at = el.video.currentTime || cur.at;
+    film(cur.layer, true);
+    if (going) play();
+  }
+  /* Enough is here and nothing moves. */
+  function stuck() {
+    return !!cur.box && (ready_to() - el.video.currentTime > 2 || !el.video.readyState && cur.box.got > LIGHT_BEGINNING);
+  }
+  /* Goes to a second. The pieces come in order, so one far ahead is reached through the file; what a phone has thrown away
+     after it was watched is given to it again. */
+  function jump(second) {
+    var box = cur.box, to = ready_to(second);
+    cur.at = second;
+    if (box && to <= second && (box.all || second > ready_to() + 2)) film(cur.layer, !box.all);
+    else if (el.video.readyState) el.video.currentTime = second;
+  }
+  function flows(layer) { return !!(layer.flow && !fled && !(look.plain > 2) && Source && Source.isTypeSupported(KIND)); }
+  function beginning() { return thin() ? LIGHT_BEGINNING : BEGINNING; }
+  function box_of(layer, light) {
+    var name = key(layer.series, layer.part), flow = flows(layer);
+    var box = boxes[name] || { url: flow ? light ? layer.flow_light : layer.flow : light ? layer.light : layer.video,
+      flow: flow, pieces: [], got: 0, all: false, give: null, given: 0, taken: 0, fails: 0, rest: 0 };
+    delete boxes[name];
+    boxes[name] = box; // the last ones asked for stay
+    Object.keys(boxes).slice(0, -KEPT).forEach(function (one) { if (!cur || boxes[one] !== cur.box) delete boxes[one]; });
+    return box;
+  }
+  /* Loads the next bytes of a box, or the whole file. What has arrived stays, also when the line is taken away. */
+  function carry(box, bytes) {
+    if (line || box.all || Date.now() < box.rest) return;
+    var stop = typeof AbortController === "function" ? new AbortController() : null, mine = line = { box: box, stop: stop };
+    var from = box.got, began = Date.now();
+    root.fetch(box.url, Object.assign({ credentials: "omit" }, box.flow ? { headers: { Range: "bytes=" + from + "-" + (from + bytes - 1) } } : {},
+      stop ? { signal: stop.signal } : {})).then(function (answer) {
+      if (box.flow && answer.status === 416) { box.all = true; return; } // it ended with the bytes before
+      if (!answer.ok || box.flow && answer.status !== 206) throw answer;
+      if (!box.flow) return answer.blob().then(function (blob) { box.pieces = [blob]; box.got = blob.size; box.all = true; });
+      var reader = answer.body.getReader();
+      return (function next() {
+        return reader.read().then(function (one) {
+          if (one.done || line !== mine) { if (one.done && box.got - from < bytes) box.all = true; return; }
+          box.pieces.push(one.value);
+          box.got += one.value.length;
+          came(box);
+          return next();
+        });
+      })();
+    }).then(function () {
+      var got = box.got - from;
+      box.fails = 0;
+      if (look.light && (!box.flow || got > 100000) && got / (Date.now() - began) >= FAST) { look.light = 0; keep(); }
+    }, function () {
+      if (line !== mine) return;
+      line = null;
+      if (cur && cur.box === box && !box.got) { fled = true; as_file(); return; } // not even the first piece: the file, as before
+      box.fails += 1; // no network: once more, each time later
+      box.rest = Date.now() + 1000 * box.fails;
+      setTimeout(supply, 1000 * box.fails + 50);
+    }).then(function () {
+      if (line === mine) line = null;
+      came(box);
+      supply();
+    });
+  }
+  function came(box) {
+    if (!cur || cur.box !== box) return;
+    still_comes();
+    box.give();
+  }
+  function cut() {
+    var one = line;
+    line = null;
+    if (one && one.stop) one.stop.abort();
+  }
+  /* What is still on its way ahead gives the line back; the part on the screen keeps it. */
+  function yield_line() { if (line && !(cur && line.box === cur.box)) cut(); }
+  /* One video at a time: the part on the screen, then the beginnings of the two that can come next (a swipe, «go on watching»),
+     then the rest of this one, and at last the rest of the next part of the series. */
+  function supply() {
+    if (!cur || !here) return;
+    var box = cur.box, ahead = ready_to() - el.video.currentTime, near = box && !box.all && ahead < NEAR;
+    if (near) {
+      yield_line();
+      if (box.taken === box.pieces.length) carry(box, STEP); // otherwise the player is still taking what is here
+      return;
+    }
+    if (!box && !(loaded() && el.video.currentTime >= COUNTED_AFTER)) return;
+    if (!cur.ahead) next_ones();
+    if (line || cur.asks || saving()) return;
+    var same = cur.same && box_of(cur.same, thin()), swiped = cur.swiped && flows(cur.swiped) && box_of(cur.swiped, thin());
+    var short = [swiped, same].filter(function (one) { return one && one.flow && !one.all && one.got < beginning(); })[0];
+    if (short) carry(short, beginning() - short.got);
+    else if (box && !box.all) { if (ahead < FAR_AHEAD) carry(box, STEP); }
+    else if (same) carry(same, STEP);
+  }
   /* The video stands still: its light copy goes on from the same second, and the next parts start with it. */
   function lighter() {
-    if (!cur || held || cur.light || !cur.layer.light || !here || sheet) return;
+    if (!cur || held || !here || sheet) return;
+    if (stuck()) { flee(); return; }
+    if (cur.light || !cur.layer.light) return;
     cur.light = true;
     look.light = 1; keep();
-    cur.at = el.video.currentTime || cur.at;
-    film(cur.layer);
-    play();
+    as_file();
   }
-  /* The second up to which the video is here without a gap. */
-  function ready_to() {
-    var parts = el.video.buffered, at = el.video.currentTime, to = 0;
+  /* The second up to which the video is here without a gap, from the one that plays or another. */
+  function ready_to(second) {
+    var parts = el.video.buffered, at = second === undefined ? el.video.currentTime : second, to = 0;
     for (var i = 0; i < parts.length; i++) if (parts.start(i) <= at + 0.3) to = Math.max(to, parts.end(i));
     return to;
   }
@@ -311,10 +480,11 @@
   function play() {
     if (!cur || !here || sheet || !cur.layer.video || !el.video.paused) return;
     panel("");
-    if (el.video.ended) el.video.currentTime = 0;
+    if (el.video.ended) jump(0);
     replay(false);
     var mine = turn, going = el.video.play();
     wait_for_picture();
+    supply();
     if (going) going.catch(function (error) {
       // The phone wants a tap first: the play sign stays on the picture.
       if (mine === turn && error && error.name === "NotAllowedError") { quiet(); over(true); }
@@ -339,11 +509,12 @@
       if (!el || !cur) return;
       el.le.classList.add("le-slow");
       yield_line();
-      if ((cur.stood += 1) > 1) lighter(); // the second wait of this part is enough
+      if ((cur.stood += 1) > 1 && !stuck()) lighter(); // the second wait of this part is enough
     }, 500);
     lightTimer = setTimeout(lighter, STANDS_MS);
     waitTimer = setTimeout(broken, NO_DATA_MS);
   }
+  function still_comes() { if (waitTimer) { clearTimeout(waitTimer); waitTimer = setTimeout(broken, NO_DATA_MS); } } // slowly
   function patient() {
     clearTimeout(slowTimer); clearTimeout(lightTimer); clearTimeout(waitTimer);
     slowTimer = lightTimer = waitTimer = 0;
@@ -367,41 +538,37 @@
     var at = el.video.currentTime;
     follow(at);
     if (!cur.tried && at >= COUNTED_AFTER) { cur.tried = true; begin().catch(function () {}); }
-    if (!cur.ahead && at >= COUNTED_AFTER && loaded()) ahead();
   }
   function broken() {
     if (!cur || !here || !cur.layer.video) return;
     cur.at = el.video.currentTime || cur.at;
-    if (held) { film(cur.layer); play(); return; } // the copy on the device is gone: from the host
+    if (cur.box) { flee(); return; }
+    if (held) { film(cur.layer, true); play(); return; } // the copy on the device is gone: from the host
     report("load_failed", "failed", "stories_media");
     trouble(say("stories.videoFailed"), function () { film(cur.layer); play(); });
   }
-  /* This part is here, so the line is free: the text, the picture and the whole video of the next one, and the
-     picture a swipe brings. With data saver only the text and the pictures. */
-  function ahead() {
-    var card = cur.card, mine = turn, next = card.parts[card.parts.indexOf(cur.layer.part) + 1];
-    cur.ahead = true;
-    var to = beside(1);
+  /* The line is free, so what can come next is prepared: the texts and pictures of the next part of the series and of the part
+     that a swipe brings. `supply` loads their videos; with data saver there are none. */
+  function next_ones() {
+    var card = cur.card, mine = cur, same = card.parts[card.parts.indexOf(cur.layer.part) + 1], to = beside(1);
+    mine.ahead = true;
     if (to) new root.Image().src = poster(to);
-    if (!next) return;
-    var known = layers[key(card.series, next)];
-    (known && known.video ? Promise.resolve() : post("feed", { series: card.series, part: cur.layer.part }).then(learn)).then(function () {
-      var layer = layers[key(card.series, next)];
-      if (mine !== turn || !layer || !layer.video) return;
-      new root.Image().src = layer.poster;
-      if (!saving()) bring(layer);
-    }).catch(function () {}); // the next part is asked for again when it is opened
-  }
-  function bring(layer) {
-    drop();
-    var began = Date.now(), box = spare = { key: key(layer.series, layer.part), url: "", stop: typeof AbortController === "function" ? new AbortController() : null };
-    root.fetch(thin() ? layer.light : layer.video, Object.assign({ credentials: "omit" }, box.stop ? { signal: box.stop.signal } : {}))
-      .then(function (answer) { if (!answer.ok) throw answer; return answer.blob(); })
-      .then(function (blob) {
-        if (look.light && blob.size / (Date.now() - began) >= FAST) { look.light = 0; keep(); }
-        if (spare === box) box.url = root.URL.createObjectURL(blob);
-      })
-      .catch(function () { if (spare === box) spare = null; }); // it plays from the host then
+    function text(series, part, body, name) {
+      if (!part) return;
+      var known = layers[key(series, part)];
+      mine.asks += 1;
+      (known && known.video ? Promise.resolve() : post("feed", body).then(function (answer) { learn(answer, true); })).then(function () {
+        var layer = layers[key(series, part)];
+        if (cur !== mine || !layer || !layer.video) return;
+        new root.Image().src = layer.poster;
+        mine[name] = layer;
+      }).catch(function () {}).then(function () { // without an answer it is asked for again when it is opened
+        mine.asks -= 1;
+        if (cur === mine) supply();
+      });
+    }
+    if (to && to.card !== card) text(to.card.series, to.part, { series: to.card.series, part: to.part }, "swiped");
+    text(card.series, same, { series: card.series, part: mine.layer.part }, "same");
   }
   /* Sends the answers, one after another. Without a connection they wait here and are sent again. */
   function deliver() {
@@ -446,7 +613,7 @@
       // The end of the part before comes first.
       part.begun = deliver().then(function () { return post("start", { series: part.layer.series, part: part.layer.part }); }).then(function (answer) {
         part.check = answer.check;
-        if (!part.layer.video) { part.layer.video = answer.video; part.layer.light = answer.light; }
+        if (!part.layer.video) ["video", "light", "flow", "flow_light"].forEach(function (one) { part.layer[one] = answer[one]; });
         if (answer.remaining !== null) left = answer.remaining;
         return part;
       });
@@ -493,9 +660,8 @@
     el.text.scrollTo({ top: Math.max(0, el.text.children[n].offsetTop - 10), behavior: calm() || el.video.paused ? "auto" : "smooth" });
   }
   function seek(n) {
-    cur.at = cur.layer.lines[n].at + 0.02;
     touchedAt = 0;
-    if (el.video.readyState) el.video.currentTime = cur.at;
+    jump(cur.layer.lines[n].at + 0.02);
     follow(cur.at);
   }
 
@@ -988,8 +1154,9 @@
     video.addEventListener("progress", function () {
       if (!cur) return;
       loaded();
-      if (waitTimer) { clearTimeout(waitTimer); waitTimer = setTimeout(broken, NO_DATA_MS); } // slowly, but it comes
+      still_comes();
     });
+    video.addEventListener("timeupdate", supply);
     video.addEventListener("waiting", function () { if (cur && !video.paused && !video.ended) wait_for_picture(); });
     // The event comes late: by then the part may be going again.
     video.addEventListener("pause", function () { if (cur && video.paused && !video.ended) quiet(); });
@@ -1093,19 +1260,18 @@
     root.courseStrip();
   }
   function enter() {
-    var box = doc.getElementById("s-stories"), who = root.localUserScope() + ":" + root.LANG, same = el && drawnFor === who && box.contains(el.le);
+    var box = doc.getElementById("s-stories"), who = whose(), same = el && drawnFor === who && box.contains(el.le);
     if (here && same) return;
     box.classList.add("le-on");
     around(true);
     if (!root.NavBack.LAYERS.some(function (layer) { return layer.id === "stories-sheet"; }))
       root.NavBack.LAYERS.push({ id: "stories-sheet", target: function () { return here && sheet ? el[sheet] : null; }, close: function () { close(); } });
     if (!same) {
-      if (el) quiet();
+      if (el) { quiet(); cut(); }
       drawnFor = who;
       clearTimeout(resend);
       unsent = []; pull = null; turning = false;
       cards = {}; order = []; layers = {}; marks = {}; saved = {}; places = {}; ended = {}; seen = {}; trail = []; spot = -1; cur = null; chosen = sheet = ""; left = null;
-      drop();
       meet();
       build(box);
       open("", 0, true);
@@ -1121,9 +1287,9 @@
     settle();
     close(true);
     quiet();
-    yield_line();
+    cut();
     over(true);
   }
 
-  root.HskStories = { enter: enter, leave: leave, top: function () { return here ? "#101a24" : ""; } };
+  root.HskStories = { enter: enter, leave: leave, warm: warm, top: function () { return here ? "#101a24" : ""; } };
 })(typeof window === "undefined" ? null : window);

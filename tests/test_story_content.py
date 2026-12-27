@@ -242,7 +242,18 @@ class PublishedTests(unittest.TestCase):
         closed = content.layer(series, series.parts[0], "uz", "https://media.test", closed=True)
         self.assertEqual((closed["video"], closed["light"], closed["poster"], closed["ratio"]),
                          (None, None, f"https://media.test/{POSTER}", 1.184))
-        self.assertEqual(shown["light"], f"https://media.test/{LIGHT}")
+        self.assertEqual((shown["light"], "flow" in shown), (f"https://media.test/{LIGHT}", False))
+        series.parts[0].flow, series.parts[0].flow_light = VIDEO, LIGHT
+        shown = content.layer(series, series.parts[0], "uz", "https://media.test")
+        self.assertEqual((shown["flow"], shown["flow_light"]), (f"https://media.test/{VIDEO}", f"https://media.test/{LIGHT}"))
+        self.assertNotIn("flow", content.layer(series, series.parts[0], "uz", "https://media.test", closed=True))
+
+    def test_what_learners_see_starts_from_its_first_piece(self):
+        for path in content.ROOT.glob("*.json"):
+            series = content.load(path)
+            if not series.replaced_by:
+                for part in series.shown:
+                    self.assertTrue(part.flow and part.flow_light, f"{series.id} {part.n}")
 
 
 FILM = {"codec": "h264", "size": (720, 608), "pixels": "yuv420p", "fps": 30.0, "sound": ("aac", 1), "loudness": -17.0,
@@ -442,6 +453,14 @@ class DraftTests(unittest.TestCase):
             with self.assertRaises(SystemExit):  # a part learners already have is never written over
                 self.draft(path, 1)
 
+    def test_a_host_that_asks_to_slow_down_is_asked_again(self):
+        answers = [(429, {}, b""), (200, {}, b"")]
+        with patch.object(story_part, "_ask", side_effect=lambda *_, **__: answers.pop(0)), \
+                patch.object(story_part, "_account", return_value="one"), patch.object(story_part, "served", return_value=[]), \
+                patch.object(story_part.time, "sleep") as slept:
+            self.assertEqual(story_part.upload({"a/1.mp4": Path(__file__)}), [])
+        self.assertEqual((slept.call_args.args, answers), ((10,), []))
+
     def test_a_model_that_is_not_the_known_one_is_removed(self):
         with tempfile.TemporaryDirectory() as folder, patch.object(story_part, "MODELS", Path(folder)):
             (Path(folder) / "tokens.txt").write_text("other")
@@ -475,6 +494,11 @@ class CommandTests(unittest.TestCase):
                         "-c:v", "libx264", "-preset", "ultrafast", "-c:a", "aac", "-ac", "2", *options, str(path)], check=True)
         return str(path)
 
+    def pictures(self, video):
+        return [line.split(",")[-1] for line in subprocess.run(
+            ["ffmpeg", "-v", "error", "-i", str(video), "-map", "0:v", "-fps_mode", "passthrough", "-f", "framemd5", "-"],
+            check=True, capture_output=True, text=True).stdout.splitlines() if not line.startswith("#")]
+
     def run_it(self, command, *options, part="1", name="fire-mountain"):
         out = io.StringIO()
         with contextlib.redirect_stdout(out):
@@ -491,6 +515,17 @@ class CommandTests(unittest.TestCase):
         part = series.parts[0]
         self.assertTrue(all((self.folder / "out" / one).is_file() for one in (part.video, part.light, part.poster)))
         self.assertAlmostEqual(part.seconds, 28, delta=0.2)
+        for whole, flow in ((part.video, part.flow), (part.light, part.flow_light)):
+            whole, flow = (self.folder / "out" / one for one in (whole, flow))
+            self.assertEqual((flow.read_bytes().count(b"elst"), flow.read_bytes().count(b"moof") > 28), (0, True))
+            self.assertEqual(self.pictures(flow), self.pictures(whole))
+            # A player of pieces reads only these times: both begin at zero, and an uneven length costs a picture.
+            self.assertEqual(story_part.from_zero(flow.read_bytes()), flow.read_bytes())
+            pictures, sound = (sorted(float(one.strip(",")) for one in story_part._run(
+                "ffprobe", "-v", "error", "-select_streams", stream, "-show_entries", "packet=pts_time", "-of", "csv=p=0",
+                str(flow)).stdout.split()) for stream in "va")
+            steps = [b - a for a, b in zip(pictures, pictures[1:])]
+            self.assertEqual((sound[0], max(steps) - min(steps) < 2e-5), (0, True))
         self.assertEqual((part.height, series.shown), (404, []))
         self.assertEqual(self.run_it("show"), (0, "fire-mountain 1: open to learners\n"))
         self.assertEqual([one.n for one in content.load(self.file).shown], [1])
@@ -499,7 +534,7 @@ class CommandTests(unittest.TestCase):
         self.run_it("cut", self.clip(), "--from", "0:02", "--to", "0:30")
         with patch.object(story_part, "upload", return_value=["https://media.hskai.app/x: answers 404"]) as sent:
             code, said = self.run_it("publish")
-        self.assertEqual((code, len(sent.call_args.args[0])), (1, 3))
+        self.assertEqual((code, len(sent.call_args.args[0])), (1, 5))
         self.assertIn("answers 404", said)
         self.assertEqual(content.load(self.file).parts[0].video, "")
 

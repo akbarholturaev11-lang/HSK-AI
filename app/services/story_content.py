@@ -105,6 +105,8 @@ class Part(_Model):
     height: int = HEIGHTS[1]  # of the picture, which is always 720 wide
     video: str = ""
     light: str = ""  # the same video for a slow connection
+    flow: str = ""  # both once more in small pieces: a web page plays them from the first one
+    flow_light: str = ""
     poster: str = ""
 
 
@@ -217,7 +219,7 @@ def problems(series: Series, part: Part) -> list[str]:
         found.append(f"video: {part.seconds} seconds, a part has {SECONDS[0]}-{SECONDS[1]}")
     if part.height not in range(HEIGHTS[0], HEIGHTS[1] + 1, 2):
         found.append(f"video: {part.height} high, needs an even {HEIGHTS[0]}-{HEIGHTS[1]}")
-    for name in (part.video, part.light, part.poster):
+    for name in (part.video, part.light, part.flow, part.flow_light, part.poster):
         if name and not MEDIA_NAME.fullmatch(name):
             found.append(f"media: wrong name {name}")
     if not (part.video and part.light and part.poster and part.seconds):
@@ -271,7 +273,7 @@ def credit(series: Series) -> str:
 
 def films(part: Part, media: str) -> dict:
     """The video and its copy for a slow connection. The client chooses."""
-    return {"video": f"{media}/{part.video}", "light": f"{media}/{part.light}"}
+    return {name: f"{media}/{file}" for name in ("video", "light", "flow", "flow_light") if (file := getattr(part, name))}
 
 
 def layer(series: Series, part: Part, lang: str, media: str, *, closed: bool = False) -> dict:
