@@ -25,6 +25,11 @@ client reports it shown, which stores the key under ``year``.
 ALR-33 adds ``earnback_done``: the lesson that won a lost streak back. ALR-35 adds
 ``comeback``, offered on the course home (not planned by an award) to a learner
 who opens the app after a long pause, once a day until the first lesson.
+
+``first_lesson`` asks a learner who left the first lesson how to go on, and
+``year_goal`` asks for minutes a day in the new year (openspec/changes/early-days-retention).
+Both are offered by the course home (``course_year_review``) and keep a small block of
+their own here, never the ``pending`` slot.
 """
 from __future__ import annotations
 
@@ -68,6 +73,17 @@ RECAP_KEY = re.compile(r"(week:\d{4}-\d{2}-\d{2}|month:\d{4}-\d{2})")
 RECAP_CARDS = frozenset({"intro", "days", "lessons", "xp", "words", "streak", "share"})
 RECORD_MIN_DAYS = 7
 YEAR_KEY = re.compile(r"year:(\d{4})")
+# ``first-lesson:<day>``: once a local day, three days in all, while nothing was finished.
+FIRST_LESSON_KEY = re.compile(r"first-lesson:\d{4}-\d{2}-\d{2}")
+FIRST_LESSON_ACTIONS = frozenset({"shown", "close", "done", "easier", "harder"})
+FIRST_LESSON_SHOWINGS = 3
+# ``year-goal:<year>``: shown once, and once more after a rest when it was put off.
+YEAR_GOAL_KEY = re.compile(r"year-goal:(\d{4})")
+YEAR_GOAL_ACTIONS = frozenset({"shown", "close", "goal", "share"})
+YEAR_GOAL_SHOWINGS = 2
+YEAR_GOAL_REST_DAYS = 3
+YEAR_GOAL_FROM = (12, 27)
+YEAR_GOAL_UNTIL = (1, 31)
 YEAR_CARDS = frozenset({"intro", "days", "lessons", "xp", "words", "streak", "level",
                         "reveal", "persona", "share"})
 # A returning learner meets the same threshold as the Smart `long_break` copy,
@@ -284,6 +300,105 @@ def _acknowledge_comeback(profile, key: str, action: str) -> list[dict]:
     return facts
 
 
+def _block(profile, name: str) -> dict:
+    value = _state(profile).get(name)
+    return value if isinstance(value, dict) else {}
+
+
+def first_lesson_key(day: date) -> str:
+    return "first-lesson:" + day.isoformat()
+
+
+def first_lesson_due(profile, day: date) -> bool:
+    """Whether the question about the left lesson may still be shown on ``day``."""
+    kept = _block(profile, "first_lesson")
+    return kept.get("day") != day.isoformat() and _count(kept.get("n")) < FIRST_LESSON_SHOWINGS
+
+
+def _acknowledge_first_lesson(profile, key: str, action: str, starter: bool | None) -> list[dict]:
+    """``shown`` counts one showing of today; any other answer ends today's question."""
+    today = _local_today(profile)
+    if action not in FIRST_LESSON_ACTIONS or key != first_lesson_key(today):
+        return []
+    kept, facts = _block(profile, "first_lesson"), []
+    if kept.get("day") != today.isoformat():
+        if not first_lesson_due(profile, today):
+            return []
+        kept = {"n": _count(kept.get("n")) + 1, "day": today.isoformat(), "starter": bool(starter)}
+        _store(profile, {**_state(profile), "first_lesson": kept})
+        facts.append({"event": "moment_shown", "key": key,
+                      "payload": {"kind": "first_lesson", "starter": bool(starter), "showing": kept["n"]}})
+    if action != "shown":
+        facts.append({"event": "moment_completed", "key": key,
+                      "payload": {"kind": "first_lesson", "action": action,
+                                  "starter": kept.get("starter") is True}})
+    return facts
+
+
+def year_goal_year(day: date) -> int | None:
+    """The year a goal is asked for on ``day``: the coming one in December, else this one."""
+    if (day.month, day.day) >= YEAR_GOAL_FROM:
+        return day.year + 1
+    return day.year if (day.month, day.day) <= YEAR_GOAL_UNTIL else None
+
+
+def year_goal_key(year: int) -> str:
+    return f"year-goal:{int(year)}"
+
+
+def _year_goal(profile, year: int) -> dict:
+    kept = _block(profile, "year_goal")
+    return kept if kept.get("year") == year else {}
+
+
+def _day(value: object) -> date | None:
+    try:
+        return date.fromisoformat(value) if isinstance(value, str) else None
+    except ValueError:
+        return None
+
+
+def year_goal_due(profile, day: date) -> bool:
+    """Whether the goal for the year may be asked on ``day``. No promise is asked twice."""
+    year = year_goal_year(day)
+    if year is None:
+        return False
+    kept = _year_goal(profile, year)
+    if _count(kept.get("minutes")) or _count(kept.get("shown")) >= YEAR_GOAL_SHOWINGS:
+        return False
+    last = _day(kept.get("day"))
+    return last is None or (day - last).days >= YEAR_GOAL_REST_DAYS
+
+
+def _acknowledge_year_goal(profile, key: str, action: str) -> list[dict]:
+    """``goal`` keeps the minutes this same request saved as the learner's promise."""
+    if action not in YEAR_GOAL_ACTIONS:
+        return []
+    today, year = _local_today(profile), int(YEAR_GOAL_KEY.fullmatch(key).group(1))
+    kept, facts = _year_goal(profile, year), []
+    # An answer that comes days later belongs to the showing that is already counted.
+    if (action == "shown" or not kept) and year_goal_year(today) == year and year_goal_due(profile, today):
+        kept = {"year": year, "minutes": None, "day": today.isoformat(), "shown": _count(kept.get("shown")) + 1}
+        _store(profile, {**_state(profile), "year_goal": kept})
+        facts.append({"event": "moment_shown", "key": key, "dedupe": str(kept["shown"]),
+                      "payload": {"kind": "year_goal", "year": year, "showing": kept["shown"]}})
+    if not kept or action == "shown":
+        return facts  # A question that was never asked has no answer.
+    promised = _count(kept.get("minutes"))
+    if action == "goal" and not promised:
+        promised = int(getattr(profile, "daily_minutes", 0) or 0)
+        _store(profile, {**_state(profile), "year_goal": {**kept, "minutes": promised, "day": today.isoformat()}})
+        facts.append({"event": "moment_completed", "key": key, "dedupe": "goal",
+                      "payload": {"kind": "year_goal", "action": "goal", "year": year, "minutes": promised}})
+    elif action == "share" and promised:
+        facts.append({"event": "moment_completed", "key": key, "dedupe": "share",
+                      "payload": {"kind": "year_goal", "action": "share", "year": year, "minutes": promised}})
+    elif action == "close" and not promised:
+        facts.append({"event": "moment_completed", "key": key, "dedupe": f"close:{_count(kept.get('shown'))}",
+                      "payload": {"kind": "year_goal", "action": "close", "year": year}})
+    return facts
+
+
 def _milestone(profile, pending: dict) -> dict:
     if pending["kind"] == "record":
         return {"kind": "record", "key": pending["key"], "streak": int(pending.get("streak") or 0),
@@ -448,7 +563,8 @@ def _acknowledge_widget_look(profile, key: str, action: str) -> list[dict]:
     return facts
 
 
-def acknowledge(profile, key: str, action: str, card: str | None = None) -> list[dict]:
+def acknowledge(profile, key: str, action: str, card: str | None = None, *,
+                starter: bool | None = None) -> list[dict]:
     """Apply a client report; returns the analytics facts to record.
 
     ``shown`` ends the pending moment. ``goal``/``close`` complete it (and
@@ -465,6 +581,10 @@ def acknowledge(profile, key: str, action: str, card: str | None = None) -> list
         return _acknowledge_recap(profile, key, action, card)
     if COMEBACK_KEY.fullmatch(key):
         return _acknowledge_comeback(profile, key, action)
+    if FIRST_LESSON_KEY.fullmatch(key):
+        return _acknowledge_first_lesson(profile, key, action, starter)
+    if YEAR_GOAL_KEY.fullmatch(key):
+        return _acknowledge_year_goal(profile, key, action)
     if MILESTONE_KEY.fullmatch(key):
         kind = MILESTONE_KINDS[key.split(":", 1)[0]]
         if action not in MILESTONE_ACTIONS[kind]:
@@ -514,7 +634,15 @@ async def record_ack(session, profile, user_id: int, ack) -> None:
     """
     if ack is None:
         return
-    facts = acknowledge(profile, ack.key, ack.action, getattr(ack, "card", None))
+    starter = None
+    if FIRST_LESSON_KEY.fullmatch(str(ack.key)):
+        from app.services.course_lesson_start_grant import last_lesson_start, nothing_finished
+
+        if not nothing_finished(profile):
+            return  # Finished meanwhile on another phone: this question is over.
+        start = await last_lesson_start(session, user_id)
+        starter = start is not None and start.starter
+    facts = acknowledge(profile, ack.key, ack.action, getattr(ack, "card", None), starter=starter)
     if not facts:
         return
     # Imported here: the analytics service is not needed by the pure

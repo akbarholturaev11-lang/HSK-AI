@@ -334,7 +334,7 @@ from app.repositories.course_lesson_repo import CourseLessonRepository
 from app.repositories.course_progress_repo import CourseProgressRepository
 from app.repositories.course_pilot_event_repo import CoursePilotEventRepository
 from app.services.course_miniapp_profile_service import CourseMiniAppProfileService
-from app.services import course_optin, course_training_hub, story_content
+from app.services import course_optin, course_path_steps, course_training_hub, story_content
 from app.services.course_quests_service import CourseQuestsService
 from app.services.course_today_service import CourseTodayService
 from app.services.course_lesson_plan_service import card_shell_fields
@@ -2853,9 +2853,10 @@ async def v3_clientlog(request: Request):
     return JSONResponse(content={"ok": True})
 
 
-async def _course_year_review_home_state(session, user_id, profile, local_date, current):
+async def _course_year_review_home_state(session, user, profile, local_date, current, completed):
     """ALR-19/30: the map's moment (today's pending moment first, then the year
-    in review or the month's recap once) and the recap badge for its window."""
+    in review or the month's recap once) and the recap badge for its window.
+    early-days-retention adds two questions, each behind its own closed switch."""
     from datetime import date as _date
 
     from app.services import course_year_review
@@ -2863,7 +2864,8 @@ async def _course_year_review_home_state(session, user_id, profile, local_date, 
     if not local_date:
         return {"moment": current, "recap_badge": None}
     return await course_year_review.home_state(
-        session, user_id, profile, _date.fromisoformat(local_date), current,
+        session, user.id, profile, _date.fromisoformat(local_date), current,
+        user=user, settings_obj=settings, completed=completed,
     )
 
 
@@ -2996,8 +2998,8 @@ async def _course_v3_map_for_user(
         # ALR-19/30: otherwise the year in review or the month's recap, once;
         # ``recap_badge`` keeps it on the course map for the rest of its window.
         **(await _course_year_review_home_state(
-            session, user.id, profile, gamification.get("local_date"),
-            gamification.get("moment"),
+            session, user, profile, gamification.get("local_date"),
+            gamification.get("moment"), completed,
         )),
     }
     # Holat markaziy dvigateldan: profil ekrani "sinov muddati" (trial),
@@ -3055,6 +3057,8 @@ async def _course_v3_map_for_user(
     quests = CourseQuestsService(session, settings)
     await quests.keep_last_plan(user, profile=profile, progress=progress)
     today_service = CourseTodayService(session)
+    path = (course_path_steps.PathSteps(session, settings, user, level=resolved_level)
+            if course_path_steps.is_open(settings, user) else None)
     today = await today_service.payload(
         user,
         profile=profile,
@@ -3062,7 +3066,13 @@ async def _course_v3_map_for_user(
         level=resolved_level,
         is_paid=is_paid,
         access_policy=access_policy,
+        path=path,
     )
+    if path is not None:
+        steps = await path.payload(data["units"], completed=completed,
+                                   mistakes=data["training"].get("mistakes", 0), site="v3_course_map")
+        if steps:
+            data["path_steps"] = steps
     if today:
         data["today"] = today
         # Quests adds only chests to this same plan; absent = today's app.

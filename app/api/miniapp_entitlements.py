@@ -32,7 +32,9 @@ from app.services.course_lesson_completion_proof import issue_lesson_completion_
 from app.services.course_lesson_plan_service import lesson_plan_for, with_lesson_plan
 from app.services.course_exercise_receipt_service import learning_loop_lesson_context, record_plan_observation
 from app.services.course_learning_loop_service import CAPABILITY_HEADER
-from app.services.course_lesson_start_grant import remember_authorized_lesson_start
+from app.services.course_lesson_start_grant import (
+    STARTER_ORDER, remember_authorized_lesson_start, remember_left_start,
+)
 from app.services.course_p3_grammar_localization import miniapp_reserved_grammar_patch
 from app.services.course_v3_parts import is_skip_test_part, total_parts
 from app.services.course_levels import content_level
@@ -173,13 +175,17 @@ def create_miniapp_entitlements_router(
             "X-Content-Type-Options": "nosniff",
         })
 
-    def _foundation_content():
+    async def _foundation_content(session, user):
         lesson = _read_course_lesson("hsk1", 1)
         foundation = lesson.get("foundation") if lesson else None
         if not isinstance(foundation, dict) or not foundation.get("cards"):
             return _private_content_response(
                 {"ok": False, "error": "foundation_unavailable"}, status_code=503,
             )
+        # The page asks for Starter 0 only when the learner opens it.
+        if await remember_left_start(session, settings_obj, user_id=user.id, telegram_id=user.telegram_id,
+                                     level="hsk1", lesson_order=STARTER_ORDER):
+            await session.commit()
         return _private_content_response({"ok": True, "foundation": foundation})
 
     @router.get("/api/v3/lesson/foundation")
@@ -195,20 +201,20 @@ def create_miniapp_entitlements_router(
                 return _private_content_response(
                     {"ok": False, "error": "access_start_first"}, status_code=403,
                 )
-            return _foundation_content()
+            return await _foundation_content(session, user)
 
     @router.get("/api/v3/pwa/lesson/foundation")
     async def pwa_course_lesson_foundation(request: Request):
         async with session_factory() as session:
             try:
-                await PwaAuthService(session, settings_obj).actor(
+                user, _ = await PwaAuthService(session, settings_obj).actor(
                     request.cookies.get(PWA_SESSION_COOKIE)
                 )
             except PwaAuthError as exc:
                 return _private_content_response(
                     {"ok": False, "error": exc.code}, status_code=exc.status_code,
                 )
-            return _foundation_content()
+            return await _foundation_content(session, user)
 
     @router.post("/api/v3/lesson/foundation/complete")
     @router.post("/api/v3/pwa/lesson/foundation/complete")
@@ -739,6 +745,8 @@ def create_miniapp_entitlements_router(
                 await remember_authorized_lesson_start(
                     session, user=user, level=level, lesson_order=order,
                 )
+            await remember_left_start(session, settings_obj, user_id=user.id, telegram_id=user.telegram_id,
+                                      level=level, lesson_order=order)
             result = {
                 **result,
                 "completion_proof": issue_lesson_completion_proof(

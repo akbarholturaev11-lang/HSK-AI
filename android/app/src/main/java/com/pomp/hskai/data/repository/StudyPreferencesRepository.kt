@@ -65,6 +65,15 @@ class StudyPreferencesRepository(
         return ApiResult.Success(payload.streakTargetDays)
     }
 
+    /**
+     * The promise for the new year: the daily minutes and the answer in one
+     * request, so neither is kept without the other. True only when the server
+     * now holds exactly [minutes].
+     */
+    suspend fun promiseMinutes(key: String, minutes: Int): Boolean =
+        (update(dailyMinutes = minutes, moment = MomentAckDto(key = key, action = "goal")) as? ApiResult.Success)
+            ?.value?.dailyMinutes == minutes
+
     /** The streak goal chosen in the streak window; true only when the server now holds exactly [days]. */
     suspend fun setStreakGoal(days: Int): Boolean {
         val token = when (val result = accessToken()) {
@@ -181,6 +190,7 @@ class StudyPreferencesRepository(
         dailyMinutes: Int? = null,
         preferredFocus: String? = null,
         dailyGoalXp: Int? = null,
+        moment: MomentAckDto? = null,
     ): ApiResult<CourseStudySetup> {
         val token = when (val result = accessToken()) {
             is ApiResult.Failure -> return result
@@ -194,6 +204,7 @@ class StudyPreferencesRepository(
                     dailyMinutes = dailyMinutes,
                     preferredFocus = preferredFocus,
                     dailyGoalXp = dailyGoalXp,
+                    moment = moment,
                 ),
             )
         }

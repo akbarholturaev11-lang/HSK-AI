@@ -138,7 +138,7 @@ async def _authenticate(db,cookie,settings_obj):
 
 # ALR-12b: this month's anonymous facts by copy situation; delivered attempts
 # (Telegram/PWA provider acceptance, Android posted) beside study within 24 h.
-SITUATION_ORDER=('daily','streak','review','habit','slipping','comeback','long_break','none')
+SITUATION_ORDER=('unfinished','daily','streak','review','habit','slipping','comeback','long_break','none')
 DELIVERED_STAGES=('provider_accepted','client_posted_unverified')
 
 

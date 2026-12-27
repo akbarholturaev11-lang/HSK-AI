@@ -17,7 +17,9 @@ from app.db.models.course_miniapp_profile import CourseMiniAppProfile
 from app.db.models.course_word_mastery import CourseWordMastery, in_practice
 from app.db.models.course_xp_event import CourseXpEvent
 from app.db.models.smart_reminder import SmartReminderAttempt, SmartReminderJob
+from app.config import settings
 from app.services.course_daily_window import local_day_key
+from app.services.course_lesson_start_grant import first_lesson_left
 from app.services.course_streak_freeze import coverable_gap
 from app.services.learning_signals import LEARNING_ACTIVITY_TYPES
 from app.services.notification_i18n import notification_message
@@ -25,9 +27,13 @@ from app.services.notification_template_service import KEY_SMART_STUDY, Notifica
 
 
 # Situation -> number of catalog variants `smart.msg.<situation>.v<n>.title|body`.
-POOLS = {"daily": 8, "streak": 6, "comeback": 8, "long_break": 10, "review": 6, "slipping": 6, "habit": 8}
+POOLS = {"daily": 8, "streak": 6, "comeback": 8, "long_break": 10, "review": 6, "slipping": 6, "habit": 8,
+         "unfinished": 6}
 COMEBACK_AFTER_DAYS = 2
 LONG_BREAK_AFTER_DAYS = 8
+# A left first lesson is named for this many local days after its last start
+# (openspec/changes/early-days-retention); then the ordinary situations return.
+UNFINISHED_DAYS = 7
 # D36: a review reminder needs this many distinct due words; the count shown
 # is capped so the query stays bounded.
 REVIEW_MIN_WORDS = 3
@@ -44,7 +50,7 @@ BODY_MAX = 160
 # Copy that says the learner studied yesterday; untrue on a day a freeze covers.
 SAYS_YESTERDAY = frozenset({"streak.v6"})
 logger = logging.getLogger(__name__)
-_KEY = re.compile(r"(daily|streak|comeback|long_break|review|slipping|habit)\.v([1-9][0-9]?)")
+_KEY = re.compile(r"(daily|streak|comeback|long_break|review|slipping|habit|unfinished)\.v([1-9][0-9]?)")
 _MAX_KEYS = 256
 JOB = SmartReminderJob.__table__
 ATTEMPT = SmartReminderAttempt.__table__
@@ -59,6 +65,8 @@ class MessageFacts:
     study_days: tuple[date, ...] = ()
     # The streak lives only because the freeze reserve covers the missed days.
     frozen: bool = False
+    # Opened a lesson or Starter 0 in the last days and never finished anything.
+    left_first_lesson: bool = False
 
 
 @dataclass(frozen=True)
@@ -134,7 +142,12 @@ def situation(facts: MessageFacts, *, allow_review: bool = True) -> str:
     comeback) and `habit` (an intermittent learner, instead of `comeback` or
     `daily`). A streak at risk keeps its copy; `review` (D36) keeps replacing
     the generic text on a channel that can open Practice.
+
+    `unfinished` stands before every other kind: a learner whose first lesson
+    was left has no streak, habit or due word to speak about yet.
     """
+    if facts.left_first_lesson:
+        return "unfinished"
     gap = _gap(facts)
     if gap is not None and gap >= LONG_BREAK_AFTER_DAYS:
         return "long_break"
@@ -180,6 +193,7 @@ async def load_facts(session, user_id: int, *, now: datetime) -> MessageFacts:
     row = (await session.execute(select(
         CourseMiniAppProfile.current_streak, CourseMiniAppProfile.last_activity_date,
         CourseMiniAppProfile.timezone_offset_minutes, CourseMiniAppProfile.streak_freezes,
+        CourseMiniAppProfile.user_id, CourseMiniAppProfile.xp_total,
     ).where(CourseMiniAppProfile.user_id == user_id))).one_or_none()
     if row is None:
         return MessageFacts()
@@ -188,7 +202,20 @@ async def load_facts(session, user_id: int, *, now: datetime) -> MessageFacts:
     return MessageFacts(today, row.last_activity_date, streak,
                         await due_word_count(session, user_id, today=today),
                         await study_days(session, user_id, today=today),
-                        frozen=bool(streak and coverable_gap(row, today)))
+                        frozen=bool(streak and coverable_gap(row, today)),
+                        left_first_lesson=await left_first_lesson(session, row, today))
+
+
+async def left_first_lesson(session, profile, today: date) -> bool:
+    """A first lesson left at most UNFINISHED_DAYS local days ago (R1).
+
+    No statement runs for a learner with XP or while the switch is closed.
+    """
+    start = await first_lesson_left(session, settings, profile)
+    if start is None:
+        return False
+    day = date.fromisoformat(local_day_key(profile.timezone_offset_minutes, now=start.at))
+    return 0 <= (today - day).days <= UNFINISHED_DAYS
 
 
 async def study_days(session, user_id: int, *, today: date) -> tuple[date, ...]:

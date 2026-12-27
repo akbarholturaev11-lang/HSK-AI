@@ -17,13 +17,17 @@ from __future__ import annotations
 
 import json
 import logging
+from dataclasses import replace
 
 from app.services.course_miniapp_access_service import (
     CourseMiniAppAccessService,
 )
+from app.services.course_path_steps import PathSteps, drill_finished_on, story_turn
 from app.services.daily_plan_service import (
     ACCESS_LOCKED,
     ACCESS_OPEN,
+    TASK_SKILL_DRILL,
+    TASK_STORY,
     DailyPlanService,
     plan_key,
 )
@@ -110,8 +114,12 @@ class CourseTodayService:
         level: str,
         is_paid: bool,
         access_policy,
+        path: PathSteps | None = None,
     ) -> dict | None:
-        """Map javobiga qo'shiladigan `today` bloki. Xato bo'lsa None."""
+        """Map javobiga qo'shiladigan `today` bloki. Xato bo'lsa None.
+
+        `path` — so'qmoq bekatlarini biladigan klient; faqat u video vazifasini ko'radi.
+        """
         try:
             signals = await self.signals.load(
                 user, profile=profile, progress=progress, level=level
@@ -125,6 +133,14 @@ class CourseTodayService:
             )
             key = plan_key(level=level, local_day=signals.local_day)
             tasks = self._stored_tasks(profile, key)
+            story = False
+            if path is not None and (story_turn(signals.local_day, signals.plan_size) if tasks is None
+                                     else any(task.get("t") == TASK_STORY for task in tasks)):
+                done = await path.story_done(signals.local_day, int(profile.timezone_offset_minutes or 0))
+                story = not done and await path.story_allowed(access_policy)
+                access["story"] = ACCESS_OPEN if done or story else ACCESS_LOCKED
+                if done:
+                    signals = replace(signals, done_types_today=signals.done_types_today | {"story"})
             if tasks is None:
                 # Kuniga ATIGI bir marta: shundan keyin task identity'si
                 # muzlaydi va kun davomida o'zgarmaydi.
@@ -132,10 +148,16 @@ class CourseTodayService:
                 tasks = DailyPlanService.build(
                     signals, access=access, seed=seed,
                     previous=self._previous_tasks(profile, signals.local_day),
+                    story=story,
                 )
                 profile.daily_plan_key = key
                 profile.daily_plan_json = json.dumps(tasks, ensure_ascii=False)
-            view = DailyPlanService.hydrate(tasks, signals, access=access)
+            # Mashq XP bermaydi, shuning uchun u tugaganini alohida yozuv aytadi.
+            if ("training" not in signals.done_types_today and any(task.get("t") == TASK_SKILL_DRILL for task in tasks)
+                    and await drill_finished_on(self.session, user.id, signals.local_day,
+                                                int(profile.timezone_offset_minutes or 0))):
+                signals = replace(signals, done_types_today=signals.done_types_today | {"training"})
+            view = DailyPlanService.hydrate(tasks, signals, access=access, stories=path is not None)
             view["level"] = level
             view["local_day"] = signals.local_day
             return view

@@ -152,6 +152,9 @@ sealed interface ApiError {
                 "friend_nudge_unavailable",
                 -> R.string.error_unknown
 
+                // The question about a left first lesson came too late: the course opens as it is.
+                "course_already_started" -> R.string.error_unknown
+
                 // Read by RestoreVideo, which says it in its own words.
                 "restore_too_early",
                 "restore_not_available",

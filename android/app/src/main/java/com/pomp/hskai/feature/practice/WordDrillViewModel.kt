@@ -250,7 +250,6 @@ class WordDrillViewModel(
         _state.update { it.copy(finished = true) }
         val reportedMistakes = mistakes.toList()
         val reportedResults = results.toList()
-        if (reportedMistakes.isEmpty() && reportedResults.isEmpty()) return
         viewModelScope.launch {
             repository.reportDrill(
                 feature = mode.feature,

@@ -22,6 +22,8 @@ ENTRIES = {
     # The two new tabs, web first (openspec/changes/story-series-training-hub, stage 4 is Android).
     "stories": {"web"},
     "training": {"web"},
+    # The exercises, videos and calls between the lessons.
+    "path-steps": {"web", "android"},
     # Home screen widgets exist only on Android.
     "widgets": {"android"},
 }
