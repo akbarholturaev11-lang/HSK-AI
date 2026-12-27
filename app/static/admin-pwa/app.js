@@ -2377,7 +2377,7 @@ async function partnerEditor(id=null,before=null){
     drawer('partners',form,btn('close','close')+(operations.length?btn('saveChanges','managementPrepare','primary'):''));
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('partners',statePanel(errorKey(error)),btn('close','close')+btn('readCurrent','partnerList'));}
 }
-const smartSituationLabels={daily:'smartSituationDaily',streak:'smartSituationStreak',review:'smartSituationReview',habit:'smartSituationHabit',slipping:'smartSituationSlipping',comeback:'smartSituationComeback',long_break:'smartSituationLongBreak',none:'smartSituationOther'};
+const smartSituationLabels={unfinished:'smartSituationUnfinished',daily:'smartSituationDaily',streak:'smartSituationStreak',review:'smartSituationReview',habit:'smartSituationHabit',slipping:'smartSituationSlipping',comeback:'smartSituationComeback',long_break:'smartSituationLongBreak',none:'smartSituationOther'};
 /* ALR-12b: which reminder copy is followed by study within 24 hours. */
 function smartSituations(items){
   if(!Array.isArray(items)||!items.length)return '';

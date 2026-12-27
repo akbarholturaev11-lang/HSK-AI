@@ -1684,6 +1684,7 @@
     "ui.admin_pwa.smartDelivered": "Етказилди",
     "ui.admin_pwa.smartReturnShare": "Улуш",
     "ui.admin_pwa.smartSituationHint": "Кузатув: етказилган хабардан кейин 24 соатда ўқиш; сабаб исботи эмас.",
+    "ui.admin_pwa.smartSituationUnfinished": "Чала қолган биринчи дарс",
     "ui.admin_pwa.smartSituationDaily": "Кундалик",
     "ui.admin_pwa.smartSituationStreak": "Кетма-кет кунлар",
     "ui.admin_pwa.smartSituationReview": "Такрорлаш",

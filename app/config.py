@@ -235,6 +235,15 @@ class Settings(BaseSettings):
     # On = open to every learner. While off, only the listed user IDs have it.
     COURSE_REMINDER_OPTIN_ENABLED: bool = False
     COURSE_REMINDER_OPTIN_ALLOWLIST: str = ""
+    # A first lesson that was left (openspec/changes/early-days-retention): the
+    # Smart text about it and one question on the return. On = open to every
+    # learner. While off, only the listed comma-separated user IDs have them.
+    COURSE_FIRST_LESSON_RETURN_ENABLED: bool = False
+    COURSE_FIRST_LESSON_RETURN_ALLOWLIST: str = ""
+    # The goal for the new year, 27 December to 31 January (same change). On =
+    # open to every learner. While off, only the listed user IDs have it.
+    COURSE_YEAR_GOAL_ENABLED: bool = False
+    COURSE_YEAR_GOAL_ALLOWLIST: str = ""
     # SHA-256 fingerprints (AA:BB:…, comma-separated) of the certificates that
     # sign the published Android app. They let the app open /i/<code> itself.
     # Public, not a secret: the release workflow's RELEASE_CERT_SHA256. If Play

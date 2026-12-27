@@ -1,12 +1,16 @@
 """Smart reminder situation, rotation and catalog-backed rendering (D33)."""
 from datetime import date, datetime, timedelta, timezone
+import os
 import unittest
+from unittest.mock import patch
 from uuid import uuid4
 
-from sqlalchemy import event, insert, select
+from sqlalchemy import event, insert, select, text
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 
+from app.config import settings
 from app.db.base import Base
+from app.db.models.course_miniapp_event import CourseMiniAppEvent
 from app.db.models.course_miniapp_profile import CourseMiniAppProfile
 from app.db.models.course_word_mastery import CourseWordMastery
 from app.db.models.course_xp_event import CourseXpEvent
@@ -169,6 +173,9 @@ class StorageChecks:
             dbapi.execute("PRAGMA foreign_keys=ON")
         async with self.engine.begin() as c:
             await c.run_sync(Base.metadata.create_all)
+        await self.seed()
+
+    async def seed(self):
         self.sessions = async_sessionmaker(self.engine, expire_on_commit=False)
         self.now = datetime(2026, 11, 22, 14, tzinfo=timezone.utc)
         async with self.sessions.begin() as s:
@@ -349,8 +356,68 @@ class StorageChecks:
             self.assertIsNone(await smart_study_content(s, 1, await self.row(s, job_id), "uz", now=self.now))
 
 
+    async def leave_first_lesson(self, s, user_id=1, *, days_ago=0):
+        from app.services.course_lesson_start_grant import LEFT_START_EVENT, LEFT_START_KEY
+        s.add(CourseMiniAppProfile(user_id=user_id, timezone_offset_minutes=0))
+        s.add(CourseMiniAppEvent(user_id=user_id, event_name=LEFT_START_EVENT, dedupe_key=LEFT_START_KEY, source="qa",
+                                 level="hsk1", lesson_order=1, created_at=self.now - timedelta(days=days_ago, hours=5)))
+        await s.flush()
+
+    async def test_a_left_first_lesson_is_named_and_a_retry_keeps_its_text(self):
+        async with self.sessions.begin() as s:
+            await self.leave_first_lesson(s)
+            await self.due(s, 1, "你", "好", "我", "们")
+            closed = await smart_study_content(s, 1, await self.row(s, await self.job(s, 1, TODAY - timedelta(days=1), started=False)),
+                                               "uz", now=self.now)
+            self.assertTrue(closed.content_key.startswith("review."))  # the switch is closed by default
+            with patch.object(settings, "COURSE_FIRST_LESSON_RETURN_ALLOWLIST", "1"):
+                job_id = await self.job(s, 1, TODAY, started=False)
+                first = await smart_study_content(s, 1, await self.row(s, job_id), "uz", now=self.now)
+                self.assertTrue(first.content_key.startswith("unfinished."))
+                self.assertEqual((await self.row(s, job_id))["content_key"], first.content_key)
+                self.assertFalse(first.opens_practice)  # it opens the lesson, never Practice
+                self.assertNotIn("{", first.text)
+            # Finished, or the switch closed, before a retry: the day's text stays the day's text.
+            again = await smart_study_content(s, 1, await self.row(s, job_id), "ru", now=self.now)
+            self.assertEqual(again.content_key, first.content_key)
+            self.assertEqual((await resolve_for_feed(s, again.params(1), "tj"))["text"],
+                             library_text(first.content_key, "tj", streak=0))
+            template = NotificationTemplate(key=KEY_SMART_STUDY, enabled=True, text_ru="Свой текст {lesson}")
+            s.add(template)
+            await s.flush()
+            custom = await smart_study_content(s, 1, await self.row(s, job_id), "ru", now=self.now)
+            self.assertEqual((custom.text, custom.content_key), ("Свой текст {lesson}", None))
+
+    async def test_six_days_give_six_different_texts(self):
+        async with self.sessions.begin() as s:
+            await self.leave_first_lesson(s, days_ago=5)
+            keys = []
+            with patch.object(settings, "COURSE_FIRST_LESSON_RETURN_ENABLED", True):
+                for days_ago in range(5, -1, -1):
+                    now = self.now - timedelta(days=days_ago)
+                    job_id = await self.job(s, 1, TODAY - timedelta(days=days_ago))
+                    keys.append((await smart_study_content(s, 1, await self.row(s, job_id), "uz", now=now)).content_key)
+        self.assertEqual(sorted(keys), [f"unfinished.v{n}" for n in range(1, POOLS["unfinished"] + 1)])
+
+
 class SQLiteMessageStorageTests(StorageChecks, unittest.IsolatedAsyncioTestCase):
     pass
+
+
+@unittest.skipUnless(os.environ.get("SMART_REMINDER_TEST_DATABASE_URL"), "owned disposable PostgreSQL required")
+class PostgreSQLMessageStorageTests(StorageChecks, unittest.IsolatedAsyncioTestCase):
+    async def asyncSetUp(self):
+        url, self.schema = os.environ["SMART_REMINDER_TEST_DATABASE_URL"], "smart_messages_" + uuid4().hex
+        self.engine = create_async_engine(url, connect_args={"server_settings": {"search_path": self.schema}})
+        async with self.engine.begin() as c:
+            await c.execute(text(f'CREATE SCHEMA "{self.schema}"'))
+            await c.run_sync(Base.metadata.create_all)
+        await self.seed()
+
+    async def asyncTearDown(self):
+        async with self.engine.begin() as c:
+            await c.execute(text(f'DROP SCHEMA "{self.schema}" CASCADE'))
+        await self.engine.dispose()
 
 
 if __name__ == "__main__":

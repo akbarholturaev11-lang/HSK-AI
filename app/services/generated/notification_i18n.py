@@ -194,7 +194,19 @@ NOTIFICATION_MESSAGES = {
     "smart.msg.streak.v5.body": "Пройдите сегодняшний урок, и ваша серия {streak} продолжится.",
     "smart.msg.streak.v5.title": "⏳ Тик-так, серия ждёт",
     "smart.msg.streak.v6.body": "Вчера вы учились, значит, и сегодня получится. 加油!",
-    "smart.msg.streak.v6.title": "💪 Серия {streak}: не сдаём позиции"
+    "smart.msg.streak.v6.title": "💪 Серия {streak}: не сдаём позиции",
+    "smart.msg.unfinished.v1.body": "Продолжим?",
+    "smart.msg.unfinished.v1.title": "📖 Урок не закончен",
+    "smart.msg.unfinished.v2.body": "Закончим первый урок вместе?",
+    "smart.msg.unfinished.v2.title": "🐼 Панда ждёт вас",
+    "smart.msg.unfinished.v3.body": "Закончите урок, и серия начнётся.",
+    "smart.msg.unfinished.v3.title": "🔥 Первый огонь близко",
+    "smart.msg.unfinished.v4.body": "Закончим начатый урок.",
+    "smart.msg.unfinished.v4.title": "👋 Загляните к нам",
+    "smart.msg.unfinished.v5.body": "Начатый урок ждёт вас.",
+    "smart.msg.unfinished.v5.title": "🥟 Пока не остыло",
+    "smart.msg.unfinished.v6.body": "Сегодня закончите только начатое.",
+    "smart.msg.unfinished.v6.title": "🎯 Всего один урок"
   },
   "tj": {
     "course.body.friend_accepted": "Дар рӯйхати дӯстон дӯсти нав ҳаст.",
@@ -389,7 +401,19 @@ NOTIFICATION_MESSAGES = {
     "smart.msg.streak.v5.body": "Ҳамин ки дарси имрӯзаро гузаред, силсилаи {streak}-рӯзаи шумо идома меёбад.",
     "smart.msg.streak.v5.title": "⏳ Тик-так, силсила интизор аст",
     "smart.msg.streak.v6.body": "Дирӯз хондед, пас имрӯз ҳам метавонед. 加油!",
-    "smart.msg.streak.v6.title": "💪 Силсила {streak}: бас намекунем"
+    "smart.msg.streak.v6.title": "💪 Силсила {streak}: бас намекунем",
+    "smart.msg.unfinished.v1.body": "Идома медиҳем?",
+    "smart.msg.unfinished.v1.title": "📖 Дарс нотамом монд",
+    "smart.msg.unfinished.v2.body": "Дарси аввалро якҷоя тамом мекунем?",
+    "smart.msg.unfinished.v2.title": "🐼 Панда интизор аст",
+    "smart.msg.unfinished.v3.body": "Дарсро тамом кунед, силсила оғоз мешавад.",
+    "smart.msg.unfinished.v3.title": "🔥 Оташи аввал наздик",
+    "smart.msg.unfinished.v4.body": "Дарси оғозкардаатонро тамом мекунем.",
+    "smart.msg.unfinished.v4.title": "👋 Як бор биёед",
+    "smart.msg.unfinished.v5.body": "Дарси оғозкардаатон интизор аст.",
+    "smart.msg.unfinished.v5.title": "🥟 То гарм аст, бихӯред",
+    "smart.msg.unfinished.v6.body": "Имрӯз танҳо ҳамон дарсро тамом кунед.",
+    "smart.msg.unfinished.v6.title": "🎯 Як дарс кофист"
   },
   "uz": {
     "course.body.friend_accepted": "Do'stlar ro'yxatingizda yangi do'st bor.",
@@ -584,6 +608,18 @@ NOTIFICATION_MESSAGES = {
     "smart.msg.streak.v5.body": "Bugungi darsni o‘tishingiz bilan {streak} kunlik seriyangiz davom etadi.",
     "smart.msg.streak.v5.title": "⏳ Tik-tak, seriya kutyapti",
     "smart.msg.streak.v6.body": "Kecha o‘qidingiz, demak bugun ham uddalaysiz. 加油!",
-    "smart.msg.streak.v6.title": "💪 Seriya {streak}: bo‘sh kelmaymiz"
+    "smart.msg.streak.v6.title": "💪 Seriya {streak}: bo‘sh kelmaymiz",
+    "smart.msg.unfinished.v1.body": "Davom etamizmi?",
+    "smart.msg.unfinished.v1.title": "📖 Darsingiz chala qoldi",
+    "smart.msg.unfinished.v2.body": "Birinchi darsni birga tugatamizmi?",
+    "smart.msg.unfinished.v2.title": "🐼 Panda sizni kutyapti",
+    "smart.msg.unfinished.v3.body": "Darsni tugatsangiz, seriyangiz boshlanadi.",
+    "smart.msg.unfinished.v3.title": "🔥 Birinchi olov yaqin",
+    "smart.msg.unfinished.v4.body": "Boshlagan darsingizni yakunlab qo‘yamiz.",
+    "smart.msg.unfinished.v4.title": "👋 Bir kirib o‘ting",
+    "smart.msg.unfinished.v5.body": "Boshlagan darsingiz sizni kutyapti.",
+    "smart.msg.unfinished.v5.title": "🥟 Issig‘ida yeb qo‘ying",
+    "smart.msg.unfinished.v6.body": "Bugun faqat boshlaganingizni tugating.",
+    "smart.msg.unfinished.v6.title": "🎯 Bitta dars yetadi"
   }
 }
