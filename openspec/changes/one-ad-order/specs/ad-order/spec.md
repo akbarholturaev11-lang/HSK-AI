@@ -114,6 +114,11 @@ In both places an ad SHALL fill the window. On it SHALL stand only a ring that f
 - **WHEN** no address is set
 - **THEN** there is no such button
 
+#### Scenario: A video or picture of any shape
+
+- **WHEN** the admin uploads a wide, square, phone-shaped or longer video or picture
+- **THEN** it is accepted and shown whole on every phone: nothing is cut off its sides, top, bottom or end
+
 #### Scenario: Seconds that were not seen
 
 - **WHEN** the learner is at the ad's address or in another app

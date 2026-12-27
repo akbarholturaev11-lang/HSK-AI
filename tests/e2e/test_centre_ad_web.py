@@ -90,6 +90,8 @@ def test_the_picture_fills_the_window_and_only_a_set_link_has_a_button(centre, w
     web.ad().wait_for()
     page, ring, link = web.page, web.page.locator(".caa-app-x"), web.page.locator(".caa-app-cta")
     assert ring.is_disabled() and link.inner_text() == "Ochish" and page.locator(".caa-app-sound").is_hidden()
+    # Shown whole, whatever its shape: never cropped to fill the screen.
+    assert page.evaluate("() => [...document.querySelectorAll('.caa-app img, .caa-app video')].map(n => getComputedStyle(n).objectFit)") == ["contain"] * 2
     box = page.locator(".caa-app img").bounding_box()
     assert (box["width"], box["height"]) == (width, page.viewport_size["height"])
     page.evaluate("() => { window.went = []; if (window.Telegram) Telegram.WebApp.openLink = u => went.push(u); window.open = u => went.push(u); }")
@@ -99,6 +101,23 @@ def test_the_picture_fills_the_window_and_only_a_set_link_has_a_button(centre, w
     ring.click()
     page.wait_for_function("s => !document.querySelector(s)", arg=SHOWN)
     assert web.watched >= 2
+
+
+def test_the_longest_words_from_the_admin_fit_the_button(centre):
+    words = "Записаться на бесплатный пробный урок китайского языка с учителем"[:64]
+    web = centre(None, ad={"link_url": "https://example.com/a", "button_text": words}, width=320)
+    web.ad().wait_for()
+    link = web.page.locator(".caa-app-cta")
+    assert link.inner_text() == words
+    assert link.evaluate("n => n.scrollWidth <= n.clientWidth && n.scrollHeight <= n.clientHeight")
+    box = link.bounding_box()
+    assert box["x"] >= 16 and box["x"] + box["width"] <= 304 and box["y"] + box["height"] <= web.page.viewport_size["height"] - 16
+
+
+def test_words_without_a_link_make_no_button(centre):
+    web = centre(None, ad={"button_text": "Ochish"})
+    web.ad().wait_for()
+    assert web.page.locator(".caa-app-foot button:visible").count() == 0
 
 
 def test_without_a_link_there_is_no_button(centre):

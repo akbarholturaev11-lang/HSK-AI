@@ -32,6 +32,8 @@ See `proposal.md` for the reasons. `AdPlacementService` already owns the places,
 
 **How an ad looks.** Both places use the window of `limit-restore-by-video`. On Android it is one composable (`FilmScreen`) for both uses; on the web `ads.js` repeats its few style rules, because that module also serves pages without the offer's style sheet. The ad's title is not on the picture: a screen reader says it. A video starts silent, since nobody asked for it. A picture is loaded before the window opens, and one that does not load in 4 seconds is left out. At the end of a lesson the web keeps the approved Pro button under the link.
 
+**A whole video.** The upload step keeps the video's own shape, with the shorter side at most 720. Before this change it refused an ordinary 1920×1080 video, because one side came out odd, and it cut a video to the length of a shorter sound.
+
 **What the card says.** The skill the learner repeats, the product's title in the learner's language and one button to the Shop. The snapshot stores titles in Tajik and Russian and sometimes Uzbek; without a title in the learner's language there is no card. A preorder is called a preorder. The layout is drawn and shown to the owner before it is coded.
 
 **Installed apps.** The Shop card comes in a new field `offer`; `ad` keeps its shape. A client says that it can draw the card (`offers=1`); without that the server skips the Shop and records nothing.
