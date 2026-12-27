@@ -43,6 +43,8 @@ AD_PLACEMENTS = (PLACEMENT_LESSON_END, PLACEMENT_SCREEN_CENTER)
 #: (app/services/limit_restore.py). Sozlamasi ham, kunlik soni ham alohida.
 PLACEMENT_LIMIT_RESTORE = "limit_restore"
 CREATIVE_PLACEMENTS = (*AD_PLACEMENTS, PLACEMENT_LIMIT_RESTORE)
+#: Statistikadagi alohida qator: SHOP mahsulotining o'z ekrani (app/services/shop_advice.py).
+STATS_SHOP = "shop"
 
 AUDIENCE_FREE_ONLY = "free_only"
 AUDIENCE_EVERYONE = "everyone"
@@ -52,6 +54,8 @@ MAX_DAILY_CAP = 50
 MAX_SKIP_SECONDS = 60
 #: Navbat shu davrdagi ko'rishlardan olinadi: bu akkaunt kam ko'rgan reklama oldin.
 TURN_WINDOW = timedelta(days=30)
+#: Yopiq joy haqida klient shuncha vaqt qayta so'ramaydi (kunlik chegarada — ertangi kungacha).
+QUIET = timedelta(hours=6)
 
 #: Reklama chiqadigan platformalar (NXT-019). `miniapp` — Telegram Mini App,
 #: `pwa` — iPhone brauzer ilovasi. Ikkalasi bitta reklama dvigateli va bitta
@@ -498,31 +502,58 @@ class AdPlacementService:
                 ads.append(ad)
         return ads
 
-    async def offered(
-        self, user, *, placement: str, client: str = "", language: str | None = None,
-    ) -> list[dict]:
-        """Shu o'quvchiga hozir shu joyda chiqishi mumkin bo'lgan reklamalar, navbati bilan.
+    async def _gate(self, user, *, placement: str, client: str) -> tuple[PlacementRule | None, datetime | None]:
+        """Joy shu o'quvchiga hozir ochiqmi. Yopiq bo'lsa — klient qachongacha so'ramasligi mumkin."""
+        rule = (await self.get_settings()).rule(placement)
+        later = datetime.now(timezone.utc) + QUIET
+        if not rule.enabled or not rule.allows_client(client):
+            return None, later
+        if rule.audience == AUDIENCE_FREE_ONLY and _has_full_access(user):
+            return None, later
+        if rule.daily_cap and await self.used_today(user, placement=placement) >= rule.daily_cap:
+            return None, course_daily_window.next_day_reset(await self._offset_minutes(user))
+        return rule, None
 
-        Uchala transport (Telegram, PWA, Android) shu javobni oladi. Bo'sh
-        ro'yxat — kutilgan holat, xato emas: joy o'chirilgan, foydalanuvchi
-        obunachi, kunlik chegara tugagan, hali limitga yetmagan yoki katalog bo'sh.
+    async def serve(
+        self, user, *, placement: str, client: str = "", language: str | None = None, advice=None,
+    ) -> dict:
+        """Shu lahza uchun bitta javob: avval SHOP maslahati, keyin oddiy reklama, keyin hech narsa.
+
+        Uchala transport (Telegram, PWA, Android) shu javobni oladi. ``advice`` — SHOP
+        maslahatini so'raydigan funksiya (faqat dars yakunida va uni chiza oladigan klientga);
+        u yiqilsa oddiy tartib davom etadi. Bo'sh javob xato emas; ``again_at`` klientga
+        qachongacha yana so'ramaslikni aytadi, shunda har ochilish serverga bormaydi.
         """
         placement = normalize_placement(placement)
-        rule = (await self.get_settings()).rule(placement)
-        if not rule.enabled or not rule.allows_client(client):
-            return []
-        if rule.audience == AUDIENCE_FREE_ONLY and _has_full_access(user):
-            return []
-        if rule.daily_cap and await self.used_today(user, placement=placement) >= rule.daily_cap:
-            return []
+        rule, again_at = await self._gate(user, placement=placement, client=client)
+        answer = {"offer": None, "ads": [], "again_at": again_at.isoformat() if again_at else None}
+        if rule is None:
+            return answer
+        if advice is not None and placement == PLACEMENT_LESSON_END:
+            try:
+                answer["offer"] = await advice()
+            except Exception:  # noqa: BLE001 - a lesson never waits for a product
+                logger.exception("Shop advice failed")
+                from app.services.monitoring.backend import report_server_failure
+
+                report_server_failure("course_ads", "server_exception", "shop_advice")
+            if answer["offer"] is not None:
+                return answer
         if rule.after_first_limit and not await self._reached_a_limit(user):
-            return []
+            return answer
         language = language or getattr(user, "language", None)
         ads = await self._in_turn(
             user, await self.list_for_placement(placement, language=language, client=client))
         # Joyi va yopish vaqti rolikdan emas, joy qoidasidan keladi.
-        return [{**self.ads.payload(ad, language=language), "placement": placement,
-                 "skip_after_seconds": rule.skip_after_seconds} for ad in ads]
+        answer["ads"] = [{**self.ads.payload(ad, language=language), "placement": placement,
+                          "skip_after_seconds": rule.skip_after_seconds} for ad in ads]
+        return answer
+
+    async def offered(
+        self, user, *, placement: str, client: str = "", language: str | None = None,
+    ) -> list[dict]:
+        """Shu o'quvchiga hozir shu joyda chiqishi mumkin bo'lgan oddiy reklamalar, navbati bilan."""
+        return (await self.serve(user, placement=placement, client=client, language=language))["ads"]
 
     async def next_ad(
         self, user, *, placement: str, client: str = "", language: str | None = None,
@@ -564,6 +595,7 @@ class AdPlacementService:
         level: str | None = None,
         lesson_order: int | None = None,
         client: str | None = None,
+        action: str | None = None,
     ) -> dict:
         """Ko'rsatishni yozadi. Kunlik chegara aynan shu qatorlardan sanaladi.
 
@@ -614,6 +646,7 @@ class AdPlacementService:
                 watched_seconds=watched,
                 completed=watched >= required,
                 client=_clean_client(client),
+                action="link" if action == "link" and ad.link_url else None,
                 created_at=datetime.now(timezone.utc),
             )
         )
@@ -634,7 +667,7 @@ class AdPlacementService:
         ular hech qaysi platformaga taxminan qo'shilmaydi.
         """
         days = max(1, min(int(days or 7), 30))
-        since = datetime.now(timezone.utc) - timedelta(days=days)
+        since, of_shop = datetime.now(timezone.utc) - timedelta(days=days), CourseAdView.offer_ref.is_not(None)
         rows = (
             await self.session.execute(
                 select(
@@ -642,21 +675,31 @@ class AdPlacementService:
                     CourseAdView.client,
                     func.count(CourseAdView.id),
                     func.count(CourseAdView.id).filter(CourseAdView.completed.is_(True)),
+                    func.count(CourseAdView.id).filter(CourseAdView.action == "link"),
+                    func.count(CourseAdView.id).filter(CourseAdView.action == "practice"),
+                    of_shop,
                 )
                 .where(CourseAdView.created_at >= since)
-                .group_by(CourseAdView.placement, CourseAdView.client)
+                .group_by(CourseAdView.placement, CourseAdView.client, of_shop)
             )
         ).all()
+        # SHOP ekranlari shu jadvalda, lekin oddiy reklama bilan qo'shib sanalmaydi.
         totals = {
-            placement: {client: {"views": 0, "completed": 0} for client in (*AD_CLIENTS, "unknown")}
-            for placement in CREATIVE_PLACEMENTS
+            placement: {client: {"views": 0, "completed": 0, "opened": 0} for client in (*AD_CLIENTS, "unknown")}
+            for placement in (*CREATIVE_PLACEMENTS, STATS_SHOP)
         }
-        for placement, client, views, completed in rows:
+        for counts in totals[STATS_SHOP].values():
+            counts["practice"] = 0
+        for placement, client, views, completed, opened, practice, shop in rows:
+            placement = STATS_SHOP if shop else placement
             if placement not in totals:
                 continue
-            key = client if client in AD_CLIENTS else "unknown"
-            totals[placement][key]["views"] += int(views or 0)
-            totals[placement][key]["completed"] += int(completed or 0)
+            counts = totals[placement][client if client in AD_CLIENTS else "unknown"]
+            counts["views"] += int(views or 0)
+            counts["completed"] += int(completed or 0)
+            counts["opened"] += int(opened or 0)
+            if shop:
+                counts["practice"] += int(practice or 0)
         return {"days": days, "placements": totals}
 
 

@@ -488,11 +488,11 @@ class AdPlacementServiceTests(unittest.IsolatedAsyncioTestCase):
         )
         centre = stats["placements"][PLACEMENT_SCREEN_CENTER]
         self.assertEqual(7, stats["days"])
-        self.assertEqual({"views": 1, "completed": 1}, centre["pwa"])
-        self.assertEqual({"views": 1, "completed": 1}, centre["miniapp"])
-        self.assertEqual({"views": 2, "completed": 2}, centre["unknown"])
-        self.assertEqual({"views": 0, "completed": 0}, centre["desktop"])
-        self.assertEqual({"views": 1, "completed": 0}, stats["placements"][PLACEMENT_LESSON_END]["pwa"])
+        self.assertEqual({"views": 1, "completed": 1, "opened": 0}, centre["pwa"])
+        self.assertEqual({"views": 1, "completed": 1, "opened": 0}, centre["miniapp"])
+        self.assertEqual({"views": 2, "completed": 2, "opened": 0}, centre["unknown"])
+        self.assertEqual({"views": 0, "completed": 0, "opened": 0}, centre["desktop"])
+        self.assertEqual({"views": 1, "completed": 0, "opened": 0}, stats["placements"][PLACEMENT_LESSON_END]["pwa"])
 
     async def test_the_daily_cap_is_shared_by_the_pwa_and_the_mini_app(self):
         await self._seed(_creative(1, placements=PLACEMENT_SCREEN_CENTER))

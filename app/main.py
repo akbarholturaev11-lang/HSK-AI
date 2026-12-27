@@ -6009,7 +6009,9 @@ async def serve_course_ad_media(filename: str):
         ".png": "image/png",
         ".webp": "image/webp",
     }.get(ext, "application/octet-stream")
-    return FileResponse(path, media_type=media_type, headers={"Accept-Ranges": "bytes"})
+    # Every upload gets a name of its own, so a phone loads an ad once and then plays its own copy.
+    return FileResponse(path, media_type=media_type, headers={
+        "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @app.post("/api/miniapp/access")

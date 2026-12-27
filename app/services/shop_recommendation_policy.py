@@ -117,6 +117,10 @@ class SnapshotOffer:
     url: str
     tags: tuple[str, ...] = ()
     video: SnapshotVideo | None = None
+    #: Name by language, photo and price in the smallest unit of somoni: the real card of a product.
+    titles: Mapping[str, str] = field(default_factory=dict)
+    photo_url: str | None = None
+    price_tjs_minor: int | None = None
 
 
 @dataclass(frozen=True)

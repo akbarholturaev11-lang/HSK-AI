@@ -1,0 +1,367 @@
+{
+  "format": 1,
+  "products": [],
+  "skill": "vocabulary",
+  "say": {
+    "uz": "Shu 3 so'z esdan chiqyapti",
+    "ru": "Эти 3 слова забываются",
+    "tj": "Ин 3 калима аз ёд меравад"
+  },
+  "tip": {
+    "uz": "Kartochkaga yozib, yo'lda takrorlang",
+    "ru": "Запишите на карточки и повторяйте в дороге",
+    "tj": "Ба корт нависед ва дар роҳ такрор кунед"
+  },
+  "back": [
+    "#8ED0F5",
+    "#E6F6FF"
+  ],
+  "ink": "#0F2E44",
+  "soft": "#33566E",
+  "button": [
+    "#2E86C1",
+    "#1F6594"
+  ],
+  "panda": "think",
+  "seconds": 6,
+  "size": [
+    330,
+    330
+  ],
+  "layers": [
+    {
+      "kind": "card",
+      "at": [
+        70,
+        96
+      ],
+      "turn": -10,
+      "back": [
+        {
+          "kind": "image",
+          "file": "card.webp",
+          "box": [
+            -66,
+            -88,
+            132,
+            180
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "{mean1}",
+          "at": [
+            0,
+            -6
+          ],
+          "size": 24,
+          "width": 112,
+          "ink": "#665D50"
+        },
+        {
+          "kind": "text",
+          "text": "?",
+          "at": [
+            0,
+            40
+          ],
+          "size": 44,
+          "width": 40,
+          "ink": "#E04A40"
+        }
+      ],
+      "front": [
+        {
+          "kind": "image",
+          "file": "card.webp",
+          "box": [
+            -66,
+            -88,
+            132,
+            180
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "{word1}",
+          "at": [
+            0,
+            -10
+          ],
+          "size": 44,
+          "width": 112,
+          "ink": "#211D17"
+        },
+        {
+          "kind": "text",
+          "text": "{pinyin1}",
+          "at": [
+            0,
+            32
+          ],
+          "size": 18,
+          "width": 112,
+          "ink": "#1F6594"
+        },
+        {
+          "kind": "text",
+          "text": "{mean1}",
+          "at": [
+            0,
+            60
+          ],
+          "size": 18,
+          "width": 112,
+          "ink": "#665D50"
+        }
+      ],
+      "steps": [
+        {
+          "do": "flip",
+          "at": 0.8,
+          "lasts": 0.55
+        }
+      ]
+    },
+    {
+      "kind": "card",
+      "at": [
+        260,
+        96
+      ],
+      "turn": 10,
+      "back": [
+        {
+          "kind": "image",
+          "file": "card.webp",
+          "box": [
+            -66,
+            -88,
+            132,
+            180
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "{mean2}",
+          "at": [
+            0,
+            -6
+          ],
+          "size": 24,
+          "width": 112,
+          "ink": "#665D50"
+        },
+        {
+          "kind": "text",
+          "text": "?",
+          "at": [
+            0,
+            40
+          ],
+          "size": 44,
+          "width": 40,
+          "ink": "#E04A40"
+        }
+      ],
+      "front": [
+        {
+          "kind": "image",
+          "file": "card.webp",
+          "box": [
+            -66,
+            -88,
+            132,
+            180
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "{word2}",
+          "at": [
+            0,
+            -10
+          ],
+          "size": 44,
+          "width": 112,
+          "ink": "#211D17"
+        },
+        {
+          "kind": "text",
+          "text": "{pinyin2}",
+          "at": [
+            0,
+            32
+          ],
+          "size": 18,
+          "width": 112,
+          "ink": "#1F6594"
+        },
+        {
+          "kind": "text",
+          "text": "{mean2}",
+          "at": [
+            0,
+            60
+          ],
+          "size": 18,
+          "width": 112,
+          "ink": "#665D50"
+        }
+      ],
+      "steps": [
+        {
+          "do": "flip",
+          "at": 2.4,
+          "lasts": 0.55
+        }
+      ]
+    },
+    {
+      "kind": "card",
+      "at": [
+        165,
+        234
+      ],
+      "turn": -2,
+      "back": [
+        {
+          "kind": "image",
+          "file": "card.webp",
+          "box": [
+            -66,
+            -88,
+            132,
+            180
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "{mean3}",
+          "at": [
+            0,
+            -6
+          ],
+          "size": 24,
+          "width": 112,
+          "ink": "#665D50"
+        },
+        {
+          "kind": "text",
+          "text": "?",
+          "at": [
+            0,
+            40
+          ],
+          "size": 44,
+          "width": 40,
+          "ink": "#E04A40"
+        }
+      ],
+      "front": [
+        {
+          "kind": "image",
+          "file": "card.webp",
+          "box": [
+            -66,
+            -88,
+            132,
+            180
+          ]
+        },
+        {
+          "kind": "text",
+          "text": "{word3}",
+          "at": [
+            0,
+            -10
+          ],
+          "size": 44,
+          "width": 112,
+          "ink": "#211D17"
+        },
+        {
+          "kind": "text",
+          "text": "{pinyin3}",
+          "at": [
+            0,
+            32
+          ],
+          "size": 18,
+          "width": 112,
+          "ink": "#1F6594"
+        },
+        {
+          "kind": "text",
+          "text": "{mean3}",
+          "at": [
+            0,
+            60
+          ],
+          "size": 18,
+          "width": 112,
+          "ink": "#665D50"
+        }
+      ],
+      "steps": [
+        {
+          "do": "flip",
+          "at": 4.0,
+          "lasts": 0.55
+        }
+      ]
+    },
+    {
+      "kind": "image",
+      "file": "ring.webp",
+      "box": [
+        75,
+        2,
+        180,
+        46
+      ]
+    },
+    {
+      "kind": "mark",
+      "good": true,
+      "at": [
+        118,
+        22
+      ],
+      "steps": [
+        {
+          "do": "pop",
+          "at": 1.4
+        }
+      ]
+    },
+    {
+      "kind": "mark",
+      "good": true,
+      "at": [
+        316,
+        30
+      ],
+      "steps": [
+        {
+          "do": "pop",
+          "at": 3.0
+        }
+      ]
+    },
+    {
+      "kind": "mark",
+      "good": true,
+      "at": [
+        222,
+        158
+      ],
+      "steps": [
+        {
+          "do": "pop",
+          "at": 4.6
+        }
+      ]
+    }
+  ]
+}

@@ -84,11 +84,11 @@ class AdminPwaSettingsTests(fixtures.PaymentFixtures, unittest.IsolatedAsyncioTe
         self.assertEqual(config["placements"]["lesson_end"]["clients"], ["miniapp", "desktop", "pwa"])
         self.assertEqual(payload["stats"]["days"], 7)
         self.assertEqual(payload["stats"]["placements"]["lesson_end"], {
-            "miniapp": {"views": 0, "completed": 0},
-            "pwa": {"views": 1, "completed": 1},
-            "android": {"views": 1, "completed": 0},
-            "desktop": {"views": 0, "completed": 0},
-            "unknown": {"views": 2, "completed": 1},
+            "miniapp": {"views": 0, "completed": 0, "opened": 0},
+            "pwa": {"views": 1, "completed": 1, "opened": 0},
+            "android": {"views": 1, "completed": 0, "opened": 0},
+            "desktop": {"views": 0, "completed": 0, "opened": 0},
+            "unknown": {"views": 2, "completed": 1, "opened": 0},
         })
         self.assertEqual(sum("course_ad_views" in sql for sql in statements), 1)
         self.assertEqual(sum("bot_settings" in sql for sql in statements), 1)

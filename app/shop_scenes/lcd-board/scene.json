@@ -1,0 +1,141 @@
+{
+  "format": 1,
+  "products": [],
+  "skill": "writing",
+  "say": {
+    "uz": "«{char}» hali qo'lga o'rnashmadi",
+    "ru": "«{char}» пока не даётся",
+    "tj": "«{char}» ҳанӯз ба даст наомад"
+  },
+  "tip": {
+    "uz": "Yozing, bir bosishda o'chiring, yana yozing",
+    "ru": "Напишите, сотрите одним нажатием и ещё раз",
+    "tj": "Нависед, бо як пахш тоза кунед, боз нависед"
+  },
+  "back": [
+    "#0B1826",
+    "#1B3247"
+  ],
+  "ink": "#FFFFFF",
+  "soft": "#B9CBDB",
+  "button": [
+    "#1FAE78",
+    "#127A53"
+  ],
+  "panda": "wave",
+  "seconds": 7,
+  "size": [
+    330,
+    320
+  ],
+  "layers": [
+    {
+      "kind": "image",
+      "file": "board.webp",
+      "box": [
+        0,
+        0,
+        330,
+        320
+      ]
+    },
+    {
+      "kind": "strokes",
+      "id": "one",
+      "box": [
+        62,
+        42,
+        206
+      ],
+      "ink": "#7CF5C4",
+      "glow": true,
+      "steps": [
+        {
+          "do": "write",
+          "at": 0.7,
+          "lasts": 2.4
+        },
+        {
+          "do": "wipe",
+          "at": 3.75,
+          "lasts": 0.3
+        }
+      ]
+    },
+    {
+      "kind": "ring",
+      "at": [
+        165,
+        289
+      ],
+      "size": 11,
+      "ink": "#7CF5C4",
+      "steps": [
+        {
+          "do": "press",
+          "at": 3.62,
+          "lasts": 0.5
+        }
+      ]
+    },
+    {
+      "kind": "strokes",
+      "id": "two",
+      "box": [
+        62,
+        42,
+        206
+      ],
+      "ink": "#7CF5C4",
+      "glow": true,
+      "steps": [
+        {
+          "do": "write",
+          "at": 4.5,
+          "lasts": 1.8
+        }
+      ]
+    },
+    {
+      "kind": "tool",
+      "file": "stylus.webp",
+      "size": [
+        80,
+        90
+      ],
+      "tip": [
+        8,
+        82
+      ],
+      "path": [
+        {
+          "to": [
+            296,
+            240
+          ],
+          "at": 0
+        },
+        {
+          "follow": "one"
+        },
+        {
+          "to": [
+            165,
+            285
+          ],
+          "at": 3.6
+        },
+        {
+          "follow": "two"
+        },
+        {
+          "to": [
+            286,
+            262
+          ],
+          "at": 6.8
+        }
+      ]
+    }
+  ]
+}

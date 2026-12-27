@@ -114,6 +114,10 @@ class CourseAdView(Base):
     # NXT-019: server-verified platform of the view (miniapp, pwa, android,
     # desktop). NULL for rows written before the split: unknown, never guessed.
     client: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    # A Shop product shown on its own screen, "source:product"; such a row has no ad.
+    offer_ref: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    # "link": opened the ad's or the product's address; "practice": chose free practice.
+    action: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

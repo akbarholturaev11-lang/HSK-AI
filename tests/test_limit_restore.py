@@ -253,7 +253,7 @@ class RestoreTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(await self.lesson(True, "d"), (False, 3, 3))
         async with self.sessions() as session:
             stats = (await AdPlacementService(session).view_stats())["placements"]["limit_restore"]
-        self.assertEqual(stats["pwa"], {"views": 1, "completed": 1})
+        self.assertEqual(stats["pwa"], {"views": 1, "completed": 1, "opened": 0})
 
     async def test_every_host_and_the_daily_number(self):
         await self.save(daily_cap=3)
