@@ -5,7 +5,7 @@ Run with ANALYTICS_TEST_DATABASE_URL pointing at a disposable loopback `*_test` 
 import asyncio
 import importlib.util
 import unittest
-from datetime import timedelta
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import AsyncMock, patch
 
@@ -148,17 +148,28 @@ class FriendQuestSurfacesTests(quests.QuestsSurfacesTests):
         return await self.client.post(path.replace("/chest", "/friend"), headers=headers, json=body)
 
     async def test_two_surfaces_share_one_week(self):
+        # Wednesday, not the CI runner's current day. Otherwise granting an
+        # offer on Sunday would require bypassing the actual 24-hour rule.
+        # Keep the map, quest commands and seeded study dates on one clock;
+        # authentication still uses the real clock for its signed requests.
+        class WeekClock(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return NOW.astimezone(tz) if tz is not None else NOW.replace(tzinfo=None)
+
+        for module in ("course_friend_quest_service", "course_quests_service",
+                       "course_gamification_service", "course_daily_window", "study_time"):
+            self.enterContext(patch(f"app.services.{module}.datetime", WeekClock))
         day = {}
         for uid in self.surfaces:
             day[uid] = rules.date.fromisoformat((await self.map(uid))["quests"]["local_day"])
         async with self.sessions() as db, db.begin():
             for uid, local in day.items():
                 db.add(Xp(user_id=uid, activity_type="lesson", activity_ref="lesson:1", xp=10, activity_date=local,
-                          week_start=local - timedelta(days=local.weekday())))
-        # On the last day of a week nobody can start one. This is about the surfaces, on any day: the rule is off in both places.
-        live = patch.dict(fq.FriendQuests._live.__kwdefaults__, left=timedelta(0))
+                          week_start=local - timedelta(days=local.weekday()),
+                          created_at=NOW - timedelta(minutes=1)))
         for one, other in ((1, 2), (2, 3), (3, 1)):
-            with self.subTest(one=one, other=other), patch.object(fq, "MIN_LEFT", timedelta(0)), live:
+            with self.subTest(one=one, other=other):
                 people = (await self.friend(one, action="partners")).json()["people"]
                 self.assertIn(await self.ref(other), [row["person_ref"] for row in people])
                 asked = await self.friend(one, action="offer", person_ref=await self.ref(other))
