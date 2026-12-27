@@ -2,7 +2,7 @@
 
 ### Requirement: Due-review situation
 
-A Smart study reminder SHALL use the `review` situation when the generic `daily` situation would otherwise apply, at least three distinct words are due on the learner's local day, and the delivering channel can open Practice; `streak`, `comeback` and `long_break` SHALL keep precedence.
+A Smart study reminder SHALL use the `review` situation when the generic `daily` situation would otherwise apply, at least three distinct words that Practice brings back are due on the learner's local day, and the delivering channel can open Practice; `streak`, `comeback` and `long_break` SHALL keep precedence.
 
 #### Scenario: Words are due on an ordinary day
 

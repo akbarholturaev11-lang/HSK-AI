@@ -16,7 +16,7 @@ from app.api.public_site import (
     create_public_site_router,
     indexnow_payload,
 )
-from app.public_site.content import DOWNLOAD_PATH, GOOGLE_SIGNIN_PRIVACY_PAGES, HOME_PATHS, NEWS_PATHS, PAGE_TRANSLATIONS, PAGES, REFERENCE_PAGES
+from app.public_site.content import DOWNLOAD_PATH, GOOGLE_SIGNIN_PRIVACY_PAGES, HOME_PATHS, NEWS_PATHS, PAGE_TRANSLATIONS, PAGES, REFERENCE_PAGES, SITE_DESIGN
 from app.public_site.render import (
     GOOGLE_SIGNIN_RU_ALIAS, GOOGLE_SIGNIN_RU_CANONICAL, HOME_RU_ALIAS, HOME_RU_CANONICAL,
     attribution, canonical_path, public_origin,
@@ -645,6 +645,12 @@ class PublicSiteTests(unittest.IsolatedAsyncioTestCase):
                 href = download + f"platform={platform}&utm_source=instagram"
                 self.assertEqual(len(Tags(html).find("a", href=href)), 2)
             self.assertEqual(re.findall('data-media-slot="(.*?)"', html), ["hero", "path", "lesson", "ai"])
+            # The owner, 2026-12-27: every section at work, but not on the home page.
+            self.assertNotIn("show-grid", html)
+            features = (await self.client.get(f"/{url_code}/guide/features/")).text
+            self.assertEqual(re.findall('data-media-slot="(.*?)"', features), [
+                "path", "lesson", "writing", "lenta", "training", "dictionary", "phrases", "test", "mistakes", "ai", "tasks", "rating"])
+            self.assertIn("/public-assets/media.js", features)
             self.assertNotIn("topic-card", html)
             self.assertIn('<details class="language-switch">', html)
             self.assertIn('<details class="mobile-nav">', html)
@@ -680,18 +686,22 @@ class PublicSiteTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(html.count("<video "), 1)
             self.assertNotIn(" controls ", html)
             self.assertEqual(set(re.findall(r"/public-assets/product-(..)-", html)), {locale})
-            for slot in ("hero", "path", "lesson", "ai"):
+            code = "tj" if locale == "tg" else locale
+            html += (await self.client.get(f"/{code}/guide/features/")).text
+            for slot in sorted(set(re.findall('data-media-slot="(.*?)"', html))):
                 poster = await self.client.get(prefix + slot + ".webp")
                 self.assertEqual(poster.headers["content-type"], "image/webp")
                 self.assertEqual(poster.content[8:12], b"WEBP")
                 self.assertLessEqual(len(poster.content), 80_000)
-            clip = prefix + "hero.mp4"
-            meta = await self.client.head(clip)
-            self.assertEqual(meta.headers["content-type"], "video/mp4")
-            self.assertLessEqual(int(meta.headers["content-length"]), 1_000_000)
-            chunk = await self.client.get(clip, headers={"Range": "bytes=0-31"})
-            self.assertEqual(chunk.status_code, 206)
-            self.assertEqual(chunk.content[4:8], b"ftyp")
+                # Every section shows how it works; its clip is asked for only when it is on the screen.
+                self.assertIn(("data-src" if slot == "hero" else "data-clip") + f'="{prefix}{slot}.mp4?v=', html)
+                clip = prefix + slot + ".mp4"
+                meta = await self.client.head(clip)
+                self.assertEqual(meta.headers["content-type"], "video/mp4")
+                self.assertLessEqual(int(meta.headers["content-length"]), 1_000_000 if slot == "hero" else 350_000)
+                chunk = await self.client.get(clip, headers={"Range": "bytes=0-31"})
+                self.assertEqual(chunk.status_code, 206)
+                self.assertEqual(chunk.content[4:8], b"ftyp")
         self.assertEqual((await self.client.get("/public-assets/product-en-hero.mp4")).status_code, 404)
 
     async def test_sitemap_and_robots_private_boundaries(self):

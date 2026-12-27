@@ -268,6 +268,7 @@ class StorageChecks:
             await self.due(s, 1, "你", skill="pronunciation")          # same word, other skill
             await self.due(s, 1, "我", days_ago=-1)                    # due tomorrow
             await self.due(s, 2, "他", "她", "它")                      # another account
+            await self.due(s, 1, "今天", "担心")                        # Practice does not bring these back
             self.assertEqual((await load_facts(s, 1, now=self.now)).due_words, 2)
             await self.due(s, 1, "们")
             self.assertEqual((await load_facts(s, 1, now=self.now)).due_words, 3)

@@ -170,6 +170,11 @@ class PublishedTests(unittest.TestCase):
         # Even the canary must not expose retired credits; progress IDs 1..19 remain unchanged.
         self.assertEqual([part.n for part in series.parts], list(range(1, 20)))
 
+    def test_no_learner_opens_an_empty_lenta(self):
+        """Lenta is open to everybody: every level of both courses has a series, its own or of the level beside it."""
+        for level in content.LEVELS:
+            self.assertTrue([one.id for one in content.published() if content.fits(one, level)], level)
+
     def test_peppa_s1_complete_story_preserves_all_13_episodes_without_gaps_or_end_card(self):
         manifest = json.loads((Path(__file__).parent / "fixtures/peppa-s1-timeline.json").read_text())
         self.assertEqual(len(manifest["sha256"]), 64)

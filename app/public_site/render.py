@@ -251,24 +251,45 @@ def platform_actions(lang, tags):
     ) + '</div>'
 
 
+#: One key for every clip and still: raise it with a new recording (scripts/record_public_site_media.py).
+MEDIA_VERSION = 5
+
+
 def product_media(lang, slot):
-    """Only genuine reviewed local recordings; absent assets never become fake UI."""
+    """Only genuine reviewed local recordings; absent assets never become fake UI.
+
+    The hero is a video of its own. Every other section is a still that public-site-media.js
+    replaces with its clip on the screen, so a visitor without motion or scripts keeps the still."""
     copy = SITE_DESIGN[lang]
     stem = f"product-{lang}-{slot}"
     root = Path(__file__).resolve().parents[1] / "static/assets/site-preview"
     if not (root / (stem + ".webp")).is_file():
         return f'<figure class="product-proof media-unavailable" data-media-slot="{slot}"><p>{escape(copy["media_fallback"])}</p></figure>'
-    if slot != "hero" or not (root / (stem + ".mp4")).is_file():
+    still, movie = (f"/public-assets/{stem}.{kind}?v={MEDIA_VERSION}" for kind in ("webp", "mp4"))
+    has_movie = (root / (stem + ".mp4")).is_file()
+    if slot != "hero" or not has_movie:
+        clip = f' data-clip="{movie}"' if has_movie else ""
         return (f'<figure class="product-proof" data-media-slot="{slot}">'
-                f'<img width="390" height="844" loading="lazy" src="/public-assets/{stem}.webp?v=4" alt=""></figure>')
+                f'<img width="390" height="844" loading="lazy" src="{still}" alt=""{clip}></figure>')
     return (
         f'<figure class="product-proof" data-media-slot="{slot}">'
-        f'<video width="390" height="844" poster="/public-assets/{stem}.webp?v=4" preload="none" muted playsinline disablepictureinpicture '
-        f'loop data-product-video data-src="/public-assets/{stem}.mp4?v=4" aria-label="{escape(copy["proofs"][1][0])}">'
-        f'<a href="/public-assets/{stem}.mp4?v=4">{escape(copy["play"])}</a></video>'
-        f'<noscript><a href="/public-assets/{stem}.mp4?v=4">{escape(copy["play"])}</a></noscript>'
+        f'<video width="390" height="844" poster="{still}" preload="none" muted playsinline disablepictureinpicture '
+        f'loop data-product-video data-src="{movie}" aria-label="{escape(copy["proofs"][1][0])}">'
+        f'<a href="{movie}">{escape(copy["play"])}</a></video>'
+        f'<noscript><a href="{movie}">{escape(copy["play"])}</a></noscript>'
         '</figure>'
     )
+
+
+def section_clips(lang):
+    """Every notable section at work, on the features page only: the owner keeps the home page short (2026-12-27)."""
+    copy = SITE_DESIGN[lang]
+    cards = ''.join(
+        f'<article class="show-card"><h3>{escape(title)}</h3><p>{escape(text)}</p>{product_media(lang, slot)}</article>'
+        for slot, title, text in copy["shows"]
+    )
+    return (f'<section class="show-section"><h2>{escape(copy["show_title"])}</h2><p>{escape(copy["show_intro"])}</p>'
+            f'<div class="show-grid">{cards}</div></section>')
 
 
 def design_footer(lang, tags, path):
@@ -388,6 +409,7 @@ def render_page(path, settings_obj, tags=None):
         sources = "".join(f'<a href="{esc(url)}" rel="noopener">{esc(label)}</a>' for label, url in page.get("sources", ()))
         sources = f'<p class="article-sources">{SOURCE_LABELS[lang]}: {sources}</p>' if sources else ""
         main_html = (f'<header class="article-intro"><h1>{esc(page["h1"])}</h1><p class="intro">{esc(page["intro"])}</p></header>'
+                     f'{section_clips(lang) if group == "guide-features" else ""}'
                      f'<article class="site-article">{contents}{sections}{sources}<div class="article-action">{download}</div><nav class="related-links">{related_html}</nav></article>')
     media_script = ""
     if body_kind == "subscription-page":
@@ -397,8 +419,8 @@ def render_page(path, settings_obj, tags=None):
     elif body_kind == "home-page":
         # The faint Panda behind the hero: the same drawing with moving joints.
         media_script = '<script src="/public-assets/panda-scenes.js?v=1" defer></script>'
-    if body_kind in ("home-page", "subscription-page"):
-        media_script += '<script src="/public-assets/media.js?v=6" defer></script>'
+    if body_kind in ("home-page", "subscription-page") or group == "guide-features":
+        media_script += '<script src="/public-assets/media.js?v=7" defer></script>'
     footer_html = design_footer(lang, tags, path)
     schema = json.dumps(structured_data(path, origin), ensure_ascii=False).replace("<", "\\u003c")
     return f'''<!doctype html>
@@ -415,8 +437,8 @@ def render_page(path, settings_obj, tags=None):
 <meta name="twitter:title" content="{esc(page['title'])}"><meta name="twitter:description" content="{esc(page['description'])}">
 <meta name="twitter:image" content="{esc(origin)}/public-assets/social-cover.webp?v=2">
 <link rel="alternate" type="text/plain" title="HSK AI AI information" href="/llms.txt"><link rel="icon" href="/public-assets/logo.png" type="image/png">
-<link rel="stylesheet" href="/public-assets/site.css?v=14">
-<link rel="stylesheet" href="/public-assets/navigation.css?v=4">
+<link rel="stylesheet" href="/public-assets/site.css?v=15">
+<link rel="stylesheet" href="/public-assets/navigation.css?v=5">
 <script src="/public-assets/language.js?v=7" defer></script>
 {media_script}
 <script type="application/ld+json">{schema}</script></head>
@@ -486,7 +508,7 @@ def render_reference_page(path, settings_obj, tags=None):
     source_heading = "Official sources and further reading" if path == "/knowledge/" else labels[6]
     header_html = design_header(path, lang, tags or {}) if localized else '<header class="site-header"><a class="brand" href="/"><img src="/public-assets/logo.png" width="42" height="42" alt="">HSK AI</a></header>'
     footer_html = design_footer(lang, tags or {}, path) if localized else '<footer class="site-footer"><a class="footer-brand" href="/">HSK AI</a><a href="/ru/">Русский</a><a href="/uz/">O‘zbekcha</a><a href="/tj/">Тоҷикӣ</a><a href="/knowledge/">Knowledge base (English)</a><a href="/release-notes/">Release notes (English)</a><a href="/terms">Terms of Use</a><a href="/privacy">Privacy Policy</a><a href="mailto:hskaiapp@gmail.com">Support</a></footer>'
-    navigation_assets = ('<link rel="stylesheet" href="/public-assets/navigation.css?v=4">'
+    navigation_assets = ('<link rel="stylesheet" href="/public-assets/navigation.css?v=5">'
                          '<script src="/public-assets/language.js?v=7" defer></script>') if localized else ""
     body_kind = "guide-page" if localized else "legal-page"
     article_class = ' class="site-article"' if localized else ""
@@ -500,7 +522,7 @@ def render_reference_page(path, settings_obj, tags=None):
 <meta name="robots" content="{robots}"><link rel="canonical" href="{canonical}">{hreflang}
 <meta property="og:title" content="{esc(page["title"])}"><meta property="og:description" content="{esc(page["description"])}">
 <meta property="og:type" content="website"><meta property="og:url" content="{canonical}"><meta property="og:site_name" content="HSK AI">
-<link rel="alternate" type="text/plain" href="/llms.txt"><link rel="icon" href="/public-assets/logo.png" type="image/png"><link rel="stylesheet" href="/public-assets/site.css?v=14">
+<link rel="alternate" type="text/plain" href="/llms.txt"><link rel="icon" href="/public-assets/logo.png" type="image/png"><link rel="stylesheet" href="/public-assets/site.css?v=15">
 {navigation_assets}<script type="application/ld+json">{schema}</script></head>
 <body class="public-page {body_kind}">{header_html}
 <main id="main-content" tabindex="-1"><article{article_class}><h1>{esc(page["h1"])}</h1><p class="intro">{esc(page["intro"])}</p>{reviewed}{toc_html}{sections}{related}</article></main>
@@ -539,7 +561,7 @@ def render_google_signin_privacy(path, settings_obj):
 <meta name="robots" content="index,follow"><link rel="canonical" href="{esc(canonical)}">{alternates}
 <meta property="og:title" content="{esc(page["title"])}"><meta property="og:description" content="{esc(page["description"])}">
 <meta property="og:type" content="website"><meta property="og:url" content="{esc(canonical)}"><meta property="og:site_name" content="HSK AI">
-<link rel="alternate" type="text/plain" title="HSK AI AI information" href="/llms.txt"><link rel="icon" href="/public-assets/logo.png" type="image/png"><link rel="stylesheet" href="/public-assets/site.css?v=14"></head>
+<link rel="alternate" type="text/plain" title="HSK AI AI information" href="/llms.txt"><link rel="icon" href="/public-assets/logo.png" type="image/png"><link rel="stylesheet" href="/public-assets/site.css?v=15"></head>
 <body class="public-page legal-page"><header class="site-header"><a class="brand" href="/"><img src="/public-assets/logo.png" width="40" height="40" alt="">HSK AI</a><nav class="language-switch" aria-label="Language">{language_links}</nav></header>
 <main><article><p class="eyebrow">HSK AI · GOOGLE SIGN-IN</p><h1>{esc(page["h1"])}</h1><p class="intro">{esc(page["intro"])}</p>{sections}</article></main>
 <footer class="site-footer"><span class="footer-brand">HSK AI · {esc(page["title"])} · {esc(page["updated"])}</span>{footer_links}</footer></body></html>'''

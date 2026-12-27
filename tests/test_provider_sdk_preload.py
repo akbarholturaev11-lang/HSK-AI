@@ -31,7 +31,7 @@ class PreloadFunctionTests(unittest.TestCase):
 
 
 class LifespanPreloadTests(unittest.IsolatedAsyncioTestCase):
-    async def exercise(self, enabled):
+    async def exercise(self, enabled, *, stories=None, **more):
         source = Path(__file__).resolve().parents[1] / "app/main.py"
         node = next(n for n in ast.parse(source.read_text()).body
                     if isinstance(n, ast.AsyncFunctionDef) and n.name == "lifespan")
@@ -48,7 +48,7 @@ class LifespanPreloadTests(unittest.IsolatedAsyncioTestCase):
             await asyncio.Event().wait()
 
         settings = SimpleNamespace(SMART_REMINDER_SHADOW_ENABLED=False, SMART_REMINDER_ANALYSIS_ENABLED=False,
-                                   ADMIN_PWA_ENABLED=False, ADMIN_PWA_PUSH_ENABLED=False)
+                                   ADMIN_PWA_ENABLED=False, ADMIN_PWA_PUSH_ENABLED=False, **more)
         if enabled is not Ellipsis:
             settings.PROVIDER_SDK_PRELOAD_ENABLED = enabled
         namespace = {"asynccontextmanager": contextlib.asynccontextmanager, "FastAPI": object,
@@ -57,7 +57,7 @@ class LifespanPreloadTests(unittest.IsolatedAsyncioTestCase):
             "dp": SimpleNamespace(start_polling=block), "bot": SimpleNamespace(session=SimpleNamespace(close=AsyncMock())),
             "_background_scheduler": block, "_desktop_auth_retention_scheduler": block,
             "settings": settings, "async_session_maker": Mock(),
-            "preload_provider_sdk": preload, "sender_config": lambda settings: None,
+            "story_content": SimpleNamespace(published=stories), "preload_provider_sdk": preload, "sender_config": lambda settings: None,
             "learner_pwa_sender_config": lambda settings: None,
             "dispatch_learner_pwa_push_batch": AsyncMock(return_value={"claimed": 0}),
             "_study_ai_tasks": set(), "admin_pwa_due_campaigns": SimpleNamespace(close=AsyncMock()),
@@ -71,6 +71,15 @@ class LifespanPreloadTests(unittest.IsolatedAsyncioTestCase):
             else:
                 await asyncio.sleep(0.05)
         return ran_on, loop_thread
+
+    async def test_an_open_lenta_is_read_in_a_worker_thread_before_the_first_learner(self):
+        for opened, times in ((True, 1), (False, 0), ("true", 0)):
+            with self.subTest(opened=opened):
+                read, loop_thread = [], threading.get_ident()
+                await self.exercise(False, stories=lambda preview: read.append((preview, threading.get_ident())),
+                                    COURSE_STORIES_ENABLED=opened)
+                self.assertEqual([preview for preview, _ in read], [False] * times)  # what every learner is asked for
+                self.assertNotIn(loop_thread, [thread for _, thread in read])
 
     async def test_startup_preloads_in_a_worker_thread_not_on_the_loop(self):
         ran_on, loop_thread = await self.exercise(True)
