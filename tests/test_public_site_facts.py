@@ -83,14 +83,16 @@ class PublicSiteFactsTests(unittest.TestCase):
                     found = names[key].replace("'", "‘")
                     self.assertRegex(page(code, "guide/features").lower(), re.escape(found.lower())[:-1])
 
-    def test_lenta_levels_are_those_of_the_open_series(self):
+    def test_lenta_levels_hold_every_open_series(self):
+        # The owner's words (2026-12-27): HSK 1–4 at once, the other series are being prepared.
         stories = [json.loads(file.read_text(encoding="utf-8")) for file in (ROOT / "app/course_content/stories").glob("*.json")]
-        levels = {f"HSK {level[-1]}" for story in stories if not story.get("hidden") for level in story["levels"]}
+        levels = {int(level[-1]) for story in stories if not story.get("hidden") for level in story["levels"]}
         for lang, code in CODES.items():
             with self.subTest(lang=lang):
                 (said,) = [body for title, body in PAGES[f"/{code}/guide/features/"]["sections"]
                            if title.startswith(("Lenta", "Лента"))]
-                self.assertEqual(set(re.findall(r"HSK \d", said)), levels)
+                first, last = map(int, re.search(r"HSK (\d)–(\d)", said).groups())
+                self.assertLessEqual(levels, set(range(first, last + 1)))
 
     def test_lenta_limits_are_the_defaults_of_the_server(self):
         free, trial = (LimitConfig().limit_for(state, actions.STORY_PART).limit
