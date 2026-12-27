@@ -57,6 +57,11 @@ Two stages, one draft pull request each. Stage B starts only after stage A was r
 - [x] 4.2 Pictures of every new screen in UZ, RU and TJ at 320 and 390 px, web and Android, in `docs/learning-retention/early-days/`.
   - `docs/learning-retention/early-days/`: web, Android and Android with a large font. The level sheet on Android is the existing one with fewer levels and has no picture.
 - [ ] 4.3 The affected server, web and Android suites; what fails on `main` too is named with proof. Draft pull request, required CI green. Stop and report.
+  - Server, everything outside the browser: `python -m pytest -q -n 4 --ignore=tests/e2e tests`: 7206 passed, 1554 skipped, 4 failed. Three were this change's: `tests/test_hsk30_switch_ui_contract.py` names the exact signatures of the track switch and of the Android level sheet, and the code had changed them. The code went back to those signatures; the test was not touched. The fourth, `tests/test_one_panda.py`, fails on `main` (`1539fe50`) in the same way: a picture in `docs/smart-reminders/device-qa-20261224/` that this change does not touch.
+  - After that repair, all server tests that read the page, the module or the Android sources: 1230 passed, 68 skipped, 2 failed: the same picture, and `tests/test_pwa_browser_auth.py::…::test_pwa_live_voice_requires_origin_cookie_csrf_flag_and_session_owner`, which allows itself two seconds and ran beside two browsers; alone it passes in 1.8 s. Neither the test nor the voice code is changed here.
+  - PostgreSQL 16: `tests/test_early_days_return.py tests/test_early_days_platforms.py tests/test_smart_reminder_messages.py`: 123 passed; the seven moment suites of the CI step: 236 passed.
+  - `tests/e2e/test_early_days_web.py`: 82 passed in Chromium and 82 in WebKit, the first in a clean environment with only `pytest` and `playwright`, as in CI. The first CI run had failed there because the test imported the server; it now reads the lesson file.
+  - `./gradlew testPlayDebugUnitTest testDirectDebugUnitTest lintPlayDebug lintDirectDebug`: 1237 and 1326 tests, 0 failed, lint passes.
 
 ## Stage B
 

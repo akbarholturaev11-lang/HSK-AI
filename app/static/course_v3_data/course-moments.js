@@ -1958,7 +1958,7 @@
       });
     });
     function pickLevel(levels) {
-      root.openCourseTrackPicker({ levels: levels, pick: function (level) { answered(function () { change(level, "harder"); }); } });
+      root.openCourseLevelPicker({ levels: levels, pick: function (level) { answered(function () { change(level, "harder"); }); } });
       var mine = asking = { left: stay };
       root._afterLessonSheetClose = function () { if (asking === mine) { asking = null; stay(); } };
     }

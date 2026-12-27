@@ -2081,7 +2081,7 @@ function hideCourseTrackSwitchPreparing(){
     App.closeSheet();
   }
 }
-function switchCourseTrack(target,requestedLevel,asked){ /* asked: the question about a left first lesson; it changes a level only while nothing was finished. */
+function switchCourseTrack(target,requestedLevel){ var started="",asked=arguments[2]; /* The question about a left first lesson: it changes a level only while nothing was finished. */
   target=target==="hsk30"?"hsk30":"hsk20";
   requestedLevel=requestedLevel?normalizeLevel(requestedLevel):"";
   if(!asked&&target===currentCourseTrack()&&(!requestedLevel||requestedLevel===normalizeLevel((MAP&&MAP.level)||getSelectedLevel()))){App.closeSheet();return}
@@ -2105,9 +2105,9 @@ function switchCourseTrack(target,requestedLevel,asked){ /* asked: the question 
       COURSE_TRACK_STATE=d;
       var lv=normalizeLevel(d.active_level||(d.tracks&&d.tracks[target]&&d.tracks[target].level)||(target==="hsk30"?"nhsk1":"hsk1"));
       // Keep the panda loader up through the map fetch and render, not just the POST.
-      var opened=loadLevel(lv);return asked?Promise.resolve(opened).then(function(){asked(lv)}):opened;
+      started=lv;return loadLevel(lv);
     });
-  }).catch(function(e){
+  }).then(function(){if(asked&&started)asked(started)}).catch(function(e){
     hideCourseTrackSwitchPreparing();
     var error=String(e&&e.message||"");if(asked&&error==="course_already_started"){Promise.resolve(loadLevel(getSelectedLevel())).then(function(){asked("")});return}
     if(target==="hsk30"&&/^hsk30_(unlock_required|payment_pending|disabled)/.test(error)){
@@ -2314,7 +2314,7 @@ function coursePickerConfirm(){
   // Same-version band changes must send the explicit level; null only restores another version.
   switchCourseTrack(track,(track===currentCourseTrack()||level!==saved)?level:null);
 }
-function openCourseTrackPicker(only){COURSE_PICKER_ONLY=only||null;if(only){COURSE_PICKER_STATUS=COURSE_TRACK_STATE||{};COURSE_PICKER_TRACK=currentCourseTrack();COURSE_PICKER_LEVEL=only.levels[0];renderCoursePicker();return}
+function openCourseLevelPicker(only){COURSE_PICKER_ONLY=only;COURSE_PICKER_STATUS=COURSE_TRACK_STATE||{};COURSE_PICKER_TRACK=currentCourseTrack();COURSE_PICKER_LEVEL=only.levels[0];renderCoursePicker()} function openCourseTrackPicker(){ COURSE_PICKER_ONLY=null;
   // Render from the existing server snapshot instantly; the actual switch
   // always refreshes entitlements before POST.
   courseTrackStatus(false).then(function(status){
@@ -11566,7 +11566,7 @@ window.addEventListener("pageshow",function(ev){
 <script src="/course_v3_data/desktop-download.js?v=20261021-7c7c08f4f975"></script>
 <script src="/course_v3_data/profile-carousel.js?v=20261121-85dc6737bb77"></script>
 <script src="/course_v3_data/iphone-pwa-fx.js?v=20261105-3f4db4191370"></script>
-<script src="/course_v3_data/course-moments.js?v=20261227-faccf465fdc2"></script>
+<script src="/course_v3_data/course-moments.js?v=20261227-1e5b913bc6c1"></script>
 <script src="/course_v3_data/iphone-pwa-refresh.js?v=20261226-b2991499d7b8"></script>
 <script src="/course_v3_data/iphone-pwa-notices.js?v=20261223-c6f5c32a38e2"></script>
 <script src="/course_v3_data/iphone-pwa-feedback.js?v=20261226-3021ffde6986"></script>

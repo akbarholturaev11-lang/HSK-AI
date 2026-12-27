@@ -66,7 +66,7 @@ import com.pomp.hskai.core.design.components.HskPrimaryButton
 import com.pomp.hskai.core.design.components.PandaCompanion
 import com.pomp.hskai.core.design.components.PandaScene
 import com.pomp.hskai.core.design.components.rememberHskCues
-import com.pomp.hskai.feature.course.CourseChoiceSheet
+import com.pomp.hskai.feature.course.CourseLevelSheet
 import kotlinx.coroutines.launch
 
 /**
@@ -97,11 +97,11 @@ internal fun EarlyDaysHome(
         is LeftLesson -> {
             var levels by remember(asked.key) { mutableStateOf(false) }
             if (levels) {
-                CourseChoiceSheet(
-                    hsk30 = null, currentLevel = currentLevel, only = asked.harder, onDismiss = later,
-                    onConfirm = { _, level ->
+                CourseLevelSheet(
+                    currentLevel = currentLevel, levels = asked.harder, onDismiss = later,
+                    onConfirm = { level ->
                         onClosed()
-                        if (level != null) onLevel(LevelAnswer(level, asked.key, "harder"))
+                        onLevel(LevelAnswer(level, asked.key, "harder"))
                     },
                 )
             } else EarlyDaysSheet(onDismiss = later) {

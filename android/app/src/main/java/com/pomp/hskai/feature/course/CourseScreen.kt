@@ -774,6 +774,15 @@ private fun Hsk30PromoDialog(
     }
 }
 
+/** «I know this»: the same sheet with only [levels] of the learner's own version, which the server already allowed. */
+@Composable
+internal fun CourseLevelSheet(currentLevel: String, levels: List<String>, onDismiss: () -> Unit, onConfirm: (String) -> Unit) {
+    CourseChoiceSheet(
+        hsk30 = null, currentLevel = currentLevel, only = levels, onDismiss = onDismiss, onLocked = {},
+        onConfirm = { _, level -> if (level != null) onConfirm(level) },
+    )
+}
+
 /**
  * Bottom sheet shared by HSK 2.0 and HSK 3.0. Changing the version
  * preselects its saved band; tapping Confirm with this band sends null so
@@ -781,13 +790,13 @@ private fun Hsk30PromoDialog(
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-internal fun CourseChoiceSheet(
+private fun CourseChoiceSheet(
     hsk30: com.pomp.hskai.domain.model.CourseHsk30?,
     currentLevel: String,
     onDismiss: () -> Unit,
     onConfirm: (String, String?) -> Unit,
-    onLocked: () -> Unit = {},
-    /** «I know this»: only these levels of the learner's own version, which the server already allowed. */
+    onLocked: () -> Unit,
+    /** Only these levels, without the version row; see [CourseLevelSheet]. */
     only: List<String>? = null,
 ) {
     val activeTrack = if (currentLevel.startsWith("nhsk")) "hsk30" else "hsk20"

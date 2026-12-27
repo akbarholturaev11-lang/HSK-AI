@@ -135,8 +135,8 @@ class Early(Web):
 
 
 def _foundation():
-    from app.api.miniapp_entitlements import _read_course_lesson
-    return _read_course_lesson("hsk1", 1)["foundation"]
+    lesson = STATIC / "course_v3_data" / "hsk1" / "lesson_01.json"
+    return json.loads(lesson.read_text(encoding="utf-8"))["foundation"]
 
 
 FOUNDATION = _foundation()
