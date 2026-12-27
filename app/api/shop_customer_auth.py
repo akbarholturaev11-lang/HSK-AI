@@ -5,24 +5,66 @@ Mounted independently in app/main.py so learner PWA routes and analytics remain 
 
 from __future__ import annotations
 
+import base64
 import hashlib
 import json
+from urllib.parse import parse_qs
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse
+from fastapi.routing import APIRoute
+from starlette.routing import Match
 
 from app.services.pwa_auth_service import PWA_SESSION_COOKIE, PwaAuthError, PwaAuthService
 
 _NO_STORE = {"Cache-Control": "no-store", "Pragma": "no-cache"}
 
 
-def create_shop_customer_router(*, session_factory, settings_obj) -> APIRouter:
+_SHARED_OAUTH_ROUTES = frozenset({("/oauth/authorize", "GET"), ("/oauth/token", "POST")})
+
+
+def _shop_oauth_intent(scope, settings_obj):
+    """Classify shared endpoints without bypassing either handler's validation."""
+    client = getattr(settings_obj, "SHOP_CUSTOMER_CLIENT_ID", "")
+    if scope["method"] == "GET":
+        raw = scope.get("query_string", b"")
+        if len(raw) > 4096:
+            return False
+        try:
+            values = parse_qs(raw.decode("ascii"), keep_blank_values=True, max_num_fields=64)
+        except (UnicodeError, ValueError):
+            return False
+        # A malformed attempt declaring Shop intent must reach its validator,
+        # including duplicate parameters (which the validator rejects).
+        return ("shop_customer_signin" in values.get("purpose", [])
+                or bool(client and client in values.get("client_id", [])))
+    # Admin MCP strictly requires no Authorization header. Shop requires
+    # one exact confidential client Basic header. Never inspect the body,
+    # decode a second header, or log credential data.
+    headers = [value for name, value in scope.get("headers", []) if name.lower() == b"authorization"]
+    if len(headers) != 1 or len(headers[0]) > 2048 or not headers[0].startswith(b"Basic "):
+        return False
+    try:
+        username, _ = base64.b64decode(headers[0][6:], validate=True).decode("ascii").split(":", 1)
+    except (ValueError, UnicodeError):
+        return False
+    return bool(client and username == client)
+
+
+def create_shop_customer_router(*, session_factory, settings_obj, shared_dispatch: bool | None = None) -> APIRouter:
     """Parent customer issuer; independent from all learner/admin/P7 routes."""
-    import base64
     from app.services.shop_customer_auth_service import ShopCustomerIssuer, SHOP_ACCOUNT_COOKIE, SHOP_LOGIN_COOKIE, SHOP_ACCOUNT_TTL
     from app.services.shared_principal_service import PrincipalError
     from app.services.oidc_verifier import OidcVerificationError
-    router = APIRouter(tags=["shop-customer-auth"])
+    class ShopOAuthIntentRoute(APIRoute):
+        def matches(self, scope):
+            match, child_scope = super().matches(scope)
+            if match == Match.FULL and not _shop_oauth_intent(scope, settings_obj):
+                return Match.NONE, {}
+            return match, child_scope
+
+    router = APIRouter(tags=["shop-customer-auth"],
+                       route_class=ShopOAuthIntentRoute if shared_dispatch is True else APIRoute)
 
     def error(exc):
         return JSONResponse({"error": getattr(exc,"code","invalid_grant")},
@@ -206,7 +248,8 @@ fetch('/oauth/telegram/return',{method:'POST',headers:{'Content-Type':'applicati
             values = {k:v[0] for k,v in params.items()}
             if set(values)-{"grant_type","code","client_id","redirect_uri","code_verifier","state","audience","purpose"}:
                 raise PwaAuthError("invalid_request",status_code=400)
-            header = request.headers.get("authorization","")
+            headers = request.headers.getlist("authorization")
+            header = headers[0] if len(headers) == 1 else ""
             if not header.startswith("Basic ") or len(header)>2048:
                 raise PwaAuthError("invalid_client")
             try:
@@ -286,4 +329,12 @@ fetch('/oauth/telegram/return',{method:'POST',headers:{'Content-Type':'applicati
         except (ValueError, TypeError):
             return error(PwaAuthError("invalid_request", status_code=400))
 
+    if shared_dispatch is not None:
+        # Only the two colliding routes move in front of Admin MCP, with
+        # a conditional match. Other Shop endpoints keep their old position.
+        router.routes = [
+            route for route in router.routes
+            if (any((route.path, method) in _SHARED_OAUTH_ROUTES for method in route.methods)
+                == shared_dispatch)
+        ]
     return router
