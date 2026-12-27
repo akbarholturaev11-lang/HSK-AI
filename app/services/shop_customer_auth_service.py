@@ -95,6 +95,26 @@ class ShopCustomerIssuer:
     def digest(self, namespace, token):
         return self.desktop._hash("shop-customer-" + namespace, token)
 
+    def telegram_subject(self, provider_hash):
+        """Shop-scoped pseudonym; never the raw Telegram ID or learner HMAC."""
+        return self.digest("telegram-sub:" + self.client_id, provider_hash)
+
+    def telegram_subject_for_client(self, telegram_id, client_id, credential):
+        """Stateless alias for the confidential Shop worker after it verifies initData.
+
+        This deliberately does not look up a principal, indicate whether an
+        account exists, create a user, or issue any session. Shop still has to
+        match an existing local verified Telegram binding.
+        """
+        self.require_enabled()
+        expected = str(getattr(self.settings, "SHOP_CUSTOMER_CLIENT_CREDENTIAL", ""))
+        if (client_id != self.client_id or len(expected) < 32 or not isinstance(credential, str)
+                or not hmac.compare_digest(expected, credential)):
+            raise PwaAuthError("invalid_client", status_code=401)
+        if not isinstance(telegram_id, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", telegram_id):
+            raise PwaAuthError("invalid_request", status_code=400)
+        return self.telegram_subject(self.desktop.identity_subject_hash("telegram", telegram_id))
+
     async def mint_account_session(self, principal_id, *, method):
         from app.db.models.shop_customer_auth import CustomerAccountSession
         principal = await self.principals.require_active(principal_id)
@@ -188,15 +208,22 @@ class ShopCustomerIssuer:
         # Subject is client-scoped; raw principal/users/provider IDs never leave.
         subject = self.digest("sub:" + self.client_id, principal.id)
         from app.db.models.shared_principal import PrincipalProvider
-        telegram = await self.session.scalar(select(PrincipalProvider).where(
-            PrincipalProvider.principal_id == principal.id, PrincipalProvider.provider == "telegram",
-            PrincipalProvider.status == "active"))
+        # Legal v2026-12-17 authorizes this alias only on verified Telegram
+        # sign-in, not unrelated Google or existing learner sessions.
+        telegram = None
+        if account.method == "telegram":
+            providers = (await self.session.scalars(select(PrincipalProvider).where(
+                PrincipalProvider.principal_id == principal.id, PrincipalProvider.provider == "telegram",
+                PrincipalProvider.status == "active"))).all()
+            if len(providers) != 1:
+                raise PwaAuthError("owner_collision" if providers else "missing_subject", status_code=403)
+            telegram = providers[0]
         claims = {"iss": self.issuer, "sub": subject, "aud": self.audience, "azp": self.client_id,
             "purpose": "shop_customer_signin", "scope": "openid", "nonce": row.nonce,
             "iat": now, "exp": now+300, "authTime": account.auth_time,
             "revocationEpoch": principal.revocation_epoch, "accountStatus": "active",
             "hasLearnerProfile": principal.learner_user_id is not None,
-            "verifiedMethod": account.method, "verifiedTelegramSub": telegram.subject_hash if telegram else None}
+            "verifiedMethod": account.method, "verifiedTelegramSub": self.telegram_subject(telegram.subject_hash) if telegram else None}
         token = jwt.encode(claims, self._signing_key(), algorithm="EdDSA", headers={
             "kid": getattr(self.settings, "SHOP_CUSTOMER_SIGNING_KID", ""), "typ": "JWT"})
         # CAS complements row locks (and enforces one use in SQLite too).
@@ -250,7 +277,7 @@ class ShopCustomerIssuer:
         destination = self.issuer+"/oauth/authorize?"+urlencode(json.loads(row.authorization_json))
         return destination, cookie
 
-    async def start_telegram(self, values):
+    async def start_telegram(self, values, *, expected_principal_id=None):
         import json
         from app.db.models.shop_customer_auth import CustomerLoginAttempt
         values = self.validate_authorization(values)
@@ -259,7 +286,8 @@ class ShopCustomerIssuer:
             raise PwaAuthError("shop_telegram_unavailable",status_code=503)
         attempt_id,browser = secrets.token_urlsafe(32),secrets.token_urlsafe(32)
         self.session.add(CustomerLoginAttempt(id=attempt_id,browser_hash=self.digest("browser",browser),
-            provider="telegram",authorization_json=json.dumps(values),expires_at=_now()+timedelta(seconds=300)))
+            provider="telegram",authorization_json=json.dumps(values),expected_principal_id=expected_principal_id,
+            expires_at=_now()+timedelta(seconds=300)))
         return f"https://t.me/{username}?start=shop_signin_{attempt_id}",browser
 
     async def finish_telegram(self,attempt_id,proof,browser,*,active_cookie=None):

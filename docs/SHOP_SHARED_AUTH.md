@@ -44,3 +44,15 @@ The checked-in v1 fixture is a byte-exact test artifact, with paired checkout
 verification via `SHOP_AUTH_CONTRACT_ROOT`. Its fourteen cases include the
 eight required identity scenarios. Runtime signature and concurrency tests
 are separate from the deterministic contract evaluator.
+
+Customer legal v2026-12-17: `verifiedTelegramSub` is emitted only after a
+verified Telegram sign-in. Google and existing learner sessions expose only
+the pinned issuer subject, not a linked Telegram identifier. The Shop-scoped
+Telegram pseudonym is derived from the existing verified-provider HMAC and
+issuer client ID. `POST /oauth/shop-telegram-subject` uses only the confidential
+Shop client credential, accepts a Telegram ID already verified by the Shop
+worker's own signed Mini App initData, returns its alias, and never reads or
+creates an account, issues a session, or reports account existence. It is
+no-store, size/purpose/client checked and rate bounded. The Shop still must
+resolve the alias against its own existing verified identity; without the
+resolver, the Mini App stays guest and cannot create a second account.
