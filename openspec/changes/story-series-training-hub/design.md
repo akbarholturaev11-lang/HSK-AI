@@ -86,7 +86,7 @@ One router factory for the three surfaces (the `course_friends.py` pattern):
 | Words | The saved words, with a description of those the dictionary does not have; sets or clears one |
 | Ask | A typed question (section 4) |
 
-**Order of the feed,** a plain sort: the series in progress; then those of the learner's level with 85–95 % known words; among them more words due for review. A swipe takes the next one that has an unwatched part.
+**Order of the feed,** a plain sort: the series in progress; then those of the learner's level, then those of the level beside it (`BESIDE`: HSK 2 for HSK 1, HSK 3 for HSK 4; the owner, 2026-12-27, before Lenta opened for everybody); in both, first the ones with 85–95 % known words; among them more words due for review. The file of a series still names only the level it is made for, so the check of its words does not change. A swipe takes the next one that has an unwatched part.
 
 **Tables:** `story_part_progress` (learner + series + part: platform, started, finished, first answer) and `user_words` (learner + word: saved time, number of lookups, last lookup). Both are bounded by the content and by 500 saved words, so no clean-up job is needed. Both go with the account on deletion and reset.
 
