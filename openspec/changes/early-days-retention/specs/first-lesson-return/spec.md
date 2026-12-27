@@ -14,6 +14,11 @@ While the switch is open for the learner, Smart SHALL choose a text of the kind 
 - **WHEN** eight local days have passed since the last start and nothing was finished
 - **THEN** the ordinary kinds are used again
 
+#### Scenario: Starter 0 left on Android
+
+- **WHEN** a beginner opened Starter 0 in the Android app, an already released version included, and left it
+- **THEN** the server knows the start, and the reminder and the question treat it like a left lesson
+
 #### Scenario: A learner who never opened a lesson
 
 - **WHEN** the account finished onboarding and has no start

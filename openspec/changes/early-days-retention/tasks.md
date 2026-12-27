@@ -13,7 +13,7 @@ Two stages, one draft pull request each. Stage B starts only after stage A was r
 
 ### 1. R1 — the reminder
 
-- [ ] 1.1 `last_lesson_start` and `first_lesson_left` in `course_lesson_start_grant.py`; the switch in `app/config.py`.
+- [ ] 1.1 `last_lesson_start` and `first_lesson_left` in `course_lesson_start_grant.py`; the switch in `app/config.py`; the start of Starter 0 recorded for Android too.
 - [ ] 1.2 The kind `unfinished` in `smart_reminder_messages.py`; six texts in the canonical notification catalogs, UZ/RU/TJ, generated.
 - [ ] 1.3 Migration for the situation check; model `SITUATIONS`; the Admin label and its Uzbek Cyrillic, Russian and Tajik text.
 - [ ] 1.4 Tests: every scenario of the spec, the order of kinds, a retry keeps its text, Telegram, PWA and Android delivery, an Admin custom text still wins, SQLite and PostgreSQL. Migration up, down and up on PostgreSQL.
