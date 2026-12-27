@@ -20,21 +20,24 @@ A checkbox records verified local evidence only. Merge, deploy, a setting in pro
 
 ## 3. The Shop card on the server (stage B)
 
-- [ ] 3.1 Migration: nullable `offer_ref` on `course_ad_views`. Verify: up, down and up on PostgreSQL with rows present.
-- [ ] 3.2 The learner's repeated skills, the ranked products and the call of `decide`; the country by `phone_place` and any other sign the product already holds (owner, 2026-12-28). Verify: every NO_SHOW reason, both Shop sources off and on, another level, a missing title.
-- [ ] 3.3 `next_offer`: Shop, ordinary ad, nothing; the shared daily number; the `offers=1` client mark; the report of a shown card. Verify: every scenario of the spec; the lesson's answer is unchanged when the Shop part fails.
-- [ ] 3.4 Count Shop cards apart from ordinary ads in the admin's view totals. Verify: the analytics and monitoring registries.
-- [ ] 3.5 The folder of a product's screen, its check and a preview at 390 and 320 px in three languages; `photo` and `price` as optional fields of the signed catalogue. Verify: a wrong or missing language, a place outside the picture, a heavy picture and an unknown product are refused; today's catalogue is still accepted.
+- [x] 3.1 Migration: nullable `offer_ref` on `course_ad_views`. Verify: up, down and up on PostgreSQL 15 with 5 000 rows present; the way down is refused while a Shop view exists.
+- [x] 3.2 The learner's repeated skills, the ranked products and the call of `decide`; the country by `phone_place` and any other sign the product already holds (owner, 2026-12-28). Verify: every NO_SHOW reason, both Shop sources off and on, another level, a missing title.
+- [x] 3.3 `next_offer`: Shop, ordinary ad, nothing; the shared daily number; the `offers=1` client mark; the report of a shown card. Verify: every scenario of the spec; the lesson's answer is unchanged when the Shop part fails.
+- [x] 3.4 Count Shop cards apart from ordinary ads in the admin's view totals. Verify: the analytics and monitoring registries.
+- [x] 3.5 The folder of a product's screen, its check and a preview at 390 and 320 px in three languages; `photo` and `price` as optional fields of the signed catalogue. Verify: a wrong or missing language, a place outside the picture, a heavy picture and an unknown product are refused; today's catalogue is still accepted.
 
 ## 4. The Shop card on the screens (stage B)
 
 - [x] 4.1 Draw the screens of three products and show them to the owner. Approved on 2026-12-28 with the three-zone formula; the rules are in `.agents/skills/hsk-ai-shop-scene/SKILL.md`. The same day the owner asked for a moving process; a moving sample was made. The three products and their prices were samples.
-- [ ] 4.2 Web: Telegram and PWA, with the movement at a steady frame rate. Verify: Chromium and WebKit at 390 and 320 px, one Back, the button opens the Shop, the next step after closing.
-- [ ] 4.3 Android Direct; Play sends no `offers=1`. Verify: unit tests, both builds, an emulator run.
+- [x] 4.2 Web: Telegram and PWA, with the movement at a steady frame rate. Verify: `tests/e2e/test_shop_scene_web.py` in Chromium and WebKit at 390 and 320 px in three languages: the seller's own page, free practice, «Later», one Back, a picture that does not come, the next step after closing.
+- [x] 4.3 Android Direct; Play sends no `offers=1`. Verify: `AdViewModelTest`, `SceneClockTest`, both builds, an emulator with Android 15: a whole lesson, its celebration, then the screen; both sellers' pages; the second showing without a request for a picture; the way back to the course.
+- [x] 4.4 Every button of a product opens its own seller, LakLak or the Shop, on the advice screen and under the lesson's video (owner, 2026-12-28). Verify: both sellers, three languages, three transports; an address of the other seller gives no button.
+- [x] 4.5 The rules for adding a product, `scripts/shop_scene.py check` and `preview`. Verify: `tests/test_shop_scenes.py`.
+- [x] 4.6 A lost request, picture or scene reaches the owner's Inbox. Verify: the four monitoring chains on PostgreSQL; the lesson goes on in each case.
 
 ## 5. Acceptance
 
 - [ ] 5.1 The full Python suite, guards, Android unit tests and required CI.
 - [ ] 5.2 A real iPhone and Telegram by the owner; a real Android phone when there is one.
 - [ ] 5.3 One real Shop product end to end after the bridge is on.
-- [ ] 5.4 The Shop's part, in its own repository: photo and price in the signed catalogue, and the first product on sale.
+- [ ] 5.4 The Shop's part, in its own repository: photo, price and LakLak's own product page in the signed catalogue, and the first product on sale.

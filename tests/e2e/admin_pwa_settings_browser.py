@@ -1018,7 +1018,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     async with fixture.sessions() as db:
                         await AdPlacementService(db).save_settings(baseline)
                         db.add(CourseAdView(level="hsk1",lesson_order=1,placement="lesson_end",
-                                            client=None,completed=True))
+                                            client=None,completed=True,action="link"))
                         await db.commit()
                     initial_audits=await audit_count()
                     initial_options=len([path for path,_ in calls if path.endswith("step-up/options")])
@@ -1032,6 +1032,8 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         views=page.locator(".placement-views")
                         missing=views.get_by_role("row").filter(has_text="Номаълум")
                         await expect(missing.get_by_role("cell")).to_have_text(["1","0"])
+                        opened=views.get_by_role("row").filter(has_text="Ҳаволани очди")
+                        await expect(opened.get_by_role("cell")).to_have_text(["1","0"])
                         await expect(page.locator('[data-marketing-kind="limit_restore"] small')).to_have_text("Кўришлар · 7 кун: 0")
                         await page.screenshot(path=str(output/f"ad-placement-views-{width}.png"))
                         await page.locator(f'.placement-card[data-ad-placement="{placement}"]').click()
