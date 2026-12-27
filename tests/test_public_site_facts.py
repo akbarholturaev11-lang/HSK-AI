@@ -83,6 +83,15 @@ class PublicSiteFactsTests(unittest.TestCase):
                     found = names[key].replace("'", "‘")
                     self.assertRegex(page(code, "guide/features").lower(), re.escape(found.lower())[:-1])
 
+    def test_lenta_levels_are_those_of_the_open_series(self):
+        stories = [json.loads(file.read_text(encoding="utf-8")) for file in (ROOT / "app/course_content/stories").glob("*.json")]
+        levels = {f"HSK {level[-1]}" for story in stories if not story.get("hidden") for level in story["levels"]}
+        for lang, code in CODES.items():
+            with self.subTest(lang=lang):
+                (said,) = [body for title, body in PAGES[f"/{code}/guide/features/"]["sections"]
+                           if title.startswith(("Lenta", "Лента"))]
+                self.assertEqual(set(re.findall(r"HSK \d", said)), levels)
+
     def test_lenta_limits_are_the_defaults_of_the_server(self):
         free, trial = (LimitConfig().limit_for(state, actions.STORY_PART).limit
                        for state in (EntitlementState.FREE, EntitlementState.TRIAL_ACTIVE))
