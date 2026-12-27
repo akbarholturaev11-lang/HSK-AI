@@ -43,6 +43,11 @@ While the switch is open, the course home SHALL offer the moment `first_lesson` 
 - **WHEN** the learner closes the lesson and is on the course home 10 minutes later
 - **THEN** no question is shown
 
+#### Scenario: Opened twice on one day
+
+- **WHEN** the learner opens the first lesson in the morning and again in the evening on Android, and leaves it
+- **THEN** the 30 minutes are counted from the evening
+
 #### Scenario: The first lesson is finished
 
 - **WHEN** any study has given XP

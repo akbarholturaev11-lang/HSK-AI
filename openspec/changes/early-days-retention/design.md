@@ -21,9 +21,15 @@ Switch: `COURSE_FIRST_LESSON_RETURN_*`, one for both parts, because they are one
 **Who.** One helper answers for both parts, `first_lesson_left(session, profile, now)` in `course_lesson_start_grant.py`:
 
 1. `profile.xp_total == 0` and no `last_activity_date`. This costs nothing and ends the question for everybody who ever finished anything, so the map gets no query for an ordinary learner.
-2. The latest start among `v3_lesson_authorized_start`, `android_lesson_started` and `foundation_started` of this account. It returns the time, level, lesson and whether it was Starter 0. No start means the learner never opened a lesson: neither part speaks to them.
+2. The learner's last start: its time, level, lesson and whether it was Starter 0. No start means the learner never opened a lesson, and neither part speaks to them.
 
-**Starter 0 on Android leaves no start today.** `foundation_started` is sent only by the web page; `AndroidCourseService.foundation` hands the lesson out and records nothing, so a beginner who left it would be missed by both parts. Record it on the server, with the same renewed row as `remember_authorized_lesson_start` under a key of its own that no lesson can have (`has_recent_authorized_lesson_start` must never accept it as the start of a lesson), only while the switch is open and Starter 0 is not finished. Check first whether the app loads Starter 0 in advance; if it does, record the learner's real opening instead. The web may use the same record. Done on the server, it also works for Android versions that are already installed.
+**One record of the start for every host.** What exists today is not enough by itself: `v3_lesson_authorized_start` is renewed at every opening but is written only for the web; `android_lesson_started` is written once a UTC day and is not renewed, so "30 minutes ago" would be wrong after a second opening; Starter 0 on Android is recorded nowhere, because `AndroidCourseService.foundation` only hands it out. Therefore the server keeps one row for each account in the existing `course_miniapp_events`, renewed at every opening like `remember_authorized_lesson_start`, with a dedupe key of its own. It is written after the access checks of the three lesson starts and of the two Starter 0 reads, only while the switch is open and the account has no XP.
+
+- `has_recent_authorized_lesson_start` must never accept this row as permission to finish a lesson. It selects by dedupe key, so another key is enough; a test proves it.
+- The row must not count as study or as a lesson start in any analytics reader.
+- Check whether the Android app loads Starter 0 in advance. If it does, record the learner's real opening instead.
+- For learners who left before the switch was opened, the three older events are the fallback for this first time only.
+- Everything is on the server, so Android versions that are already installed are covered.
 
 **R1, the reminder.** `MessageFacts` gets `left_first_lesson`. `situation()` returns `unfinished` for it before every other kind, during seven local days after the last start; then the ordinary order returns. `POOLS["unfinished"] = 6`. The hour, the consent, the channel, the once-a-day ledger and the way a text is chosen are not touched, and there is no second sender (D38).
 
@@ -55,7 +61,7 @@ Consumers of a kind that must change together: the model's `SITUATIONS`, the mig
 Title: «Davom etamizmi?». Panda with a speech bubble on top, three rows with icons, no extra button; the system's back closes it like «Keyinroq».
 
 - The server sends only rows that work. A closed or locked HSK 3.0 level is not offered; access is decided by `CourseTrackService`, not by this screen.
-- A level change resets the band to its beginning. This learner has finished nothing, so nothing is lost. The server checks that again in the same transaction, so a stale screen of a second phone cannot reset real progress: when XP exists, the row answers "not available" and the course opens as it is.
+- A level change resets the band to its beginning. This learner has finished nothing, so nothing is lost. A level change does not travel with the moment's report: it goes through the existing track switch of each host (`/api/v3/course-tracks/switch`, its PWA twin and Android's `switch_course_track`). These three requests get one optional field that means "only if nothing was finished yet". `CourseTrackService.change_level` checks it after it has locked the owner's row and answers 409 when XP exists, so a stale screen of a second phone cannot reset real progress; the client then opens the course as it is. Without the field the switch works as before. The moment is reported after the switch has answered.
 - **Starter 0 opens by itself** on the web (`finishBootIntents`) and on Android (`foundation.mustComeFirst`). The question must stand before that; «Davom etaman» then goes on along the same path. A learner who comes through a reminder, a link or «Davom» has already answered: no question, the lesson opens.
 
 `MomentAck.action` gets `easier` and `harder`. Facts: `moment_shown` and `moment_completed` with the kind, the choice and whether it was Starter 0.

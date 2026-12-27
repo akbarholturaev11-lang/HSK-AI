@@ -13,14 +13,14 @@ Two stages, one draft pull request each. Stage B starts only after stage A was r
 
 ### 1. R1 — the reminder
 
-- [ ] 1.1 `last_lesson_start` and `first_lesson_left` in `course_lesson_start_grant.py`; the switch in `app/config.py`; the start of Starter 0 recorded for Android too.
+- [ ] 1.1 One renewed record of the last start for the three hosts and Starter 0, `last_lesson_start` and `first_lesson_left` in `course_lesson_start_grant.py`; the switch in `app/config.py`.
 - [ ] 1.2 The kind `unfinished` in `smart_reminder_messages.py`; six texts in the canonical notification catalogs, UZ/RU/TJ, generated.
 - [ ] 1.3 Migration for the situation check; model `SITUATIONS`; the Admin label and its Uzbek Cyrillic, Russian and Tajik text.
 - [ ] 1.4 Tests: every scenario of the spec, the order of kinds, a retry keeps its text, Telegram, PWA and Android delivery, an Admin custom text still wins, SQLite and PostgreSQL. Migration up, down and up on PostgreSQL.
 
 ### 2. R2 — the question
 
-- [ ] 2.1 The moment, its rows and its count in `course_moments.py` and `home_state`; `easier` and `harder` in the three `MomentAck` contracts; the refusal when XP exists.
+- [ ] 2.1 The moment, its rows and its count in `course_moments.py` and `home_state`; `easier` and `harder` in the three `MomentAck` contracts; the optional condition of the three track switches and its refusal when XP exists.
 - [ ] 2.2 Web, both hosts: the window in `course-moments.js`, before Starter 0's own opening; back, swipe and Escape close it.
 - [ ] 2.3 Android: the same window in `feature/moments`, before `foundation.mustComeFirst` opens Starter 0.
 - [ ] 2.4 Tests: rules at their edges, the number of statements for an ordinary learner, another account, both web hosts in Chromium and WebKit, Android unit tests; the shipped Android parser ignores the unknown kind.
