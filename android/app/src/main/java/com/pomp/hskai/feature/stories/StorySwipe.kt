@@ -47,13 +47,13 @@ internal class StorySwipe(
     private val scope: CoroutineScope,
     private val shown: () -> Any?,
     private val may: (Int) -> Boolean,
+    private val beside: (Int) -> StoryStop?,
     private val other: (Int) -> Unit,
 ) {
     /** Where the page stands, in pixels. Written at once: a quick flick ends before the next frame. */
     var at by mutableFloatStateOf(0f)
         private set
     var page = 0f
-        private set
     private var settling: Job? = null
     private var turning by mutableStateOf(false)
 
@@ -62,6 +62,15 @@ internal class StorySwipe(
 
     /** 1: the following series is coming from below, -1: the one before from above. */
     val coming: Int by derivedStateOf { -sign(at).toInt() }
+
+    /** What the page began to turn to. */
+    private var held: StoryStop? = null
+
+    /**
+     * What is drawn beside the page, as the screen sees it [now]. While the page turns it is what the turn began
+     * with: the state has moved on one frame before the page is back in its place.
+     */
+    fun brings(now: () -> StoryStop?): StoryStop? = if (turning) held else now()
 
     fun drag(by: Float) {
         if (turning) return
@@ -83,6 +92,7 @@ internal class StorySwipe(
     /** Turns the page; the old one leaves the screen only when the new one is there. */
     fun go(step: Int) {
         if (turning || !may(step)) return
+        held = beside(step)
         turning = true
         settling?.cancel()
         scope.launch {
@@ -163,5 +173,5 @@ internal fun rememberStorySwipe(state: StoriesUiState, other: (Int) -> Unit): St
     val now by rememberUpdatedState(state)
     val turn by rememberUpdatedState(other)
     val scope = rememberCoroutineScope()
-    return remember { StorySwipe(scope, { listOf(now.card?.series, now.part?.part, now.none) }, { now.may(it) }, { turn(it) }) }
+    return remember { StorySwipe(scope, { listOf(now.card?.series, now.part?.part, now.none) }, { now.may(it) }, { now.beside(it) }, { turn(it) }) }
 }

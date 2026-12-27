@@ -21,6 +21,7 @@ import com.pomp.hskai.R
 import com.pomp.hskai.core.design.PompHskAiTheme
 import com.pomp.hskai.core.navigation.MainScaffold
 import com.pomp.hskai.core.navigation.MainTab
+import com.pomp.hskai.core.testing.useSmallPhoneBars
 import com.pomp.hskai.domain.model.Training
 import com.pomp.hskai.feature.limit.LimitGate
 import com.pomp.hskai.feature.practice.DrillMode
@@ -73,6 +74,7 @@ class TrainingHubTest {
     private fun tap(card: String) = compose.onNodeWithTag("training-$card").performClick()
 
     @Test fun allSixCardsFitTheSmallestPhoneAboveTheTabs() {
+        compose.activity.useSmallPhoneBars()
         show(modifier = Modifier.size(320.dp, 568.dp))
         val bar = compose.onNodeWithText(text(R.string.hsk_course_nav_stories)).getUnclippedBoundsInRoot().top
         val bounds = cards.map { compose.onNodeWithTag(it, useUnmergedTree = true).assertIsDisplayed().getUnclippedBoundsInRoot() }
