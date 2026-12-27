@@ -7,6 +7,8 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -44,6 +46,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.LiveRegionMode
@@ -169,7 +172,9 @@ private fun EarlyDaysSheet(onDismiss: () -> Unit, content: @Composable ColumnSco
 private fun AskHero(pal: StoryPal, scene: PandaScene, cue: String, words: String?) {
     val motion = remember { motionEnabled() }
     val short = shortScreen()
-    Box(Modifier.fillMaxWidth().height(if (short) 226.dp else 290.dp)) {
+    // With a large font the words may take two lines, and the Panda stays below them.
+    val lines = if (words == null) 0f else ((LocalDensity.current.fontScale - 1f) * 100f).coerceIn(0f, 66f)
+    Box(Modifier.fillMaxWidth().height((if (short) 226 else 290).dp + lines.dp)) {
         StoryHero(
             pal = pal, scene = null, cue = cue, motionOff = !motion, toWhite = true, pandaBottom = 0.dp,
             modifier = Modifier.fillMaxSize(),
@@ -220,6 +225,7 @@ internal fun LeftLessonContent(
     }
 }
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun AskRow(icon: ImageVector, look: StoryPal, label: String, place: String?, tag: String, onClick: () -> Unit) {
     val shape = RoundedCornerShape(18.dp)
@@ -233,11 +239,17 @@ private fun AskRow(icon: ImageVector, look: StoryPal, label: String, place: Stri
         Box(Modifier.size(42.dp).background(look.soft, RoundedCornerShape(13.dp)), contentAlignment = Alignment.Center) {
             Icon(icon, contentDescription = null, tint = look.ink, modifier = Modifier.size(24.dp))
         }
-        Text(
-            label, color = HybridLooks.Ink, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.ExtraBold,
-            modifier = Modifier.weight(1f),
-        )
-        if (place != null) Text(place, color = HybridLooks.InkSoft, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold)
+        // The place stands at the end of the line; with a long language or a large font, under the words.
+        FlowRow(Modifier.weight(1f), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(
+                label, color = HybridLooks.Ink, fontSize = 17.sp, lineHeight = 21.sp, fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.align(Alignment.CenterVertically).padding(end = 10.dp),
+            )
+            if (place != null) Text(
+                place, color = HybridLooks.InkSoft, fontSize = 14.sp, lineHeight = 18.sp, fontWeight = FontWeight.Bold,
+                modifier = Modifier.align(Alignment.CenterVertically),
+            )
+        }
     }
 }
 
@@ -280,7 +292,7 @@ internal fun YearGoalContent(
             enabled = chosen != null && !saving, loading = saving,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("year-goal-promise"),
         )
-        QuietButton(stringResource(R.string.hsk_course_later), "year-goal-later", enabled = !saving, onClick = onLater)
+        QuietButton(stringResource(R.string.moments_later), "year-goal-later", enabled = !saving, onClick = onLater)
     }
 }
 
@@ -288,6 +300,9 @@ internal fun YearGoalContent(
 private fun MinutesChoice(minutes: Int, unit: String, selected: Boolean, enabled: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val look = StoryLook.FLAME
     val shape = RoundedCornerShape(16.dp)
+    // Five choices share the width of the phone, so a large font grows them only as far as they fit.
+    val scale = LocalDensity.current.fontScale
+    fun fit(size: Int, most: Float) = (size * minOf(1f, most / scale)).sp
     Column(
         modifier.heightIn(min = 66.dp).clip(shape).background(if (selected) look.soft else Color.White)
             .border(2.dp, if (selected) look.top else HybridLooks.Stroke, shape)
@@ -296,11 +311,11 @@ private fun MinutesChoice(minutes: Int, unit: String, selected: Boolean, enabled
         horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center,
     ) {
         Text(
-            "$minutes", color = if (selected) look.ink else HybridLooks.Ink, fontSize = 24.sp, lineHeight = 28.sp, fontWeight = FontWeight.Black,
+            "$minutes", color = if (selected) look.ink else HybridLooks.Ink, fontSize = fit(24, 1.3f), lineHeight = fit(28, 1.3f), fontWeight = FontWeight.Black,
         )
         Text(
             unit.replace("{n}", "").trim(), color = if (selected) look.ink else HybridLooks.InkSoft,
-            fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 1,
+            fontSize = fit(11, 1.1f), lineHeight = fit(15, 1.1f), fontWeight = FontWeight.Bold, maxLines = 1,
         )
     }
 }
@@ -331,7 +346,7 @@ internal fun YearPromiseContent(year: String, minutes: Int, onDone: () -> Unit, 
             text = stringResource(R.string.hsk_course_year_goal_next).uppercase(), onClick = onDone,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp).testTag("year-promise-next"),
         )
-        QuietButton(stringResource(R.string.hsk_course_friends_share), "year-promise-share", onClick = { onShare(words) })
+        QuietButton(stringResource(R.string.moments_share), "year-promise-share", onClick = { onShare(words) })
     }
 }
 

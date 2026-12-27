@@ -192,6 +192,11 @@ def test_the_question_has_only_the_rows_the_server_sent(early, lang, width):
     assert fits(page) == []
     web.said("shown")
     web.shot("first-lesson")
+    web.answer("harder")
+    page.locator("#sheet.course-choice-sheet .course-choice-option").first.wait_for()
+    assert fits(page) == []
+    page.wait_for_timeout(350)  # the sheet has risen
+    web.shot("levels")
 
 
 def test_going_on_opens_the_left_lesson(early):
