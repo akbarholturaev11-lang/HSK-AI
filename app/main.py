@@ -334,7 +334,7 @@ from app.repositories.course_lesson_repo import CourseLessonRepository
 from app.repositories.course_progress_repo import CourseProgressRepository
 from app.repositories.course_pilot_event_repo import CoursePilotEventRepository
 from app.services.course_miniapp_profile_service import CourseMiniAppProfileService
-from app.services import course_optin, course_training_hub
+from app.services import course_optin, course_path_steps, course_training_hub
 from app.services.course_quests_service import CourseQuestsService
 from app.services.course_today_service import CourseTodayService
 from app.services.course_lesson_plan_service import card_shell_fields
@@ -3050,6 +3050,8 @@ async def _course_v3_map_for_user(
     quests = CourseQuestsService(session, settings)
     await quests.keep_last_plan(user, profile=profile, progress=progress)
     today_service = CourseTodayService(session)
+    path = (course_path_steps.PathSteps(session, settings, user, level=resolved_level)
+            if course_path_steps.is_open(settings, user) else None)
     today = await today_service.payload(
         user,
         profile=profile,
@@ -3057,7 +3059,13 @@ async def _course_v3_map_for_user(
         level=resolved_level,
         is_paid=is_paid,
         access_policy=access_policy,
+        path=path,
     )
+    if path is not None:
+        steps = await path.payload(data["units"], completed=completed,
+                                   mistakes=data["training"].get("mistakes", 0), site="v3_course_map")
+        if steps:
+            data["path_steps"] = steps
     if today:
         data["today"] = today
         # Quests adds only chests to this same plan; absent = today's app.

@@ -142,6 +142,7 @@ class AndroidCourseService(DesktopCourseService):
         learning_loop_capability: str | None = None,
         offer_client: tuple[str, str] | None = None,
         country: str | None = None,
+        path_steps: bool = False,
     ) -> dict:
         """Return Course v3 plus the same server-owned Starter 0 state as Mini App."""
         if widget_request is not None:
@@ -155,6 +156,7 @@ class AndroidCourseService(DesktopCourseService):
         result = await super().course_map(
             access_token,
             timezone_offset_minutes=timezone_offset_minutes,
+            path_steps=path_steps,
         )
         context = await self._context(access_token)
         foundation = await self._foundation_status(context.user)
@@ -177,6 +179,11 @@ class AndroidCourseService(DesktopCourseService):
                 **await course_training_hub.payload(self.session, context.user,
                                                     local_date=result["progress"]["local_date"], site="v3_android_course_map"),
             }
+            steps = self.path and await self.path.payload(
+                result["units"], completed=result["progress"]["completed"],
+                mistakes=result["training"].get("mistakes", 0), site="v3_android_course_map")
+            if steps:
+                result["path_steps"] = steps
         # Reminder asks on the course home; absent leaves the app as it is today.
         optin = await self._optin(context, "v3_android_course_map", course_optin.home)
         if optin is not None:

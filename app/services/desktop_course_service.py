@@ -14,7 +14,7 @@ from app.db.models.user import User
 from app.services.account_identity import owner_clause
 from app.repositories.course_lesson_repo import CourseLessonRepository
 from app.repositories.course_progress_repo import CourseProgressRepository
-from app.services import course_year_review
+from app.services import course_path_steps, course_year_review
 from app.services.course_gamification_service import CourseGamificationService
 from app.services.course_levels import (
     content_level,
@@ -263,7 +263,9 @@ class DesktopCourseService:
         access_token: str,
         *,
         timezone_offset_minutes: int | None = None,
+        path_steps: bool = False,
     ) -> dict[str, Any]:
+        """``path_steps``: this client draws the steps between the lessons and knows the video task."""
         context = await self._context(access_token)
         user = await self._locked_context_user(context)
         level = self._level(user)
@@ -378,6 +380,8 @@ class DesktopCourseService:
         quests = CourseQuestsService(self.session, self.settings)
         await quests.keep_last_plan(user, profile=profile, progress=progress)
         today_service = CourseTodayService(self.session)
+        path = (course_path_steps.PathSteps(self.session, self.settings, user, level=level)
+                if path_steps and course_path_steps.is_open(self.settings, user) else None)
         today = await today_service.payload(
             user,
             profile=profile,
@@ -385,6 +389,7 @@ class DesktopCourseService:
             level=level,
             is_paid=is_paid,
             access_policy=access_policy,
+            path=path,
         )
         if today:
             data["today"] = today
@@ -403,7 +408,7 @@ class DesktopCourseService:
         await LessonAccessService(self.session).apply_map(
             data, user, level=level, completed=completed
         )
-        self.practice_open = today_service.practice_open
+        self.practice_open, self.path = today_service.practice_open, path
         await self.session.commit()
         return data
 

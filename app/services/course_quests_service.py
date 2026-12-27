@@ -29,8 +29,9 @@ from app.services.course_friend_quest_service import FriendQuests, week_of
 from app.services.course_gamification_service import CourseGamificationService
 from app.services.course_miniapp_profile_service import CourseMiniAppProfileService
 from app.services.course_moments import _state, _store
+from app.services.course_path_steps import story_finished_on
 from app.services.course_today_service import CourseTodayService
-from app.services.daily_plan_service import ACCESS_OPEN, DailyPlanService
+from app.services.daily_plan_service import ACCESS_OPEN, TASK_STORY, DailyPlanService
 from app.services.learning_signals import LearningSignalsService
 
 CHEST_TYPE = "quest_chest"
@@ -148,6 +149,9 @@ class CourseQuestsService:
             return
         tasks = CourseTodayService._stored_tasks(profile, profile.daily_plan_key) or []
         _, _, types = await LearningSignalsService(self.session)._today(user.id, day)
+        if any(task.get("t") == TASK_STORY for task in tasks) and await story_finished_on(
+                self.session, user.id, parts[2], int(profile.timezone_offset_minutes or 0)):
+            types.add("story")
         if not tasks or not types - {CHEST_TYPE}:
             return
         signals = SimpleNamespace(

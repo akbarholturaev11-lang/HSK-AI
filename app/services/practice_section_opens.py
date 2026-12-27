@@ -25,7 +25,8 @@ SECTIONS = ("hub", "dictionary", "phrases", "recognition", "pronunciation",
 # with the entry "hub"), memorize has no card and the last three are elsewhere, so a share of Practice
 # visitors would always read 0 % for them.
 HUB_CARDS = frozenset({"dictionary", "phrases", "recognition", "pronunciation", "tests", "mistakes"})
-ENTRIES = ("tab", "hub", "course", "profile", "link", "other")
+# "path": a step between the lessons (course_path_steps); "course" is the rest of the course screen.
+ENTRIES = ("tab", "hub", "course", "path", "profile", "link", "other")
 SOURCES: dict[str, str] = {
     "telegram": "practice_telegram",
     "iphone_pwa": "practice_iphone_pwa",

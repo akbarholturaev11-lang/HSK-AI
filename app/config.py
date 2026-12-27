@@ -224,6 +224,11 @@ class Settings(BaseSettings):
     COURSE_STORIES_ALLOWLIST: str = ""
     # Where the videos of Lenta are, without the last slash. Empty = there is no series yet.
     COURSE_STORIES_MEDIA_URL: str = ""
+    # Exercises, videos and AI calls between the lessons of the course path and a video
+    # in the daily plan (openspec/changes/course-path-steps). On = open to every learner
+    # who has Lenta and Trenirovka. While off, only the listed user IDs have them.
+    COURSE_PATH_STEPS_ENABLED: bool = False
+    COURSE_PATH_STEPS_ALLOWLIST: str = ""
     # Pro offer doors (app/services/pro_offer.py), comma-separated names. Empty =
     # every client keeps its previous Pro windows. Listed comma-separated user
     # IDs have every door while it is still closed for the others. `play_button` is

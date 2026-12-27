@@ -13,6 +13,7 @@ from app.db.models.course_progress import CourseProgress
 from app.db.models.course_xp_event import CourseXpEvent
 from app.db.models.desktop import DesktopDevice, DesktopSession
 from app.db.models.smart_reminder import SmartReminderCapability, SmartReminderConsent, SmartReminderPreference
+from app.db.models.story_series import StoryPartProgress
 from app.db.models.user import User
 from app.services.course_miniapp_analytics_service import CourseMiniAppAnalyticsService
 from app.services.daily_plan_service import plan_key
@@ -476,6 +477,18 @@ class PolicyContextChecks:
             await s.execute(update(CourseMiniAppProfile).where(CourseMiniAppProfile.user_id == 1).values(
                 daily_plan_json='[{"t":"continue_lesson","ref":"part:-1"}]'))
         self.assertIsNone((await self.load()).plan_completed)
+
+    async def test_a_plan_with_a_video_is_complete_only_with_the_video(self):
+        async with self.sessions.begin() as s:
+            await s.execute(update(CourseProgress).where(CourseProgress.user_id == 1).values(completed_lessons_count=1))
+            await s.execute(update(CourseMiniAppProfile).where(CourseMiniAppProfile.user_id == 1).values(
+                daily_plan_key=plan_key(level="hsk1", local_day=self.moment.date().isoformat()),
+                daily_plan_json='[{"t":"continue_lesson","ref":"part:1"},{"t":"story"}]'))
+        self.assertIs((await self.load()).plan_completed, False)
+        async with self.sessions.begin() as s:
+            s.add(StoryPartProgress(user_id=1, series="any-film", part=1, platform="telegram", day=self.moment.date(),
+                                    check_word="好", started_at=self.moment, finished_at=self.moment))
+        self.assertIs((await self.load()).plan_completed, True)
 
     async def test_old_course_plan_and_missing_profile_are_not_recreated(self):
         async with self.sessions.begin() as s:
