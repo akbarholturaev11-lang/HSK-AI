@@ -611,6 +611,8 @@ jobs:
         run: |
           python -m pip install pytest playwright pydantic
           python -m playwright install --with-deps ${{ matrix.engine }}
+      - name: Verify the steps between the lessons in Telegram and PWA
+        run: python -m pytest -q tests/e2e/test_path_steps_web.py
       - name: Verify the size of Lenta and its screen in Telegram and PWA
         run: python -m pytest -q tests/test_stories_web_assets.py tests/e2e/test_stories_web.py
       # Here and not in quests-ui, which already comes close to its limit on a slow runner.

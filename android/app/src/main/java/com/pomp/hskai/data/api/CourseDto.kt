@@ -133,10 +133,20 @@ data class CourseMapDto(
     @SerialName("friends") val friends: Boolean = false,
     /** Lenta and Trenirovka in place of Practice and AI Voice; without it the tabs stay as they were. */
     @SerialName("training") val training: TrainingDto? = null,
+    /** Exercises, videos and calls between the lessons; empty while they are closed. */
+    @SerialName("path_steps") val pathSteps: List<PathStepDto> = emptyList(),
     /** The reminder asks are open for this learner; absent leaves the app as it was. */
     @SerialName("optin") val optin: CourseOptinDto? = null,
     /** Google Play only: the limit window's button opens the subscription window in the browser. */
     @SerialName("pro_in_browser") val proInBrowser: Boolean = false,
+)
+
+/** One step behind the lesson part number [after]. */
+@Serializable
+data class PathStepDto(
+    @SerialName("after") val after: Int = 0,
+    @SerialName("kind") val kind: String = "",
+    @SerialName("state") val state: String = "",
 )
 
 /** Today's run of correct answers and the learner's best; [record] only after a lesson that beat it. */

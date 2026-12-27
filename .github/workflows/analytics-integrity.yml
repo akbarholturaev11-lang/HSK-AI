@@ -114,6 +114,7 @@ jobs:
           tests/test_practice_section_opens.py
           tests/test_practice_section_opens_postgres.py
           tests/test_course_training_hub.py
+          tests/test_course_path_steps.py
           tests/test_story_content.py
           tests/test_bears_song_content.py
           tests/test_tutu_story_content.py

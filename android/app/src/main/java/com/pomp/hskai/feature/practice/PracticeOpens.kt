@@ -29,6 +29,7 @@ enum class PracticeEntry(val key: String) {
     TAB("tab"),
     HUB("hub"),
     COURSE("course"),
+    PATH("path"), // a step between the lessons
     PROFILE("profile"),
     LINK("link"),
     OTHER("other"),

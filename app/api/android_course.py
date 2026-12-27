@@ -411,6 +411,9 @@ def create_android_course_router(
             optional = {"widget_request": widget} if widget is not None else {}
             if request.headers.get(CAPABILITY_HEADER) is not None:
                 optional["learning_loop_capability"] = request.headers[CAPABILITY_HEADER]
+            # An older app would draw a task it does not know as an empty circle.
+            if request.query_params.get("steps") == "1":
+                optional["path_steps"] = True
             async with session_factory() as session:
                 result = await service_factory(session, settings_obj).course_map(
                     bearer_access_token(request),
