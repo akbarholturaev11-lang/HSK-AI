@@ -30,7 +30,8 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
    credit pixels until the last spoken story line ends, then cut. Keep the supplied source untouched.
    Record source duration, exact inspected story endpoint and excluded credit interval; use
    `split my-series film.mp4 --story-end <time>` and the same endpoint with `make`.
-   A plan covers every frame from zero to that endpoint without gaps, normally in 25–45 second parts.
+   A plan covers every frame from zero to that endpoint without gaps, in parts of 60–90 seconds (the owner, 2026-12-27: half a minute was too short
+   for a story). The last part may take up to 100 seconds; a film that short stays one part.
    If there are no closing credits, use the source duration. Keep all narrative scenes, opening, story songs and silence.
 2. Read the plan and place boundaries between sentences or at scene changes. Every boundary is shared by two
    neighbouring parts. Never leave gaps, reorder scenes, mute dialogue, replace the original sound or remove
@@ -70,6 +71,9 @@ Texts follow the language rules of `AGENTS.md`: human Uzbek (Latin, o‘ g‘ �
 
 - A text: edit the file, `check`, commit. Learners get it after the deploy, at the next opening of Lenta.
 - The media: `cut` and `publish` again; the new file gets a new name, so no cache shows the old one.
+- Longer parts for a series that is out: `join my-series-2 my-series 1-2 3-4 5-7`. It puts the published neighbouring
+  parts together under a new id, keeps every frame, line and translation, and writes `replaced_by` into the old file.
+  Correct the words it names, read the `check` of every part, then `check`, `publish` and `show` as above.
 - Hide at once: `"hidden": true` on the part or the series. Do this first when somebody complains, then ask.
 - The number of a part and the id of a series never change: learners' progress is kept under them.
 

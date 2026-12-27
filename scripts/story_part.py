@@ -22,6 +22,10 @@ One part by hand, with its number in place of ``all``:
     python3 scripts/story_part.py cut     my-series 1 film.mp4 --from 0:12.4 --to 0:48.9 [--crop W:H:X:Y | --whole]
     python3 scripts/story_part.py draft   my-series 1 --level hsk2 --level nhsk2
 
+Longer parts of a series that is out, from its published files and texts, without the film:
+
+    python3 scripts/story_part.py join    my-series-2 my-series 1-2 3-4 5-7
+
 Hearing needs `pip install sherpa-onnx==2.0.4 numpy pillow` and downloads a free model once; no key, nothing is
 sent anywhere. The upload key is a network secret of the environment for api.cloudflare.com: the proxy adds it, so
 neither the tool nor the agent sees it. Outside such an environment it is read from STORY_MEDIA_TOKEN.
@@ -38,6 +42,7 @@ import shutil
 import subprocess
 import sys
 import tarfile
+import tempfile
 import urllib.error
 import urllib.request
 from functools import lru_cache
@@ -307,8 +312,7 @@ def words(line: str) -> list[str]:
 
 # ---------- the parts of a long film ----------
 
-BEST = (25.0, 45.0)     # seconds of a part
-ALLOWED = (18.0, 52.0)
+BEST = (60.0, 90.0)  # seconds of a part (the owner, 2026-12-27); the last one may take up to content.SECONDS
 
 
 def scenes(video: Path) -> list[float]:
@@ -329,14 +333,18 @@ def plan(lines: list[Heard], cuts: list[float], seconds: float, levels: list[str
 
     Levels describe the learning materials. They never remove source content.
     Prefer pauses between recognised lines and scene changes for the boundaries.
+    What is left is shared out evenly each time, so the last part is not a crumb.
     """
     if seconds <= 0:
         return []
-    target = sum(BEST) / 2
     boundaries = [0.0]
-    while seconds - boundaries[-1] > BEST[1]:
+    while seconds - boundaries[-1] > content.SECONDS[1]:
         start = boundaries[-1]
-        low, high = start + BEST[0], min(start + BEST[1], seconds - content.SECONDS[0])
+        count = math.ceil((seconds - start) / (BEST[1] - 5))  # five seconds of room to find a pause
+        target = (seconds - start) / count
+        least = min(BEST[0], target * 0.8)
+        low = max(start + least, seconds - BEST[1] * (count - 1))
+        high = min(start + BEST[1], seconds - least * (count - 1))
         pauses = []
         previous = start
         for line in sorted(lines, key=lambda row: row.at):
@@ -370,6 +378,72 @@ def tell(chosen: list[dict], lines: list[Heard], seconds: float) -> str:
                        f"   {' '.join(one['lines'])}")
         at = one["to"]
     return "\n".join(out)
+
+
+def _header(video: Path) -> str:
+    """The sum of the settings a decoder is given once, before the first frame."""
+    return _run("ffprobe", "-v", "error", "-select_streams", "v:0", "-show_data_hash", "sha256",
+                "-show_entries", "stream=extradata_hash", "-of", "csv=p=0", str(video)).stdout.strip()
+
+
+def _pictures(video: Path) -> float:
+    """For how many seconds there are frames; the length of the file is that of its sound."""
+    return int(_run("ffprobe", "-v", "error", "-select_streams", "v:0", "-count_packets", "-of", "csv=p=0",
+                    "-show_entries", "stream=nb_read_packets", str(video)).stdout.strip(" ,\n")) / FPS
+
+
+def join(videos: list[Path], video: Path) -> list[float]:
+    """Neighbouring parts as one film, and the second at which each of them begins in it.
+
+    The frames are copied as they are. One file has one header, so a part that was encoded with another one is encoded
+    again. The sound is decoded, because every AAC file begins with a little silence that would be heard at the seam.
+    """
+    video.parent.mkdir(parents=True, exist_ok=True)
+    begins, at, listed, sound = [], 0.0, [], []
+    with tempfile.TemporaryDirectory(dir=video.parent) as folder:
+        for index, one in enumerate(videos):
+            long = _pictures(one)
+            copy = Path(folder) / f"{index}.mp4"
+            same = _header(one) == _header(videos[0])
+            _run("ffmpeg", "-v", "error", "-y", "-i", str(one), "-map", "0:v:0", "-map_metadata", "-1", *(
+                ("-c:v", "copy") if same else
+                ("-c:v", "libx264", "-preset", "slow", "-profile:v", "main", "-crf", "20", "-maxrate", "620k", "-bufsize", "1240k",
+                 "-g", str(FPS * 2), "-x264-params", "stitchable=1")), str(copy))
+            if _header(copy) != _header(videos[0]):
+                raise SystemExit(f"{one}: its picture does not fit the first part, cut the parts again from the film")
+            listed.append(f"file '{copy.name}'\nduration {long:.6f}\n")
+            # No silence is added where the sound is a frame shorter than the picture: it would be heard, a frame of lag is not.
+            # Counted in samples, because `atrim=duration` of FFmpeg 6 loses the last 60 ms.
+            sound.append(f"[{index + 1}:a:0]aresample=44100,atrim=end_sample={round(long * 44100)},asetpts=PTS-STARTPTS[a{index}]")
+            begins.append(round(at, 3))
+            at += long
+        (Path(folder) / "list.txt").write_text("".join(listed), encoding="utf-8")
+        _run("ffmpeg", "-v", "error", "-y", "-f", "concat", "-i", str(Path(folder) / "list.txt"),
+             *(word for one in videos for word in ("-i", str(one))), "-filter_complex",
+             ";".join(sound) + ";" + "".join(f"[a{index}]" for index in range(len(videos))) + f"concat=n={len(videos)}:v=0:a=1[a]",
+             "-map", "0:v:0", "-map", "[a]", "-map_metadata", "-1", "-c:v", "copy", "-c:a", "aac", "-b:a", "128k",
+             "-video_track_timescale", "15360", "-movflags", "+faststart", str(video))
+    lighten(video)
+    return begins
+
+
+def joined(series: content.Series, parts: list[content.Part], number: int, begins: list[float]) -> tuple[content.Part, list[str]]:
+    """The texts of neighbouring parts as one part, and the words that have two meanings now."""
+    lines, words, chars, twice = [], {}, {}, []
+    for part, begin in zip(parts, begins):
+        lines += [line.model_copy(update={"at": round(line.at + begin, 2), "to": round(line.to + begin, 2)}) for line in part.lines]
+        twice += [f"{word}: «{words[word].g.uz}» and «{row.g.uz}»" for word, row in part.words.items()
+                  if word in words and words[word].g != row.g]
+        words, chars = {**part.words, **words}, {**part.chars, **chars}
+    # The question of the last part stays the question; a word of the others is a wrong answer only when it means another thing.
+    check: list[str] = []
+    for word in (word for part in reversed(parts) for word in part.check):
+        if len(check) < content.CHECK_WORDS.stop - 1 and all(
+                getattr(words[word].g, lang).casefold() != getattr(words[one].g, lang).casefold()
+                for one in check for lang in content.LANGUAGES):
+            check.append(word)
+    return content.Part(n=number, hidden=True, lines=lines, words=words, chars=chars, check=check, end=parts[-1].end,
+                        height=parts[0].height), twice
 
 
 def draft(path: Path, number: int, video: Path, levels: list[str] | None) -> content.Series:
@@ -613,6 +687,46 @@ def _make(args) -> int:
     return 1 if wrong else 0
 
 
+def _stored(target: str, folder: Path) -> Path:
+    """A published file: the one on this computer, otherwise the one the learners get."""
+    file = folder / target
+    if not file.is_file():
+        status, _, body = _ask("GET", f"{HOST}/{target}")
+        if status != 200:
+            raise SystemExit(f"{HOST}/{target}: {status}")
+        file.parent.mkdir(parents=True, exist_ok=True)
+        file.write_bytes(body)
+    if name(target.split("/")[0], int(target.split("/")[1].split("-")[0]), file) != target:
+        raise SystemExit(f"{file}: not the published file")
+    return file
+
+
+def _join(args) -> int:
+    """A prepared series with longer parts, under a new id: the numbers of the old parts belong to the learners' records."""
+    old_path, path = (content.ROOT / f"{one}.json" for one in (args.old, args.series))
+    old = content.load(old_path)
+    if path.is_file():
+        raise SystemExit(f"{path.name} is there already")
+    groups = [list(range(first, last + 1)) for first, last in (map(int, (one.split("-") * 2)[:2]) for one in args.parts)]
+    if [number for group in groups for number in group] != [part.n for part in old.parts]:
+        raise SystemExit(f"{old.id} has the parts 1-{len(old.parts)}: name each one once and in order, as in 1-2 3-4")
+    folder, parts, twice = args.out / "work" / args.series, [], []
+    for number, group in enumerate(groups, 1):
+        some = [old.parts[one - 1] for one in group]
+        video = folder / f"{number}.mp4"
+        begins = join([_stored(part.video, args.out) for part in some], video)
+        shutil.copyfile(_stored(some[0].poster, args.out), video.with_suffix(".webp"))
+        part, both = joined(old, some, number, begins)
+        parts.append(part)
+        twice += [f"{number}. {one}" for one in both]
+        print(f"{number}. parts {group[0]}-{group[-1]}, {_facts(video)[2]:.1f} s, {len(part.lines)} lines, {len(part.words)} words")
+    for path_, series in ((path, old.model_copy(update={"id": args.series, "parts": parts})),
+                          (old_path, old.model_copy(update={"replaced_by": args.series}))):
+        path_.write_text(series.model_dump_json(indent=1, exclude_defaults=True) + "\n", encoding="utf-8")
+    print(*(f"two meanings in one part, write one that fits both: {one}" for one in twice), path, sep="\n")
+    return 0
+
+
 def _finish(args, number: int) -> int:
     """check, publish or show for one part."""
     path = content.ROOT / f"{args.series}.json"
@@ -666,9 +780,12 @@ def main(argv=None) -> int:
     parser.add_argument("--poster", type=Path, help="instead of the picture made by cut")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("look").add_argument("raw", type=Path)
-    for name_ in ("split", "make", "cut", "draft", "check", "publish", "show"):
+    for name_ in ("split", "make", "join", "cut", "draft", "check", "publish", "show"):
         one = commands.add_parser(name_)
         one.add_argument("series")
+        if name_ == "join":
+            one.add_argument("old", help="the published series whose parts become longer")
+            one.add_argument("parts", nargs="+", metavar="1-2", help="the old parts of each new one, in order")
         if name_ in ("cut", "draft"):
             one.add_argument("part", type=int)
         elif name_ in ("check", "publish", "show"):
@@ -701,6 +818,8 @@ def main(argv=None) -> int:
         return _split(args)
     if args.command == "make":
         return _make(args)
+    if args.command == "join":
+        return _join(args)
     if args.command in ("check", "publish", "show"):
         path = content.ROOT / f"{args.series}.json"
         numbers = [args.part] if args.part else [one.n for one in content.load(path).parts]

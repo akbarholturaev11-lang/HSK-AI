@@ -216,6 +216,20 @@ Publishing SHALL refuse a part without all three translations, without its light
 - **WHEN** the owner names a maker or a licence
 - **THEN** the settings of the part show them to the learner
 
+### Requirement: A part is long enough for a scene
+
+A part cut from a film SHALL take about one to one and a half minutes and SHALL end between two lines. The last part of a film MAY take up to 100 seconds, so that no crumb is left behind it. When a published series gets longer parts, it SHALL come out under a new id with every line, translation and frame of the old one, and the old parts SHALL leave the feed while their records stay.
+
+#### Scenario: A film of eleven and a half minutes
+
+- **WHEN** the tool divides a film of 692 seconds
+- **THEN** it makes nine parts, none of them shorter than a minute
+
+#### Scenario: A series gets longer parts
+
+- **WHEN** neighbouring parts of a published series are joined
+- **THEN** the sound goes on over the seam without a hole, and the learner meets the film once, from its first long part
+
 ### Requirement: A part is opened by its own command
 
 A new part SHALL be hidden from learners until it is complete and opened by its own command. The accounts that check Lenta SHALL see hidden parts that have their media, of any level. A video given by the owner is the word to open its parts, unless the owner asks to see them first.
