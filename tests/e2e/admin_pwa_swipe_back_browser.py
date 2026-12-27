@@ -243,7 +243,7 @@ async def check(output):
             await expect(row).to_have_count(1)
             inbox_title = await page.locator('#drawerTitle').text_content()
             await row.click()
-            await expect(page.locator('#drawerTitle')).to_have_text(await copy(page, 'review'))
+            await expect(page.locator('#drawerTitle')).to_have_text(await copy(page, 'paymentDetailTitle'))
             # The review's own receipt read happens first (it ends «unavailable» here).
             await expect(page.locator('#receiptStatus')).to_have_text(await copy(page, 'receiptPreviewUnavailable'))
             await page.wait_for_load_state('networkidle')

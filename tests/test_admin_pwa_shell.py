@@ -125,9 +125,12 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         editor=script.split('async function editAdPlacement(placement){',1)[1].split('async function editSetting',1)[0]
         self.assertIn("api('settings/read',{kind:'ad_placements'})", editor)
         self.assertIn('data-ad-placement-client=', editor)
-        self.assertIn('disabled aria-describedby="adPlacementDesktopHint"', editor)
+        self.assertIn('disabled hidden aria-describedby="adPlacementDesktopHint"', editor)
         self.assertIn("btn('saveChanges','managementPrepare','primary')", editor)
-        self.assertIn("adPlacementViews(data.stats)", editor)
+        # Penpot A1: seven-day views and both states belong to the page itself.
+        page=script.split('function adPlacementsPage(){',1)[1].split('function managementView(){',1)[0]
+        self.assertIn('d?.stats?.placements', page)
+        self.assertIn("adPlacementsData={rules:data.settings.ad_placements.placements,stats:data.stats}", script)
         self.assertIn("||!!signing||placementInvalid",script)
         self.assertNotIn("/api/admin-miniapp/ad-placements",script)
         self.assertIn('"adPlacements":"Реклама жойлари"',catalog)
@@ -142,7 +145,7 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("state.route==='payments')state.financeTab='payments'",script)
         for tab in ('payments','prices','methods','portfolio'):
             self.assertIn("['"+tab+"'",finance)
-        self.assertIn("btn('newLedgerEntry','portfolioEditor','primary')",finance)
+        self.assertIn("btn('ledgerAdd','portfolioEditor','primary ledger-new')",finance)
         for selector in ('data-price-target=',
                          'data-action="deliveryList"', 'data-setting-kind="payment_details"',
                          'data-payment-qr-target=', 'data-qr-tariff=', 'data-qr-scope='):
@@ -152,9 +155,7 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn(selector,finance)
         self.assertIn('financePortfolio?.items',finance)
         self.assertIn("api('portfolio/read'",finance)
-        self.assertIn("['alipay','wechat'].flatMap(method=>['10_days','1_month','3_months'].map(plan=>",finance)
-        self.assertIn("scopeRow('subscription','credit'",finance)
-        self.assertIn("scopeRow('subscription_20','gift'",finance)
+        self.assertIn("[['subscription','qrSubscription'],['subscription_20','qrDiscount20']]",finance)
         self.assertNotIn('<h3>',finance)
         for selector in ('data-action="priceSettings"', 'data-action="portfolioHistory"',
                          'data-action="deliveryList"', 'data-setting-kind="payment_details"'):
@@ -167,9 +168,8 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("api('payment-qr/read'",script)
         self.assertNotIn('fakePayments',finance)
         self.assertNotIn('demoBalance',finance)
-        self.assertIn('.finance-card-grid{display:grid;',styles)
-        self.assertIn('.finance-qr-actions{display:grid;',styles)
-        self.assertIn('.finance-qr-action+.finance-qr-action',styles)
+        self.assertIn('.method-grid,.bank-grid{display:grid;',styles)
+        self.assertIn('.qr-row{display:grid;',styles)
         self.assertIn('.finance-portfolio-inline{display:grid;',styles)
         self.assertIn("if(match)await priceSettings(match[1],match[2]);",script)
         self.assertNotIn("if(kind==='payment_details')body+=",script)
@@ -184,25 +184,25 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("courseTrialDraft={enabled:committed.limits.trial.enabled", script)
         self.assertIn("confirmation=null;showSavedAndDismiss('changesSaved');void loadCourseData();", script)
 
-    async def test_user_directory_seven_column_visual_contract(self):
+    async def test_user_directory_penpot_column_contract(self):
         script = (await self.get('/admin/assets/app.js')).text
         stylesheet = (await self.get('/admin/assets/styles.css')).text
         catalog = (await self.get('/admin/assets/catalog.js')).text
-        self.assertIn("['directoryUserTariff','directoryAge','language','level','directoryPlanMethod','lastActive','status']", script)
+        self.assertIn("['directoryAccount','directoryPeriod','language','level','directoryPlanShort','directoryActivity','entryPlatform','status']", script)
         self.assertIn('function accountAge(value,clock=Date.now())', script)
         self.assertIn('userPaymentMethod(userDirectoryMethod(row))', script)
         self.assertIn('userSelectedDuration(userDirectoryPlan(row))', script)
         self.assertIn("row.access_state==='PRO_ACTIVE'?row.last_approved_plan_type:null",script)
         self.assertIn("row.access_state==='PRO_ACTIVE'?row.last_approved_payment_method:null",script)
-        self.assertIn('userPlanMethod(row)', script)
+        self.assertIn('userPlanMethodText(row)', script)
+        self.assertIn("entryPlatformNames[row.entry_platform]||t('analyticsUnknown')", script)
         self.assertIn("if(row.access_state==='TRIAL_ACTIVE')return t('userFilterTrial');", script)
         self.assertIn("return t('FREE');", script)
-        self.assertIn("type==='PRO_ACTIVE'||type==='TEMP_ACCESS'?'blue':'gray'", script)
+        self.assertIn("type==='PRO_ACTIVE'||type==='TEMP_ACCESS'?'green':'gray'", script)
         self.assertIn("esc(row.name||'—')", script)
         self.assertIn('.user-status-pill{', stylesheet)
-        self.assertIn('.pill.user-status-pill.blue:not(.green):not(.red):not(.amber):not(.gray){', stylesheet)
-        self.assertIn('.user-table{min-width:1020px;table-layout:fixed}', stylesheet)
-        self.assertIn('"directoryUserTariff":"Фойдаланувчи / тариф"', catalog)
+        self.assertIn('.user-table.directory-table,.payment-table.directory-table{min-width:0;', stylesheet)
+        self.assertIn('"entryPlatform":"Кириш платформаси"', catalog)
         self.assertIn('"directoryPlan1Month":"1 ой"', catalog)
 
     async def test_profile_shows_authoritative_course_once_and_separates_client_surfaces(self):
@@ -361,7 +361,7 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
     async def test_course_ab_sales_inline_metrics_replace_navigation_card(self):
         script=(await self.get('/admin/assets/app.js')).text
         css=(await self.get('/admin/assets/styles.css')).text
-        self.assertIn("courseCard(courseSalesCopy.title,courseSalesStats())",script)
+        self.assertIn("card(cx('last30'),'',courseSalesStats())",script)
         self.assertIn("api('analytics',{section:'experiments',period:'monthly',platform:'overall'})",script)
         self.assertIn("sales.arms?.control||!sales.arms?.treatment",script)
         self.assertIn("arm.matured>0?percent(arm.approval_rate):'—'",script)

@@ -495,9 +495,6 @@ function statsCategoryNav(){
   return `<div class="stats-tabs-row"><div class="subtabs stats-category-tabs" role="tablist" aria-label="${esc(t('stats'))}">${choices.map(([id,label])=>`<button type="button" role="tab" class="subtab ${state.statsTab===id?'active':''}" data-stats-tab="${id}" aria-selected="${state.statsTab===id}" tabindex="${state.statsTab===id?'0':'-1'}">${esc(t(label))}</button>`).join('')}</div></div>`;
 }
 
-function statsCategorySection(title,fields,note){
-  return `<section class="stat-detail stats-category-section"><h2>${esc(t(title))}</h2>${profileFields(fields)}${note?`<p class="source-note">${esc(t(note))}</p>`:''}</section>`;
-}
 
 function analyticPanel(title,body,note='',hint=''){
   return `<section class="panel analytics-panel"><div class="panel-title"><h2>${esc(t(title))}</h2></div>${hint?`<p class="panel-hint">${esc(t(hint))}</p>`:''}${body}${note?`<p class="source-note">${esc(t(note))}</p>`:''}</section>`;
@@ -927,9 +924,6 @@ function userPlanMethodText(row){
   const plan=userSelectedDuration(userDirectoryPlan(row)),method=userPaymentMethod(userDirectoryMethod(row));
   return [plan,method].filter(value=>value!=='—').join(' · ')||'—';
 }
-function userPlanMethod(row){
-  return '<span class="user-plan-method"><strong class="user-selected-duration">'+esc(userSelectedDuration(userDirectoryPlan(row)))+'</strong><small class="user-payment-method">'+esc(userPaymentMethod(userDirectoryMethod(row)))+'</small></span>';
-}
 const entryPlatformNames={pwa:'PWA',android:'Android',macos:'macOS',windows:'Windows',telegram_miniapp:'Telegram Mini App'};
 const userEntryPlatform=row=>entryPlatformNames[row.entry_platform]||t('analyticsUnknown');
 function userSummary(row){
@@ -998,7 +992,6 @@ function managementRow(label,attributes,glyph='settings',status=null){
 const courseCopy={tracks:'HSK 2.0 / 3.0',access:'Кириш ва лимитлар',trial:'Pro синови',experiment:'Сотув A/B',trackTitle:'HSK 3.0',unlockShort:'Бир марталик очиш',limitsTitle:'Функция лимитлари',limitName:'Функция',zeroNote:'0 = функция ёпиқ',day:'кун',trialTerm:'Муддат',experimentShort:'Сотув тажрибаси',last30:'Охирги 30 кун',funnelTitle:'Курсни очиш кўрсаткичлари',unlock:'Бир марталик очиш тўлови',active:'Фаол',inactive:'Ўчирилган',yes:'Ёқилган',no:'Ўчирилган',enabled:'Курс ҳолати',levels:'Фаол даражалар',price:'Бир марталик нарх',paid:'Тўлов талаб қилинади',free:'Бепул очилади',edit:'Таҳрирлаш',courseAccess:'Курсга кириш режими',courseAccessMode:'Кириш шарти',subscription:'Pro обуна талаб қилинади',freeUntil:'Маълум муддат бепул',until:'Бепул муддат тугайди',limits:'Бепул ва синов лимитлари',plan:'Режа',freePlan:'Бепул',trialPlan:'Pro синови',limitValue:'Миқдор',limitWindow:'Давр',daily:'Кунлик',lifetime:'Бир умр',save:'Сақлаш',note:'0 = функция ёпиқ. 1–10000 = рухсат этилган миқдор. Фақат кунлик ёки бир умр режими.',trialDays:'Муддат (кун)',trialReason:'Ўчириш сабаби',trialState:'Синов ҳолати',experimentNote:'Сотув тажрибаси ҳозирги хавфсиз бошқарув орқали созланади.',trialNote:'Синовда AI бюджети ва бошқа қоидалар ўзгартирилмайди.',browse:'Кўриш ва бошқариш',count:'Қоида',limitSaving:'Сақланаётган ўзгаришлар',trialSaving:'Синов созламаларини сақлаш',unchanged:'Ўзгариш киритилмаган',saved:'Сақланди'};
 const cx=key=>courseCopy[key]||key;
 const courseLimitTitles={'lesson.start':'Дарс бошлаш','ai.text':'AI матн','ai.photo':'AI расм','ai.voice':'AI овоз','speaking.session':'Оғзаки машқ','practice.*':'Машқлар','practice.placement':'Даража тести','study.quiz':'Тест','study.audio':'Аудио','study.flashcard_translate':'Карточкалар','story.part':'Лентадаги янги қисм'};
-const courseCard=(heading,body)=>`<section class="panel course-panel"><div class="panel-title"><h2>${esc(heading)}</h2></div>${body}</section>`;
 const courseMetric=(label,value,note)=>`<div class="metric"><div class="metric-top">${esc(label)}</div><div class="metric-value">${esc(value)}</div><div class="metric-note">${esc(note||'')}</div></div>`;
 function courseFunnelPanel(){
   const names={funnel:'HSK 3.0 очиш воронкаси',active:'HSK 3.0 трекда',selected:'Даража танлаган',approved:'Тўлов тасдиқланган',days7:'7 кун',days30:'30 кун',days90:'90 кун',all:'Бутун давр',stage:'Босқич',users:'Фойдаланувчи',unavailable:'Воронка маълумотлари мавжуд эмас'};
