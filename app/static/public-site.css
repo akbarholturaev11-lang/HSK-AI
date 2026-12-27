@@ -50,6 +50,13 @@ a:hover { text-decoration-thickness:2px }
   .home-hero { min-height:calc(100vh - 88px); min-height:calc(100dvh - 88px) }
   :is(.proof-path,.proof-ai) figure { grid-column:1; grid-row:1 }
 }
+.show-section { padding:var(--space) var(--edge); border-top:1px solid var(--line); background:white; text-align:center }
+.show-section > p { font-size:17px; color:var(--muted) }
+.show-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:48px 32px; margin-top:40px }
+.show-card { display:flex; flex-direction:column; align-items:center }
+.show-card h3 { font-size:22px }
+.show-card p { max-width:320px; margin:8px 0 20px; line-height:1.55; color:var(--muted) }
+.show-card .product-proof { width:min(100%,244px); margin-top:auto; align-self:center }
 .final-acquisition { text-align:center; padding:var(--space) var(--edge) }
 .final-acquisition .platform-actions { justify-content:center }
 
@@ -125,6 +132,9 @@ html:has(.subscription-page) { scroll-snap-type:y proximity }
   h2 { font-size:26px }
   .intro,.proof-copy p { font-size:16px }
   .product-proof,.proof-section .product-proof { width:min(78%,320px) }
+  .show-section > p { font-size:16px }
+  .show-grid { grid-template-columns:repeat(2,minmax(0,1fr)); gap:40px 24px; margin-top:32px }
+  .show-card .product-proof { width:min(78%,320px) }
   .offer-visual { width:160px }
   .site-article h2,.legal-page h2 { font-size:22px }
 }
@@ -156,6 +166,7 @@ html:has(.subscription-page) { scroll-snap-type:y proximity }
   .subscription-offer p { line-height:1.35; margin-top:8px }
   .subscription-offer .install-link { margin-top:12px }
 }
+@media (max-width:560px) { .show-grid { grid-template-columns:minmax(0,1fr) } }
 @media (max-width:375px) { .home-hero h1,h1 { font-size:32px } }
 details .official-footer-links { display:block; margin-top:0 }
 
@@ -181,9 +192,9 @@ details .official-footer-links { display:block; margin-top:0 }
   .home-page { transition:background-color 1.15s ease-in-out }
   .scene-pandas span { transform:translateY(16px) scale(.97); transition:opacity 1.15s ease-in-out,transform 1.15s ease-in-out }
   .scene-pandas .is-on { transform:none }
-  .home-page[data-scene="path"],.home-page[data-scene="dialogue"] { --scene:color-mix(in srgb,var(--gold) 32%,var(--paper)) }
-  .home-page[data-scene="word"] { --scene:color-mix(in srgb,var(--cinnabar) 24%,var(--paper)) }
-  .home-page[data-scene="voice"] { --scene:color-mix(in srgb,var(--jade) 24%,var(--paper)) }
+  .home-page:is([data-scene="path"],[data-scene="dictionary"],[data-scene="test"],[data-scene="tasks"]) { --scene:color-mix(in srgb,var(--gold) 32%,var(--paper)) }
+  .home-page:is([data-scene="word"],[data-scene="writing"],[data-scene="dialogue"]) { --scene:color-mix(in srgb,var(--cinnabar) 24%,var(--paper)) }
+  .home-page:is([data-scene="voice"],[data-scene="lenta"],[data-scene="training"],[data-scene="rating"]) { --scene:color-mix(in srgb,var(--jade) 24%,var(--paper)) }
   .home-page[data-scene="ai"] { --scene:var(--paper-deep) }
 }
 @media (max-width:850px) {
