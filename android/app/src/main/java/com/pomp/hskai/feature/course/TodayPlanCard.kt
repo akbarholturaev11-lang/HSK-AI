@@ -415,6 +415,7 @@ private fun todayTaskIcon(task: TodayTask): CourseNodeIconKind = when {
     task.type == "mock_exam" -> CourseNodeIconKind.Certificate
     task.type == "voice_dialog" -> CourseNodeIconKind.Microphone
     task.type == "skill_drill" -> CourseNodeIconKind.Cards
+    task.type == "story" -> CourseNodeIconKind.Reel
     else -> CourseNodeIconKind.Circle
 }
 
@@ -428,6 +429,7 @@ private fun todayTaskLabel(task: TodayTask): String = when (task.type) {
     "mistake_review" -> stringResource(R.string.today_task_mistakes)
     "mock_exam" -> stringResource(R.string.today_task_test)
     "voice_dialog" -> stringResource(R.string.today_task_talk)
+    "story" -> stringResource(R.string.hsk_course_nav_stories)
     "skill_drill" -> if (task.skill == "pronunciation") {
         stringResource(R.string.today_task_pron)
     } else {

@@ -25,12 +25,14 @@ TASK_MISTAKE_REVIEW = "mistake_review"
 TASK_SKILL_DRILL = "skill_drill"
 TASK_MOCK_EXAM = "mock_exam"
 TASK_VOICE_DIALOG = "voice_dialog"
+TASK_STORY = "story"  # a video of Lenta; only for a client that knows it (course_path_steps)
 TASK_TYPES = (
     TASK_CONTINUE_LESSON,
     TASK_MISTAKE_REVIEW,
     TASK_SKILL_DRILL,
     TASK_MOCK_EXAM,
     TASK_VOICE_DIALOG,
+    TASK_STORY,
 )
 
 # Har vazifa qaysi kirish kaliti bilan ochiladi.
@@ -40,14 +42,17 @@ TASK_FEATURE = {
     TASK_SKILL_DRILL: "training_test",
     TASK_MOCK_EXAM: "training_test",
     TASK_VOICE_DIALOG: "voice",
+    TASK_STORY: "story",
 }
 
 # Bajarilganlikni `course_xp_events.activity_type` bo'yicha aniqlaymiz.
+# Video XP bermaydi: "story" turini rejani o'qiydigan joy `story_part_progress` dan qo'shadi.
 TASK_ACTIVITY_TYPE = {
     TASK_MISTAKE_REVIEW: "mistake_review",
     TASK_SKILL_DRILL: "training",
     TASK_MOCK_EXAM: "test",
     TASK_VOICE_DIALOG: "voice",
+    TASK_STORY: "story",
 }
 
 # Zaiflik -> mashq skili. GRAMMATIKA ataylab yo'q: savol banki uni qoplay
@@ -210,11 +215,13 @@ class DailyPlanService:
         access: dict[str, str] | None = None,
         seed: str = "",
         previous: list[dict] | None = None,
+        story: bool = False,
     ) -> list[dict]:
         """Bugungi vazifalar (faqat IDENTITY). Sof funksiya.
 
         `previous` — o'quvchining oldingi kungi rejasi. Bitta bo'sh o'rin
         bo'lgan kunda xato va maqsad navbatlashishi uchun kerak.
+        `story` — bugun rejadagi o'rinlardan biri videoniki; reja uzaymaydi.
         """
         access = access or {}
         weights = cls._goal_weights(signals.goal, signals.goals)
@@ -283,6 +290,9 @@ class DailyPlanService:
             repeated = any(task.get("t") == picked[-1]["t"] for task in previous or [])
             if wanted not in picked and (spare > 1 or repeated):
                 picked[-1] = wanted
+        if story and spare:
+            place = len(picked) if len(picked) < spare else len(picked) // 2
+            picked[place:place + 1] = [{"t": TASK_STORY}]
         return tasks[: signals.plan_size] + picked
 
     @staticmethod
@@ -306,17 +316,19 @@ class DailyPlanService:
         signals: LearningSignals,
         *,
         access: dict[str, str] | None = None,
+        stories: bool = False,
     ) -> dict:
         """Muzlatilgan identity + har so'rovda qayta hisoblanadigan holat.
 
         Kun ichida qulflanib qolgan vazifa ro'yxatda QOLADI va almashtirilmaydi
         (Q-B qoidasi): almashtirish rejani beqaror qilardi.
+        Video vazifasini bilmaydigan klient (`stories=False`) uni ko'rmaydi.
         """
         access = access or {}
         items = []
         for task in tasks or []:
             task_type = str(task.get("t") or "")
-            if task_type not in TASK_TYPES:
+            if task_type not in TASK_TYPES or task_type == TASK_STORY and not stories:
                 continue
             # Stored daily plans can predate this rule; never show an HSK 3.0
             # exam task until that course has its own test content.

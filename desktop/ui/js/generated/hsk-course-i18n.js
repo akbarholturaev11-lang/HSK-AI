@@ -249,6 +249,10 @@ if (typeof window !== "undefined") {
   "downloadPage.windowsSecurityTitle": "Birinchi ochishda ogohlantirish chiqishi mumkin",
   "downloadPage.windowsTitle": "Windows uchun HSK AI",
   "finishPrev": "Avvalgi darsni tugating",
+  "firstReturn.easier": "Osonroq bo'lsin",
+  "firstReturn.go": "Davom etaman",
+  "firstReturn.harder": "Men buni bilaman",
+  "firstReturn.title": "Davom etamizmi?",
   "foundation.guidedRepairBody": "To'g'ri javobni ko'ring va o'zingiz tasdiqlang.",
   "foundation.internetRetry": "Internetni tekshiring va qayta yuklang.",
   "foundation.naturalPronunciation": "tabiiy talaffuzi",
@@ -1464,6 +1468,11 @@ if (typeof window !== "undefined") {
   "writerLoading": "Yuklanmoqda...",
   "wrong": "Noto'g'ri",
   "xp": "XP",
+  "yearGoal.card": "{year}-yilda kuniga {n} daqiqa xitoy tili",
+  "yearGoal.minutes": "{n} daqiqa",
+  "yearGoal.next": "Davom etamiz",
+  "yearGoal.promise": "Va'da beraman",
+  "yearGoal.title": "{year}-yil uchun maqsad?",
   "you": "Siz"
 }),
   "ru": Object.freeze({
@@ -1713,6 +1722,10 @@ if (typeof window !== "undefined") {
   "downloadPage.windowsSecurityTitle": "При первом запуске может появиться предупреждение",
   "downloadPage.windowsTitle": "HSK AI для Windows",
   "finishPrev": "Завершите предыдущий урок",
+  "firstReturn.easier": "Хочу полегче",
+  "firstReturn.go": "Продолжу",
+  "firstReturn.harder": "Я это знаю",
+  "firstReturn.title": "Продолжим?",
   "foundation.guidedRepairBody": "Посмотрите на правильный ответ и подтвердите его.",
   "foundation.internetRetry": "Проверьте интернет и повторите загрузку.",
   "foundation.naturalPronunciation": "естественное произношение",
@@ -2928,6 +2941,11 @@ if (typeof window !== "undefined") {
   "writerLoading": "Загрузка...",
   "wrong": "Неверно",
   "xp": "XP",
+  "yearGoal.card": "{n} минут китайского в день в {year} году",
+  "yearGoal.minutes": "{n} минут",
+  "yearGoal.next": "Продолжаем",
+  "yearGoal.promise": "Обещаю",
+  "yearGoal.title": "Цель на {year} год?",
   "you": "Вы"
 }),
   "tj": Object.freeze({
@@ -3177,6 +3195,10 @@ if (typeof window !== "undefined") {
   "downloadPage.windowsSecurityTitle": "Ҳангоми кушодани аввал огоҳӣ пайдо шуда метавонад",
   "downloadPage.windowsTitle": "HSK AI барои Windows",
   "finishPrev": "Дарси пешинаро анҷом диҳед",
+  "firstReturn.easier": "Осонтар бошад",
+  "firstReturn.go": "Идома медиҳам",
+  "firstReturn.harder": "Инро медонам",
+  "firstReturn.title": "Идома медиҳем?",
   "foundation.guidedRepairBody": "Ҷавоби дурустро бинед ва тасдиқ кунед.",
   "foundation.internetRetry": "Интернетро санҷед ва аз нав бор кунед.",
   "foundation.naturalPronunciation": "талаффузи табиӣ",
@@ -4392,6 +4414,11 @@ if (typeof window !== "undefined") {
   "writerLoading": "Бор шуда истодааст...",
   "wrong": "Нодуруст",
   "xp": "XP",
+  "yearGoal.card": "Соли {year}: ҳар рӯз {n} дақиқа забони чинӣ",
+  "yearGoal.minutes": "{n} дақиқа",
+  "yearGoal.next": "Идома медиҳем",
+  "yearGoal.promise": "Ваъда медиҳам",
+  "yearGoal.title": "Мақсади соли {year}?",
   "you": "Шумо"
 })
   });

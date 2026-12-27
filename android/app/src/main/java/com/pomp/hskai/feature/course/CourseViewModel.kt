@@ -17,6 +17,7 @@ import com.pomp.hskai.domain.model.CourseMap
 import com.pomp.hskai.domain.model.QuestChestState
 import com.pomp.hskai.domain.model.QuestInvite
 import com.pomp.hskai.domain.model.QuestPerson
+import com.pomp.hskai.feature.moments.LevelAnswer
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -66,6 +67,8 @@ data class CourseUiState(
     val trackError: ApiError? = null,
     /** Published only after the fresh server map confirms the requested track. */
     val completedTrackSwitch: CourseTrackSwitchCompletion? = null,
+    /** The level chosen in the question about a left first lesson is on the screen; its lesson opens next. */
+    val startedLevel: LevelAnswer? = null,
     val isClaimingHsk30Promo: Boolean = false,
     val hsk30PromoVisible: Boolean = false,
     val hasAttemptedHsk30Promo: Boolean = false,
@@ -91,7 +94,8 @@ class CourseViewModel(
     private val _state = MutableStateFlow(CourseUiState())
     val state: StateFlow<CourseUiState> = _state.asStateFlow()
     private val courseMapRefreshMutex = Mutex()
-    private data class TrackSwitchRequest(val track: String, val level: String?)
+    /** [answer]: from the question about a left first lesson; the server refuses it once anything was finished. */
+    private data class TrackSwitchRequest(val track: String, val level: String?, val answer: LevelAnswer? = null)
     private var lastTrackSwitchRequest: TrackSwitchRequest? = null
     private var pendingTrackConfirmation: TrackSwitchRequest? = null
     private var refreshQueued = false
@@ -208,6 +212,9 @@ class CourseViewModel(
                             completedTrackSwitch = if (confirmTrackSwitch != null && confirmationError == null) {
                                 CourseTrackSwitchCompletion(confirmTrackSwitch.track, map.level)
                             } else current.completedTrackSwitch,
+                            startedLevel = if (confirmationError == null) {
+                                confirmTrackSwitch?.answer ?: current.startedLevel
+                            } else current.startedLevel,
                             unlockedLessonOrder = unlockedOrder,
                         )
                     }
@@ -241,14 +248,27 @@ class CourseViewModel(
             normalized !in setOf("hsk20", "hsk30") ||
             _state.value.isSwitchingTrack
         ) return
-        val request = TrackSwitchRequest(normalized, level?.trim()?.lowercase())
+        startTrackSwitch(TrackSwitchRequest(normalized, level?.trim()?.lowercase()))
+    }
+
+    /** A level of the learner's own track, chosen while nothing was finished yet. */
+    fun startAtLevel(answer: LevelAnswer) {
+        if (_state.value.isSwitchingTrack) return
+        startTrackSwitch(TrackSwitchRequest(
+            track = if (answer.level.startsWith("nhsk")) "hsk30" else "hsk20", level = answer.level, answer = answer,
+        ))
+    }
+
+    private fun startTrackSwitch(request: TrackSwitchRequest) {
         lastTrackSwitchRequest = request
         pendingTrackConfirmation = null
         _state.update {
             it.copy(isSwitchingTrack = true, trackError = null, completedTrackSwitch = null)
         }
         viewModelScope.launch {
-            when (val result = repository.switchCourseTrack(request.track, request.level)) {
+            when (val result = repository.switchCourseTrack(
+                request.track, request.level, onlyIfNothingFinished = request.answer != null,
+            )) {
                 is ApiResult.Success -> {
                     if (result.value.ok) {
                         pendingTrackConfirmation = request
@@ -257,8 +277,11 @@ class CourseViewModel(
                         _state.update { it.copy(isSwitchingTrack = false, trackError = ApiError.Unknown) }
                     }
                 }
-                is ApiResult.Failure -> _state.update {
-                    it.copy(isSwitchingTrack = false, trackError = result.error)
+                is ApiResult.Failure -> {
+                    // Something was finished meanwhile, perhaps on another phone: the course opens as it is.
+                    val kept = request.answer != null && (result.error as? ApiError.Server)?.code == "course_already_started"
+                    if (kept) refreshQueued = true
+                    _state.update { it.copy(isSwitchingTrack = false, trackError = result.error.takeUnless { kept }) }
                 }
             }
             drainQueuedRefresh()
@@ -271,7 +294,7 @@ class CourseViewModel(
         if (pendingTrackConfirmation != null) {
             load()
         } else {
-            lastTrackSwitchRequest?.let { switchCourseTrack(it.track, it.level) }
+            lastTrackSwitchRequest?.let(::startTrackSwitch)
         }
     }
 
@@ -281,6 +304,10 @@ class CourseViewModel(
 
     fun consumeTrackSwitchCompletion() {
         _state.update { it.copy(completedTrackSwitch = null) }
+    }
+
+    fun consumeStartedLevel() {
+        _state.update { it.copy(startedLevel = null) }
     }
 
     fun markHsk30PromoShown() {

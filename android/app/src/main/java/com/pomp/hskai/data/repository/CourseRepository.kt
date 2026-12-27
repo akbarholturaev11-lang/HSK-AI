@@ -207,6 +207,7 @@ class CourseRepository(
     suspend fun switchCourseTrack(
         targetTrack: String,
         level: String? = null,
+        onlyIfNothingFinished: Boolean = false,
     ): ApiResult<OkResponse> {
         val token = when (val result = accessToken()) {
             is ApiResult.Failure -> return result
@@ -218,6 +219,7 @@ class CourseRepository(
                 CourseTrackSwitchRequest(
                     targetTrack = targetTrack,
                     level = level,
+                    onlyIfNothingFinished = true.takeIf { onlyIfNothingFinished },
                 ),
             )
         }

@@ -195,6 +195,18 @@
     "smart.msg.habit.v7.title": "🐼 Панда предлагает распорядок",
     "smart.msg.habit.v7.body": "Утром или перед сном — выделите 5 минут на урок {lesson}.",
     "smart.msg.habit.v8.title": "🎯 Маленькая цель на сегодня",
-    "smart.msg.habit.v8.body": "Одного урока на сегодня достаточно. Пройдите урок {lesson} и закрепите привычку."
+    "smart.msg.habit.v8.body": "Одного урока на сегодня достаточно. Пройдите урок {lesson} и закрепите привычку.",
+    "smart.msg.unfinished.v1.title": "📖 Урок не закончен",
+    "smart.msg.unfinished.v1.body": "Продолжим?",
+    "smart.msg.unfinished.v2.title": "🐼 Панда ждёт вас",
+    "smart.msg.unfinished.v2.body": "Закончим первый урок вместе?",
+    "smart.msg.unfinished.v3.title": "🔥 Первый огонь близко",
+    "smart.msg.unfinished.v3.body": "Закончите урок, и серия начнётся.",
+    "smart.msg.unfinished.v4.title": "👋 Загляните к нам",
+    "smart.msg.unfinished.v4.body": "Закончим начатый урок.",
+    "smart.msg.unfinished.v5.title": "🥟 Пока не остыло",
+    "smart.msg.unfinished.v5.body": "Начатый урок ждёт вас.",
+    "smart.msg.unfinished.v6.title": "🎯 Всего один урок",
+    "smart.msg.unfinished.v6.body": "Сегодня закончите только начатое."
   }
 }
