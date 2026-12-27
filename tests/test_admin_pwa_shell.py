@@ -1,5 +1,6 @@
 """Public-only shell contract. No provider/device/live account claims."""
 import json
+import re
 import unittest
 from types import SimpleNamespace
 from fastapi import FastAPI
@@ -373,6 +374,25 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("courseStatsHint",script)
         self.assertIn(".course-sales-comparison{display:grid;",css)
         self.assertIn("@media(max-width:760px)",css)
+
+    async def test_only_reviewed_reads_keep_the_section_cache(self):
+        """Every other request empties the in-memory answers, so a change can
+        never be followed by figures from before it."""
+        script=(await self.get('/admin/assets/app.js')).text
+        pattern=re.search(r"const readOnlyPath=/(.+)/;",script).group(1).replace('\\/','/')
+        paths=set(re.findall(r"\bapi\('([a-z0-9/_-]+)'",script))
+        self.assertGreater(len(paths),60)
+        self.assertEqual({path for path in paths if re.fullmatch(pattern.strip('^$'),path)},{
+            'analytics','auth/passkeys/list','campaigns/read','channels/read','course-access/read','economics/read',
+            'feedback/categories','hsk30/analytics','hsk30/read','inbox/feedback-detail','inbox/list',
+            'inbox/unread-count','lava/catalog','lava/read','limits/read','marketing/read','mcp/authorizations','me',
+            'messages/preview','messages/read','notifications/read','partner-payouts/read','partners/read',
+            'payment-deliveries/read','payment-qr/read','payments/inspect-review','portfolio/read','push/list',
+            'settings/read','shop/bridge/assertion','subscription-prices/read','users/detail','users/payments'})
+        # Memory only: cleared with the rest of the private state, never stored.
+        self.assertIn('epoch++;view++;sectionCache.clear();',script)
+        self.assertNotIn('localStorage.setItem',script)
+        self.assertNotIn('sessionStorage.setItem',script)
 
     async def test_worker_scope_version_and_public_cache_allowlist(self):
         manifest=(await self.get('/admin/manifest.webmanifest')).json()
