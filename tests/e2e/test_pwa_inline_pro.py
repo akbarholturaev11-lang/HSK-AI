@@ -170,7 +170,7 @@ def test_limit_keeps_other_terms_and_real_exit_discount():
         page.route("**/*", respond)
         page.goto(ORIGIN + "/iphone-pwa/course")
         page.evaluate("HSKPwaInlinePro.open({source:'v3_locked_lesson',lang:'ru'})")
-        assert page.get_by_role("heading", name="Лимит исчерпан").is_visible()
+        assert page.get_by_role("heading", name="Уроки на сегодня закончились").is_visible()
         assert page.locator("#hsk-inline-pro .hip-panda svg").is_visible()
         assert page.locator("#hsk-inline-pro .hip-benefit").count() == 3
         # Ordinary Pro uses the same canonical head with a gold card, never a red ticket.
@@ -326,14 +326,18 @@ def test_inline_pro_manual_only_and_blocked_states_are_honest(lava, expected):
         browser.close()
 
 
-@pytest.mark.parametrize("lang,source,expected", [
-    ("uz", "v3_locked_lesson", "Pro bilan HSK darslarini davom ettiring."),
-    ("ru", "v3_mistake_review", "Продолжайте работу над ошибками с Pro."),
-    ("tj", "v3_locked_lesson", "Бо Pro дарсҳои HSK-ро идома диҳед."),
-])
-def test_inline_pro_learning_benefit_requires_authorized_offer(lang, source, expected):
-    overview = {}
-    attempts = []
+# One limit screen for the whole app; each section says its own words (owner, 2026-12-27).
+LIMIT_SECTIONS = {
+    "v3_locked_lesson": "lesson", "v3_lesson_icon": "crown", "v3_story_limit": "story", "v3_qa_limit": "ask",
+    "v3_voice_limit": "voice", "v3_recognition_limit": "recognition", "v3_memorize_limit": "memorize",
+    "v3_pronunciation_limit": "pronunciation", "v3_test_limit": "test", "v3_mistake_review": "mistakes",
+}
+
+
+@pytest.mark.parametrize("lang", ["uz", "ru", "tj"])
+def test_the_limit_screen_says_the_words_of_the_section(lang):
+    catalog = json.loads((Path(__file__).resolve().parents[2] / f"localization/ui/{lang}/course.json").read_text(encoding="utf-8"))["messages"]
+    prices = {"answer": True}
 
     def respond(route):
         path = urlsplit(route.request.url).path
@@ -349,45 +353,45 @@ def test_inline_pro_learning_benefit_requires_authorized_offer(lang, source, exp
         elif path == "/api/v3/pwa-auth/session":
             route.fulfill(status=200, json={"ok": True, "user_id": 7, "csrf": "qa-csrf"})
         elif path == "/api/v3/pwa/subscription/overview":
-            attempts.append(json.loads(route.request.post_data or "{}"))
-            route.fulfill(status=200, json=overview)
+            if prices["answer"]:
+                route.fulfill(status=200, json=_overview())
         elif path.startswith("/api/"):
             route.fulfill(status=200, json={"ok": True, "available": False})
         else:
             _serve_static(route, path)
 
-    offers = (
-        ({**_overview(), "learning_pro_eligible": True}, "main", True),
-        ({**_overview(), "learning_pro_eligible": False}, "main", False),
-        ({"ok": True, "learning_pro_eligible": True, "lava": {"mode": "lava_only", "plans": []}},
-         "main", False),
-        ({"ok": True, "learning_pro_eligible": False, "pending_payment": {"status": "pending"}},
-         "status", False),
-        ({"ok": True, "learning_pro_eligible": False, "access": {"is_paid": True}},
-         "status", False),
-    )
+    def said():
+        return page.evaluate("""() => {
+            const all = s => [...document.querySelectorAll('#hsk-inline-pro ' + s)].map(e => e.textContent);
+            return [all('h2')[0], all('.hip-summary')[0], ...all('.hip-benefit')]}""")
 
     with playwright.sync_playwright() as pw:
         browser = getattr(pw, os.getenv("PWA_E2E_ENGINE", "chromium")).launch()
-        page = browser.new_context(is_mobile=True, has_touch=True, viewport={"width": 320, "height": 750}).new_page()
+        page = browser.new_context(is_mobile=True, has_touch=True, viewport={"width": 320, "height": 568}).new_page()
         page.set_default_timeout(8000)
-        errors = []
+        errors, seen = [], set()
         page.on("pageerror", lambda exc: errors.append(str(exc)))
         page.route("**/*", respond)
-        for offer, screen, shows_benefit in offers:
-            overview = offer
-            page.goto(ORIGIN + "/iphone-pwa/course")
-            page.evaluate("opts => HSKPwaInlinePro.open(opts)", {"source": source, "lang": lang})
-            panel = page.locator(f'#hsk-inline-pro[data-screen="{screen}"]')
-            panel.wait_for()
-            assert panel.get_by_text(expected, exact=True).is_visible() == shows_benefit
-            if screen == "main":
-                assert panel.locator(".hip-benefit").count() == 3
-            else:
-                assert panel.locator(".hip-plan").count() == 0
-            assert panel.locator(".hip-close").count() == 1
-        assert len(attempts) == len(offers)
-        assert all(a.get("source") == source and a.get("inline_preview") is True for a in attempts)
+        for source, section in {**LIMIT_SECTIONS, "v3_paywall": None}.items():
+            for prices["answer"] in (False, True):  # the same words before and after the prices come
+                page.goto(ORIGIN + "/iphone-pwa/course")
+                page.evaluate("opts => HSKPwaInlinePro.open(opts)", {"source": source, "lang": lang})
+                screen = "main" if prices["answer"] else "loading"
+                page.locator(f'#hsk-inline-pro[data-screen="{screen}"]').wait_for()
+                words = said()
+                if section is None:
+                    assert words[0] == {"uz": "Limit tugadi", "ru": "Лимит исчерпан", "tj": "Лимит тамом шуд"}[lang]
+                else:
+                    assert words == [catalog[f"limitPro.{section}.title"], catalog[f"limitPro.{section}.text"],
+                                     *catalog[f"limitPro.{section}.lines"].split("|")]
+                assert len(words) == 5 and all(words)
+                # On the smallest phone a line stays one line and the prices are in sight above the button.
+                assert page.evaluate("""() => {
+                    const all = s => [...document.querySelectorAll('#hsk-inline-pro ' + s)].map(e => e.getBoundingClientRect());
+                    return all('.hip-benefit').every(r => r.height < 30 && r.right <= innerWidth) &&
+                        all('.hip-plan').every(r => r.bottom <= all('.hip-actions')[0].top)}"""), (source, lang)
+            seen.add(tuple(words))
+        assert len(seen) == len(LIMIT_SECTIONS) + 1, "no two sections say the same"
         assert not errors
         browser.close()
 
@@ -471,7 +475,7 @@ def test_inline_region_changes_use_verified_prices_without_overview_reload():
         assert "country=cn" in frame.get_attribute("src")
         assert "plan=1_month" in frame.get_attribute("src")
         page.evaluate("HSKPwaInlinePro.closeEmbeddedCheckout(document.querySelector('#hsk-inline-pro iframe').contentWindow)")
-        assert page.get_by_role("heading", name="Лимит исчерпан").is_visible()
+        assert page.get_by_role("heading", name="Уроки на сегодня закончились").is_visible()
         assert page.locator("#hsk-inline-pro .hip-region").input_value() == "cn"
 
         # Browser cookies can change while the mounted checkout is hidden.

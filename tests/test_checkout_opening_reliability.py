@@ -311,7 +311,6 @@ class MiniAppInlineProOpeningTests(_Db):
         self.assertEqual(preview.status_code, 200, preview.text)
         body = preview.json()
         self.assertEqual(body["prices"]["visa"]["1_month"]["final_amount"], 89)
-        self.assertIn("learning_pro_eligible", body)
         churn.assert_not_awaited()
         self.assertEqual(await _openings(self.sessions), ([], []))
         self.assertEqual(await self.entries(), [])

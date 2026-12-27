@@ -100,6 +100,14 @@ class StorySeriesService:
                     if start else await engine.check(user, A.STORY_PART, checkout_allowed=checkout))
         return decision.as_dict(language=lang)
 
+    async def _spent(self, user, channel: str | None, limit: dict) -> dict:
+        """The refusal of a new part with what the limit window offers. It also goes out ahead of the refusal, so that
+        window is ready before the learner asks for the part."""
+        await pro_offer.attach(self.session, self.settings, user, limit, "story_part", client={
+            "telegram": pro_offer.TELEGRAM, "iphone_pwa": pro_offer.PWA,
+        }.get(self.surface) or pro_offer.android_client(channel))
+        return limit
+
     # ---------- feed ----------
 
     async def feed(self, user, *, language: str | None = None, series: str | None = None, part: int | None = None,
@@ -120,6 +128,8 @@ class StorySeriesService:
             order = [chosen, *(one for one in order if one.id != chosen.id)]
         limit = await self._limit(user, channel, lang)
         left = limit["remaining"]  # None: without a limit
+        if not limit["allowed"]:
+            await self._spent(user, channel, limit)
 
         layers = []
         if order:
@@ -201,7 +211,7 @@ class StorySeriesService:
         item, piece = self._find(series, part)
         lang = _language(user, language)
         await self._lock(user)
-        row, left = await self._row(user, item, piece), None
+        row, left, last = await self._row(user, item, piece), None, {}
         if row is None:
             before = [one for one in item.shown if one.n < piece.n]
             if before:
@@ -210,10 +220,7 @@ class StorySeriesService:
                     raise StoryError("story_part_order")
             limit = await self._limit(user, channel, lang, start=True)
             if not limit["allowed"]:
-                await pro_offer.attach(self.session, self.settings, user, limit, "story_part", client={
-                    "telegram": pro_offer.TELEGRAM, "iphone_pwa": pro_offer.PWA,
-                }.get(self.surface) or pro_offer.android_client(channel))
-                return limit
+                return await self._spent(user, channel, limit)
             _, _, offset = await CourseWordMasteryService(self.session).context(user)
             row = StoryPartProgress(
                 user_id=user.id, series=item.id, part=piece.n, platform=self.surface, day=local_today(offset),
@@ -221,9 +228,11 @@ class StorySeriesService:
             self.session.add(row)
             await self.session.flush()
             left = limit["remaining"] and limit["remaining"] - 1  # the decision was made before this row
+            if left == 0:
+                last = {"limit": await self._spent(user, channel, await self._limit(user, channel, lang))}
         asked, words = self._question(user, item, piece, row)
         return {"ok": True, **story_content.films(piece, self.media), "answered": row.correct is not None,
-                "remaining": left,
+                "remaining": left, **last,
                 "check": {"word": asked, "options": [getattr(piece.words[word].g, lang) for word in words],
                           "right": words.index(asked)}}  # a client says at once whether an answer is right
 

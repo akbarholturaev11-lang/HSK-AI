@@ -351,13 +351,15 @@
     if (d.lava && d.lava.blocked_reason) return "blocked";
     return "";
   }
-  function learningBenefit(plans) {
-    var data=state.data;
-    if (!data || data.learning_pro_eligible!==true || state.error ||
-        (!plans.length && !(manualAllowed() && data.payment_details_configured===true))) return "";
-    var key=state.source==="v3_locked_lesson" || state.source==="v3_lesson_icon" ? "learningPro.lesson" :
-      state.source==="v3_mistake_review" ? "learningPro.mistakes" : "";
-    return window.HSKAI_COURSE_I18N?.[state.lang]?.[key] || "";
+  // Owner 2026-12-27: one limit screen for the whole app, with the words of the
+  // section that sent the learner here (Android: limitWords in CheckoutChrome.kt).
+  // Another place keeps the common words.
+  var SECTIONS={v3_locked_lesson:"lesson",v3_lesson_icon:"crown",v3_story_limit:"story",v3_qa_limit:"ask",v3_voice_limit:"voice",
+    v3_recognition_limit:"recognition",v3_memorize_limit:"memorize",v3_pronunciation_limit:"pronunciation",v3_test_limit:"test",v3_mistake_review:"mistakes"};
+  function sectionWords() {
+    var words=window.HSKAI_COURSE_I18N?.[state.lang]||{}, key="limitPro."+SECTIONS[state.source];
+    return words[key+".title"]?{title:words[key+".title"],subtitle:words[key+".text"],benefits:words[key+".lines"].split("|")}:
+      {title:txt("title"),subtitle:txt("subtitle"),benefits:txt("benefits")||[]};
   }
   function elementPlans(all) {
     var rows=available(), path=displayPath();
@@ -452,12 +454,9 @@
     body.replaceChildren();actions.replaceChildren();
     if (state.error && view!=="exit") body.appendChild(el("p","hip-error",state.error));
     if (view==="main"||view==="loading") {
-      header("pro",txt("title"),txt("subtitle"));
-      var benefits=el("ul","hip-benefits");
-      var learning=view==="main" ? learningBenefit(plans) : "";
-      (txt("benefits")||[]).forEach(function(value,index){
-        benefits.appendChild(el("li","hip-benefit",index===0 && learning ? learning : value));
-      });
+      var words=sectionWords(), benefits=el("ul","hip-benefits");
+      header("pro",words.title,words.subtitle);
+      words.benefits.forEach(function(value){benefits.appendChild(el("li","hip-benefit",value))});
       body.appendChild(benefits);
     }
     if (view==="loading") {

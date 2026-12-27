@@ -45,6 +45,7 @@
   var cards = {}, order = []; // the series, in the order of the first feed
   var layers = {}, marks = {}, saved = {};
   var left = null;            // new parts left today; null: without a limit
+  var gate = null;            // the server's refusal of the next new part, which came with the last free one
   var cur = null;             // the part on the screen
   var chosen = "";            // its series, also while the part is still on its way
   var turn = 0;               // grows with every change of the part; an older answer is dropped
@@ -169,9 +170,21 @@
     answer.saved.forEach(function (one) { saved[one] = true; });
     answer.new.forEach(function (one) { marks[one] = "new"; });
     answer.due.forEach(function (one) { marks[one] = "due"; });
-    if (!ahead) left = answer.limit.remaining;
+    if (!ahead) { left = answer.limit.remaining; shut(answer.limit.allowed === false && answer.limit); }
     var host = answer.series.length ? new URL(answer.series[0].poster, root.location.href).origin : look.host;
     if (host !== look.host) { look.host = host; keep(); }
+  }
+  /* No new part is left today: the refusal waits here, and its window is made ready while the video still plays (`supply`). */
+  function shut(limit) { gate = limit ? { limit: limit, at: Date.now(), access: access(), ready: false } : null; }
+  function shut_now() {
+    return gate && gate.access === access() && Date.now() - gate.at < FRESH_MS && root.serverNow() < Date.parse(gate.limit.reset_at) ? gate.limit : null;
+  }
+  /* Pro or a trial can also begin in another place of the app. */
+  function access() { var user = root.MAP && root.MAP.user; return user ? user.state + ":" + user.plan : ""; }
+  function ready_window() {
+    if (!gate || gate.ready) return;
+    gate.ready = true;
+    root.storyLimitReady(gate.limit);
   }
   /* What is watched and which part comes next, with what the server has not heard yet. */
   function reckon(card) {
@@ -192,6 +205,7 @@
     var mine = early = { who: whose(), at: Date.now(), answer: post("feed", {}) };
     mine.answer.then(function (answer) {
       var layer = answer.parts[0];
+      if (answer.limit.allowed === false) root.storyLimitReady(answer.limit);
       if (!layer || !layer.video || saving()) return;
       new root.Image().src = layer.poster;
       if (flows(layer)) carry(box_of(layer, thin()), beginning());
@@ -240,7 +254,7 @@
     close(true);
     panel("");
     film(null);
-    el.video.poster = card ? card.poster : "";
+    still_picture(card ? card.poster : "");
     el.bar.style.width = "0";
     shape(card);
     state("le-loading");
@@ -271,7 +285,7 @@
     el.le.classList.toggle("le-shut", !layer.video);
     shape(layer);
     el.video.setAttribute("aria-label", card.title + " · " + layer.part);
-    el.video.poster = layer.poster;
+    still_picture(layer.poster);
     film(layer);
     el.video.defaultPlaybackRate = el.video.playbackRate = look.slow ? 0.75 : 1;
     el.text.removeAttribute("aria-busy");
@@ -442,6 +456,7 @@
       return;
     }
     if (!box && !(loaded() && el.video.currentTime >= COUNTED_AFTER)) return;
+    ready_window();
     if (!cur.ahead) next_ones();
     if (line || cur.asks || saving()) return;
     var same = cur.same && box_of(cur.same, thin()), swiped = cur.swiped && flows(cur.swiped) && box_of(cur.swiped, thin());
@@ -469,6 +484,11 @@
     var seconds = cur ? cur.layer.seconds : 0, to = seconds ? held ? seconds : ready_to() : 0;
     el.bar.parentNode.style.setProperty("--here", Math.min(100, to / (seconds || 1) * 100) + "%");
     return to >= seconds - 0.5 || to - el.video.currentTime > ENOUGH_AHEAD;
+  }
+  /* An iPhone shows the poster of a video only when it has a video, so a closed or a coming part has its picture behind. */
+  function still_picture(url) {
+    el.video.poster = url;
+    el.pic.style.backgroundImage = url ? 'url("' + encodeURI(url) + '")' : "";
   }
   /* The picture is as high as its clip needs, so the text gets the rest of the screen. */
   function shape(one) { if (one) el.le.style.setProperty("--r", one.ratio); }
@@ -616,6 +636,7 @@
         part.check = answer.check;
         if (!part.layer.video) ["video", "light", "flow", "flow_light"].forEach(function (one) { part.layer[one] = answer[one]; });
         if (answer.remaining !== null) left = answer.remaining;
+        if (answer.limit) { shut(answer.limit); supply(); }
         return part;
       });
       part.begun.catch(function (error) {
@@ -627,11 +648,17 @@
     }
     return part.begun;
   }
-  /* Today's new parts are watched. The server says so itself, with what it offers. */
+  /* Today's new parts are watched. The server has said so with the last of them, so the window opens at once; it is asked
+     all the same, because Pro may have come on another device. */
   function spent() {
-    panel('<i class="le-spin" aria-hidden="true"></i>');
-    begin().then(function (part) { if (part === cur) { put(part.layer); play(); } }).catch(function (error) {
-      if (cur && !refused(error)) trouble(say("stories.failed"), spent);
+    var known = shut_now();
+    if (known) limit(known); else panel('<i class="le-spin" aria-hidden="true"></i>');
+    begin().then(function (part) {
+      if (part !== cur) return;
+      put(part.layer);
+      if (!root.NavBack.top()) play(); // under an open window it waits for a tap
+    }).catch(function (error) {
+      if (cur && !known && !refused(error)) trouble(say("stories.failed"), spent);
     });
   }
 
@@ -742,19 +769,22 @@
     on(".le-to-other", function () { other(1); });
     focus_end();
   }
+  /* The limit window of the app, the same as in the lessons. Under it stays the picture of the part that waits, with the way
+     to the watched ones. It opens once for every part that is asked for. */
   function limit(answer) {
+    var part = cur, seen = watched();
+    shut(answer);
+    part.until = Date.parse(answer.reset_at) || 0;
+    if (part.told) return;
+    part.told = true;
     close(true);
     quiet();
-    var part = cur, seen = watched();
-    part.until = Date.parse(answer.reset_at) || 0;
     panel("<h2>" + esc(say("stories.limit")) + "</h2>" + (answer.reset_at ? "<p>" + esc(say("stories.tomorrow")) + "</p>" : "")
-      + (answer.paywall && answer.paywall.checkout_allowed === false ? "" : act("le-pro", say("stories.pro")))
       + (seen ? act("le-alt le-again", say("stories.again")) : ""));
-    on(".le-pro", function () {
-      root.storyLimitPro(answer, function () { layers = {}; if (part === cur) open(part.layer.series, part.layer.part, true); });
-    });
     on(".le-again", function () { delete places[key(seen[0], seen[1])]; open(seen[0], seen[1], true); });
     focus_end();
+    gate.ready = true;
+    root.storyLimitPro(answer, function () { gate = null; layers = {}; if (part === cur) open(part.layer.series, part.layer.part, true); });
   }
   /* The last watched part, of this series first. */
   function watched() {
@@ -803,7 +833,7 @@
     panel("");
     film(null);
     spot = trail.length;
-    el.video.poster = "";
+    still_picture("");
     el.bar.style.width = "0";
     el.le.style.removeProperty("--r");
     state("le-none");
@@ -1272,12 +1302,12 @@
       drawnFor = who;
       clearTimeout(resend);
       unsent = []; pull = null; turning = false;
-      cards = {}; order = []; layers = {}; marks = {}; saved = {}; places = {}; ended = {}; seen = {}; trail = []; spot = -1; cur = null; chosen = sheet = ""; left = null;
+      cards = {}; order = []; layers = {}; marks = {}; saved = {}; places = {}; ended = {}; seen = {}; trail = []; spot = -1; cur = null; chosen = sheet = ""; left = gate = null;
       meet();
       build(box);
       open("", 0, true);
     } else if (el.le.classList.contains("le-none")) open("", 0, true); // perhaps there is something new by now
-    else if (cur && !cur.layer.video && (el.end.hidden || root.serverNow() > cur.until)) spent();
+    else if (cur && !cur.layer.video && (el.end.hidden || root.serverNow() > cur.until || gate && gate.access !== access())) spent();
     else if (cur && el.end.hidden) play();
     root.NavBack.sync();
   }

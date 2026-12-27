@@ -25,6 +25,25 @@ The server SHALL decide every Pro offer from a list of doors. A door SHALL state
 - **WHEN** the door is not in the server's open list and the account is not a test account
 - **THEN** every client behaves exactly as before this change
 
+### Requirement: One limit screen with the words of the section
+
+The app SHALL have one Pro screen for a reached limit, and it SHALL say the words of the section that opened it: a title, one line and three benefits, in Uzbek, Russian and Tajik, the same on the web and in Android Direct (owner, 2026-12-27). A place that is not a section keeps the common words.
+
+#### Scenario: Another section, other words
+
+- **WHEN** a learner reaches the limit of the lessons, Lenta, its AI questions, the voice talk, the characters, memorizing, the pronunciation, the tests or the mistakes
+- **THEN** the screen names what has run out there and what Pro gives there
+
+#### Scenario: The smallest phone
+
+- **WHEN** the screen opens at 320 × 568 in any of the languages
+- **THEN** each benefit takes one line, and the plans are in sight above the button
+
+#### Scenario: A new section with a limit
+
+- **WHEN** a change adds a place where a limit is reached and no words for it
+- **THEN** the registry test fails
+
 ### Requirement: One answer per moment
 
 For one door the server SHALL return one of: free Pro, the price, or nothing. It SHALL check in this order: active Pro, quiet time, what the client may sell, the cap, an unused Trial. Quiet time and the cap SHALL apply only to offers the learner did not ask for.

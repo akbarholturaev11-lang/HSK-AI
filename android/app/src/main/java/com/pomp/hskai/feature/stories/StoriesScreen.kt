@@ -192,7 +192,6 @@ fun StoriesScreen(
     LaunchedEffect(answered) {
         if (answered != null) cues.play(if (answered.right == answered.chosen) HskMoment.SET else HskMoment.NO)
     }
-    var proOpen by remember { mutableStateOf(false) }
     BackHandler(onBack = onBack)
     BackHandler(enabled = state.sheet != null, onBack = actions::closeSheet)
     val back by rememberUpdatedState(onBack)
@@ -229,7 +228,7 @@ fun StoriesScreen(
                         Modifier.fillMaxWidth().height(height(ratio)))
                 }
                 Column(Modifier.weight(1f).fillMaxHeight()) {
-                    StoryLow(state, scale, actions, swipe::go, { proOpen = true }, limit, top, bottom, Modifier.weight(1f))
+                    StoryLow(state, scale, actions, swipe::go, top, bottom, Modifier.weight(1f))
                     if (state.panel == null && !state.none) AskBar(bottom) { if (!state.loading) actions.askLine() }
                 }
             }
@@ -254,7 +253,7 @@ fun StoriesScreen(
             }
             Column(Modifier.align(Alignment.Center).width(width).fillMaxHeight().then(behind).then(page)) {
                 StoryPicture(state, scale, at, loadedTo, screen, actions, onBack, top, Modifier.fillMaxWidth().height(height(ratio)))
-                StoryLow(state, scale, actions, swipe::go, { proOpen = true }, limit, 0.dp, bottom, Modifier.weight(1f))
+                StoryLow(state, scale, actions, swipe::go, 0.dp, bottom, Modifier.weight(1f))
                 if (state.panel == null && !state.none) AskBar(bottom) { if (!state.loading) actions.askLine() }
             }
             StorySheets(state, scale, actions, tall, maxOf(56.dp, tall * 0.09f) + top,
@@ -262,18 +261,19 @@ fun StoriesScreen(
         }
     }
 
-    val spent = (state.panel as? StoryPanel.Limit)?.error
-    if (proOpen && spent != null) {
+    // The limit window of the app opens by itself, as at every other limit.
+    val spent = (state.panel as? StoryPanel.Limit)?.takeIf { it.open }?.error
+    if (spent != null) {
         SectionLimitOverlay(
             sectionTitle = stringResource(R.string.hsk_course_nav_stories),
             sourceKey = "story_limit",
             limit = limit,
-            onClose = { proOpen = false },
+            onClose = actions::closeLimit,
             reason = spent.limitText,
             resetAt = spent.resetAt,
             offer = spent.offer,
-            onPractice = { proOpen = false; onOpenTraining() },
-            onOpened = { proOpen = false; actions.opened() },
+            onPractice = { actions.closeLimit(); onOpenTraining() },
+            onOpened = actions::opened,
         )
     }
 }
@@ -427,8 +427,6 @@ private fun StoryLow(
     scale: StoryScale,
     actions: StoriesActions,
     onOther: (Int) -> Unit,
-    onPro: () -> Unit,
-    limit: LimitGate,
     top: Dp,
     bottom: Dp,
     modifier: Modifier,
@@ -442,7 +440,7 @@ private fun StoryLow(
                 part != null -> StoryText(part, state, scale, top, actions)
             }
         }
-        state.panel?.let { StoryEnd(it, state, scale, actions, onOther, onPro, limit, top, bottom) }
+        state.panel?.let { StoryEnd(it, state, scale, actions, onOther, top, bottom) }
     }
 }
 
@@ -649,8 +647,6 @@ private fun BoxScope.StoryEnd(
     scale: StoryScale,
     actions: StoriesActions,
     onOther: (Int) -> Unit,
-    onPro: () -> Unit,
-    limit: LimitGate,
     top: Dp,
     bottom: Dp,
 ) {
@@ -693,8 +689,6 @@ private fun BoxScope.StoryEnd(
             is StoryPanel.Limit -> {
                 EndTitle(stringResource(R.string.hsk_course_stories_limit), scale)
                 if (panel.error.resetAt != null) EndText(stringResource(R.string.hsk_course_stories_tomorrow), scale)
-                // Google Play compiles no purchase; there the button is only for an account the server lets go to the browser.
-                if (limit.state.canSubscribe || limit.state.proInBrowser) EndButton(stringResource(R.string.hsk_course_stories_pro), scale, onClick = onPro)
                 if (panel.watched != null) EndButton(stringResource(R.string.hsk_course_stories_again), scale, quiet = true, onClick = actions::watchAgain)
             }
         }
