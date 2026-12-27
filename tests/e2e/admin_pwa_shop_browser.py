@@ -103,7 +103,7 @@ async def check(output):
                     create_admin_pwa_marketing_router):
         app.include_router(factory(settings_obj=fixture.settings,session_factory=fixture.sessions))
     app.include_router(create_admin_pwa_shop_bridge_router(settings_obj=fixture.settings,session_factory=fixture.sessions))
-    shop_calls=[];failures=[];broken={'batches':False}
+    shop_calls=[];failures=[];broken={'batches':False};paused={'new_orders':True}
     cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type',
           'Access-Control-Allow-Methods':'GET, POST','Cache-Control':'private, no-store','Vary':'Origin'}
 
@@ -121,8 +121,9 @@ async def check(output):
             payload={'token':'shop-owner-token','expires_at':(NOW+timedelta(minutes=15)).isoformat()}
         else:
             assert request.headers.get('authorization')=='Bearer shop-owner-token', request.headers
-            if path=='/api/v1/owner/me':payload={'display_name':'QA Оператор','session_expires_at':(NOW+timedelta(minutes=15)).isoformat()}
-            elif path=='/api/v1/owner/overview':payload=shop_overview()
+            if path=='/api/v1/owner/overview':
+                payload=shop_overview()
+                payload['pauses'][1]['active']=paused['new_orders']
             elif path=='/api/v1/owner/products':payload=PRODUCTS
             elif path=='/api/v1/owner/recommendations/demand':
                 params=dict(item.split('=',1) for item in query.split('&'))
@@ -209,7 +210,10 @@ async def check(output):
             await expect(page.locator('.shop-product-row').nth(1)).to_contain_text('Карточки HSK 2')
             await expect(page.locator('.shop-queue-row')).to_have_count(1)
             await expect(page.locator('.shop-queue-row .pill')).to_have_text(await copy(page,'shopReason_effect_unknown'))
+            # Only what is stopped is announced; the running automation is not.
+            await expect(page.locator('.shop-pauses .pill')).to_have_count(1)
             await expect(page.locator('.shop-pauses .pill.red')).to_contain_text(await copy(page,'shopPause_new_orders'))
+            await expect(page.locator('[data-action=shopRefresh]')).to_have_count(0)
             assert shop_calls.count('/api/v1/owner-bridge')==1, shop_calls
             assert await page.evaluate("!document.body.innerText.includes('unreviewed_new_key')")
             await page.screenshot(path=str(output/'shop-products-1280.png'),full_page=True)
@@ -224,11 +228,20 @@ async def check(output):
 
             # A failed section list keeps counts, queue and pauses visible.
             broken['batches']=True
-            await page.locator('[data-action=shopRefresh]').click()
+            await page.locator('.sidebar .nav [data-route=shopBatches]').click()
             await expect(page.locator('.shop-page .alert')).to_have_text(await copy(page,'shopSectionError'))
             await expect(page.locator('.shop-metrics .metric')).to_have_count(3)
-            await expect(page.locator('.shop-pauses .pill')).to_have_count(2)
-            broken['batches']=False
+            await expect(page.locator('.shop-pauses .pill')).to_have_count(1)
+            # The refresh button exists only where a read failed. A working Shop
+            # has no shared header: each section starts with its own figures.
+            broken['batches']=False;paused['new_orders']=False
+            await page.locator('[data-action=shopRefresh]').click()
+            await expect(page.locator('.shop-batch-row')).to_have_count(1)
+            await expect(page.locator('.shop-page .alert,.shop-pauses,[data-action=shopRefresh]')).to_have_count(0)
+            await page.locator('.sidebar .nav [data-route=shopProducts]').click()
+            await expect(page.locator('.shop-product-row')).to_have_count(2)
+            assert await page.evaluate("document.querySelector('.shop-page').firstElementChild.classList.contains('shop-metrics')")
+            paused['new_orders']=True
             failures.clear();errors.clear()
 
             await page.locator('.sidebar .nav [data-route=shopDemand]').click()

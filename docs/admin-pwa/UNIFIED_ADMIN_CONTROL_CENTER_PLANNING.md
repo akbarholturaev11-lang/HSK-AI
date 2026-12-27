@@ -2590,6 +2590,12 @@ Order of connection (each step needs the owner; keys never go through chat):
 Undo: `ADMIN_PWA_SHOP_BRIDGE_ENABLED=false`; the Shop side can also set the
 operator's `status` to `disabled`.
 
+Connected on 2026-12-27 with the owner's approval; the owner's iPhone opened the
+Shop sections. Owner, 2026-12-28: no shared block above every section. The
+operator name, session time and always-present refresh button are gone (a
+section reads again whenever it opens); a pause shows only while something is
+stopped, and refresh only where a read failed.
+
 Analytics Impact: none. Monitoring Impact: not applicable (owner-only shell).
 Not covered: a real iPhone and production settings.
 
