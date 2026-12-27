@@ -401,6 +401,14 @@ class CustomerIssuerTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(admin_token.status_code,200)
             self.assertEqual(admin_token.json()["access_token"],"synthetic-admin-token")
             self.assertEqual(len(calls),1)
+            # Header presence, including an empty first value followed by
+            # Basic, must not be interpreted as public Admin client auth.
+            shop_basic = "Basic "+base64.b64encode((settings.SHOP_CUSTOMER_CLIENT_ID+":"+settings.SHOP_CUSTOMER_CLIENT_CREDENTIAL).encode()).decode()
+            for headers in ([("authorization","")], [("authorization",""),("authorization",shop_basic)],
+                            [("authorization",shop_basic),("authorization","")]):
+                denied = await client.post("/oauth/token",data=admin_values,headers=headers)
+                self.assertEqual((denied.status_code,denied.json().get("error")),(400,"invalid_client"))
+            self.assertEqual(len(calls),1)
             # A Shop account uses the exact same public paths but a different
             # purpose and confidential client. Prove real issued code exchange.
             client.cookies.set(SHOP_ACCOUNT_COOKIE,self.account)
