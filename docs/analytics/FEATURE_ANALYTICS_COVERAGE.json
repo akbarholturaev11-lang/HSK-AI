@@ -4015,15 +4015,15 @@
       "platforms": {
         "android": {
           "status": "partial",
-          "reason": "Native ad view telemetry exists and course_ad_views rows carry client=android (NXT-019); no scoped V10 ad metric has a chain test. The video that gives a lesson back (limit_restore, closed by default) writes its rows with client=android from Direct; Google Play has no such button."
+          "reason": "Native ad view telemetry exists and course_ad_views rows carry client=android (NXT-019); no scoped V10 ad metric has a chain test. The video that gives a lesson back (limit_restore, closed by default) writes its rows with client=android from Direct; Google Play has no such button. A product advised after a lesson and the page it opened (LakLak's or the Shop's) are recorded with offer_ref and action from the same client; Direct only, Google Play gets no product."
         },
         "telegram": {
           "status": "partial",
-          "reason": "Ad outcomes are recorded by Mini App ad handlers and course_ad_views rows carry client=miniapp (NXT-019); V10 does not expose a platform-scoped ad measure. The video that gives a lesson back (limit_restore, closed by default) writes its rows with client=miniapp."
+          "reason": "Ad outcomes are recorded by Mini App ad handlers and course_ad_views rows carry client=miniapp (NXT-019); V10 does not expose a platform-scoped ad measure. The video that gives a lesson back (limit_restore, closed by default) writes its rows with client=miniapp. A product advised after a lesson and the page it opened (LakLak's or the Shop's) are recorded with offer_ref and action from the same client; the video's button names its seller."
         },
         "iphone_pwa": {
           "status": "partial",
-          "reason": "Session-authenticated PWA ad routes write course_ad_views with client=pwa and Admin shows per-platform view counts (NXT-019); V10 does not expose a platform-scoped ad measure. The video that gives a lesson back (limit_restore, closed by default) writes its rows with client=pwa."
+          "reason": "Session-authenticated PWA ad routes write course_ad_views with client=pwa and Admin shows per-platform view counts (NXT-019); V10 does not expose a platform-scoped ad measure. The video that gives a lesson back (limit_restore, closed by default) writes its rows with client=pwa. A product advised after a lesson and the page it opened (LakLak's or the Shop's) are recorded with offer_ref and action from the same client; the video's button names its seller."
         },
         "macos": {
           "status": "not_instrumented",
