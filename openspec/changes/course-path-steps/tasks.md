@@ -26,6 +26,11 @@ A task is ticked only with the command that was run and its result.
   - `./gradlew :app:testPlayDebugUnitTest`: 1225 tests, 0 failed. `:app:testDirectDebugUnitTest`: 1314 tests, 0 failed. `:app:lintPlayDebug` and `:app:lintDirectDebug`: pass.
   - Drawn with layoutlib in UZ/RU/TJ at 390 and 320 dp, dark, letters twice as large and a phone on its side. Not tapped: this machine has no emulator.
 
+- [x] 3.4 Review, 2026-12-27: what a step opens leads back to the path, and a finished exercise ticks it.
+  - On the emulator (Android 16) with the real server an exercise and the AI call ended on Trenirovka, and an exercise never ticked its step. Repaired: `MainActivity.openPathStep` and `leaveTool`, the row `practice_drill_finished` (design, 1).
+  - `python -m pytest -q tests/test_course_path_steps.py` on SQLite and PostgreSQL 15; `PathStepsTest`, `DrillReportContractTest`, `PracticeBackStateTest`.
+  - Tapped on the emulator: the exercise, the mistakes, the video to its end and the AI call, each back to the path; the step, the task of the plan and its chest. Telegram and the PWA in Chromium and WebKit against the real server: the exercise to its end, back, the tick.
+
 ### 4. Finish
 
 - [x] 4.1 Registries, memory, pictures in `docs/learning-retention/course-path/`.

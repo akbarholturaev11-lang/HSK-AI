@@ -3715,6 +3715,14 @@
         },
         {
           "store": "course_miniapp_events",
+          "role": "internal",
+          "names": [
+            "practice_drill_finished"
+          ],
+          "reason": "Recognition and pronunciation give no XP, so the server keeps one row when one of them was worked to its end (at least three words got a result in the last hour). Only the course path, the day's plan with its chests and the reminder's view of that plan read it; it is no start, result, study day, XP or streak, no client can write it and no report projects it (tests/test_course_path_steps.py)."
+        },
+        {
+          "store": "course_miniapp_events",
           "role": "no_writer",
           "names": [
             "android_practice_started",
@@ -6273,15 +6281,15 @@
       },
       {
         "target": "/api/v3/android/practice/report",
-        "reason": "2026-12-13 (ALR-01): the existing practice report call passes source=practice (client-graded) to CourseWordMasteryService. The SRS review evidence written after the schedule runs in its own savepoint and reports its own failures as lessons/server_exception at site srs_review_evidence (real PostgreSQL failure-to-Inbox chain in tests/test_monitoring_server_chain.py). The route's auth, response, schedule result, error handling and backend 5xx reporting are unchanged; practice server monitoring stays partial."
+        "reason": "2026-12-27 (the end of an exercise): the report may also say `finished`; the server then keeps one internal practice_drill_finished row inside its own savepoint, and a failure there is logged by class only and never costs the report. Same actor, validation, results and commit; no new route or diagnostic category. tests/test_course_path_steps.py covers the three clients. Previous review. 2026-12-13 (ALR-01): the existing practice report call passes source=practice (client-graded) to CourseWordMasteryService. The SRS review evidence written after the schedule runs in its own savepoint and reports its own failures as lessons/server_exception at site srs_review_evidence (real PostgreSQL failure-to-Inbox chain in tests/test_monitoring_server_chain.py). The route's auth, response, schedule result, error handling and backend 5xx reporting are unchanged; practice server monitoring stays partial."
       },
       {
         "target": "/api/v3/practice/report",
-        "reason": "2026-12-13 (ALR-01): the existing practice report call passes source=practice (client-graded) to CourseWordMasteryService. The SRS review evidence written after the schedule runs in its own savepoint and reports its own failures as lessons/server_exception at site srs_review_evidence (real PostgreSQL failure-to-Inbox chain in tests/test_monitoring_server_chain.py). The route's auth, response, schedule result, error handling and backend 5xx reporting are unchanged; practice server monitoring stays partial."
+        "reason": "2026-12-27 (the end of an exercise): the report may also say `finished`; the server then keeps one internal practice_drill_finished row inside its own savepoint, and a failure there is logged by class only and never costs the report. Same actor, validation, results and commit; no new route or diagnostic category. tests/test_course_path_steps.py covers the three clients. Previous review. 2026-12-13 (ALR-01): the existing practice report call passes source=practice (client-graded) to CourseWordMasteryService. The SRS review evidence written after the schedule runs in its own savepoint and reports its own failures as lessons/server_exception at site srs_review_evidence (real PostgreSQL failure-to-Inbox chain in tests/test_monitoring_server_chain.py). The route's auth, response, schedule result, error handling and backend 5xx reporting are unchanged; practice server monitoring stays partial."
       },
       {
         "target": "/api/v3/pwa/practice/report",
-        "reason": "2026-12-13 (ALR-01): the existing practice report call passes source=practice (client-graded) to CourseWordMasteryService. The SRS review evidence written after the schedule runs in its own savepoint and reports its own failures as lessons/server_exception at site srs_review_evidence (real PostgreSQL failure-to-Inbox chain in tests/test_monitoring_server_chain.py). The route's auth, response, schedule result, error handling and backend 5xx reporting are unchanged; practice server monitoring stays partial."
+        "reason": "2026-12-27 (the end of an exercise): the report may also say `finished`; the server then keeps one internal practice_drill_finished row inside its own savepoint, and a failure there is logged by class only and never costs the report. Same actor, validation, results and commit; no new route or diagnostic category. tests/test_course_path_steps.py covers the three clients. Previous review. 2026-12-13 (ALR-01): the existing practice report call passes source=practice (client-graded) to CourseWordMasteryService. The SRS review evidence written after the schedule runs in its own savepoint and reports its own failures as lessons/server_exception at site srs_review_evidence (real PostgreSQL failure-to-Inbox chain in tests/test_monitoring_server_chain.py). The route's auth, response, schedule result, error handling and backend 5xx reporting are unchanged; practice server monitoring stays partial."
       },
       {
         "target": "/api/miniapp/bug-report",

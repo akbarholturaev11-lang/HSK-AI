@@ -13,7 +13,10 @@ from datetime import date, datetime, timedelta, timezone
 from typing import NamedTuple
 
 from sqlalchemy import and_, case, func, select
+from sqlalchemy.exc import SQLAlchemyError
 
+from app.db.models.course_miniapp_event import CourseMiniAppEvent
+from app.db.models.course_word_mastery import CourseWordMastery
 from app.db.models.course_xp_event import CourseXpEvent
 from app.db.models.story_series import StoryPartProgress
 from app.services import course_training_hub, story_content
@@ -28,6 +31,11 @@ STORY, VOICE = "story", "voice"
 EXERCISE = "exercise"  # the family of the three tools below
 TOOLS = ("recognition", "pronunciation", "mistakes")
 WORK = {EXERCISE: ("training", "mistake_review"), VOICE: ("voice",)}  # course_xp_events.activity_type
+# Recognition and pronunciation give no XP, so a finished one keeps this row instead. It is written by the
+# server only and is no study, streak or XP anywhere: it tells the path and the day's plan that the work was done.
+DRILL_EVENT = "practice_drill_finished"
+DRILLS = ("recognition", "pronunciation")
+DRILL_WORDS = 3  # so many words must have got a result in the last hour: the client's word alone is not enough
 VOICE_EVERY = 3
 DONE, OPEN, NEXT = "done", "open", "next"
 
@@ -97,6 +105,37 @@ async def story_finished_on(session, user_id: int, local_day: str, offset_minute
         StoryPartProgress.finished_at < start + timedelta(days=1)).limit(1)) is not None
 
 
+async def drill_finished_on(session, user_id: int, local_day: str, offset_minutes: int) -> bool:
+    """Whether an exercise was worked to its end on this local day."""
+    start = datetime.combine(date.fromisoformat(local_day), datetime.min.time(), timezone.utc) - timedelta(minutes=offset_minutes)
+    return await session.scalar(select(CourseMiniAppEvent.id).where(
+        CourseMiniAppEvent.user_id == user_id, CourseMiniAppEvent.event_name == DRILL_EVENT,
+        CourseMiniAppEvent.created_at >= start, CourseMiniAppEvent.created_at < start + timedelta(days=1)).limit(1)) is not None
+
+
+async def remember_drill(session, user, feature: str, *, now: datetime | None = None) -> bool:
+    """Keep that this exercise was finished. Call it after its results; it never costs the learner the report."""
+    if feature not in DRILLS:
+        return False
+    now = now or datetime.now(timezone.utc)
+    key = f"{feature}:{now:%Y%m%dT%H%M}"  # a report that is sent twice is one exercise
+    mine = (CourseMiniAppEvent.user_id == user.id, CourseMiniAppEvent.event_name == DRILL_EVENT)
+    try:
+        async with session.begin_nested():
+            worked = await session.scalar(select(func.count(CourseWordMastery.id)).where(
+                CourseWordMastery.user_id == user.id, CourseWordMastery.skill == feature,
+                CourseWordMastery.last_result_at >= now - timedelta(hours=1)))
+            if int(worked or 0) < DRILL_WORDS or await session.scalar(
+                    select(CourseMiniAppEvent.id).where(*mine, CourseMiniAppEvent.dedupe_key == key).limit(1)):
+                return False
+            session.add(CourseMiniAppEvent(user_id=user.id, telegram_id=user.telegram_id, event_name=DRILL_EVENT,
+                                           source="course_server", dedupe_key=key, created_at=now))
+        return True
+    except SQLAlchemyError as exc:  # The class only: the message carries the row's own values.
+        logger.warning("A finished exercise was not kept; error_type=%s", type(exc).__name__)
+        return False
+
+
 class PathSteps:
     """One learner's steps for one map. Make it only when ``is_open`` and the client knows the steps."""
 
@@ -140,21 +179,28 @@ class PathSteps:
         return {refs[ref]: _utc(at) for ref, at in rows}
 
     async def _worked(self, spans: list[tuple[str, datetime | None, datetime | None]]) -> list[bool]:
-        """For every span whether its family was worked on in it; one row, however long the history is."""
-        def inside(family, start, end):
-            limits = [CourseXpEvent.activity_type.in_(WORK[family])]
-            if start is not None:
-                limits.append(CourseXpEvent.created_at >= start)
-            if end is not None:
-                limits.append(CourseXpEvent.created_at < end)
+        """For every span whether its family was worked on in it; one row of each table, however long the history is."""
+        def inside(at, start, end, *limits):
+            limits = [*limits, *([at >= start] if start is not None else []), *([at < end] if end is not None else [])]
             return func.max(case((and_(*limits), 1), else_=0))
 
         if not spans:
             return []
-        row = (await self.session.execute(select(*(inside(*span).label(f"s{i}") for i, span in enumerate(spans))).where(
+        row = (await self.session.execute(select(*(
+            inside(CourseXpEvent.created_at, start, end, CourseXpEvent.activity_type.in_(WORK[family])).label(f"s{i}")
+            for i, (family, start, end) in enumerate(spans))).where(
             CourseXpEvent.user_id == self.user.id,
             CourseXpEvent.activity_type.in_([kind for kinds in WORK.values() for kind in kinds])))).one()
-        return [bool(value) for value in row]
+        worked = [bool(value) for value in row]
+        asked = [i for i, (family, *_) in enumerate(spans) if family == EXERCISE and not worked[i]]
+        if asked:
+            row = (await self.session.execute(select(*(
+                inside(CourseMiniAppEvent.created_at, *spans[i][1:], CourseMiniAppEvent.id.is_not(None)).label(f"s{i}")
+                for i in asked)).where(
+                CourseMiniAppEvent.user_id == self.user.id, CourseMiniAppEvent.event_name == DRILL_EVENT))).one()
+            for i, value in zip(asked, row, strict=True):
+                worked[i] = bool(value)
+        return worked
 
     async def view(self, units: list[dict], *, completed: int, mistakes: int) -> list[dict]:
         steps = layout(units, stories=bool(self.films))

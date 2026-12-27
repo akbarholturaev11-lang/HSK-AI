@@ -514,7 +514,7 @@ class FeatureRepository(
     suspend fun drillWords(feature: String, limit: Int = 10): ApiResult<DrillWordsResponse> =
         authorized(DiagTags.PRACTICE) { api.drillWords(it, DrillWordsRequest(feature = feature, limit = limit)) }
 
-    /** Reports a client-built drill: what was missed and what was answered. */
+    /** Reports a client-built drill that reached its end: what was missed and what was answered. */
     suspend fun reportDrill(
         feature: String,
         level: String,
@@ -530,6 +530,7 @@ class FeatureRepository(
                 language = language,
                 mistakes = mistakes,
                 results = results,
+                finished = true,
             ),
         )
     }

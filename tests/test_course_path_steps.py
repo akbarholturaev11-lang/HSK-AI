@@ -11,15 +11,20 @@ from types import SimpleNamespace
 from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
-from sqlalchemy import event, text
+from sqlalchemy import event, func, select, text
 from sqlalchemy.engine import make_url
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 import app.main as main
+from app.api.android_features import create_android_features_router
+from app.api.miniapp_practice import create_miniapp_practice_router
 from app.config import Settings
 from app.db.base import Base
+from app.db.models.course_miniapp_event import COURSE_MINIAPP_EVENT_NAMES, CourseMiniAppEvent
 from app.db.models.course_miniapp_profile import CourseMiniAppProfile
+from app.db.models.course_word_mastery import CourseWordMastery
 from app.db.models.course_xp_event import CourseXpEvent
 from app.db.models.story_series import StoryPartProgress
 from app.services import course_path_steps as steps
@@ -225,6 +230,57 @@ class LearnerChecks:
         await self.add(self.did("mistake_review", NOW + timedelta(minutes=3)))
         self.assertEqual((await self.path(3))[2, "recognition"], "done")
 
+    async def worked(self, words, at, *, feature="recognition", uid=1):
+        """Results of so many words, as the exercises and the pronunciation service keep them."""
+        async with self.sessions() as db, db.begin():
+            for zh in "好你他她们我是不"[:words]:
+                row = await db.scalar(select(CourseWordMastery).where(
+                    CourseWordMastery.user_id == uid, CourseWordMastery.skill == feature, CourseWordMastery.zh == zh))
+                if row is None:
+                    db.add(CourseWordMastery(user_id=uid, skill=feature, zh=zh, due_on=at.date(), last_result_at=at))
+                else:
+                    row.last_result_at = at
+
+    async def finish(self, at, *, feature="recognition", words=8):
+        await self.worked(words, at, feature=feature)
+        async with self.sessions() as db:
+            kept = await steps.remember_drill(db, self.user, feature, now=at)
+            await db.commit()
+            return kept
+
+    async def test_a_finished_exercise_without_xp_does_the_step_and_it_stays_done(self):
+        """Recognition and pronunciation give no XP: until 2026-12-27 nothing told that they were done."""
+        self.assertTrue(await self.finish(NOW - timedelta(minutes=5)))
+        await self.add(self.lesson(2, NOW))
+        self.assertEqual((await self.path(2))[2, "recognition"], "open", "an exercise before the step is not the step's")
+        self.assertTrue(await self.finish(NOW + timedelta(minutes=3), feature="pronunciation"))
+        self.assertEqual((await self.path(2))[2, "recognition"], "done")
+        # The same words again behind the next step: the first one keeps its tick.
+        await self.add(self.lesson(7, NOW + timedelta(days=3)))
+        self.assertEqual((await self.path(7))[7, "pronunciation"], "open")
+        self.assertTrue(await self.finish(NOW + timedelta(days=4), feature="pronunciation"))
+        path = await self.path(7)
+        self.assertEqual((path[2, "recognition"], path[7, "pronunciation"]), ("done", "done"))
+        async with self.sessions() as db:
+            xp = await db.scalar(select(func.count(CourseXpEvent.id)).where(CourseXpEvent.activity_type != "lesson"))
+            self.assertEqual(xp, 0, "no XP and no study day")
+            self.assertNotIn(steps.DRILL_EVENT, COURSE_MINIAPP_EVENT_NAMES, "no client can write it")
+
+    async def test_the_clients_word_alone_is_not_enough_and_one_report_is_one_exercise(self):
+        self.assertFalse(await self.finish(NOW, words=0))
+        self.assertFalse(await self.finish(NOW, words=steps.DRILL_WORDS - 1))
+        await self.worked(8, NOW - timedelta(hours=2))
+        async with self.sessions() as db:
+            self.assertFalse(await steps.remember_drill(db, self.user, "recognition", now=NOW), "the results are old")
+            self.assertFalse(await steps.remember_drill(db, self.user, "memorize", now=NOW))
+        self.assertEqual([await self.finish(NOW), await self.finish(NOW), await self.finish(NOW, feature="pronunciation")],
+                         [True, False, True])
+        async with self.sessions() as db:
+            with patch.object(db, "scalar", side_effect=SQLAlchemyError("secret row")), self.assertLogs(steps.logger, "WARNING") as logs:
+                self.assertFalse(await steps.remember_drill(db, self.user, "recognition", now=NOW + timedelta(minutes=9)))
+            self.assertNotIn("secret", logs.output[0])
+            self.assertEqual(await db.scalar(text("SELECT 1")), 1)
+
     async def test_what_was_passed_by_is_not_a_debt(self):
         await self.add(*(self.lesson(n, NOW + timedelta(days=n)) for n in (2, 4, 7, 8, 11, 12, 13)))
         path = await self.path(13)
@@ -336,6 +392,24 @@ class LearnerChecks:
             self.assertFalse(await steps.story_finished_on(db, 2, day, 300))
             self.assertFalse(await steps.story_finished_on(db, 1, (date.fromisoformat(day) + timedelta(days=5)).isoformat(), 300))
 
+    async def test_the_exercise_of_the_plan_is_done_on_the_learners_own_day(self):
+        profile, day = self.profile(offset=300), self.day(turn=False)
+        profile.daily_plan_key = plan_key(level=self.level, local_day=day)
+        profile.daily_plan_json = json.dumps([{"t": "skill_drill", "skill": "characters"}, {"t": "voice_dialog"}])
+        midnight = datetime.fromisoformat(day).replace(tzinfo=timezone.utc) - timedelta(minutes=300)
+
+        async def done(known=True):
+            return [task["done"] for task in (await self.today(day, profile=profile, known=known))["tasks"]]
+
+        for at in (midnight - timedelta(minutes=1), midnight + timedelta(days=1)):
+            await self.finish(at)
+        self.assertEqual(await done(), [False, False])
+        await self.finish(midnight + timedelta(minutes=1))
+        self.assertEqual(await done(), [True, False])
+        self.assertEqual(await done(known=False), [True, False], "every client, the installed ones too")
+        async with self.sessions() as db:
+            self.assertFalse(await steps.drill_finished_on(db, 2, day, 300))
+
     async def test_a_day_without_a_video_and_an_old_app_get_the_plan_of_before(self):
         off, day = self.day(turn=False), self.day()
         self.assertEqual(await self.today(off, profile=self.profile()), await self.today(off, profile=self.profile(), known=False))
@@ -367,7 +441,7 @@ class LearnerChecks:
 
     async def test_yesterdays_chest_counts_the_video_of_that_day(self):
         profile, day = self.profile(), self.day()
-        tasks = [{"t": "voice_dialog"}, {"t": "story"}]
+        tasks = [{"t": "voice_dialog"}, {"t": "story"}, {"t": "skill_drill", "skill": "characters"}]
         profile.daily_plan_key, profile.daily_plan_json = plan_key(level=self.level, local_day=day), json.dumps(tasks)
         noon = datetime.fromisoformat(day + "T12:00:00+00:00")
         await self.add(self.did("voice", noon))
@@ -386,6 +460,8 @@ class LearnerChecks:
         series = next(one.id for one in steps.story_content.published() if self.level in one.levels)
         await self.add(self.film(series, 1, noon))
         self.assertNotIn("all", before)
+        self.assertNotIn("all", await kept(), "the exercise of that day is not done yet")
+        await self.finish(noon)
         self.assertIn("all", await kept())
 
 
@@ -464,6 +540,29 @@ class EveryClientTests(unittest.IsolatedAsyncioTestCase):
         for name, answer in opened.items():
             self.assertEqual(answer["path_steps"][0], {"after": 2, "kind": "recognition", "state": "next"}, name)
             self.assertEqual(answer["path_steps"], opened["telegram"]["path_steps"], name)
+
+    async def test_the_end_of_an_exercise_is_kept_on_every_client_and_leaving_it_is_not(self):
+        self.learner.include_router(create_miniapp_practice_router(session_factory=self.sessions, settings_obj=self.settings))
+        self.learner.include_router(create_android_features_router(session_factory=self.sessions, settings_obj=self.settings))
+        ways = {"/api/v3/practice/report": self.telegram_headers(), "/api/v3/pwa/practice/report": await self.pwa_headers(),
+                "/api/v3/android/practice/report": await self.android_headers()}
+        body = {"feature": "recognition", "level": "hsk1", "language": "uz",
+                "results": [{"hanzi": zh, "correct": True} for zh in ("好", "你", "学生")]}
+
+        async def kept():
+            async with self.sessions() as db:
+                return (await db.scalars(select(CourseMiniAppEvent.user_id).where(
+                    CourseMiniAppEvent.event_name == steps.DRILL_EVENT))).all()
+
+        for number, (path, headers) in enumerate(ways.items(), 1):
+            left = await self.client.post(path, headers=headers, json=body)
+            self.assertEqual((left.status_code, len(await kept())), (200, number - 1), (path, left.text))
+            ended = await self.client.post(path, headers=headers, json={**body, "finished": True})
+            self.assertEqual((ended.status_code, len(await kept())), (200, number), (path, ended.text))
+            # Everything said right: the pronunciation has only its end to tell.
+            alone = await self.client.post(path, headers=headers, json={**body, "feature": "pronunciation", "results": [], "finished": True})
+            self.assertEqual((alone.status_code, len(await kept())), (200, number), (path, alone.text))
+        self.assertEqual(len(set(await kept())), 3)
 
 
 if __name__ == "__main__":

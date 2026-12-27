@@ -40,6 +40,7 @@ from pydantic import (
 from app.repositories.user_repo import UserRepository
 from app.repositories.course_progress_repo import CourseProgressRepository
 from app.services.course_drill_signal_service import CourseDrillSignalService
+from app.services.course_path_steps import remember_drill
 from app.services.course_word_mastery_service import CourseWordMasteryService
 from app.services.course_miniapp_practice_service import (
     PRACTICE_MODES,
@@ -142,11 +143,13 @@ class DrillReportRequest(BaseModel):
     language: PracticeLanguage
     mistakes: list[DrillMistakeEntry] = Field(default_factory=list)
     results: list[DrillResultEntry] = Field(default_factory=list)
+    # The client reached the exercise's own end; the server then keeps it for the path and the day's plan.
+    finished: bool = False
     initData: str = Field(default="", max_length=MAX_INIT_DATA_CHARS)
 
     @model_validator(mode="after")
     def _feature_rules(self):
-        if not self.mistakes and not self.results:
+        if not self.mistakes and not self.results and not self.finished:
             raise ValueError("nothing to report")
         if self.feature == "pronunciation":
             if self.mistakes:
@@ -391,6 +394,8 @@ def create_miniapp_practice_router(
                         # Bu mashqlarni klient baholaydi.
                         source="practice",
                     )
+                if payload.finished:
+                    await remember_drill(session, user, payload.feature)
                 await session.commit()
             return _service_response(
                 {"ok": True, "recorded": recorded, "scheduled": scheduled}
@@ -543,6 +548,8 @@ def create_miniapp_practice_router(
                         # Bu mashqlarni klient baholaydi.
                         source="practice",
                     )
+                if payload.finished:
+                    await remember_drill(session, user, payload.feature)
                 await session.commit()
             return _service_response(
                 {"ok": True, "recorded": recorded, "scheduled": scheduled}

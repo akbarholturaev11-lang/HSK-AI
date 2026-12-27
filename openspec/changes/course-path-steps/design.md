@@ -10,11 +10,13 @@ Audited on `main` `5143af04` by reading the code. Mock approved by the owner in 
 
 | Step | Where in a lesson | Done by |
 |---|---|---|
-| exercise: `recognition`, `pronunciation`, `mistakes` in turn | after its second part | a finished exercise (`course_xp_events`: `training`, `mistake_review`) |
+| exercise: `recognition`, `pronunciation`, `mistakes` in turn | after its second part | a finished exercise: `mistake_review` (or `training`) in `course_xp_events`; recognition and pronunciation give no XP, see below |
 | `story` | before the review part | a video watched to its end (`story_part_progress`) |
 | `voice` | after the review of every third lesson | a call (`course_xp_events`: `voice`) |
 
 An exercise is done by any of the three tools, because the learner may choose another one. Without an open mistake the turn of `mistakes` goes to `recognition`.
+
+**The end of an exercise.** Recognition and pronunciation never wrote a `training` row: they give no XP, so nothing in the server told that one was done, and the task of the day's plan that opens them could not be finished either (found in the review of 2026-12-27; the first tests had written the row by hand). The report both already send at their end now says `finished`, and the server keeps one internal row for it, `practice_drill_finished` in `course_miniapp_events`, when at least three words of that exercise got a result in the last hour. The row is no XP, no streak and no study day; the path, the day's plan with its chests and the reminder's view of the plan read it. Leaving an exercise half-way sends its words as before and keeps no row. *Rejected:* XP for these exercises (a decision about rewards, not about a tick); the dates in `course_word_mastery` (the next exercise with the same words moves them, and a done step would lose its tick).
 
 **State.** A step has its own time: from the moment the part before it was finished until the moment the next step of the same family was reached. What the learner did in that time, on the path or on the tab, is the step's.
 
@@ -39,7 +41,7 @@ A new task `story`. It takes an empty place of the plan, or one that another exe
 
 ### 4. Cost
 
-Closed: no query. Open: three indexed reads of one learner's rows on the map (when the parts before the steps were finished; one row that says which steps have an exercise or a call in their time; the finished videos) and the entitlement check of the video limit only when the plan has, or could get, the task.
+Closed: no query. Open: three indexed reads, a fourth while a reached exercise step has no XP row, of one learner's rows on the map (when the parts before the steps were finished; one row that says which steps have an exercise or a call in their time; the finished videos) and the entitlement check of the video limit only when the plan has, or could get, the task.
 
 ### 5. Look
 

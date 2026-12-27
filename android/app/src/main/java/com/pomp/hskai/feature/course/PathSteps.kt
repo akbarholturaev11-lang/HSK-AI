@@ -33,6 +33,7 @@ import com.pomp.hskai.core.design.components.HskNewLabel
 import com.pomp.hskai.domain.model.PathStep
 import com.pomp.hskai.domain.model.PathStepKind
 import com.pomp.hskai.domain.model.PathStepState
+import com.pomp.hskai.feature.practice.DrillMode
 
 /**
  * A step between two lessons: an exercise, a video of Lenta or an AI call.
@@ -84,6 +85,14 @@ internal fun pathStepName(kind: PathStepKind): String = stringResource(
         PathStepKind.VOICE -> R.string.today_task_talk
     },
 )
+
+/** The exercise that opens over the course; a step without one has a screen of its own. */
+internal val PathStepKind.drill: DrillMode?
+    get() = when (this) {
+        PathStepKind.RECOGNITION -> DrillMode.RECOGNITION
+        PathStepKind.PRONUNCIATION -> DrillMode.PRONUNCIATION
+        PathStepKind.MISTAKES, PathStepKind.STORY, PathStepKind.VOICE -> null
+    }
 
 private val StepShape = RoundedCornerShape(18.dp)
 

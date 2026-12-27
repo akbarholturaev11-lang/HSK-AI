@@ -35,6 +35,7 @@ class PracticeBackStateTest {
     private var backOwner: OnBackPressedDispatcherOwner? = null
     private val context = InstrumentationRegistry.getInstrumentation().targetContext
     private val state = mutableStateOf(PracticeUiState())
+    private var mistakesLeft = 0
 
     private fun show(height: Int? = null) {
         compose.setContent {
@@ -49,6 +50,7 @@ class PracticeBackStateTest {
                         onStartExam = { state.value = PracticeUiState(isStarting = true) },
                         onOpenDrill = {}, onSelectExamOption = {}, onAdvanceExam = {},
                         onResetExam = { state.value = PracticeUiState() },
+                        onMistakesLeft = { mistakesLeft++ },
                     )
                 }
             }
@@ -74,10 +76,13 @@ class PracticeBackStateTest {
         val before = row.getUnclippedBoundsInRoot().top
         row.performClick()
         compose.onNodeWithText(context.getString(R.string.practice_dictionary_title)).assertDoesNotExist()
+        compose.runOnIdle { assertEquals("still in the mistakes", 0, mistakesLeft) }
 
         compose.runOnIdle { checkNotNull(backOwner).onBackPressedDispatcher.onBackPressed() }
         compose.waitForIdle()
         val after = compose.onNodeWithText(title, useUnmergedTree = true).getUnclippedBoundsInRoot().top
         assertEquals("the list came back where it was", before.value, after.value, 1f)
+        // A step of the course path opened them: the host leads back to the path.
+        assertEquals("the host knows that they were left", 1, mistakesLeft)
     }
 }

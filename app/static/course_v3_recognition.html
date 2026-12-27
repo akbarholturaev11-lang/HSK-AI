@@ -288,11 +288,11 @@ var COACH="crane";
    qaytaradi). Server FAQAT ieroglifni qabul qiladi — savol va to'g'ri javobni
    o'z lug'atidan quradi, ya'ni soxta natija yozib bo'lmaydi. */
 var WRONG=[],RESULTS=[];
-function reportWrong(){
-  if(!WRONG.length&&!RESULTS.length)return;
+function reportWrong(done){ /* true only from finish(): the server then keeps that the exercise was done */
+  if(done!==true&&!WRONG.length&&!RESULTS.length)return;
   var body={feature:"recognition",level:LV||"hsk1",language:LANG,initData:initData()};
   if(WRONG.length)body.mistakes=WRONG.slice(0,20);
-  if(RESULTS.length)body.results=RESULTS.slice(0,30);
+  if(RESULTS.length)body.results=RESULTS.slice(0,30);if(done===true)body.finished=true;
   WRONG=[];RESULTS=[];
   try{
     recognitionPost("/api/v3/practice/report",body,true).catch(function(){});
@@ -426,7 +426,7 @@ function pick(k){
 }
 function finish(){
   /* Reklama bilan kirilgan sessiya: oxirida majburiy yakuniy reklama. */
-  reportWrong();
+  reportWrong(true);
   document.getElementById("prog").style.width="100%";
   /* Yakuniy izoh endi personajning gapida — bu yerda takrorlanmaydi.
      Tugma yuqorisidagi bo'shliq `p` bilan birga ketmasligi uchun qo'lda. */

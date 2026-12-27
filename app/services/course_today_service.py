@@ -22,10 +22,11 @@ from dataclasses import replace
 from app.services.course_miniapp_access_service import (
     CourseMiniAppAccessService,
 )
-from app.services.course_path_steps import PathSteps, story_turn
+from app.services.course_path_steps import PathSteps, drill_finished_on, story_turn
 from app.services.daily_plan_service import (
     ACCESS_LOCKED,
     ACCESS_OPEN,
+    TASK_SKILL_DRILL,
     TASK_STORY,
     DailyPlanService,
     plan_key,
@@ -151,6 +152,11 @@ class CourseTodayService:
                 )
                 profile.daily_plan_key = key
                 profile.daily_plan_json = json.dumps(tasks, ensure_ascii=False)
+            # Mashq XP bermaydi, shuning uchun u tugaganini alohida yozuv aytadi.
+            if ("training" not in signals.done_types_today and any(task.get("t") == TASK_SKILL_DRILL for task in tasks)
+                    and await drill_finished_on(self.session, user.id, signals.local_day,
+                                                int(profile.timezone_offset_minutes or 0))):
+                signals = replace(signals, done_types_today=signals.done_types_today | {"training"})
             view = DailyPlanService.hydrate(tasks, signals, access=access, stories=path is not None)
             view["level"] = level
             view["local_day"] = signals.local_day

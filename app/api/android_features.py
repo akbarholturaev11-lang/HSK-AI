@@ -71,6 +71,7 @@ from app.services.account_identity import actual_telegram_id
 from app.services.assistant_assessment_service import assessment_started, assessment_finished, assessment_abandoned
 from app.services.course_challenge_service import CourseChallengeService
 from app.services.course_drill_signal_service import CourseDrillSignalService
+from app.services.course_path_steps import remember_drill
 from app.services.course_gamification_service import CourseGamificationService
 from app.services.course_word_mastery_service import CourseWordMasteryService
 from app.services.course_hsk_exam_service import CourseHskExamService
@@ -422,6 +423,8 @@ class AndroidDrillReportRequest(BaseModel):
     language: str = Field(default="", max_length=8)
     mistakes: list[AndroidDrillMistakeEntry] = Field(default_factory=list, max_length=50)
     results: list[AndroidDrillResultEntry] = Field(default_factory=list, max_length=50)
+    # The client reached the exercise's own end; the server then keeps it for the path and the day's plan.
+    finished: bool = False
 
 
 class AndroidExamStartRequest(BaseModel):
@@ -2193,6 +2196,8 @@ def create_android_features_router(
                         # Bu mashqlarni klient baholaydi.
                         source="practice",
                     )
+                if payload.finished:
+                    await remember_drill(session, user, payload.feature)
                 await session.commit()
             return JSONResponse(
                 content={"ok": True, "recorded": recorded, "scheduled": scheduled},

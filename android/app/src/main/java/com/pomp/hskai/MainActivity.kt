@@ -247,6 +247,7 @@ import com.pomp.hskai.core.design.components.NewLabels
 import com.pomp.hskai.core.design.components.HskMoment
 import com.pomp.hskai.core.design.components.rememberHskCues
 import com.pomp.hskai.feature.course.QuestBeganDialog
+import com.pomp.hskai.feature.course.drill
 import com.pomp.hskai.feature.course.studySetupMayShow
 import kotlinx.coroutines.flow.first
 import com.pomp.hskai.widget.*
@@ -1073,6 +1074,8 @@ private fun AppRoot(
             }
             var goalPickerOpen by remember { mutableStateOf(false) }
             var practiceRequest by remember { mutableStateOf<PracticeRequest?>(null) }
+            // The mistakes or the AI call were opened by a step of the path: leaving them leads back there.
+            var toolFromPath by remember { mutableStateOf(false) }
             // Quests hub Stage 1: how Practice was reached, for the opened section's record.
             var practiceEntry by remember { mutableStateOf(PracticeEntry.TAB) }
             var openDrill by remember { mutableStateOf<DrillLaunch?>(null) }
@@ -1340,11 +1343,14 @@ private fun AppRoot(
                 app.applicationScope.launch { app.widgetCoordinator.event(practiceOpenEvent(section, from)) }
             }
             LaunchedEffect(selectedTab) {
-                // A request goes straight to its section, so the home was not opened.
-                if (selectedTab == practiceTab && practiceRequest == null && (training != null || !hsk30ContentLocked())) {
+                // A request or a step of the path goes straight to its section, so the home was not opened.
+                if (selectedTab == practiceTab && practiceRequest == null && !toolFromPath && (training != null || !hsk30ContentLocked())) {
                     practiceOpened(PracticeSection.HUB, practiceEntry)
                 }
-                if (selectedTab != practiceTab) practiceEntry = PracticeEntry.TAB
+                if (selectedTab != practiceTab) {
+                    practiceEntry = PracticeEntry.TAB
+                    toolFromPath = false
+                }
             }
             var storiesEntry by remember { mutableStateOf(PracticeEntry.TAB) }
             LaunchedEffect(storiesOpen) {
@@ -1457,7 +1463,7 @@ private fun AppRoot(
                 }
             }
 
-            fun launchDrill(mode: DrillMode) {
+            fun launchDrill(mode: DrillMode, entry: PracticeEntry? = null) {
                 if (hsk30ContentLocked()) {
                     openHsk30ContentGate()
                     return
@@ -1465,7 +1471,7 @@ private fun AppRoot(
                 // A drill is an attempt, not a reusable destination. A fresh
                 // key prevents a completed/result state from surviving into
                 // another mode or into a later run of the same mode.
-                if (openDrill == null) practiceOpened(mode.section)
+                if (openDrill == null) practiceOpened(mode.section, entry)
                 openDrill = DrillLaunch(mode = mode)
             }
 
@@ -1546,16 +1552,28 @@ private fun AppRoot(
                 }
             }
 
+            /** Whatever a step opens leads back to the path, as on the web. */
             fun openPathStep(kind: PathStepKind) {
-                val request = when (kind) {
-                    PathStepKind.STORY -> return openStories(PracticeEntry.PATH)
-                    PathStepKind.VOICE -> return openVoiceCall(PracticeEntry.PATH)
-                    PathStepKind.RECOGNITION -> PracticeRequest.RECOGNITION
-                    PathStepKind.PRONUNCIATION -> PracticeRequest.PRONUNCIATION
-                    PathStepKind.MISTAKES -> PracticeRequest.MISTAKES
+                val drill = kind.drill
+                when {
+                    offline -> lessonNeedsInternet()
+                    // Over the course, not over Trenirovka: its end shows the path again.
+                    drill != null -> launchDrill(drill, PracticeEntry.PATH)
+                    kind == PathStepKind.STORY -> openStories(PracticeEntry.PATH)
+                    else -> {
+                        toolFromPath = true
+                        if (kind == PathStepKind.VOICE) openVoiceCall(PracticeEntry.PATH) else {
+                            practiceRequest = PracticeRequest.MISTAKES
+                            openPracticeTab(PracticeEntry.PATH)
+                        }
+                    }
                 }
-                practiceRequest = request
-                openPracticeTab(PracticeEntry.PATH)
+            }
+
+            fun leaveTool() {
+                if (!toolFromPath) return
+                requestedTab = MainTab.COURSE
+                courseViewModel.load()
             }
 
             LaunchedEffect(requestedDestination, onboardingState.completed, offline) {
@@ -2533,6 +2551,7 @@ private fun AppRoot(
                                 onSectionOpened = { practiceOpened(it) },
                                 request = practiceRequest,
                                 onRequestConsumed = { practiceRequest = null },
+                                onMistakesLeft = ::leaveTool,
                                 offline = offline,
                                 hsk30Locked = hsk30ContentLocked(),
                                 onUnlockHsk30 = ::openHsk30ContentGate,
@@ -2543,7 +2562,10 @@ private fun AppRoot(
                                             if (section == PracticeSection.VOICE) openVoiceCall(PracticeEntry.HUB) else open(section)
                                         })
                                         if (voiceSpentOpen && voiceState.status != null && !canStartVoice(voiceState)) {
-                                            VoiceLimitOverlay(voiceState, limitGate) { voiceSpentOpen = false }
+                                            VoiceLimitOverlay(voiceState, limitGate) {
+                                                voiceSpentOpen = false
+                                                leaveTool()
+                                            }
                                         }
                                     }
                                 },
@@ -2734,6 +2756,7 @@ private fun AppRoot(
                                 exit = {
                                     voiceViewModel.exitConversation()
                                     voiceV8Topic = null
+                                    leaveTool()
                                 },
                             ),
                         )
