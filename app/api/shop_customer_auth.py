@@ -8,7 +8,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import json
-from urllib.parse import parse_qs
+from urllib.parse import parse_qs, urlsplit
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse, RedirectResponse
@@ -135,7 +135,12 @@ def create_shop_customer_router(*, session_factory, settings_obj, shared_dispatc
     async def shop_google_callback(request: Request):
         try:
             values = query(request)
-            if set(values) - {"state","code","scope","authuser","prompt"} or not values.get("state") or not values.get("code"):
+            # Google may send the RFC 9207 authorization response issuer.
+            # Accept only Google's exact issuer; provider token verification
+            # and the original browser/state/PKCE binding remain mandatory.
+            if (set(values) - {"state","code","scope","authuser","prompt","iss"}
+                or not values.get("state") or not values.get("code")
+                or ("iss" in values and values["iss"] != "https://accounts.google.com")):
                 raise PwaAuthError("invalid_grant",status_code=400)
             async with session_factory() as db:
                 svc = ShopCustomerIssuer(db,settings_obj)
@@ -149,20 +154,87 @@ def create_shop_customer_router(*, session_factory, settings_obj, shared_dispatc
             return error(exc)
 
     @router.get("/oauth/telegram/return")
-    async def shop_telegram_return_page():
-        # One-use proof travels only in the fragment, then in a same-origin
-        # POST with the HttpOnly initiator cookie. No URL/query proof login.
-        html = """<!doctype html><meta name="referrer" content="no-referrer"><script>
-const data=Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
-history.replaceState(null,'',location.pathname);
-fetch('/oauth/telegram/return',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)})
-.then(r=>r.json()).then(v=>{if(v.destination)location.replace(v.destination);});
-</script>"""
+    async def shop_telegram_return_page(request: Request):
+        # Keep the proof in the original browser; do not poll, weaken the
+        # binding, or transport it to a different browser on failure.
+        from html import escape
         from fastapi.responses import HTMLResponse
-        script = html.split("<script>",1)[1].split("</script>",1)[0]
+        from app.public_site.content import SHOP_TELEGRAM_RETURN
+
+        language = "ru"
+        for item in request.headers.get("accept-language", "").split(","):
+            code = item.split(";", 1)[0].strip().lower().split("-", 1)[0]
+            code = "tj" if code == "tg" else code
+            if code in SHOP_TELEGRAM_RETURN:
+                language = code
+                break
+        copy = SHOP_TELEGRAM_RETURN[language]
+        # The only restart link is a clean page on a configured Shop callback
+        # origin. It never contains the failed transaction or return proof.
+        retry_url = ""
+        for callback_uri in getattr(settings_obj, "SHOP_CUSTOMER_REDIRECTS", ()):
+            try:
+                target = urlsplit(callback_uri)
+                if (target.scheme == "https" and target.netloc
+                    and not target.username and not target.password
+                    and target.path == "/api/v1/auth/callback"):
+                    retry_url = f"{target.scheme}://{target.netloc}" + ("/ru/auth" if language == "ru" else "/auth")
+                    break
+            except ValueError:
+                continue
+        link = f'<a id="retry" href="{escape(retry_url, quote=True)}">{escape(copy["back"])}</a>' if retry_url else ""
+        style = """body{font:16px system-ui,sans-serif;line-height:1.55;color:#20242b;
+background:#fff;margin:0;padding:28px}main{max-width:32rem;margin:8vh auto}
+h1{font-size:24px;line-height:1.25}a{display:inline-block;padding:12px 16px;
+background:#1763ae;color:#fff;border-radius:8px;text-decoration:none;font-weight:600}"""
+        script = """
+const status = document.getElementById('status');
+const messages = document.getElementById('messages').dataset;
+const retry = document.getElementById('retry');
+function failure(reason) {
+  status.textContent = messages[reason] || messages.retry;
+  if (retry) retry.hidden = false;
+}
+(async () => {
+  try {
+    const data = Object.fromEntries(new URLSearchParams(location.hash.slice(1)));
+    history.replaceState(null, '', location.pathname);
+    if (!data.attempt || !data.proof) { failure('retry'); return; }
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 15000);
+    try {
+      const response = await fetch('/oauth/telegram/return', {
+        method:'POST', headers:{'Content-Type':'application/json'},
+        body:JSON.stringify(data), signal:controller.signal
+      });
+      const result = await response.json();
+      if (response.ok && typeof result.destination === 'string') {
+        location.replace(result.destination);
+        return;
+      }
+      failure(response.status === 409 && result.error === 'owner_mismatch' ? 'ownerMismatch' :
+        response.status === 409 && result.error === 'owner_collision' ? 'ownerCollision' : 'retry');
+    } finally { clearTimeout(timer); }
+  } catch (_) { failure('retry'); }
+})();
+"""
+        # Keep messages in HTML attributes rather than dynamically injecting
+        # localized strings into the hashed script or trusting error text.
+        html = f"""<!doctype html><html lang="{language}"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="referrer" content="no-referrer"><title>{escape(copy["title"])}</title>
+<style>{style}</style></head><body><main>
+<h1>{escape(copy["title"])}</h1><p id="status" role="status" aria-live="polite">{escape(copy["pending"])}</p>
+<div id="messages" hidden data-owner-mismatch="{escape(copy['owner_mismatch'], quote=True)}"
+data-owner-collision="{escape(copy['owner_collision'], quote=True)}"
+data-retry="{escape(copy['retry'], quote=True)}"></div>
+{link}<noscript><p>{escape(copy["retry"])}</p></noscript></main>
+<script>{script}</script></body></html>"""
         script_hash = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
+        style_hash = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
         return HTMLResponse(html,headers={**_NO_STORE,"X-Frame-Options":"DENY",
-            "Content-Security-Policy":f"default-src 'none'; script-src 'sha256-{script_hash}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"})
+            "Referrer-Policy":"no-referrer",
+            "Content-Security-Policy":f"default-src 'none'; script-src 'sha256-{script_hash}'; style-src 'sha256-{style_hash}'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'"})
 
     @router.post("/oauth/telegram/return")
     async def shop_telegram_return(request: Request):
