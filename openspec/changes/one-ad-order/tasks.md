@@ -1,0 +1,36 @@
+# Tasks
+
+A checkbox records verified local evidence only. Merge, deploy, a setting in production and a release need the owner's separate word.
+
+## 1. Ordinary ads on the server (stage A)
+
+- [ ] 1.1 Take turns in `AdPlacementService` for `next_ad` and the Android list. Verify: `tests/test_ad_placement_service.py`, three ads and three openings give three ads.
+- [ ] 1.2 Pass the platform in the Android listing. Verify: an ad for `pwa` is absent on Android; a counted view reaches the daily number.
+- [ ] 1.3 Check the report of a PWA view by permission, not by a second choice. Verify: two devices, both views counted; a foreign, inactive or other-platform ad is still refused.
+- [ ] 1.4 Add `after_first_limit` to the place's rule, read from `limit_hit`. Verify: absent keeps today's answer; on, with and without a reached limit, on the three transports.
+- [ ] 1.5 Measure the new reads on real PostgreSQL with a large table. Verify: the plan uses the existing indexes; times are written in the pull request.
+
+## 2. Ordinary ads in the admin and on Android (stage A)
+
+- [ ] 2.1 One switch in the Admin PWA place editor, following its Penpot board. Verify: the signed save path, an older cached editor keeps the stored value, screenshots at 390 and 320 px.
+- [ ] 2.2 Reproduce the Android centre ad over an open celebration in a test; if it happens, make the ad wait. Verify: the test fails before and passes after; an emulator run.
+- [ ] 2.3 Prove on the web that the centre ad waits for the moment windows, year goal and recap. Verify: Chromium and WebKit.
+
+## 3. The Shop card on the server (stage B)
+
+- [ ] 3.1 Migration: nullable `offer_ref` on `course_ad_views`. Verify: up, down and up on PostgreSQL with rows present.
+- [ ] 3.2 The learner's repeated skills, the ranked products and the call of `decide`; the country by the owner's answer to the open question. Verify: every NO_SHOW reason, both Shop sources off and on, another level, a missing title.
+- [ ] 3.3 `next_offer`: Shop, ordinary ad, nothing; the shared daily number; the `offers=1` client mark; the report of a shown card. Verify: every scenario of the spec; the lesson's answer is unchanged when the Shop part fails.
+- [ ] 3.4 Count Shop cards apart from ordinary ads in the admin's view totals. Verify: the analytics and monitoring registries.
+
+## 4. The Shop card on the screens (stage B)
+
+- [ ] 4.1 Draw the card for the web and Android with UZ, RU and TJ lines and show it to the owner. Verify: the owner's approval before any code.
+- [ ] 4.2 Web: Telegram and PWA. Verify: Chromium and WebKit at 390 and 320 px, one Back, the button opens the Shop, the next step after closing.
+- [ ] 4.3 Android Direct; Play sends no `offers=1`. Verify: unit tests, both builds, an emulator run.
+
+## 5. Acceptance
+
+- [ ] 5.1 The full Python suite, guards, Android unit tests and required CI.
+- [ ] 5.2 A real iPhone and Telegram by the owner; a real Android phone when there is one.
+- [ ] 5.3 One real Shop product end to end after the bridge is on.
