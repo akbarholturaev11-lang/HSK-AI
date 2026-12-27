@@ -71,15 +71,17 @@ class MomentAck(BaseModel):
     card it came from and may be ``share`` or ``done``.
     ALR-20 adds the week's and the month's recap (``week:<monday>``,
     ``month:<yyyy-mm>``), reported like the year in review.
+    ``first-lesson:<day>`` may answer ``easier`` or ``harder``; ``year-goal:YYYY``
+    takes ``goal`` with the minutes of the same request (early-days-retention).
     """
 
     model_config = ConfigDict(extra="forbid")
 
     key: str = Field(
-        pattern=r"^(ignite:\d{4}-\d{2}-\d{2}|year:\d{4}|(goal-reached|record):\d{4}-\d{2}-\d{2}:\d{1,4}|(freeze-used|earnback-done|comeback|week):\d{4}-\d{2}-\d{2}|widget-look:\d{4}-\d{2}-\d{2}:\d{1,2}|month:\d{4}-\d{2})$",
+        pattern=r"^(ignite:\d{4}-\d{2}-\d{2}|year:\d{4}|(goal-reached|record):\d{4}-\d{2}-\d{2}:\d{1,4}|(freeze-used|earnback-done|comeback|week|first-lesson):\d{4}-\d{2}-\d{2}|year-goal:\d{4}|widget-look:\d{4}-\d{2}-\d{2}:\d{1,2}|month:\d{4}-\d{2})$",
         max_length=32,
     )
-    action: Literal["shown", "goal", "close", "share", "done"]
+    action: Literal["shown", "goal", "close", "share", "done", "easier", "harder"]
     card: Optional[YearReviewCard] = None
 
 

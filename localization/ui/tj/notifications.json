@@ -195,6 +195,18 @@
     "smart.msg.habit.v7.title": "🐼 Панда тартиби рӯзро пешниҳод мекунад",
     "smart.msg.habit.v7.body": "Пас аз бедоршавӣ ё пеш аз хоб — барои дарси {lesson} 5 дақиқа ҷудо кунед.",
     "smart.msg.habit.v8.title": "🎯 Ҳадафи хурди имрӯза",
-    "smart.msg.habit.v8.body": "Як дарс барои имрӯз кифоя аст. Дарси {lesson}-ро тамом кунед ва одатро мустаҳкам намоед."
+    "smart.msg.habit.v8.body": "Як дарс барои имрӯз кифоя аст. Дарси {lesson}-ро тамом кунед ва одатро мустаҳкам намоед.",
+    "smart.msg.unfinished.v1.title": "📖 Дарс нотамом монд",
+    "smart.msg.unfinished.v1.body": "Идома медиҳем?",
+    "smart.msg.unfinished.v2.title": "🐼 Панда интизор аст",
+    "smart.msg.unfinished.v2.body": "Дарси аввалро якҷоя тамом мекунем?",
+    "smart.msg.unfinished.v3.title": "🔥 Оташи аввал наздик",
+    "smart.msg.unfinished.v3.body": "Дарсро тамом кунед, силсила оғоз мешавад.",
+    "smart.msg.unfinished.v4.title": "👋 Як бор биёед",
+    "smart.msg.unfinished.v4.body": "Дарси оғозкардаатонро тамом мекунем.",
+    "smart.msg.unfinished.v5.title": "🥟 То гарм аст, бихӯред",
+    "smart.msg.unfinished.v5.body": "Дарси оғозкардаатон интизор аст.",
+    "smart.msg.unfinished.v6.title": "🎯 Як дарс кофист",
+    "smart.msg.unfinished.v6.body": "Имрӯз танҳо ҳамон дарсро тамом кунед."
   }
 }

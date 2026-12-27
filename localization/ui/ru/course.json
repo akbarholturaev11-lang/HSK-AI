@@ -1464,6 +1464,15 @@
     "dictionaryPage.savedEmpty": "Сохранённых слов пока нет",
     "dictionaryPage.savedEmptySub": "Нажмите слово в Ленте и выберите звёздочку.",
     "proOffer.story": "Больше частей",
-    "stories.source": "Источник: {name}"
+    "stories.source": "Источник: {name}",
+    "firstReturn.title": "Продолжим?",
+    "firstReturn.go": "Продолжу",
+    "firstReturn.easier": "Хочу полегче",
+    "firstReturn.harder": "Я это знаю",
+    "yearGoal.title": "Цель на {year} год?",
+    "yearGoal.minutes": "{n} минут",
+    "yearGoal.promise": "Обещаю",
+    "yearGoal.card": "{n} минут китайского в день в {year} году",
+    "yearGoal.next": "Продолжаем"
   }
 }

@@ -2,6 +2,7 @@
 import asyncio
 from datetime import datetime, time, timedelta, timezone
 import importlib.util
+import json
 from pathlib import Path
 from types import SimpleNamespace
 import unittest
@@ -322,6 +323,19 @@ class AndroidChecks:
         self.assertEqual(grant['message']['situation'], 'review')
         self.assertTrue(grant['message']['content_key'].startswith('review.'))
         self.assertIn('3', grant['message']['title'] + grant['message']['body'])
+
+    async def test_a_left_first_lesson_reaches_every_released_build(self):
+        from tests.test_smart_reminder_telegram_content import leave_first_lesson
+        async with self.sessions.begin() as s:
+            await leave_first_lesson(s, self.tick)
+        with patch('app.config.settings.COURSE_FIRST_LESSON_RETURN_ENABLED', True):
+            grant = await self.claim()
+        self.assertTrue(grant['dispatch_allowed'], grant)
+        message = grant['message']
+        # `situation` only picks the panda and Practice; a build that does not know the word opens the lesson.
+        self.assertEqual(message['situation'], 'unfinished')
+        self.assertTrue(message['title'].strip() and message['body'].strip())
+        self.assertNotIn('practice', json.dumps(message))
 
     async def test_an_old_build_never_receives_review_copy(self):
         await self.seed_due_words()

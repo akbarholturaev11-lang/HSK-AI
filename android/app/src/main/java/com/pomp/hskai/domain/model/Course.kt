@@ -303,6 +303,14 @@ data class Training(
     val mistakes: Int = 0,
 )
 
+/** What stands between two lessons. The names are the server's (`course_path_steps.py`). */
+enum class PathStepKind { RECOGNITION, PRONUNCIATION, MISTAKES, STORY, VOICE }
+
+enum class PathStepState { DONE, OPEN, NEXT }
+
+/** A step behind the lesson [after]. It is optional: no lesson waits for it. */
+data class PathStep(val after: Int, val kind: PathStepKind, val state: PathStepState)
+
 data class CourseMap(
     val level: String,
     val units: List<CourseUnit>,
@@ -336,6 +344,8 @@ data class CourseMap(
     val friends: Boolean = false,
     /** Lenta and Trenirovka are open for this learner. */
     val training: Training? = null,
+    /** The steps between the lessons, in the order of the path; empty while they are closed. */
+    val pathSteps: List<PathStep> = emptyList(),
     /** The reminder asks due now; null while they are closed, and nothing about them is shown. */
     val optin: CourseOptinDto? = null,
     /** Google Play only: the limit window's button opens the subscription window in the browser. */

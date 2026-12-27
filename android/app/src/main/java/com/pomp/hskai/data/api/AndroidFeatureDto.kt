@@ -1023,6 +1023,8 @@ data class DrillReportRequest(
     @SerialName("language") val language: String = "",
     @SerialName("mistakes") val mistakes: List<DrillMistakeDto> = emptyList(),
     @SerialName("results") val results: List<DrillResultDto> = emptyList(),
+    /** The exercise reached its end; the server keeps that for the path and the day's plan. */
+    @SerialName("finished") val finished: Boolean = false,
 )
 
 @Serializable

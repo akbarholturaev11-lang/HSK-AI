@@ -40,6 +40,7 @@ internal enum class CourseNodeIconKind {
     CircleCheck,
     TargetArrow,
     ArrowRight,
+    Reel,
 }
 
 /** Mini App node-specific sizing so CourseScreen does not re-invent glyph metrics. */
@@ -205,6 +206,18 @@ internal fun MiniAppNodeIcon(
                     close()
                 }
                 drawPath(p, tint, style = stroke)
+            }
+
+            // The sign of the Lenta tab: a plain triangle means an ad in the plan.
+            CourseNodeIconKind.Reel -> {
+                drawRoundRect(tint, Offset(x(4f), y(3f)), Size(x(16f), y(18f)), CornerRadius(x(4f), y(4f)), style = stroke)
+                val play = Path().apply {
+                    moveTo(x(10f), y(8.5f))
+                    lineTo(x(10f), y(15.5f))
+                    lineTo(x(15.5f), y(12f))
+                    close()
+                }
+                drawPath(play, tint)
             }
 
             CourseNodeIconKind.AlertTriangle -> {

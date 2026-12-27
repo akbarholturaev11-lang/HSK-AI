@@ -66,11 +66,13 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.core.view.doOnPreDraw
 import androidx.lifecycle.ViewModelProvider
 import androidx.lifecycle.ViewModelStoreOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.pomp.hskai.core.auth.AuthRepository
@@ -116,6 +118,10 @@ import com.pomp.hskai.feature.course.SkipTestViewModel
 import com.pomp.hskai.feature.course.StudySetupSheet
 import com.pomp.hskai.feature.course.StudySetupViewModel
 import com.pomp.hskai.feature.moments.LocalStreakMoments
+import com.pomp.hskai.feature.moments.EarlyDays
+import com.pomp.hskai.feature.moments.EarlyDaysHome
+import com.pomp.hskai.feature.moments.EarlyDaysPlan
+import com.pomp.hskai.feature.moments.HomeTurn
 import com.pomp.hskai.feature.moments.MomentLedger
 import com.pomp.hskai.feature.moments.rememberHomeMomentHistory
 import com.pomp.hskai.feature.moments.ProvideStreakMoments
@@ -194,6 +200,7 @@ import com.pomp.hskai.core.settings.DailyGoal
 import com.pomp.hskai.core.settings.PinyinVisibility
 import com.pomp.hskai.domain.model.CourseLesson
 import com.pomp.hskai.domain.model.LessonAccess
+import com.pomp.hskai.domain.model.PathStepKind
 import com.pomp.hskai.domain.model.TodayTask
 import com.pomp.hskai.feature.lesson.LessonOutcome
 import com.pomp.hskai.feature.lesson.LessonEntryOverlay
@@ -240,9 +247,11 @@ import com.pomp.hskai.core.design.components.NewLabels
 import com.pomp.hskai.core.design.components.HskMoment
 import com.pomp.hskai.core.design.components.rememberHskCues
 import com.pomp.hskai.feature.course.QuestBeganDialog
+import com.pomp.hskai.feature.course.drill
 import com.pomp.hskai.feature.course.studySetupMayShow
 import kotlinx.coroutines.flow.first
 import com.pomp.hskai.widget.*
+import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1065,6 +1074,8 @@ private fun AppRoot(
             }
             var goalPickerOpen by remember { mutableStateOf(false) }
             var practiceRequest by remember { mutableStateOf<PracticeRequest?>(null) }
+            // The mistakes or the AI call were opened by a step of the path: leaving them leads back there.
+            var toolFromPath by remember { mutableStateOf(false) }
             // Quests hub Stage 1: how Practice was reached, for the opened section's record.
             var practiceEntry by remember { mutableStateOf(PracticeEntry.TAB) }
             var openDrill by remember { mutableStateOf<DrillLaunch?>(null) }
@@ -1332,11 +1343,14 @@ private fun AppRoot(
                 app.applicationScope.launch { app.widgetCoordinator.event(practiceOpenEvent(section, from)) }
             }
             LaunchedEffect(selectedTab) {
-                // A request goes straight to its section, so the home was not opened.
-                if (selectedTab == practiceTab && practiceRequest == null && (training != null || !hsk30ContentLocked())) {
+                // A request or a step of the path goes straight to its section, so the home was not opened.
+                if (selectedTab == practiceTab && practiceRequest == null && !toolFromPath && (training != null || !hsk30ContentLocked())) {
                     practiceOpened(PracticeSection.HUB, practiceEntry)
                 }
-                if (selectedTab != practiceTab) practiceEntry = PracticeEntry.TAB
+                if (selectedTab != practiceTab) {
+                    practiceEntry = PracticeEntry.TAB
+                    toolFromPath = false
+                }
             }
             var storiesEntry by remember { mutableStateOf(PracticeEntry.TAB) }
             LaunchedEffect(storiesOpen) {
@@ -1344,6 +1358,12 @@ private fun AppRoot(
                 practiceOpened(PracticeSection.STORIES, storiesEntry)
                 storiesEntry = PracticeEntry.TAB
                 storiesFound = true
+            }
+            /** Lenta from the course screen; back leads there again. */
+            fun openStories(entry: PracticeEntry) {
+                storiesEntry = entry
+                storiesFrom = MainTab.COURSE
+                requestedTab = MainTab.STORIES
             }
             // The call opens over the tab. A spent allowance is said before it, as on the AI Voice tab.
             var voiceSpentOpen by remember { mutableStateOf(false) }
@@ -1443,7 +1463,7 @@ private fun AppRoot(
                 }
             }
 
-            fun launchDrill(mode: DrillMode) {
+            fun launchDrill(mode: DrillMode, entry: PracticeEntry? = null) {
                 if (hsk30ContentLocked()) {
                     openHsk30ContentGate()
                     return
@@ -1451,7 +1471,7 @@ private fun AppRoot(
                 // A drill is an attempt, not a reusable destination. A fresh
                 // key prevents a completed/result state from surviving into
                 // another mode or into a later run of the same mode.
-                if (openDrill == null) practiceOpened(mode.section)
+                if (openDrill == null) practiceOpened(mode.section, entry)
                 openDrill = DrillLaunch(mode = mode)
             }
 
@@ -1466,6 +1486,25 @@ private fun AppRoot(
                     lesson != null && (lesson.access == LessonAccess.Open || lesson.access == LessonAccess.HalfPreview) -> launchLesson(lesson)
                     lesson != null && hsk30ContentLocked() -> openHsk30ContentGate()
                 }
+            }
+
+            // The two questions of the course home (EarlyDaysPlan): what this visit was
+            // for so far, and the question that stands on the screen until it is answered.
+            val homeTurn = remember(sessionOwner) { HomeTurn() }
+            var earlyDays by remember(sessionOwner) { mutableStateOf<EarlyDays?>(null) }
+            LaunchedEffect(requestedDestination, openLesson) {
+                if (requestedDestination != null) homeTurn.named = LocalDate.now().toString()
+                if (requestedDestination != null || openLesson != null) {
+                    earlyDays = null
+                    homeTurn.spent = courseState.snapshot?.fetchedAtMillis
+                }
+            }
+            LifecycleEventEffect(Lifecycle.Event.ON_STOP) { homeTurn.spent = courseState.snapshot?.fetchedAtMillis }
+            LaunchedEffect(courseState.startedLevel) {
+                val answer = courseState.startedLevel ?: return@LaunchedEffect
+                courseViewModel.consumeStartedLevel()
+                streakMomentEnvironment?.fire(answer.key, answer.action)
+                studyFromStreak()
             }
 
             // A daily-plan step opens the same screen its Mini App counterpart
@@ -1508,7 +1547,33 @@ private fun AppRoot(
                         task.role?.takeIf { it.isNotBlank() }?.let(voiceViewModel::selectRole)
                         if (training != null) openVoiceCall(PracticeEntry.COURSE) else requestedTab = MainTab.VOICE
                     }
+
+                    "story" -> openStories(PracticeEntry.COURSE)
                 }
+            }
+
+            /** Whatever a step opens leads back to the path, as on the web. */
+            fun openPathStep(kind: PathStepKind) {
+                val drill = kind.drill
+                when {
+                    offline -> lessonNeedsInternet()
+                    // Over the course, not over Trenirovka: its end shows the path again.
+                    drill != null -> launchDrill(drill, PracticeEntry.PATH)
+                    kind == PathStepKind.STORY -> openStories(PracticeEntry.PATH)
+                    else -> {
+                        toolFromPath = true
+                        if (kind == PathStepKind.VOICE) openVoiceCall(PracticeEntry.PATH) else {
+                            practiceRequest = PracticeRequest.MISTAKES
+                            openPracticeTab(PracticeEntry.PATH)
+                        }
+                    }
+                }
+            }
+
+            fun leaveTool() {
+                if (!toolFromPath) return
+                requestedTab = MainTab.COURSE
+                courseViewModel.load()
             }
 
             LaunchedEffect(requestedDestination, onboardingState.completed, offline) {
@@ -1560,6 +1625,10 @@ private fun AppRoot(
                         val map = fresh?.takeUnless { it.isStale }?.map
                         if (fresh != null) app.widgetCoordinator.publishForeground(fresh, epoch)
                         if (map == null || map.foundation?.mustComeFirst == true) {
+                            // A learner who left the first lesson and came back for it is not asked again.
+                            if (map != null && EarlyDaysPlan.left(map.progress.moment)?.starter == true) {
+                                context.startActivity(FoundationActivity.intent(context, map.cardShell))
+                            }
                             courseViewModel.load()
                             onDestinationConsumed()
                             return@LaunchedEffect
@@ -2082,6 +2151,7 @@ private fun AppRoot(
                                         if (offline) lessonNeedsInternet() else skipTestLesson = lesson
                                     },
                                     onTodayTask = ::openTodayTask,
+                                    onPathStep = ::openPathStep,
                                     onOpenChest = courseViewModel::openRewardChest,
                                     onChestRewardConsumed = courseViewModel::consumeChestReward,
                                     onUnlockAnimationConsumed = courseViewModel::consumeLessonUnlock,
@@ -2129,7 +2199,7 @@ private fun AppRoot(
                                     !languagePickerOpen && !goalPickerOpen && !checkoutVisible &&
                                     nextPartSheet == null && pendingNextPart == null &&
                                     expirySheetToken == null && feedbackState.prompt == null &&
-                                    optin?.openSheet == null && storiesNewsOpen == null
+                                    optin?.openSheet == null && storiesNewsOpen == null && earlyDays == null
                                 val homeMoment = courseState.map?.progress?.moment
                                 val handledAtEntry = rememberHomeMomentHistory(homeMoment?.key, momentIdle)
                                 val idleMoment = courseState.map?.progress?.let { progress ->
@@ -2292,9 +2362,7 @@ private fun AppRoot(
                                         news = news,
                                         onTry = {
                                             storiesNewsOpen = null
-                                            storiesEntry = PracticeEntry.COURSE
-                                            storiesFrom = MainTab.COURSE
-                                            requestedTab = MainTab.STORIES
+                                            openStories(PracticeEntry.COURSE)
                                         },
                                         onDismiss = { storiesNewsOpen = null },
                                     )
@@ -2344,11 +2412,54 @@ private fun AppRoot(
                                         )
                                     }
                                 }
+                                // A left first lesson and the goal for the new year, after every other moment.
+                                val otherMoment = idleMoment != null || returned != null || yearKey != null || recapOffer != null ||
+                                    repairOffer != null || newsReady || storiesNewsOpen != null || lookOffer != null
+                                val mapAt = courseState.snapshot?.fetchedAtMillis
+                                LaunchedEffect(otherMoment) {
+                                    if (!otherMoment) return@LaunchedEffect
+                                    homeTurn.busy = LocalDate.now().toString()
+                                    homeTurn.spent = mapAt
+                                }
+                                val earlyDue = if (!momentIdle || otherMoment || courseState.isStale || courseState.isSwitchingTrack ||
+                                    bugReportOpen || bugReportIntroVisible
+                                ) null else EarlyDaysPlan.due(homeMoment, handledAtEntry, homeTurn, mapAt, LocalDate.now().toString())
+                                LaunchedEffect(earlyDue?.key) {
+                                    if (earlyDue == null) return@LaunchedEffect
+                                    delay(SCREEN_CENTER_AD_DELAY_MS)
+                                    earlyDays = earlyDue
+                                }
+                                earlyDays?.let { asked ->
+                                    EarlyDaysHome(
+                                        asked = asked,
+                                        currentLevel = currentLevel,
+                                        environment = streakMomentEnvironment,
+                                        onClosed = { earlyDays = null },
+                                        onContinue = { left ->
+                                            val lesson = courseState.map?.lessons?.firstOrNull { it.order == left.lesson }
+                                            when {
+                                                left.starter -> context.startActivity(FoundationActivity.intent(context, cardShell))
+                                                lesson?.access == LessonAccess.Open || lesson?.access == LessonAccess.HalfPreview ->
+                                                    launchLesson(lesson)
+                                                else -> studyFromStreak()
+                                            }
+                                        },
+                                        onStarter = { context.startActivity(FoundationActivity.intent(context, cardShell)) },
+                                        onLevel = courseViewModel::startAtLevel,
+                                        onPromise = { goal, minutes ->
+                                            // The window may be closed before the answer; the promise is still kept.
+                                            app.applicationScope.async {
+                                                app.studyPreferencesRepository.promiseMinutes(goal.key, minutes)
+                                            }.await().also { saved -> if (saved) courseViewModel.load() }
+                                        },
+                                    )
+                                }
                                 // The reminder asks of the course home, after every other moment.
                                 if (optin != null) CourseHomeAsks(
                                     optin,
                                     quiet = momentIdle && idleMoment == null && yearKey == null && recapOffer == null &&
-                                        repairOffer == null && lookOffer == null && !bugReportOpen && !bugReportIntroVisible,
+                                        repairOffer == null && lookOffer == null && earlyDue == null &&
+                                        !bugReportOpen && !bugReportIntroVisible,
                                 )
                                 // One sheet at a time: onboarding/study prompts
                                 // first, then the next part waits on the map.
@@ -2440,6 +2551,7 @@ private fun AppRoot(
                                 onSectionOpened = { practiceOpened(it) },
                                 request = practiceRequest,
                                 onRequestConsumed = { practiceRequest = null },
+                                onMistakesLeft = ::leaveTool,
                                 offline = offline,
                                 hsk30Locked = hsk30ContentLocked(),
                                 onUnlockHsk30 = ::openHsk30ContentGate,
@@ -2450,7 +2562,10 @@ private fun AppRoot(
                                             if (section == PracticeSection.VOICE) openVoiceCall(PracticeEntry.HUB) else open(section)
                                         })
                                         if (voiceSpentOpen && voiceState.status != null && !canStartVoice(voiceState)) {
-                                            VoiceLimitOverlay(voiceState, limitGate) { voiceSpentOpen = false }
+                                            VoiceLimitOverlay(voiceState, limitGate) {
+                                                voiceSpentOpen = false
+                                                leaveTool()
+                                            }
                                         }
                                     }
                                 },
@@ -2641,6 +2756,7 @@ private fun AppRoot(
                                 exit = {
                                     voiceViewModel.exitConversation()
                                     voiceV8Topic = null
+                                    leaveTool()
                                 },
                             ),
                         )

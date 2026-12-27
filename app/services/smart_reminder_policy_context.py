@@ -25,9 +25,10 @@ from app.db.models.voice_practice_session import VoicePracticeSession
 from app.services.course_daily_window import local_day_key
 from app.services.course_levels import content_level, legacy_content_levels, hsk30_content_levels
 from app.services.course_miniapp_profile_service import CourseMiniAppProfileService
+from app.services.course_path_steps import drill_finished_on, story_finished_on
 from app.services.course_today_service import CourseTodayService
 from app.services.course_v3_parts import total_parts
-from app.services.daily_plan_service import DailyPlanService, TASK_CONTINUE_LESSON, plan_key
+from app.services.daily_plan_service import DailyPlanService, TASK_CONTINUE_LESSON, TASK_SKILL_DRILL, TASK_STORY, plan_key
 from app.services.entitlements.lesson_access import LessonAccessService
 from app.services.learning_signals import LEARNING_ACTIVITY_TYPES, LearningSignals
 from app.services.smart_reminder_policy import (
@@ -576,15 +577,19 @@ class SmartReminderPolicyContextService:
                         int(t["ref"][5:]) <= total_parts(level))) for t in tasks)
                 if valid_tasks:
                     today = tuple(s for s in studies if s.course_day == course_day)
+                    offset = int(profile.timezone_offset_minutes or 0)
+                    without_xp = {kind for task, kind, finished_on in (
+                        (TASK_STORY, "story", story_finished_on), (TASK_SKILL_DRILL, "training", drill_finished_on))
+                        if any(t.get("t") == task for t in tasks) and await finished_on(self.session, uid, course_day, offset)}
                     signals = LearningSignals(
                         level=level, goal="", daily_minutes=profile.daily_minutes,
                         preferred_focus=None, plan_size=len(tasks), daily_goal_xp=daily_goal,
                         completed_parts=completed, current_part=completed + 1, total_parts=total_parts(level),
                         local_day=course_day, today_xp=sum(s.xp for s in today), streak=0, mistakes_total=0,
                         done_refs_today=frozenset(s.reference for s in today),
-                        done_types_today=frozenset(s.activity_type for s in today),
+                        done_types_today=frozenset({s.activity_type for s in today} | without_xp),
                     )
-                    hydrated = DailyPlanService.hydrate(tasks, signals)
+                    hydrated = DailyPlanService.hydrate(tasks, signals, stories=True)
                     if hydrated["total"] == len(tasks):
                         plan_completed = hydrated["complete"]
             target_allowed = False
