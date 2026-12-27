@@ -34,7 +34,15 @@ See `proposal.md` for the reasons. `AdPlacementService` already owns the places,
 
 **A whole video.** The upload step keeps the video's own shape, with the shorter side at most 720. Before this change it refused an ordinary 1920×1080 video, because one side came out odd, and it cut a video to the length of a shorter sound.
 
-**What the card says.** The skill the learner repeats, the product's title in the learner's language and one button to the Shop. The snapshot stores titles in Tajik and Russian and sometimes Uzbek; without a title in the learner's language there is no card. A preorder is called a preorder. The layout is drawn and shown to the owner before it is coded.
+**The Shop's screen** (owner, 2026-12-28). A full window in three zones: the learner's own problem with the way out; the product at work on that very problem; the Shop's real photo, name and price with the choice. Every product has its own screen, because one screen for all goods reads as an advertisement. A product without a screen, a photo or a price in the learner's language is not offered. The rules of making one are in `.agents/skills/hsk-ai-shop-scene/SKILL.md`.
+
+| Question | Decision | Why |
+|---|---|---|
+| Where a screen lives | A folder of the product in this repository: `scene.json` and one picture | Reviewed and tested like a lesson; no table, no panel to build |
+| How the learner's character gets on it | The picture has no characters; `scene.json` marks places, and each client writes there | One picture for every learner; a new product needs no release of the apps |
+| What a client draws | The background, the picture, texts at the marked places, the Panda, the card | The same few parts on the web and Android |
+| How the picture moves | Steps in `scene.json`: `write`, `flip`, `mark`, `wipe`, `press`, each with a start and a length. One pass of 5–7 seconds, then the solved state | A few known steps make many different processes. The stroke order is already in the apps (`strokes`), so any learner's character can be written |
+| Where the photo and the price come from | Two new optional fields of the signed catalogue | The Shop owns them. An older catalogue without them stays valid and offers nothing |
 
 **Installed apps.** The Shop card comes in a new field `offer`; `ad` keeps its shape. A client says that it can draw the card (`offers=1`); without that the server skips the Shop and records nothing.
 

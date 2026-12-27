@@ -24,11 +24,12 @@ A checkbox records verified local evidence only. Merge, deploy, a setting in pro
 - [ ] 3.2 The learner's repeated skills, the ranked products and the call of `decide`; the country by `phone_place` and any other sign the product already holds (owner, 2026-12-28). Verify: every NO_SHOW reason, both Shop sources off and on, another level, a missing title.
 - [ ] 3.3 `next_offer`: Shop, ordinary ad, nothing; the shared daily number; the `offers=1` client mark; the report of a shown card. Verify: every scenario of the spec; the lesson's answer is unchanged when the Shop part fails.
 - [ ] 3.4 Count Shop cards apart from ordinary ads in the admin's view totals. Verify: the analytics and monitoring registries.
+- [ ] 3.5 The folder of a product's screen, its check and a preview at 390 and 320 px in three languages; `photo` and `price` as optional fields of the signed catalogue. Verify: a wrong or missing language, a place outside the picture, a heavy picture and an unknown product are refused; today's catalogue is still accepted.
 
 ## 4. The Shop card on the screens (stage B)
 
-- [ ] 4.1 Draw the card for the web and Android with UZ, RU and TJ lines and show it to the owner. Verify: the owner's approval before any code.
-- [ ] 4.2 Web: Telegram and PWA. Verify: Chromium and WebKit at 390 and 320 px, one Back, the button opens the Shop, the next step after closing.
+- [x] 4.1 Draw the screens of three products and show them to the owner. Approved on 2026-12-28 with the three-zone formula; the rules are in `.agents/skills/hsk-ai-shop-scene/SKILL.md`. The same day the owner asked for a moving process; a moving sample was made. The three products and their prices were samples.
+- [ ] 4.2 Web: Telegram and PWA, with the movement at a steady frame rate. Verify: Chromium and WebKit at 390 and 320 px, one Back, the button opens the Shop, the next step after closing.
 - [ ] 4.3 Android Direct; Play sends no `offers=1`. Verify: unit tests, both builds, an emulator run.
 
 ## 5. Acceptance
@@ -36,3 +37,4 @@ A checkbox records verified local evidence only. Merge, deploy, a setting in pro
 - [ ] 5.1 The full Python suite, guards, Android unit tests and required CI.
 - [ ] 5.2 A real iPhone and Telegram by the owner; a real Android phone when there is one.
 - [ ] 5.3 One real Shop product end to end after the bridge is on.
+- [ ] 5.4 The Shop's part, in its own repository: photo and price in the signed catalogue, and the first product on sale.

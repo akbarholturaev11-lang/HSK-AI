@@ -54,6 +54,35 @@ The server SHALL name a product only for a skill in which the learner has repeat
 - **WHEN** a client does not say that it can show the card
 - **THEN** it receives an ordinary ad or nothing, and no Shop view is counted
 
+### Requirement: Every product has its own screen
+
+A Shop card SHALL be a full window made for that one product. It SHALL show, from top to bottom: the learner's own repeated difficulty and the way out in the learner's language; the product at work on that difficulty; the Shop's photo, name and price with a button to the Shop and a button to free practice. It SHALL close at once.
+
+#### Scenario: Two learners, one product
+
+- **WHEN** two learners repeat different characters and the same product suits both
+- **THEN** each sees their own character on that product's screen
+
+#### Scenario: The process moves
+
+- **WHEN** the screen opens
+- **THEN** a short movement shows the learner's own mistake being solved with the product, once, and rests on the solved state; the words, the price and the buttons stand still and can be used from the first moment
+
+#### Scenario: Reduced motion
+
+- **WHEN** the phone asks for reduced motion
+- **THEN** the solved state is shown at once, without movement
+
+#### Scenario: A product without its screen
+
+- **WHEN** a product has no screen of its own, no photo, no price or no text in the learner's language
+- **THEN** it is not offered
+
+#### Scenario: Free practice
+
+- **WHEN** the learner chooses free practice
+- **THEN** practice of the same difficulty opens and nothing is bought
+
 ### Requirement: One daily number for a place
 
 A Shop card and an ordinary ad SHALL count towards the same daily number of the place, in the learner's own day and on all devices together.
