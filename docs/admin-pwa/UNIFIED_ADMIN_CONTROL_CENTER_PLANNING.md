@@ -2552,6 +2552,47 @@ Not from the boards, on purpose: message photo/video (owner, 2026-12-21);
 «Хабарлар тарихи» per account (no read API); «Ёрдам видеолари» (the server
 keeps `help_videos` empty); extra Settings rows for existing features.
 
+#### 16.8.25 S41 — Shop owner bridge rehearsal and connection steps (2026-12-28)
+
+The bridge was rehearsed with both real sides: this Admin PWA over HTTPS with
+its service worker, CSP and a passkey session, and the Shop Worker (its `main`)
+in workerd with production-shaped settings, a throwaway key and an empty
+database. All four sections answered 200. Production stays OFF.
+
+Fixed here:
+
+- `sw.js` version now includes the Shop origin. The worker caches the shell with
+  its CSP header; turning the bridge on changed only that header, so an
+  installed PWA kept `connect-src 'self'`, blocked every Shop request and was
+  never offered an update.
+- Labels for what the Shop's `/overview` sends now: five order counts, the
+  `receipt_pending` / `refund_pending` reasons, two finance queue kinds with
+  their order number. Unlisted counts are hidden and an unlisted reason reads
+  «Номаълум», so a new Shop name needs a label here.
+- Short bottom tab name «Талаб».
+
+Order of connection (each step needs the owner; keys never go through chat):
+
+1. This change is live.
+2. One Ed25519 pair. The private half goes only to HSK AI.
+3. Shop Worker **secrets** `PARENT_ADMIN_ORIGIN` (the admin origin, no path) and
+   `PARENT_BRIDGE_PUBLIC_KEY`. Copy the names exactly: the Shop refuses unknown
+   settings, so a misspelled name stops the whole store (500), not only the
+   bridge. Check `/api/v1/health` after saving. A wrong value or a missing half
+   closes only the bridge.
+4. The Shop operator row gets `parent_subject = admin:<users.id>` of the passkey
+   owner. Look at `operators` first: link the existing owner row instead of
+   creating a second one.
+5. HSK AI: `ADMIN_PWA_SHOP_API_ORIGIN`, `ADMIN_PWA_SHOP_BRIDGE_PRIVATE_KEY`, then
+   `ADMIN_PWA_SHOP_BRIDGE_ENABLED=true`, in one deploy.
+6. On the phone: accept «Янги версияни очиш», then choose the Shop.
+
+Undo: `ADMIN_PWA_SHOP_BRIDGE_ENABLED=false`; the Shop side can also set the
+operator's `status` to `disabled`.
+
+Analytics Impact: none. Monitoring Impact: not applicable (owner-only shell).
+Not covered: a real iPhone and production settings.
+
 ## 17. Screen inventory and Penpot mockup plan
 
 ### 17.4 Native Penpot frame → task inventory (W0 1.6)
