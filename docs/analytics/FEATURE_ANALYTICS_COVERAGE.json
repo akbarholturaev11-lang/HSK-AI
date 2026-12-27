@@ -5030,7 +5030,7 @@
     },
     {
       "path": "app/api/android_features.py",
-      "reason": "NXT-001 3.7: the Android Mistakes review start request may send local_grading, passed to the existing CourseMistakeService.start_review so each question carries its grading key; the answer request may send local_correct, which is never used and only logged as a diagnostic when it differs from the server's verdict. The same verified Bearer actor, the analytics_client android, the mistake_review_started, answered and completed event writers, server re-grading against the stored snapshot, targets, boxes and XP are unchanged; an older Android build that omits both fields gets today's response. tests/test_android_mistake_review_local_grading.py covers the pass-through, the absent-field default and the unchanged verdict. 2026-12-02 Profile inbox: read-only owned course/account/payment history, shared with PWA; no delivery ACK, new event, payment writer, attribution or KPI change. Inbox visits have no verified usage KPI and remain unavailable. Native/PWA isolation and no-ACK regressions cover this boundary. 2026-12-13 (ALR-01): the existing word-mastery write call passes its grading source (practice, client-graded) to CourseWordMasteryService. The source is stored only in the bounded SRS evidence table course_word_review_daily (read by Course > Knowledge Retention, Overall only), never in an event; every Android practice event, its payload, client attribution, schedule rule, XP and access are unchanged. NXT-001. Android compact profile reads skip unused accuracy history. Profile mutations and telemetry remain unchanged. 2026-12-20 Admin §5 scoped messages: the Android inbox read passes client=\"android\" to the shared account inbox so a PWA-only Admin message is never listed on Android (old clients included). Reading stays a non-acknowledging projection; notice delivery, ads, checkout and every existing event are unchanged."
+      "reason": "2026-12-28 (one-ad-order): the Android ad list takes the shared answer of AdPlacementService, so an ad chosen for another platform is no longer listed and the least seen ad comes first. The view report, the course_ad_viewed event, course_ad_views and every Admin number keep their meaning. tests/test_android_features_api.py and tests/test_ad_placement_service.py cover it."
     },
     {
       "path": "app/services/course_gamification_service.py",
@@ -5123,6 +5123,10 @@
     {
       "path": "app/services/course_quests_service.py",
       "reason": "2026-12-27 (course-path-steps, closed by default): keeping yesterday's plan reads whether a video was watched to its end that day, so the chest of a whole plan is not lost. The chest rows and xp_earned are unchanged. tests/test_course_path_steps.py covers it."
+    },
+    {
+      "path": "app/api/miniapp_ads.py",
+      "reason": "2026-12-28 (one-ad-order): the report of a view in the PWA checks that the ad is allowed there instead of choosing an ad again, so a view on a second device is counted and not refused. No new event or metric; course_ad_views, ad_shown and ad_skipped keep their meaning. tests/test_pwa_learning_parity.py covers it."
     }
   ],
   "monitoring": {
@@ -6313,11 +6317,11 @@
       },
       {
         "target": "/api/v3/pwa/ad",
-        "reason": "2026-12-13 (NXT-019): the existing route now asks for the pwa client rule instead of the Mini App one; settings saved before the split keep serving the PWA, auth, the account-wide cap and backend 5xx reporting are unchanged; course_ads server monitoring stays partial."
+        "reason": "2026-12-28 (one-ad-order): the existing route asks the shared answer for the next ad, which now takes turns and may wait for the first reached limit; session, platform rule and daily number are unchanged. Its server errors go to the existing backend reporter; course_ads server monitoring stays partial."
       },
       {
         "target": "/api/v3/pwa/ad/view",
-        "reason": "2026-12-13 (NXT-019): the existing route only passes client=pwa to record_view so the view row names its platform; auth, validation, the account-wide cap and backend 5xx reporting are unchanged; course_ads server monitoring stays partial."
+        "reason": "2026-12-28 (one-ad-order): the existing report checks that the ad is allowed there instead of choosing an ad again; session, CSRF and validation are unchanged. Its server errors go to the existing backend reporter; course_ads server monitoring stays partial."
       },
       {
         "target": "/api/v3/pwa/reward-chest/open",
@@ -6463,6 +6467,14 @@
       {
         "target": "/api/v3/pwa/lesson/foundation",
         "reason": "2026-12-27 (a left first lesson, closed by default): while the switch is open and nothing was finished yet, handing out Starter 0 also renews one internal row in the same transaction; the answer is unchanged. No new route, diagnostic category or metric, and foundation server monitoring stays partial. tests/test_early_days_platforms.py covers it."
+      },
+      {
+        "target": "/api/v3/android/ad",
+        "reason": "2026-12-28 (one-ad-order): the existing list takes the shared answer, so an ad for another platform is not listed; sign-in, build channel rules and the 404 without an ad are unchanged. Its server errors go to the existing backend reporter; course_ads server monitoring stays partial."
+      },
+      {
+        "target": "/api/v3/ad",
+        "reason": "2026-12-28 (one-ad-order): the existing route asks the shared answer for the next ad, which now takes turns and may wait for the first reached limit; no ad stays an ordinary empty answer. Its server errors go to the existing backend reporter; course_ads server monitoring stays partial."
       }
     ]
   }
