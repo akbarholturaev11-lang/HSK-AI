@@ -268,6 +268,7 @@ async def check(output):
             await expect(page.locator('[data-marketing-kind=shop_recommendations]')).to_have_count(1)
 
             # A lesson back for a watched video: off by default, governed here.
+            await page.locator('[data-action=adPlacementsOpen]').click()
             await page.locator('[data-marketing-kind=limit_restore]').click()
             await expect(page.locator('#limitRestoreEnabled')).to_have_value('false')
             await expect(page.locator('#limitRestoreSource')).to_have_value('shop')

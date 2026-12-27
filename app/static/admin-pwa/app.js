@@ -26,6 +26,11 @@ shield:'<path d="M12 2 3 6v6c0 6 4 9 9 10 5-1 9-4 9-10V6z"/><path d="m8 12 3 3 5
 globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 0 0 18M12 3a15 15 0 0 1 0 18"/>',
 menu:'<path d="M4 6h16M4 12h16M4 18h16"/>',
 more:'<path d="M12 5h.01M12 12h.01M12 19h.01"/>',
+dots:'<g fill="currentColor" stroke="none"><circle cx="5" cy="12" r="1.7"/><circle cx="12" cy="12" r="1.7"/><circle cx="19" cy="12" r="1.7"/></g>',
+back:'<path d="m15 5-7 7 7 7"/>',
+close:'<path d="m6 6 12 12M18 6 6 18"/>',
+logout:'<path d="M9 4H5a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h4M15 8l4 4-4 4M19 12H9"/>',
+devices:'<path d="M4 16V6a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v2M2 19h11"/><rect x="15" y="10" width="6" height="10" rx="1.5"/>',
 download:'<path d="M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4"/>',
 chevron:'<path d="m9 5 7 7-7 7"/>',
   down:'<path d="m6 9 6 6 6-6"/>',
@@ -44,7 +49,7 @@ const defaultContentLanguage = 'uz';
 const adminCopy = window.HSKAI_ADMIN_I18N?.uz ?? {};
 const t = key => adminCopy[key] ?? '—';
 const btn = (label, action, variant='', disabled=false) => `<button class="btn ${variant}" data-action="${action}" ${disabled?'disabled':''}>${esc(t(label))}</button>`;
-const state = {actor:null, phase:'loading', route:'home', statsTab:'overview', courseTab:'tracks', financeTab:'payments', period:'weekly', platform:'overall', rows:[], stats:null,
+const state = {actor:null, phase:'loading', route:'home', statsTab:'overview', courseTab:'tracks', financeTab:'payments', marketingTab:'campaigns', period:'weekly', platform:'overall', rows:[], stats:null,
   query:'', segment:'all', platforms:[], platformCriterion:'presence', status:'pending', cursor:null, previous:[], next:null, error:null, approval:null, recoveryIssue:null, telegramRecoveryUnavailable:false, enrollment:false, enrollmentOptions:null};
 let epoch=0, view=0, drawerId=0, confirmation=null, paymentPreview=null, reviewChoice=null, receiptLoaded=false, reviewId=null, signing=null, busy=false;
 let publicRegistration=null, installPrompt=null, returnFocus=null, revokeTarget=null, revoking=false, feedbackUserId=null, inboxNextCursor=null, inboxUpdating=false, inboxUnread=null, pushChanging=false, pushReady=null;
@@ -72,7 +77,7 @@ function userPlatformSummary(list){
 }
 function userPlatformRow(){
   const criterion=USER_PLATFORM_CRITERIA.find(([key])=>key===state.platformCriterion)||USER_PLATFORM_CRITERIA[0];
-  return `<div class="user-platform-row"><button type="button" class="platform-chip ${state.platforms.length?'is-active':''}" data-action="userPlatforms">${esc(userPlatformSummary(state.platforms))}<span aria-hidden="true">⌄</span></button><span class="source-note">${esc(t('userCriterionPrefix'))}: ${esc(t(criterion[1]).toLocaleLowerCase(adminUiLanguage))}</span></div>`;
+  return `<div class="user-platform-row"><button type="button" class="platform-chip ${state.platforms.length?'is-active':''}" data-action="userPlatforms">${esc(state.platforms.length?userPlatformSummary(state.platforms):t('allPlatforms'))}${icon('down')}</button><span class="source-note">${state.platforms.length?`<b class="platform-scope">${esc(userPlatformSummary(state.platforms))} · </b>`:''}${esc(t('userCriterionPrefix'))}: ${esc(t(criterion[1]).toLocaleLowerCase(adminUiLanguage))}</span>${userActiveFilterChips()}</div>`;
 }
 // §7.3 (Penpot «Рўйхат · 2 платформа ва Pro», «Мос аккаунт йўқ»): the optional
 // status filter is a removable chip; the platform scope is required context
@@ -259,11 +264,11 @@ function auth() {
   }
   else {
     const recovery=state.telegramRecoveryUnavailable
-      ?`<p class="source-note auth-telegram-status" role="status">${esc(t('telegramUnavailable'))}</p>`
+      ?`<div class="auth-telegram-status" role="status"><strong>${esc(t('telegramDown'))}</strong><span>${esc(t('telegramDownHint'))}</span></div>`
       :`<details><summary>${esc(t('google'))}</summary><p>${esc(t('googleHint'))}</p>${btn('googleStart','google','',busy)}</details>`;
     content=`<h1>${esc(t('signInTitle'))}</h1><p>${esc(t('passkeyHint'))}</p>${btn('signIn','signin','primary',busy)}${recovery}`;
   }
-  return `<main class="auth-wrap"><section class="auth-panel"><div class="brand-logo"><img src="/admin/assets/icon.png" alt="HSK AI"></div>${state.error?`<p class="alert" role="alert">${esc(t(state.error))}</p>`:''}${content}</section></main>`;
+  return `<main class="auth-wrap"><section class="auth-panel"><div class="brand-logo"><img src="/admin/assets/icon.png" alt=""></div><p class="auth-brand">HSK AI</p>${state.error?`<p class="alert" role="alert">${esc(t(state.error))}</p>`:''}${content}</section></main>`;
 }
 let shopBridgeState={token:null,expiresAt:0,origin:null,me:null,overview:null,pauses:null,error:false};
 // S41/D27: two business contexts in one panel. HSK AI keeps its seven routes;
@@ -327,7 +332,7 @@ async function navigateSection(route){
   if(fromSearch&&state.route===route){closeDrawer();return;}
   if(state.route!==route)pushSectionBack();
   cancelStatisticsDownload();feedbackLoadId++;feedbackStats.data=null;feedbackStats.loading=false;
-  closeDrawer();state.route=route;if(state.route==='payments')state.financeTab='payments';state.cursor=null;state.previous=[];state.query='';state.segment='all';state.platforms=[];state.platformCriterion='presence';userFilterOpen=false;
+  closeDrawer();state.route=route;state.marketingTab='campaigns';if(state.route==='payments')state.financeTab='payments';state.cursor=null;state.previous=[];state.query='';state.segment='all';state.platforms=[];state.platformCriterion='presence';userFilterOpen=false;
   await load();
   if(fromSearch&&state.actor&&state.route===route&&!$('overlay')){
     const title=document.querySelector('.topbar .page-title');
@@ -351,17 +356,30 @@ function render() {
   const currentRoutes=visibleRoutes();
   const navButton=([route,glyph])=>`<button data-route="${route}" class="${state.route===route?'active':''}" ${state.route===route?'aria-current="page"':''}>${icon(glyph)}${esc(t(route))}</button>`;
   const navigation=currentRoutes.map(navButton).join('');
-  const mobileNav=currentRoutes.slice(0,4).map(([route,glyph])=>`<button type="button" data-route="${route}" aria-label="${esc(t(route))}" title="${esc(t(route))}" class="${state.route===route?'active':''}" ${state.route===route?'aria-current="page"':''}>${icon(glyph)}</button>`).join('')
-    +`<button type="button" data-action="more" aria-label="${esc(t('more'))}" title="${esc(t('more'))}" class="${['course','marketing','system'].includes(state.route)?'active':''}" ${busy?'disabled':''}>${icon('more')}</button>`;
-  const disabled='';
-  $('root').innerHTML=`<div class="app"><aside class="sidebar"><div class="brand"><div class="brand-logo"><img src="/admin/assets/icon.png" alt=""></div><div class="brand-text">${brandSwitch('side')}<div class="brand-sub">БОШҚАРУ</div></div></div><p class="nav-cap">${esc(t('sections'))}</p><nav class="nav">${navigation}${disabled}</nav><div class="side-foot"><p>${esc(t('account'))} · ${state.actor.user_id}</p>${state.actor.mcp_available?btn('mcpConnections','mcpConnections'):''}${state.actor.push_available?btn('pushTitle','pushSettings'):''}${btn('logout','logout')}</div></aside><div class="workspace"><header class="topbar"><div class="topbar-context"><h1 class="page-title">${esc(t(state.route==='home'?'workspace':state.route))}</h1></div><div class="header-tools">${['home','stats'].includes(state.route)?filters():''}${pushQuickButton()}<button type="button" class="top-icon-btn" data-action="sectionSearch" aria-label="${esc(t('sectionSearch'))}" title="${esc(t('sectionSearch'))}" aria-keyshortcuts="Control+K Meta+K">${icon('search')}</button><button class="top-icon-btn" data-action="feedback" aria-label="${esc(t('feedback'))}">${icon('bell')}${inboxUnread?.unread_count?`<span class="top-icon-badge" aria-hidden="true">${inboxUnread.capped?'99+':inboxUnread.unread_count}</span>`:''}</button><button type="button" class="top-icon-btn" data-action="openSettings" aria-label="${esc(t('system'))}" title="${esc(t('system'))}">${icon('settings')}</button></div></header><main class="main" id="content">${content()}</main></div></div><nav class="mobile-tabs" aria-label="${esc(t('sections'))}">${mobileNav}</nav>`;
+  // Penpot shell: every bottom tab carries its short name; the filters of Home
+  // and Statistics are a second header row on phones and inline on desktop.
+  const tabLabel=route=>t({home:'navHome',stats:'navStats',users:'navUsers'}[route]||route);
+  const mobileNav=currentRoutes.slice(0,4).map(([route,glyph])=>`<button type="button" data-route="${route}" aria-label="${esc(t(route))}" title="${esc(t(route))}" class="${state.route===route?'active':''}" ${state.route===route?'aria-current="page"':''}>${icon(glyph)}<span>${esc(tabLabel(route))}</span></button>`).join('')
+    +`<button type="button" data-action="more" aria-label="${esc(t('more'))}" title="${esc(t('more'))}" class="${['course','marketing','system'].includes(state.route)?'active':''}" ${busy?'disabled':''}>${icon('dots')}<span>${esc(t('more'))}</span></button>`;
+  const sideLink=(label,action,glyph)=>`<button type="button" class="side-link" data-action="${action}">${icon(glyph)}<span>${esc(t(label))}</span></button>`;
+  const filtered=['home','stats'].includes(state.route);
+  const inner=state.route==='marketing'&&state.marketingTab==='placements';
+  const platformTool=state.route==='users'?`<button type="button" class="top-icon-btn header-platform-btn ${state.platforms.length?'is-active':''}" data-action="userPlatforms" aria-label="${esc(t('userPlatformsTitle'))}: ${esc(userPlatformSummary(state.platforms))}">${icon('devices')}${state.platforms.length?`<b>${state.platforms.length}</b>`:icon('down')}</button>`:'';
+  $('root').innerHTML=`<div class="app"><aside class="sidebar"><div class="brand"><div class="brand-logo"><img src="/admin/assets/icon.png" alt=""></div><div class="brand-text">${brandSwitch('side')}<div class="brand-sub">Бошқарув</div></div></div><p class="nav-cap">${esc(t('sections'))}</p><nav class="nav">${navigation}</nav><div class="side-foot"><p>${esc(t('directoryAccount'))} · ${state.actor.user_id}</p>${state.actor.mcp_available?sideLink('mcpConnections','mcpConnections','link'):''}${state.actor.push_available?sideLink('pushTitle','pushSettings','bell'):''}${sideLink('logout','logout','logout')}</div></aside><div class="workspace"><header class="topbar ${filtered?'has-filters':''}"><div class="topbar-context">${inner?`<button type="button" class="top-icon-btn page-back" data-action="sectionBack" aria-label="${esc(t('back'))}">${icon('back')}</button>`:''}<h1 class="page-title">${esc(t(state.route==='home'?'workspace':state.route))}</h1></div>${filtered?`<div class="topbar-filters">${filters()}</div>`:''}<div class="header-tools">${platformTool}${pushQuickButton()}<button type="button" class="top-icon-btn" data-action="sectionSearch" aria-label="${esc(t('sectionSearch'))}" title="${esc(t('sectionSearch'))}" aria-keyshortcuts="Control+K Meta+K">${icon('search')}</button><button class="top-icon-btn" data-action="feedback" aria-label="${esc(t('feedback'))}">${icon('bell')}${inboxUnread?.unread_count?`<span class="top-icon-badge" aria-hidden="true">${inboxUnread.capped?'99+':inboxUnread.unread_count}</span>`:''}</button><button type="button" class="top-icon-btn" data-action="openSettings" aria-label="${esc(t('system'))}" title="${esc(t('system'))}">${icon('settings')}</button></div></header><main class="main" id="content">${content()}</main></div></div><nav class="mobile-tabs" aria-label="${esc(t('sections'))}">${mobileNav}</nav>`;
   $('root').inert=!!$('overlay');
 }
+const platformChoices=()=>[['overall',t('allPlatforms')],['android','Android'],['telegram','Telegram Mini App'],['macos','macOS'],['windows','Windows'],['iphone_pwa','iPhone PWA']];
 function filters() {
-  return `<div class="header-dropdown"><button class="header-control period-control" data-action="period" data-menu-toggle="periodMenu" aria-controls="periodMenu" aria-haspopup="menu" aria-expanded="false">${icon('clock')}<strong>${esc(t(state.period))}</strong></button><div class="header-menu action-menu" id="periodMenu" role="menu" aria-label="${esc(t('period'))}" hidden>${['weekly','monthly','all_time'].map(id=>`<button role="menuitem" tabindex="-1" data-period="${id}">${esc(t(id))}</button>`).join('')}</div></div><div class="header-dropdown"><button class="header-control icon-control" data-action="platform" data-menu-toggle="platformMenu" aria-controls="platformMenu" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('platform'))}">${icon('filter')}</button><div class="header-menu action-menu platform-menu" id="platformMenu" role="menu" aria-label="${esc(t('platform'))}" hidden>${[['overall',t('all')],['android','Android'],['telegram','Telegram Mini App'],['macos','macOS'],['windows','Windows'],['iphone_pwa','iPhone PWA']].map(([id,name])=>`<button role="menuitem" tabindex="-1" data-platform="${id}" class="${state.platform===id?'chosen':''}">${esc(name)}</button>`).join('')}</div></div>`;
+  const platforms=platformChoices(),current=(platforms.find(([id])=>id===state.platform)||platforms[0])[1];
+  const item=(attribute,id,label,chosen)=>`<button role="menuitem" tabindex="-1" ${attribute}="${id}" class="${chosen?'chosen':''}"><span>${esc(label)}</span>${chosen?icon('check'):''}</button>`;
+  return `<div class="header-dropdown"><button class="header-control period-control" data-action="period" data-menu-toggle="periodMenu" aria-controls="periodMenu" aria-haspopup="menu" aria-expanded="false">${icon('clock')}<strong>${esc(t(state.period))}</strong>${icon('down')}</button><div class="header-menu action-menu" id="periodMenu" role="menu" aria-label="${esc(t('period'))}" hidden>${['weekly','monthly','all_time'].map(id=>item('data-period',id,t(id),state.period===id)).join('')}</div></div><div class="header-dropdown platform-dropdown"><button class="header-control platform-control" data-action="platform" data-menu-toggle="platformMenu" aria-controls="platformMenu" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t('platform'))}: ${esc(current)}">${icon('filter')}<strong>${esc(current)}</strong>${icon('down')}</button><div class="header-menu action-menu platform-menu" id="platformMenu" role="menu" aria-label="${esc(t('platform'))}" hidden>${platforms.map(([id,name])=>item('data-platform',id,name,state.platform===id)).join('')}</div></div>`;
 }
 function actionMenu(id,items,label='moreActions',download=false){
   return `<div class="action-disclosure"><button type="button" class="btn action-menu-trigger ${download?'download-trigger':'icon-only'}" data-menu-toggle="${id}" aria-controls="${id}" aria-haspopup="menu" aria-expanded="false" aria-label="${esc(t(label))}" ${download&&statisticsDownload?'disabled aria-busy="true"':''}>${icon(download?'download':'more')}${download?`<span>${esc(t(label))}</span>`:''}</button><div class="action-menu" id="${id}" role="menu" aria-label="${esc(t(label))}" hidden>${items}</div></div>`;
+}
+// Penpot «Ҳисобот»: the two formats are two plain buttons.
+function exportButtons(){
+  return `<div class="statistics-export export-pair">${['json','csv'].map(format=>`<button type="button" class="btn soft" data-export-format="${format}" aria-label="${esc(t(format==='json'?'exportJson':'exportCsv'))}" ${statisticsDownload?'disabled aria-busy="true"':''}>${format.toUpperCase()}</button>`).join('')}</div>`;
 }
 function exportMenu(dataset){
   const attribute=dataset==='economics'?'data-economics-export':dataset==='feedback'?'data-feedback-export':dataset==='learning_loop'?'data-loop-export':'data-export-format';
@@ -474,30 +492,35 @@ async function loadFeedbackStats(){
 
 function statsCategoryNav(){
   const choices=[['overview','statsTabOverview'],['course','statsTabCourse'],['platform','statsTabPlatforms'],['funnel','statsTabConversion'],['money','statsTabFinance'],['sources','statsTabSources'],['report','statsTabReport']];
-  const selectedPlatform={overall:t('all'),android:'Android',telegram:'Telegram Mini App',macos:'macOS',windows:'Windows',iphone_pwa:'iPhone PWA'}[state.platform]||state.platform;
-  return `<div class="stats-top-row"><div class="subtabs stats-category-tabs" role="tablist" aria-label="${esc(t('stats'))}">${choices.map(([id,label])=>`<button type="button" role="tab" class="subtab ${state.statsTab===id?'active':''}" data-stats-tab="${id}" aria-selected="${state.statsTab===id}" tabindex="${state.statsTab===id?'0':'-1'}">${esc(t(label))}</button>`).join('')}</div><span class="stats-scope-chip">${icon('device')}${esc(selectedPlatform)}</span></div>`;
+  return `<div class="stats-tabs-row"><div class="subtabs stats-category-tabs" role="tablist" aria-label="${esc(t('stats'))}">${choices.map(([id,label])=>`<button type="button" role="tab" class="subtab ${state.statsTab===id?'active':''}" data-stats-tab="${id}" aria-selected="${state.statsTab===id}" tabindex="${state.statsTab===id?'0':'-1'}">${esc(t(label))}</button>`).join('')}</div></div>`;
 }
 
-function statsCategorySection(title,fields,note){
-  return `<section class="stat-detail stats-category-section"><h2>${esc(t(title))}</h2>${profileFields(fields)}${note?`<p class="source-note">${esc(t(note))}</p>`:''}</section>`;
-}
 
-function analyticPanel(title,body,note=''){
-  return `<section class="panel analytics-panel"><div class="panel-title"><h2>${esc(t(title))}</h2></div>${body}${note?`<p class="source-note">${esc(t(note))}</p>`:''}</section>`;
+function analyticPanel(title,body,note='',hint=''){
+  return `<section class="panel analytics-panel"><div class="panel-title"><h2>${esc(t(title))}</h2></div>${hint?`<p class="panel-hint">${esc(t(hint))}</p>`:''}${body}${note?`<p class="source-note">${esc(t(note))}</p>`:''}</section>`;
 }
+// Penpot keeps two short cards per tab; the remaining verified tables open here.
+let statsMoreOpen=false;
+function moreStats(body){return body?`<details class="link-details stats-more" data-stats-more ${statsMoreOpen?'open':''}><summary class="link-card"><span><strong>${esc(t('statsMore'))}</strong></span>${icon('chevron')}</summary><div class="link-details-body">${body}</div></details>`:'';}
 const number=value=>typeof value==='number'&&Number.isFinite(value)?new Intl.NumberFormat(adminUiLanguage,{maximumFractionDigits:2}).format(value):'—';
 const percent=value=>value===null||value===undefined?'—':number(value)+'%';
-const usd=(value,precise=false)=>value===null||value===undefined?'—':new Intl.NumberFormat(adminUiLanguage,{maximumFractionDigits:precise?8:2}).format(value)+' АҚШ доллари';
+const usd=(value,precise=false)=>value===null||value===undefined?'—':new Intl.NumberFormat(adminUiLanguage,{minimumFractionDigits:2,maximumFractionDigits:precise?8:2}).format(value)+' USD';
 const seconds=value=>{if(value===null||value===undefined)return '—';let remaining=Math.max(0,Math.round(value)),parts=[];for(const [unit,size] of [['analyticsDays',86400],['analyticsHours',3600],['analyticsMinutes',60],['analyticsSeconds',1]]){const amount=Math.floor(remaining/size);remaining%=size;if(amount||(size===1&&!parts.length))parts.push(number(amount)+' '+t(unit));if(parts.length===2)break;}return parts.join(' ');};
-function analyticCards(fields){const cards=fields.filter(([label,,,key])=>!scopedOut(key,label));return cards.length?`<div class="grid metrics stats-many stats-category-metrics">${cards.map(([label,value,glyph,key])=>metric(label,value,glyph,metricReason(key))).join('')}</div>`:'';}
+function analyticCards(title,fields,note=''){const rows=analyticRows(fields);return rows?analyticPanel(title,rows,note):'';}
 function analyticRows(fields){return fields.filter(([label,,key])=>!scopedOut(key,label)).map(([label,value,key])=>{const reason=metricReason(key);return `<div class="stat-info-row"${reason?` data-state="${esc(reason)}"`:''}><span>${esc(t(label))}</span>${reason?`<strong class="state-text">${esc(t(stateLabels[reason]))}</strong>`:`<strong>${esc(value??'—')}</strong>`}</div>`;}).join('');}
 function analyticTable(headers,rows){return `<div class="table-wrap analytics-table-wrap"><table class="data-table stat-table"><thead><tr>${headers.map(h=>`<th scope="col">${esc(t(h))}</th>`).join('')}</tr></thead><tbody>${rows.map(cells=>`<tr>${cells.map(c=>`<td>${esc(c??'—')}</td>`).join('')}</tr>`).join('')||`<tr><td colspan="${headers.length}">${esc(t('empty'))}</td></tr>`}</tbody></table></div>`;}
+// Penpot chart: labelled scale at the left, one bar per day, today highlighted.
+// Percent x and pixel y keep the labels readable at every panel width.
 function activityChart(activity){
-  const points=activity?.points||[],max=Math.max(1,...points.map(p=>p.accounts)),width=600,step=width/Math.max(points.length,1);
-  return `<div class="activity-chart"><svg viewBox="0 0 600 220" role="img" aria-label="${esc(t('analyticsLearningActivity'))}"><title>${esc(t('analyticsLearningActivity'))}</title>${[40,90,140,190].map(y=>`<path class="activity-grid" d="M0 ${y}H600"/>`).join('')}${points.map((p,i)=>{const h=160*p.accounts/max,x=i*step+step*.2;return `<g><title>${esc(p.date)} · ${esc(number(p.accounts))}</title><rect class="activity-bar ${i===points.length-1?'last':''}" x="${x}" y="${190-h}" width="${step*.6}" height="${h}" rx="4"/>${points.length<=7||i%5===0||i===points.length-1?`<text x="${i*step+step/2}" y="211" text-anchor="middle">${esc(p.date.slice(5))}</text>`:''}</g>`;}).join('')}</svg></div><p class="chart-legend"><span class="dot"></span>${esc(t('analyticsLearningActivity'))} · ${esc(t(points.length===7?'weekly':'monthly'))}</p>`;
+  const points=activity?.points||[],max=Math.max(1,...points.map(p=>p.accounts));
+  const rough=max/3,power=10**Math.floor(Math.log10(rough)),step=Math.max(1,[1,2,2.5,5,10].map(n=>n*power).find(n=>n>=rough&&Number.isInteger(n))||Math.ceil(rough));
+  const top=step*3,y=value=>140-132*value/top,ticks=[3,2,1,0].map(n=>n*step),slot=100/Math.max(points.length,1);
+  const axis=`<svg class="activity-axis" width="34" height="166" aria-hidden="true">${ticks.map(value=>`<text x="28" y="${y(value)+3.5}" text-anchor="end">${esc(number(value))}</text>`).join('')}</svg>`;
+  const bars=points.map((p,i)=>`<g><title>${esc(p.date)} · ${esc(number(p.accounts))}</title><rect class="activity-bar ${i===points.length-1?'last':''}" x="${(i*slot+slot*.22).toFixed(2)}%" y="${y(p.accounts).toFixed(1)}" width="${(slot*.56).toFixed(2)}%" height="${(140-y(p.accounts)).toFixed(1)}" rx="4"/>${points.length<=7||i%5===0||i===points.length-1?`<text x="${(i*slot+slot/2).toFixed(2)}%" y="160" text-anchor="middle">${esc(points.length<=7?String(Number(p.date.slice(8))):p.date.slice(8)+'.'+p.date.slice(5,7))}</text>`:''}</g>`).join('');
+  return `<div class="activity-chart">${axis}<svg class="activity-plot" height="166" role="img" aria-label="${esc(t('analyticsLearningActivity'))} · ${esc(t(points.length===7?'weekly':'monthly'))}"><title>${esc(t('analyticsLearningActivity'))}</title>${ticks.map(value=>`<line class="activity-grid" x1="0" x2="100%" y1="${y(value)}" y2="${y(value)}"/>`).join('')}${bars}</svg></div>`;
 }
 function analyticTrack(label,value,total){const width=typeof value==='number'&&total>0?Math.min(100,100*value/total):0;return `<div class="stat-step"><div class="stat-step-label"><strong>${esc(t(label))}</strong><span>${esc(number(value))}</span></div><svg class="analytics-track" viewBox="0 0 100 2" preserveAspectRatio="none" aria-hidden="true"><rect width="100" height="2" rx="1" class="track-bg"/><rect width="${width}" height="2" rx="1" class="track-fill"/></svg></div>`;}
-function analyticsFooter(data){return `<p class="source-note analytics-age">${esc(t('updated'))}: ${esc(date(data.generated_at))} · ${esc(t('analyticsDailyCache'))}</p>`;}
+function analyticsFooter(data){return `<p class="source-note analytics-age">${esc(date(data.generated_at))} ${esc(t('statsAsOf'))} · ${esc(t('analyticsDailyCache'))}</p>`;}
 // Penpot «Таҳлиллар · Платформалар»: one row per platform with its active
 // accounts for the period actually measured. Rows are not additive (one account
 // may use several platforms); unknown stays its own row and is never zero.
@@ -530,11 +553,12 @@ function platformCards(m){
 function platformAnalytics(m){
   // A single selected platform keeps its detailed card (inventory and activity).
   if(state.platform!=='overall')return platformCards(m);
-  const table=analyticTable(['platform','analyticsAccounts','analyticsPeriodShort'],platformActivityRows(m));
+  const rows=platformActivityRows(m),table=analyticTable(['platform','analyticsAccounts','analyticsPeriodShort'],rows)
+    .replace('stat-table','stat-table platform-activity').replace(/<tr>(?=<td>[^<]*<\/td><td>[^<]*<\/td><td>[^<]*<\/td><\/tr><\/tbody>)/,'<tr class="is-unknown">');
   const notes=`<p class="source-note">${esc(t('analyticsRowsNotAdditive'))}</p>${state.platform==='overall'?`<p class="source-note">${esc(t('analyticsUnionOnce'))}</p>`:''}`;
   const activity=analyticPanel('analyticsPlatformActivity',table+notes);
   if(metricReason('versions')==='not_applicable')return activity;
-  return activity+analyticPanel('analyticsVersions',analyticTable(['platform','analyticsVersion','installedDevices','installedUsers'],(m.versions||[]).map(row=>[t('analytics'+({android:'Android',macos:'Mac',windows:'Windows'}[row.platform]||'Unknown')),row.version==='unknown'?t('analyticsUnknown'):row.version,number(row.devices),number(row.accounts)])),'analyticsPlatformNote');
+  return activity+moreStats(analyticPanel('analyticsVersions',analyticTable(['platform','analyticsVersion','installedDevices','installedUsers'],(m.versions||[]).map(row=>[t('analytics'+({android:'Android',macos:'Mac',windows:'Windows'}[row.platform]||'Unknown')),row.version==='unknown'?t('analyticsUnknown'):row.version,number(row.devices),number(row.accounts)])),'analyticsPlatformNote'));
 }
 let advancedAnalytics=null,advancedController=null;
 function cancelAdvancedAnalytics(){advancedController?.abort();advancedController=null;advancedAnalytics=null;}
@@ -634,20 +658,24 @@ async function loadAdvancedAnalytics(){
   }catch(error){if(controller!==advancedController||current!==view||at!==epoch)return;advancedAnalytics={error:true};}
   finally{if(advancedController===controller){advancedController=null;const body=$('advancedAnalyticsBody');if(body)body.innerHTML=advancedAnalyticsView();}}
 }
-document.addEventListener('toggle',event=>{if(event.target.matches('[data-advanced-analytics]')&&event.target.open)void loadAdvancedAnalytics();},true);
+// Recorded on the tap itself: a render can replace the group before its late
+// «toggle» event arrives, and the next tab would then open folded again.
+document.addEventListener('click',event=>{const fold=event.target.closest?.('[data-stats-more]>summary');if(fold)statsMoreOpen=!fold.parentElement.open;},true);
+document.addEventListener('toggle',event=>{if(event.target.matches('[data-stats-more]'))statsMoreOpen=event.target.open;if(event.target.matches('[data-economics-more]'))economicsOpen=event.target.open;if(event.target.matches('[data-trial-risk-more]'))trialRiskOpen=event.target.open;if(event.target.matches('[data-advanced-analytics]')&&event.target.open)void loadAdvancedAnalytics();},true);
 function categorizedStatsView(){
   const data=state.stats,nav=statsCategoryNav();if(!data)return nav+statePanel('loading');
   const footer=analyticsFooter(data);if(!data.available)return nav+(stateLabels[data.reason]?statePanel(stateLabels[data.reason],'analyticsStateSeeOverall'):statePanel('unavailable','statsPlatformChoose'))+footer;
   const m=data.metrics,tab=state.statsTab;let body='';omittedMetrics=[];
   if(data.platform!=='overall'&&['home','overview','platform'].includes(tab))body=platformAnalytics(m);
   else if(tab==='overview'){
-    body=analyticCards([['usersTotal',number(m.users_total),'users'],['newAccounts',number(m.new_accounts),'users'],[state.period==='all_time'?'active30':'activeAccounts',number(m.active_accounts),'chart'],['analyticsActivePro',number(m.active_pro),'spark'],['analyticsPayers',number(m.paying_accounts),'wallet'],['pending',number(m.pending_current),'clock'],['approved',number(m.payments_by_status.approved),'check'],['userFilterBotBlocked',number(m.bot_blocked),'shield']]);
     const c=m.course_engagement;
-    body+=`<div class="columns">${analyticPanel('courseEngagement',analyticTrack('engagedAccounts',c.engaged_accounts,c.engaged_accounts)+analyticTrack('startedAccounts',c.started_accounts,c.engaged_accounts)+analyticTrack('completedAccounts',c.completed_accounts,c.engaged_accounts),'courseMetricNote')}${analyticPanel('analyticsLearningActivity',activityChart(m.activity))}</div>`;
-    body+=`<div class="double">${analyticPanel('analyticsLevels',analyticTable(['level','analyticsAccounts'],m.levels.map(r=>[(r.key==='beginner'?t('messageBeginner'):r.key==='unknown'?t('analyticsUnknown'):r.key.toUpperCase()),number(r.accounts)])))}${analyticPanel('analyticsLanguages',analyticTable(['language','analyticsAccounts'],m.languages.map(r=>[(r.key==='unknown'?t('analyticsUnknown'):r.key.toUpperCase()),number(r.accounts)])))}</div>`;
+    body=`<div class="columns">${analyticPanel('analyticsLearningActivity',activityChart(m.activity),'','statsDailyLearning')}${analyticPanel('courseEngagement',analyticRows([['engagedAccounts',number(c.engaged_accounts)],['startedAccounts',number(c.started_accounts)],['completedAccounts',number(c.completed_accounts)]]),'courseMetricNote')}</div>`;
+    body+=`<button type="button" class="link-card" data-stats-open="platform"><span><strong>${esc(t('statsTabPlatforms'))}</strong><small>${esc(t('statsOverlap'))}</small></span>${icon('chevron')}</button>`;
+    body+=moreStats(analyticCards('statsAccounts',[['usersTotal',number(m.users_total)],['newAccounts',number(m.new_accounts)],[state.period==='all_time'?'active30':'activeAccounts',number(m.active_accounts)],['analyticsActivePro',number(m.active_pro)],['analyticsPayers',number(m.paying_accounts)],['homePending',number(m.pending_current)],['approved',number(m.payments_by_status.approved)],['userFilterBotBlocked',number(m.bot_blocked)]])
+      +`<div class="double">${analyticPanel('analyticsLevels',analyticTable(['level','analyticsAccounts'],m.levels.map(r=>[(r.key==='beginner'?t('messageBeginner'):r.key==='unknown'?t('analyticsUnknown'):r.key.toUpperCase()),number(r.accounts)])))}${analyticPanel('analyticsLanguages',analyticTable(['language','analyticsAccounts'],m.languages.map(r=>[(r.key==='unknown'?t('analyticsUnknown'):r.key.toUpperCase()),number(r.accounts)])))}</div>`);
   }else if(tab==='course'){
     const d1=m.retention?.d1,d7=m.retention?.d7,r1=m.return_retention?.d1,r7=m.return_retention?.d7,f=m.foundation,a=m.activation,den=m.feature_denominators;
-    body=analyticCards([['analyticsReturnD1',percent(r1?.percent),'users','return_retention'],['analyticsReturnD7',percent(r7?.percent),'users','return_retention'],['analyticsRetentionD1',percent(d1?.percent),'users','retention'],['analyticsRetentionD7',percent(d7?.percent),'users','retention'],['analyticsKnowledgeRetention',percent(m.knowledge_retention?.on_time?.percent),'check','knowledge_retention'],['analyticsActivation',percent(a?.percent),'target','activation'],['analyticsStarter',percent(f?.completion_percent),'book','foundation'],['analyticsFirstAttempt',percent(f?.first_attempt?.percent),'check','foundation'],['analyticsSessionTime',seconds(m.session_seconds),'clock','session_seconds'],['analyticsLessonTime',seconds(m.lesson_seconds),'clock','lesson_seconds'],['analyticsChatAverage',number(m.chat?.average),'spark','chat'],['analyticsVoiceMinutes',number(m.voice_minutes),'clock','voice_minutes']]);
+    const lead=`<div class="double">${analyticCards('statsLearning',[['analyticsReturnD1',percent(r1?.percent),'return_retention'],['analyticsReturnD7',percent(r7?.percent),'return_retention'],['analyticsStarter',percent(f?.completion_percent),'foundation'],['analyticsFirstAttempt',percent(f?.first_attempt?.percent),'foundation'],['analyticsActivation',percent(a?.percent),'activation'],['analyticsKnowledgeRetention',percent(m.knowledge_retention?.on_time?.percent),'knowledge_retention']])}${analyticCards('statsActivity',[['analyticsSessionTime',seconds(m.session_seconds),'session_seconds'],['analyticsLessonTime',seconds(m.lesson_seconds),'lesson_seconds'],['analyticsChatAverage',number(m.chat?.average),'chat'],['analyticsVoiceMinutes',number(m.voice_minutes),'voice_minutes'],['analyticsRetentionD1',percent(d1?.percent),'retention'],['analyticsRetentionD7',percent(d7?.percent),'retention']])}</div>`;
     // Cohort rows of an unavailable metric are omitted; its card states why.
     const cohorts=[[t('analyticsReturnD1'),r1?.returned,r1?.eligible,'return_retention'],[t('analyticsReturnD7'),r7?.returned,r7?.eligible,'return_retention'],...[14,30].filter(n=>m.return_retention?.['d'+n]).map(n=>[t('analyticsReturnD'+n),m.return_retention['d'+n].returned,m.return_retention['d'+n].eligible,'return_retention']),[t('analyticsRetentionD1'),d1?.returned,d1?.eligible,'retention'],[t('analyticsRetentionD7'),d7?.returned,d7?.eligible,'retention'],[t('analyticsActivation'),a?.started,a?.eligible,'activation'],[t('analyticsStarter'),f?.completed_users,f?.started_users,'foundation'],[t('analyticsFirstAttempt'),f?.first_attempt?.correct,f?.first_attempt?.objectives,'foundation'],[t('analyticsCheckpoint'),f?.checkpoint?.reached,f?.checkpoint?.eligible,'foundation'],[t('analyticsDirectStart'),m.direct_activation?.started,m.direct_activation?.eligible,'direct_activation'],[t('analyticsHandoffActivation'),m.handoff_activation?.activated,m.handoff_activation?.eligible,'handoff_activation']].filter(row=>!metricReason(row[3])).map(([label,n,d])=>[label,number(n),number(d)]);
     const noStarter=!f&&scopedOut('foundation');
@@ -691,50 +719,73 @@ function categorizedStatsView(){
     const practice=m.practice_sections;
     body+=analyticPanel('analyticsPracticeSections',practice?analyticTable(['analyticsPracticeSection','analyticsPracticeLearners','analyticsPracticeOpens','analyticsPracticeReturned','analyticsPracticeHubShare'],practice.sections.map(r=>[t('analyticsPractice'+r.key),number(r.learners),number(r.opens),number(r.returned),percent(r.hub_percent)]))+analyticRows([['analyticsPracticeSince',dateOnly(practice.collected_since)],...(practice.training_since?[['analyticsPracticeTraining',dateOnly(practice.training_since)]]:[])]):stateBlock('practice_sections'),'analyticsPracticeNote');
     body+=`<p class="source-note">${esc(t('analyticsDetailWindow'))}: ${esc(date(m.detail_since))}${m.detail_limited?' · '+esc(t('analyticsDetailLimited')):''}</p>`;
+    body=lead+moreStats(body);
   }else if(tab==='platform')body=platformAnalytics(m);
   else if(tab==='funnel'){
     const c=m.registration_conversion,f=m.attempt_funnel,pending=f?statePanel('analyticsCollecting'):stateBlock('attempt_funnel');
-    body=analyticCards([['registeredCohort',number(c?.registered_accounts),'users','registration_conversion'],['convertedAccounts',number(c?.converted_accounts),'wallet','registration_conversion'],['conversion',percent(c?.percent),'target','registration_conversion']]);
-    body+=`<div class="double">${analyticPanel('analyticsPaymentJourney',(f&&!f.collecting?f.steps.map(row=>analyticTrack('analyticsStage'+row.key,row.accounts,f.steps[0]?.accounts)).join(''):pending)+sinceLine(m,'attempt_funnel'),'analyticsAttemptNote')}${analyticPanel('analyticsLosses',f&&!f.collecting?analyticTable(['analyticsStage','analyticsLost','analyticsPercent'],f.drops.map(r=>[t('analyticsStage'+r.from)+' → '+t('analyticsStage'+r.to),number(r.lost),percent(r.percent)])):pending)}</div>`;
+    const lead=`<div class="double">${analyticCards('statsConversion',[['registeredCohort',number(c?.registered_accounts),'registration_conversion'],['convertedAccounts',number(c?.converted_accounts),'registration_conversion'],['conversion',percent(c?.percent),'registration_conversion']])}${analyticPanel('analyticsPaymentJourney',(f&&!f.collecting?f.steps.map(row=>analyticTrack('analyticsStage'+row.key,row.accounts,f.steps[0]?.accounts)).join(''):pending)+sinceLine(m,'attempt_funnel'),'analyticsAttemptNote')}</div>`;
+    body=analyticPanel('analyticsLosses',f&&!f.collecting?analyticTable(['analyticsStage','analyticsLost','analyticsPercent'],f.drops.map(r=>[t('analyticsStage'+r.from)+' → '+t('analyticsStage'+r.to),number(r.lost),percent(r.percent)])):pending);
     // iPhone PWA Pro attempts: shown under Overall and iPhone PWA only.
     const pro=m.pwa_pro_attempt_funnel;
     if(state.stats?.metric_states?.pwa_pro_attempt_funnel&&metricReason('pwa_pro_attempt_funnel')!=='not_applicable')body+=analyticPanel('analyticsPwaPro',pro?pro.steps.map(row=>analyticTrack('analyticsPwaStage'+row.key,row.attempts,pro.steps[0]?.attempts)).join('')+analyticRows([['analyticsPwaReversed',number(pro.reversed)],['analyticsPwaUnlinked',number(pro.unlinked)]]):stateBlock('pwa_pro_attempt_funnel'),'analyticsPwaProNote');
     const androidPro=m.android_pro_attempt_funnel;
     if(state.stats?.metric_states?.android_pro_attempt_funnel&&metricReason('android_pro_attempt_funnel')!=='not_applicable')body+=analyticPanel('analyticsAndroidPro',androidPro?androidPro.steps.map(row=>analyticTrack('analyticsPwaStage'+row.key,row.attempts,androidPro.steps[0]?.attempts)).join('')+analyticRows([['analyticsPwaReversed',number(androidPro.reversed)],['analyticsPwaUnlinked',number(androidPro.unlinked)]]):stateBlock('android_pro_attempt_funnel'),'analyticsAndroidProNote');
+    body=lead+moreStats(body);
   }else if(tab==='money'){
-    body=analyticCards([['analyticsRevenue',usd(m.revenue_usd),'wallet','revenue_usd'],['estimatedCost',usd(m.ai_usd,true),'spark','ai_usd'],['analyticsManualProfit',usd(m.manual_profit_usd),'wallet','manual_profit_usd'],['analyticsExpense',usd(m.expense_usd),'wallet','expense_usd'],['analyticsNet',usd(m.net_usd),'chart','net_usd'],['analyticsArpu',usd(m.arpu_usd),'users','arpu_usd'],['analyticsArppu',usd(m.arppu_usd),'users','arppu_usd'],['analyticsAverageCheck',usd(m.average_payment_usd),'wallet','average_payment_usd']]);
+    const pair=(a,b)=>(a??'—')+' / '+(b??'—');
+    const lead=`<div class="double">${analyticPanel('statsTabFinance',(m.currencies.length?m.currencies:[{currency:'TJS'},{currency:'USD'}]).map(row=>`<div class="stat-info-row"><span>${esc(t('statsApprovedIncome'))} · ${esc(row.currency)}</span><strong>${esc(row.amount==null?'—':money(row.amount,row.currency))}</strong></div>`).join('')+analyticRows([['statsAiCost',usd(m.ai_usd,true),'ai_usd']]))}${analyticPanel('statsSubscriptions',analyticRows([['statsFirstRepeat',pair(number(m.first_payments),number(m.renewal_payments)),'first_payments'],['statsArpuPair',pair(usd(m.arpu_usd),usd(m.arppu_usd)),'arpu_usd'],['analyticsAverageCheck',usd(m.average_payment_usd),'average_payment_usd']]))}</div><p class="source-note">${esc(t('statsMoneyNote'))}</p>`;
+    body=analyticCards('statsTabFinance',[['analyticsRevenue',usd(m.revenue_usd),'revenue_usd'],['analyticsManualProfit',usd(m.manual_profit_usd),'manual_profit_usd'],['analyticsExpense',usd(m.expense_usd),'expense_usd'],['analyticsNet',usd(m.net_usd),'net_usd']]);
     body+=`<div class="double">${analyticPanel('approvedAmounts',analyticTable(['currency','amount','payments'],m.currencies.map(r=>[r.currency,number(r.amount),number(r.payments)])),'analyticsCurrencyBasis')}${analyticPanel('analyticsRenewals',analyticRows([['payments',number(m.payments),'payments'],['analyticsFirstPayments',number(m.first_payments),'first_payments'],['analyticsRepeatPayments',number(m.renewal_payments),'renewal_payments'],['analyticsRenewalShare',percent(m.renewal_percent),'renewal_percent'],['analyticsUnpriced',number(m.unpriced_payments),'unpriced_payments'],['analyticsArpuDenominator',number(m.active_denominator),'active_denominator'],['analyticsFirstPaymentTime',seconds(m.first_payment_seconds),'first_payment_seconds'],['analyticsTaggedCac',usd(m.tagged_cac_usd),'tagged_cac_usd']]),'analyticsRenewalNote')}</div>`;
     if(Array.isArray(m.channels)&&m.lava){
       const lava=m.lava;
       body+=`<div class="double">${analyticPanel('analyticsChannels',analyticTable(['analyticsChannel','payments','analyticsRepeatPayments','analyticsRevenue'],m.channels.map(r=>[t('analyticsChannel'+r.channel),number(r.payments),number(r.renewal_payments),usd(r.usd)])),'analyticsCurrencyBasis')}${analyticPanel('analyticsLava',analyticRows([['analyticsLavaActive',number(lava.active_subscriptions)],['analyticsLavaRenewals',number(lava.renewals)],['analyticsLavaCancelled',number(lava.cancelled)],['analyticsLavaRefunded',number(lava.refunded)],['analyticsLavaChargebacks',number(lava.chargebacks)]]),'analyticsLavaNote')}</div>`;
     }
     if(m.ai_models||!scopedOut('ai_models','aiSpend'))body+=analyticPanel('aiSpend',m.ai_models?analyticTable(['aiModel','analyticsBillingTier','recordedRequests','tokens','estimatedCost'],m.ai_models.map(r=>[r.model==='unknown'?t('analyticsUnknown'):r.model,t('analyticsTier'+r.tier),number(r.requests),number(r.tokens),usd(r.usd,true)])):stateBlock('ai_models'),'aiCostNote');
+    body=lead+moreStats(body);
   }else if(tab==='sources'){
     const sourceName=key=>t('analyticsSource'+key)!=='—'?t('analyticsSource'+key):t('analyticsOtherSource');
     // R3: a platform view is null before its first route-set entry.
     const entries=m.entries?analyticTable(['source','analyticsVisits','analyticsHistories'],m.entries.map(r=>[sourceName(r.source),number(r.visits),number(r.histories)])):stateBlock('entries');
     const paid=m.attribution?analyticTable(['source','payments','analyticsRevenue'],m.attribution.map(r=>[sourceName(r.source),number(r.payments),usd(r.usd)])):stateBlock('attribution');
-    body=`<div class="double">${analyticPanel('analyticsSubscriptionEntries',entries+sinceLine(m,'entries'))}${analyticPanel('analyticsPaymentSources',paid+sinceLine(m,'attribution'),data.platform==='overall'?'analyticsAttributionNote':'analyticsPlatformAttributionNote')}</div>`;
     // Public-site visits are company-wide, so only Overall carries them.
-    if(Array.isArray(m.traffic))body+=analyticPanel('analyticsPublicTraffic',analyticTable(['source','analyticsVisits'],m.traffic.map(r=>[r.source==='other'?t('analyticsOtherSource'):r.source,number(r.visits)])),'analyticsTrafficNote');
+    if(Array.isArray(m.traffic))body=analyticPanel('statsTabSources',m.traffic.map(r=>`<div class="stat-info-row"><span>${esc(r.source==='other'?t('analyticsOtherSource'):r.source)} · ${esc(t('statsVisits'))}</span><strong>${esc(number(r.visits))}</strong></div>`).join('')||`<p class="panel-hint">${esc(t('empty'))}</p>`,'analyticsTrafficNote');
+    body+=`<div class="double">${analyticPanel('analyticsSubscriptionEntries',entries+sinceLine(m,'entries'))}${analyticPanel('analyticsPaymentSources',paid+sinceLine(m,'attribution'),data.platform==='overall'?'analyticsAttributionNote':'analyticsPlatformAttributionNote')}</div>`;
   }else{
     body=`<div class="double">${analyticPanel('analyticsDataQuality',analyticTable(['source','analyticsRecords','updated'],m.quality.map(r=>[t('analyticsQuality'+r.source),number(r.records),r.latest_at?date(r.latest_at):'—'])),'analyticsQualityNote')}${analyticPanel('analyticsDefinitions',analyticRows([['analyticsRefresh',t('analyticsDailyCache')],['analyticsFinancialGrain',t('analyticsSeparateCurrencies')],['analyticsAiBasis',t('analyticsStoredEstimate')],['analyticsPlatformTotal',t('analyticsOverlapping')],['analyticsDetailBound',number(m.detail_row_limit)]]))}</div>`;
     // D7: latest record and unowned rows per platform, from verified signals only.
     const platformNames={android:'analyticsAndroid',telegram:'analyticsTelegram',iphone_pwa:'analyticsIphonePwa'};
     if(Array.isArray(m.platform_freshness))body+=analyticPanel('analyticsFreshness',analyticTable(['platform','source','updated','analyticsUnresolvedOwners'],m.platform_freshness.map(r=>[t(platformNames[r.platform]),t('analyticsQuality'+r.source),r.latest_at?date(r.latest_at):'—',number(r.unresolved_owners)])),'analyticsFreshnessNote');
-    body+=analyticPanel('analyticsBasicExport',`<div class="statistics-export">${exportMenu('statistics')}</div>`,'analyticsExportNote')+feedbackPanel();
+    body=analyticPanel('analyticsBasicExport',exportButtons(),'analyticsExportNote','statsExportHint')+feedbackPanel()+moreStats(body);
   }
   if(data.platform==='overall'&&['course','funnel'].includes(tab))body+=advancedAnalyticsDisclosure();
   return nav+`<div class="stats-category-content">${body}${omittedDisclosure()}</div>`+footer;
+}
+// Penpot «Бошқарув маркази»: four figures, one decision, and the rest on demand.
+let homeActionsOpen=false;
+function homeSpark(points){
+  if(points.length<2)return '';
+  const max=Math.max(...points.map(p=>p.accounts)),min=Math.min(...points.map(p=>p.accounts)),span=Math.max(1,max-min);
+  const line=points.map((p,i)=>`${(2+64*i/(points.length-1)).toFixed(1)},${(14-12*(p.accounts-min)/span).toFixed(1)}`).join(' ');
+  return `<svg class="home-spark" viewBox="0 0 68 16" aria-hidden="true"><polyline points="${line}"/></svg>`;
+}
+function homeView(m){
+  const card=(value,label,note,tone='',spark='')=>`<div class="metric home-metric ${tone}"><div class="metric-value">${esc(value)}</div><div class="metric-label">${esc(t(label))}</div><div class="metric-note">${spark}<span>${esc(note)}</span></div></div>`;
+  const points=m.activity?.points||[],pending=m.pending_current,waiting=typeof pending==='number'&&pending>0;
+  const metrics=`<div class="grid metrics home-metrics">${card(number(m.users_total),'usersTotal',t('allPlatforms'))}${card(number(m.active_pro),'analyticsActivePro',t('homeActiveNote'))}${card(number(pending),'homePending',t(waiting?'homePendingNote':'homePendingNone'),waiting?'is-waiting':'')}${card(number(m.active_today),'activeToday',t('homeStudy')+(points.length?' · '+t(points.length===7?'weekly':'monthly'):''),'',homeSpark(points))}</div>`;
+  const attention=waiting?`<button type="button" class="home-attention" data-home-cohort="pending"><span><small>${esc(t('analyticsAttention'))}</small><strong>${esc(t('homeReviewPayments').replace('{count}',number(pending)))}</strong></span>${icon('chevron')}</button>`:'';
+  const row=(label,count,cohort)=>`<button type="button" class="home-action-row" data-home-cohort="${cohort}"><span>${esc(t(label))}</span><b>${esc(number(count))}</b>${icon('chevron')}</button>`;
+  const quick=(label,attributes)=>`<button type="button" class="tile-btn" ${attributes}>${esc(t(label))}</button>`;
+  const actions=homeActionsOpen
+    ?`<section class="panel home-actions"><div class="home-actions-top"><h2>${esc(t('homeOtherActions'))}</h2><button type="button" class="top-icon-btn" data-action="homeActions" aria-expanded="true" aria-label="${esc(t('close_panel'))}">${icon('close')}</button></div>${row('analyticsExpiringPro',m.expiring_pro,'expiring_pro')}${row('homeBlocked',m.blocked_current,'blocked')}<div class="home-quick">${quick('grantAccess','data-home-cohort="grant"')}${quick('analyticsSendMessage','data-action="messageEditor"')}${quick('limits','data-action="homeLimits"')}${quick('subscriptionPrices','data-action="homePrices"')}</div></section>`
+    :`<button type="button" class="home-more" data-action="homeActions" aria-expanded="false"><span>${esc(t('homeOtherActions'))}</span>${icon('chevron')}</button>`;
+  return `<div class="home-page">${metrics}${attention}${actions}<p class="source-note home-daily">${esc(t('homeDaily'))}</p></div>`;
 }
 function statsView(){
   if(state.route==='stats')return categorizedStatsView();
   const data=state.stats;if(!data)return statePanel('loading');
   if(!data.available)return (stateLabels[data.reason]?statePanel(stateLabels[data.reason],'analyticsStateSeeOverall'):statePanel('unavailable'))+analyticsFooter(data);
   const m=data.metrics;if(data.platform!=='overall')return platformAnalytics(m)+analyticsFooter(data);
-  const task=(label,count,glyph,attributes)=>`<button class="task analytics-task" ${attributes}><span class="task-icon">${icon(glyph)}</span><span class="task-text"><strong>${esc(t(label))}</strong><small>${esc(number(count))}</small></span>${icon('chevron')}</button>`;
-  const quick=(label,glyph,attributes)=>`<button class="quick-item" ${attributes}><span class="qi-icon">${icon(glyph)}</span><span>${esc(t(label))}</span></button>`;
-  return `<div class="grid metrics">${metric('usersTotal',number(m.users_total),'users')}${metric('analyticsActivePro',number(m.active_pro),'spark')}${metric('pending',number(m.pending_current),'wallet')}${metric('activeToday',number(m.active_today),'chart')}</div><div class="columns">${analyticPanel('analyticsLearningActivity',activityChart(m.activity))}${analyticPanel('analyticsAttention',task('pending',m.pending_current,'clock','data-home-cohort="pending"')+task('analyticsExpiringPro',m.expiring_pro,'users','data-home-cohort="expiring_pro"')+task('userFilterBlocked',m.blocked_current,'shield','data-home-cohort="blocked"'))}</div>${analyticPanel('analyticsQuickActions',`<div class="grid quick-grid">${quick('grantAccess','gift','data-home-cohort="grant"')}${quick('analyticsSendMessage','send','data-action="messageEditor"')}${quick('limits','sliders','data-action="homeLimits"')}${quick('subscriptionPrices','credit','data-action="priceSettings"')}</div>`)}${analyticsFooter(data)}`;
+  return homeView(m);
 }
 function cancelStatisticsDownload(){
   const download=statisticsDownload;statisticsDownload=null;
@@ -806,7 +857,8 @@ function relativeLastActive(value, clock=Date.now()) {
   return amount+' '+t(unit)+extra+' '+t('relativeAgo');
 }
 function displayPlan(value){if(!value)return '—';const label=t(value);return label==='—'?String(value):label;}
-function pager() { return `<div class="pager">${btn('previous','previous','',state.previous.length===0)}${btn('next','next','',!state.next)}</div>`; }
+// Nothing to page through: no idle «previous / next» pair under a short list.
+function pager() { if(!state.previous.length&&!state.next)return '';return `<div class="pager">${btn('previous','previous','',state.previous.length===0)}${btn('next','next','',!state.next)}</div>`; }
 function dateOnly(value){
   if(!value)return '—';
   const d=new Date(value);
@@ -841,7 +893,7 @@ function userTier(row){
 function userAccessBadge(row){
   const type=row.access_state;
   const tone=type==='BLOCKED'?'red':type==='TRIAL_ACTIVE'?'amber':
-    type==='PRO_ACTIVE'||type==='TEMP_ACCESS'?'blue':'gray';
+    type==='PRO_ACTIVE'||type==='TEMP_ACCESS'?'green':'gray';
   return '<span class="pill user-status-pill '+tone+'">'+esc(userTier(row))+'</span>';
 }
 function userLanguage(value){
@@ -875,18 +927,19 @@ function userPlanMethodText(row){
   const plan=userSelectedDuration(userDirectoryPlan(row)),method=userPaymentMethod(userDirectoryMethod(row));
   return [plan,method].filter(value=>value!=='—').join(' · ')||'—';
 }
-function userPlanMethod(row){
-  return '<span class="user-plan-method"><strong class="user-selected-duration">'+esc(userSelectedDuration(userDirectoryPlan(row)))+'</strong><small class="user-payment-method">'+esc(userPaymentMethod(userDirectoryMethod(row)))+'</small></span>';
-}
+const entryPlatformNames={pwa:'PWA',android:'Android',macos:'macOS',windows:'Windows',telegram_miniapp:'Telegram Mini App'};
+const userEntryPlatform=row=>entryPlatformNames[row.entry_platform]||t('analyticsUnknown');
 function userSummary(row){
   const raw=String(row.username||'').trim(),handle=raw?(raw.startsWith('@')?raw:'@'+raw):'—';
-  const details='<span class="person"><span class="mini-avatar" aria-hidden="true">'+esc((row.name||'H').trim().charAt(0).toUpperCase())+'</span><span class="directory-person"><strong>'+esc(row.name||'—')+'</strong><small>'+esc(handle)+' · '+esc(row.user_id)+' · '+esc(userTier(row))+'</small></span></span>';
+  const pending=row.has_pending_payment?'<span class="directory-pending">'+esc(t('directoryPending'))+'</span>':'';
+  const details='<span class="person"><span class="mini-avatar" aria-hidden="true">'+esc((row.name||'H').trim().charAt(0).toUpperCase())+'</span><span class="directory-person"><strong>'+esc(row.name||'—')+'</strong><small>'+esc(handle)+' · #'+esc(row.user_id)+pending+'</small></span></span>';
   const fields=[
     ['directoryAge',accountAge(row.created_at)],
     ['language',userLanguage(row.language)],
     ['level',userLevel(row.level)],
     ['directoryPlanMethod',userPlanMethodText(row)],
-    ['lastActive',relativeLastActive(row.last_active_at)]
+    ['lastActive',relativeLastActive(row.last_active_at)],
+    ['entryPlatform',userEntryPlatform(row)]
   ];
   const info=fields.map(([key,value])=>'<span class="u-mini-field"><small>'+esc(t(key))+'</small><b>'+esc(value)+'</b></span>').join('');
   return {details,info,access:userAccessBadge(row)};
@@ -894,41 +947,64 @@ function userSummary(row){
 function usersView(){
   const rows=state.rows.map(row=>{
     const {details,access}=userSummary(row);
-    return '<tr class="user-row" tabindex="0" role="button" aria-label="'+esc(t('openProfile'))+': '+esc(row.name||'—')+'" data-user-row="'+esc(row.user_id)+'"><td><button type="button" class="directory-row-link" data-user-detail="'+esc(row.user_id)+'">'+details+'</button></td><td class="user-age"><strong class="user-duration">'+esc(accountAge(row.created_at))+'</strong><small class="user-date">'+esc(dateOnly(row.created_at))+'</small></td><td>'+esc(userLanguage(row.language))+'</td><td>'+esc(userLevel(row.level))+'</td><td class="user-plan-method-cell">'+userPlanMethod(row)+'</td><td>'+esc(relativeLastActive(row.last_active_at))+'</td><td>'+access+(row.has_pending_payment?'<small class="directory-pending">'+esc(t('pending'))+'</small>':'')+'</td></tr>';
+    return '<tr class="user-row" tabindex="0" role="button" aria-label="'+esc(t('openProfile'))+': '+esc(row.name||'—')+'" data-user-row="'+esc(row.user_id)+'"><td><button type="button" class="directory-row-link" data-user-detail="'+esc(row.user_id)+'">'+details+'</button></td><td class="user-age">'+esc(accountAge(row.created_at))+'</td><td>'+esc(userLanguage(row.language))+'</td><td>'+esc(userLevel(row.level))+'</td><td class="user-plan-method-cell">'+esc(userPlanMethodText(row))+'</td><td>'+esc(relativeLastActive(row.last_active_at))+'</td><td><strong>'+esc(userEntryPlatform(row))+'</strong></td><td>'+access+'</td><td class="row-chevron">'+icon('chevron')+'</td></tr>';
   }).join('');
   const cards=state.rows.map(row=>{
     const {details,info,access}=userSummary(row);
-    return `<button type="button" class="user-card directory-user-card" data-user-detail="${row.user_id}"><span class="user-card-top">${details}${access}</span><span class="user-card-details">${info}</span>${row.has_pending_payment?`<span class="directory-pending">${esc(t('pending'))}</span>`:''}</button>`;
+    return `<button type="button" class="user-card directory-user-card" data-user-detail="${row.user_id}"><span class="user-card-top">${details}${access}</span><span class="user-card-details">${info}</span></button>`;
   }).join('');
-  const search=`<form id="searchForm" class="data-toolbar user-search-toolbar"><label class="screen-reader" for="userQuery">${esc(t('search'))}</label><input id="userQuery" class="search-input" maxlength="80" value="${esc(state.query)}" placeholder="${esc(t('search'))}" autocomplete="off"><button type="submit" class="btn primary user-search-icon" aria-label="${esc(t('find'))}" title="${esc(t('find'))}">${icon('search')}</button><div class="user-filter-area"><button type="button" class="btn user-filter-icon ${state.segment!=='all'?'is-active':''}" data-user-filter-toggle aria-controls="userFilterPanel" aria-expanded="${userFilterOpen}" aria-label="${esc(t('filters'))}" title="${esc(t('filters'))}">${icon('filter')}${state.segment!=='all'?'<i aria-hidden="true"></i>':''}</button><div id="userFilterPanel" class="user-filter-panel" ${userFilterOpen?'':'hidden'}><div class="user-filter-title"><strong>${esc(t('filters'))}</strong>${state.segment!=='all'?`<button type="button" data-user-segment="all" data-user-filter-reset>${esc(t('clearOptionalFilters'))}</button>`:''}</div><div class="user-filter-choices">${USER_SEGMENTS.map(([segment,key])=>`<button type="button" class="user-filter-choice ${state.segment===segment?'active':''}" aria-pressed="${state.segment===segment}" data-user-segment="${segment}">${esc(t(key))}${state.segment===segment?icon('check'):''}</button>`).join('')}</div><p class="source-note user-filter-note">${esc(t('userFilterAppliesNow'))}</p></div></div></form>${userActiveFilterChips()}${userPlatformRow()}`;
-  const headers=['directoryUserTariff','directoryAge','language','level','directoryPlanMethod','lastActive','status'];
-  const table='<div class="table-wrap user-table-wrap"><table class="data-table user-table directory-table"><thead><tr>'+headers.map(key=>'<th>'+esc(t(key))+'</th>').join('')+'</tr></thead><tbody>'+rows+'</tbody></table></div>';
-  return search+(state.rows.length?table+`<div class="user-cards">${cards}</div>`:usersEmptyPanel())+pager();
+  const search=`<form id="searchForm" class="data-toolbar user-search-toolbar"><label class="screen-reader" for="userQuery">${esc(t('search'))}</label><div class="user-search-box"><button type="submit" class="user-search-icon" aria-label="${esc(t('find'))}" title="${esc(t('find'))}">${icon('search')}</button><input id="userQuery" class="search-input" type="search" enterkeyhint="search" maxlength="80" value="${esc(state.query)}" placeholder="${esc(t('search'))}" autocomplete="off"></div><div class="user-filter-area"><button type="button" class="btn user-filter-icon ${state.segment!=='all'?'is-active':''}" data-user-filter-toggle aria-controls="userFilterPanel" aria-expanded="${userFilterOpen}" aria-label="${esc(t('filters'))}" title="${esc(t('filters'))}">${icon('filter')}<span>${esc(t('filters'))}</span>${state.segment!=='all'?'<i aria-hidden="true"></i>':''}</button><div id="userFilterPanel" class="user-filter-panel" ${userFilterOpen?'':'hidden'}><div class="user-filter-title"><strong>${esc(t('statusFilterTitle'))}</strong>${state.segment!=='all'?`<button type="button" data-user-segment="all" data-user-filter-reset>${esc(t('clearOptionalFilters'))}</button>`:''}<button type="button" class="top-icon-btn user-filter-close" data-user-filter-close aria-label="${esc(t('close'))}">${icon('close')}</button></div><div class="user-filter-choices">${USER_SEGMENTS.map(([segment,key])=>`<button type="button" class="user-filter-choice ${state.segment===segment?'active':''}" aria-pressed="${state.segment===segment}" data-user-segment="${segment}"><span class="choice-box" aria-hidden="true">${state.segment===segment?icon('check'):''}</span>${esc(t(key))}</button>`).join('')}</div><p class="source-note user-filter-note">${esc(t('userFilterAppliesNow'))}</p></div></div></form>${userPlatformRow()}`;
+  const headers=['directoryAccount','directoryPeriod','language','level','directoryPlanShort','directoryActivity','entryPlatform','status'];
+  const table='<div class="table-wrap user-table-wrap"><table class="data-table user-table directory-table"><thead><tr>'+headers.map(key=>'<th>'+esc(t(key))+'</th>').join('')+'<th aria-hidden="true"></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  return search+(state.rows.length?table+`<div class="user-cards">${cards}</div><p class="source-note directory-note">${esc(t('entryPlatformNote'))}</p>`:usersEmptyPanel())+pager();
 }
 
+const money=(amount,currency)=>(typeof amount==='number'&&Number.isFinite(amount)?new Intl.NumberFormat(adminUiLanguage,{minimumFractionDigits:2,maximumFractionDigits:2}).format(amount):String(amount??'—'))+' '+String(currency||'').toUpperCase().replace('SOMONI','TJS');
+function paymentMethodName(value){
+  const names={lava:'Lava.top',dc_city:'DC City',dushanbe_city:'DC City'};
+  return names[String(value||'').toLowerCase()]||userPaymentMethod(value);
+}
+// The stored source is shown as recorded; anything unrecognised stays «Номаълум».
+function paymentPlatform(value){
+  const source=String(value||'').toLowerCase();
+  return source.includes('android')?'Android':source.includes('pwa')?'PWA':source.includes('miniapp')||source.includes('mini_app')?'Mini App':source==='telegram_bot'?'Telegram':/desktop|macos|windows/.test(source)?'Desktop':t('analyticsUnknown');
+}
+function shortStamp(value){
+  const d=new Date(value||NaN);if(Number.isNaN(d.valueOf()))return '—';
+  const two=n=>String(n).padStart(2,'0');return `${two(d.getDate())}.${two(d.getMonth()+1)} · ${two(d.getHours())}:${two(d.getMinutes())}`;
+}
+const paymentTone={pending:'amber',approved:'green',rejected:'red'};
+const manualReview=row=>row.status==='pending'&&row.payment_method!=='lava';
 function paymentsView(){
-  const manualReview=row=>row.status==='pending'&&row.payment_method!=='lava';
-  const reviewButton=row=>manualReview(row)?`<button type="button" class="btn small" data-review="${row.payment_id}">${esc(t('review'))}</button>`:'—';
-  const head=state.rows.map(row=>`<tr class="payment-row"><td><strong>${esc(row.name||'—')}</strong><small>${esc(t('account'))}: #${esc(row.user_id??'—')} · #${row.payment_id}</small></td><td>${esc(t(row.plan_type))}<small>${esc(row.payment_method||'—')}</small></td><td><strong>${esc(row.amount)} ${esc(row.currency)}</strong></td><td>${esc(row.source||'—')}</td><td><span class="pill">${esc(t(row.status))}</span></td><td>${esc(date(row.submitted_at))}</td><td>${reviewButton(row)}</td></tr>`).join('');
-  const cards=state.rows.map(row=>`<article class="payment-card"><div class="payment-card-top"><div><strong>${esc(row.name||'—')}</strong><small>#${row.payment_id} · ${esc(t('account'))}: #${esc(row.user_id??'—')}</small></div><span class="pill">${esc(t(row.status))}</span></div><div class="payment-card-amount">${esc(row.amount)} ${esc(row.currency)}</div><div class="user-card-details"><span class="u-mini-field"><small>${esc(t('plan'))}</small><b>${esc(t(row.plan_type))}</b></span><span class="u-mini-field"><small>${esc(t('method'))}</small><b>${esc(row.payment_method||'—')}</b></span><span class="u-mini-field"><small>${esc(t('source'))}</small><b>${esc(row.source||'—')}</b></span><span class="u-mini-field"><small>${esc(t('submitted'))}</small><b>${esc(date(row.submitted_at))}</b></span></div>${manualReview(row)?`<button type="button" class="btn primary payment-card-review" data-review="${row.payment_id}">${esc(t('review'))}</button>`:''}</article>`).join('');
-  return `<div class="data-toolbar payment-status-filters">${['pending','approved','rejected'].map(status=>`<button class="btn ${state.status===status?'primary':''}" data-status="${status}">${esc(t(status))}</button>`).join('')}</div>${state.rows.length?`<div class="table-wrap payment-table-wrap"><table class="data-table payment-table directory-table"><thead><tr>${['name','plan','amount','source','status','submitted','review'].map(key=>`<th>${esc(t(key))}</th>`).join('')}</tr></thead><tbody>${head}</tbody></table></div><div class="payment-cards">${cards}</div>`:statePanel('empty')}${pager()}`;
+  const open=row=>manualReview(row)?`data-review="${row.payment_id}"`:`data-payment-detail="${row.payment_id}"`;
+  const field=(label,value)=>`<span class="u-mini-field"><small>${esc(t(label))}</small><b>${esc(value)}</b></span>`;
+  const head=state.rows.map(row=>`<tr class="payment-row"><td><button type="button" class="directory-row-link" ${open(row)}><strong>${esc(row.name||'—')}</strong></button></td><td>${esc(userSelectedDuration(row.plan_type))}</td><td><strong>${esc(money(row.amount,row.currency))}</strong></td><td><strong>${esc(paymentMethodName(row.payment_method))}</strong></td><td><span class="pill ${paymentTone[row.status]||'gray'}">${esc(t(row.status))}</span></td><td>${esc(shortStamp(row.submitted_at))}</td><td><strong>${esc(paymentPlatform(row.source))}</strong></td><td class="row-chevron">${icon('chevron')}</td></tr>`).join('');
+  const cards=state.rows.map(row=>`<button type="button" class="payment-card" ${open(row)}><span class="payment-card-top"><strong>${esc(row.name||'—')}</strong><b>${esc(money(row.amount,row.currency))}</b>${icon('chevron')}</span><span class="payment-card-fields">${field('paymentTariff',userSelectedDuration(row.plan_type))}${field('source',paymentMethodName(row.payment_method))}${field('paymentSent',shortStamp(row.submitted_at))}${field('platform',paymentPlatform(row.source))}</span></button>`).join('');
+  return `<div class="segment-chips payment-status-filters">${['pending','approved','rejected'].map(status=>`<button type="button" class="segment-chip ${state.status===status?'active':''}" aria-pressed="${state.status===status}" data-status="${status}">${esc(t(status))}</button>`).join('')}</div>${state.rows.length?`<div class="table-wrap payment-table-wrap"><table class="data-table payment-table directory-table"><thead><tr>${['directoryAccount','paymentTariff','amount','source','status','paymentSent','platform'].map(key=>`<th>${esc(t(key))}</th>`).join('')}<th aria-hidden="true"></th></tr></thead><tbody>${head}</tbody></table></div><div class="payment-cards">${cards}</div>`:statePanel('empty')}${pager()}`;
 }
-function managementRow(label,attributes,glyph='settings',status=null){
-  return `<button class="management-row" ${attributes}><span class="management-row-icon">${icon(glyph)}</span><strong>${esc(label)}</strong>${status?`<span class="pill">${esc(status)}</span>`:''}${icon('chevron')}</button>`;
+// Penpot «Тўлов тафсилотлари»: a read-only sheet for settled and provider rows.
+function openPaymentDetail(id){
+  const row=state.rows.find(item=>item.payment_id===id);if(!row)return;
+  const field=(label,value)=>`<span class="u-mini-field"><small>${esc(t(label))}</small><b>${esc(value)}</b></span>`;
+  drawer('paymentDetailTitle',`<div class="payment-detail"><div class="payment-detail-top"><strong>${esc(row.name||'—')}</strong><b>${esc(money(row.amount,row.currency))}</b></div><span class="pill ${paymentTone[row.status]||'gray'}">${esc(t(row.status))}</span><div class="payment-detail-fields">${field('paymentId','#'+row.payment_id)}${field('account',row.user_id?'#'+row.user_id:'—')}${field('source',paymentMethodName(row.payment_method))}${field('paymentTariff',userSelectedDuration(row.plan_type))}${field('platform',paymentPlatform(row.source))}${field('paymentSent',shortStamp(row.submitted_at))}</div></div>`,'','sheet-drawer');
+}
+function managementRow(label,attributes,glyph='settings',status=null,note=''){
+  return `<button class="management-row" ${attributes}><span class="management-row-icon">${icon(glyph)}</span><strong>${esc(label)}${note?`<small>${esc(note)}</small>`:''}</strong>${status?`<span class="pill">${esc(status)}</span>`:''}${icon('chevron')}</button>`;
 }
 
-const courseCopy={tracks:'HSK 2.0 / 3.0',access:'Кириш ва лимитлар',trial:'Pro синови',experiment:'Сотув А/Б',trackTitle:'HSK 3.0 курс',unlock:'Бир марталик очиш тўлови',active:'Фаол',inactive:'Ўчирилган',yes:'Ёқилган',no:'Ўчирилган',enabled:'Курс ҳолати',levels:'Фаол даражалар',price:'Бир марталик нарх',paid:'Тўлов талаб қилинади',free:'Бепул очилади',edit:'Таҳрирлаш',courseAccess:'Курсга кириш режими',courseAccessMode:'Кириш шарти',subscription:'Pro обуна талаб қилинади',freeUntil:'Маълум муддат бепул',until:'Бепул муддат тугайди',limits:'Бепул ва синов лимитлари',plan:'Режа',freePlan:'Бепул',trialPlan:'Pro синови',limitValue:'Миқдор',limitWindow:'Давр',daily:'Кунлик',lifetime:'Бир умр',save:'Сақлаш',note:'0 = функция ёпиқ. 1–10000 = рухсат этилган миқдор. Фақат кунлик ёки бир умр режими.',trialDays:'Муддат (кун)',trialReason:'Ўчириш сабаби',trialState:'Синов ҳолати',experimentNote:'Сотув тажрибаси ҳозирги хавфсиз бошқарув орқали созланади.',trialNote:'Синовда AI бюджети ва бошқа қоидалар ўзгартирилмайди.',browse:'Кўриш ва бошқариш',count:'Қоида',limitSaving:'Сақланаётган ўзгаришлар',trialSaving:'Синов созламаларини сақлаш',unchanged:'Ўзгариш киритилмаган',saved:'Сақланди'};
+const courseCopy={tracks:'HSK 2.0 / 3.0',access:'Кириш ва лимитлар',trial:'Pro синови',experiment:'Сотув A/B',trackTitle:'HSK 3.0',unlockShort:'Бир марталик очиш',limitsTitle:'Функция лимитлари',limitName:'Функция',zeroNote:'0 = функция ёпиқ',day:'кун',trialTerm:'Муддат',experimentShort:'Сотув тажрибаси',last30:'Охирги 30 кун',funnelTitle:'Курсни очиш кўрсаткичлари',unlock:'Бир марталик очиш тўлови',active:'Фаол',inactive:'Ўчирилган',yes:'Ёқилган',no:'Ўчирилган',enabled:'Курс ҳолати',levels:'Фаол даражалар',price:'Бир марталик нарх',paid:'Тўлов талаб қилинади',free:'Бепул очилади',edit:'Таҳрирлаш',courseAccess:'Курсга кириш режими',courseAccessMode:'Кириш шарти',subscription:'Pro обуна талаб қилинади',freeUntil:'Маълум муддат бепул',until:'Бепул муддат тугайди',limits:'Бепул ва синов лимитлари',plan:'Режа',freePlan:'Бепул',trialPlan:'Pro синови',limitValue:'Миқдор',limitWindow:'Давр',daily:'Кунлик',lifetime:'Бир умр',save:'Сақлаш',note:'0 = функция ёпиқ. 1–10000 = рухсат этилган миқдор. Фақат кунлик ёки бир умр режими.',trialDays:'Муддат (кун)',trialReason:'Ўчириш сабаби',trialState:'Синов ҳолати',experimentNote:'Сотув тажрибаси ҳозирги хавфсиз бошқарув орқали созланади.',trialNote:'Синовда AI бюджети ва бошқа қоидалар ўзгартирилмайди.',browse:'Кўриш ва бошқариш',count:'Қоида',limitSaving:'Сақланаётган ўзгаришлар',trialSaving:'Синов созламаларини сақлаш',unchanged:'Ўзгариш киритилмаган',saved:'Сақланди'};
 const cx=key=>courseCopy[key]||key;
 const courseLimitTitles={'lesson.start':'Дарс бошлаш','ai.text':'AI матн','ai.photo':'AI расм','ai.voice':'AI овоз','speaking.session':'Оғзаки машқ','practice.*':'Машқлар','practice.placement':'Даража тести','study.quiz':'Тест','study.audio':'Аудио','study.flashcard_translate':'Карточкалар','story.part':'Лентадаги янги қисм'};
-const courseCard=(heading,body)=>`<section class="panel course-panel"><div class="panel-title"><h2>${esc(heading)}</h2></div>${body}</section>`;
 const courseMetric=(label,value,note)=>`<div class="metric"><div class="metric-top">${esc(label)}</div><div class="metric-value">${esc(value)}</div><div class="metric-note">${esc(note||'')}</div></div>`;
 function courseFunnelPanel(){
   const names={funnel:'HSK 3.0 очиш воронкаси',active:'HSK 3.0 трекда',selected:'Даража танлаган',approved:'Тўлов тасдиқланган',days7:'7 кун',days30:'30 кун',days90:'90 кун',all:'Бутун давр',stage:'Босқич',users:'Фойдаланувчи',unavailable:'Воронка маълумотлари мавжуд эмас'};
   const a=courseAnalytics;
-  const tabs=[7,30,90,0].map((n,i)=>`<button type="button" data-course-days="${n}" class="btn small ${courseAnalyticsDays===n?'primary':''}" ${courseAnalyticsLoading?'disabled':''}>${esc(names[['days7','days30','days90','all'][i]])}</button>`).join('');
+  const tabs=[7,30,90,0].map((n,i)=>`<button type="button" data-course-days="${n}" class="mini-chip ${courseAnalyticsDays===n?'active':''}" aria-pressed="${courseAnalyticsDays===n}" ${courseAnalyticsLoading?'disabled':''}>${esc(names[['days7','days30','days90','all'][i]])}</button>`).join('');
   const funnel=Array.isArray(a?.course_funnel)?a.course_funnel:[];
-  const table=funnel.length?`<div class="table-wrap"><table class="data-table stat-table"><thead><tr><th>${esc(names.stage)}</th><th>${esc(names.users)}</th></tr></thead><tbody>${funnel.map(row=>`<tr><td>${esc(row.label||row.key)}</td><td>${esc(row.users)}</td></tr>`).join('')}</tbody></table></div>`:`<p class="source-note">${esc(courseAnalyticsLoading?t('loading'):names.unavailable)}</p>`;
-  return `<div class="course-spacer"></div>${courseCard(names.funnel,`<div class="v6-buttons course-funnel-period">${tabs}</div>${table}${a?.coverage_note?`<p class="form-hint">${esc(a.coverage_note)}</p>`:''}`)}`;
+  // Penpot «Курсни очиш кўрсаткичлари»: three verified totals; the stages stay below them.
+  const totals=[[names.active,a?.track_activated_users],[names.selected,a?.selected_level_users],[names.approved,a?.payments?.approved],...funnel.map(row=>[row.label||row.key,row.users])];
+  const empty=!a&&!courseAnalyticsLoading?`<p class="course-label">${esc(t('empty'))}</p>`:courseAnalyticsLoading?`<p class="course-label">${esc(t('loading'))}</p>`:'';
+  return `<section class="panel course-card"><div class="course-card-top"><h2>${esc(cx('funnelTitle'))}</h2></div><div class="mini-chips course-funnel-period">${tabs}</div>${empty}${totals.map(([label,value])=>`<div class="stat-info-row"><span>${esc(label)}</span><strong>${esc(value??'—')}</strong></div>`).join('')}${a?.coverage_note?`<p class="source-note">${esc(a.coverage_note)}</p>`:''}</section>`;
 }
 async function loadCourseAnalytics(){
   const current=epoch,requested=courseAnalyticsDays,token=++courseAnalyticsToken;
@@ -948,14 +1024,14 @@ async function loadCourseAnalytics(){
     }
   }
 }
-const courseSalesCopy={title:'А/Б сотув натижалари',period:'Охирги 30 кун',control:'А · Одатдаги усул',treatment:'Б · Янги усул',assigned:'Тестга кирганлар',matured:'7 куни тўлганлар',paid:'Тасдиқланган тўлов қилганлар',rate:'Сотув конверсияси',revenue:'Тушум',empty:'Ҳали A/B тест маълумотлари йўқ.',loading:'Сотув статистикаси юкланмоқда…',error:'Сотув статистикасини юклаб бўлмади.',pending:'Натижа ҳали якуний эмас.',winner:'B вариантининг устунлиги тасдиқланган.',warning:'Тест тақсимоти ёки натижаларни текшириш керак.',basis:'Конверсия фақат 7 кунлик натижа муддати тўлган фойдаланувчилар ва тасдиқланган тўловлар асосида ҳисобланади.'};
+const courseSalesCopy={title:'А/Б сотув натижалари',period:'Охирги 30 кун',control:'А · Одатдаги усул',treatment:'Б · Янги усул',assigned:'Тестга кирганлар',matured:'7 куни тўлганлар',paid:'Тасдиқланган тўлов қилганлар',rate:'Сотув конверсияси',revenue:'Тушум',empty:'Ҳали натижа йўқ',basisShort:'7 куни тўлганлар ва тасдиқланган тўловлар',loading:'Сотув статистикаси юкланмоқда…',error:'Сотув статистикасини юклаб бўлмади.',pending:'Натижа ҳали якуний эмас.',winner:'B вариантининг устунлиги тасдиқланган.',warning:'Тест тақсимоти ёки натижаларни текшириш керак.',basis:'Конверсия фақат 7 кунлик натижа муддати тўлган фойдаланувчилар ва тасдиқланган тўловлар асосида ҳисобланади.'};
 function courseSalesStats(){
   const l=courseSalesCopy;
   if(courseSalesLoading)return `<p class="secondary-note" role="status">${esc(l.loading)}</p>`;
   if(courseSalesError)return `<p class="secondary-note" role="status">${esc(l.error)}</p>`;
   const sales=courseSalesMetrics;
   if(!sales)return `<p class="secondary-note" role="status">${esc(l.loading)}</p>`;
-  if(!sales.assigned)return `<p class="secondary-note">${esc(l.empty)}</p>`;
+  if(!sales.assigned)return `<strong class="course-mode">${esc(l.empty)}</strong><p class="course-label">${esc(l.basisShort)}</p>`;
   if(!sales.arms?.control||!sales.arms?.treatment)return `<p class="secondary-note">${esc(l.error)}</p>`;
   const revenue=arm=>Object.entries(arm.revenue_by_currency||{}).filter(([,amount])=>typeof amount==='number'&&Number.isFinite(amount)).map(([currency,amount])=>`${number(amount)} ${esc(currency)}`).join(' · ')||'—';
   const armCard=(key,label)=>{
@@ -975,8 +1051,7 @@ function courseSalesStats(){
   };
   const conclusion=sales.status==='winner'&&sales.decision_ready?l.winner:
     ['srm_warning','guardrail_failed'].includes(sales.status)?l.warning:l.pending;
-  return `<p class="course-sales-period">${esc(l.period)}</p>
-    <div class="course-sales-comparison">${armCard('control',l.control)}${armCard('treatment',l.treatment)}</div>
+  return `<div class="course-sales-comparison">${armCard('control',l.control)}${armCard('treatment',l.treatment)}</div>
     <p class="course-sales-conclusion">${esc(conclusion)}</p>
     <p class="source-note">${esc(l.basis)}</p>`;
 }
@@ -1083,36 +1158,34 @@ function openTrialRisk(index){
     <input class="input" id="trialRiskReason" required maxlength="200" autocomplete="off"></div></form>`,
     btn('trialRiskClose','managementPrepare','danger'),'trial-risk-drawer');
 }
+let trialRiskOpen=false;
 function renderCourseView(){
   const tabs=[['tracks','tracks'],['access','access'],['trial','trial'],['experiment','experiment']];
-  const tabBar=`<div class="subtabs course-subtabs" role="tablist" aria-label="${esc(t('course'))}">${tabs.map(([id,key])=>`<button type="button" role="tab" aria-selected="${state.courseTab===id}" class="subtab ${state.courseTab===id?'active':''}" data-course-tab="${id}">${esc(cx(key))}</button>`).join('')}</div>`;
+  const tabBar=`<div class="subtabs page-tabs course-subtabs" role="tablist" aria-label="${esc(t('course'))}">${tabs.map(([id,key])=>`<button type="button" role="tab" aria-selected="${state.courseTab===id}" class="subtab ${state.courseTab===id?'active':''}" data-course-tab="${id}">${esc(cx(key))}</button>`).join('')}</div>`;
   if(!courseData)return tabBar+statePanel('loading');
   const h=courseData.hsk30,a=courseData.course_access,limits=courseData.limits;
   let body='';
+  const card=(title,badge,inner)=>`<section class="panel course-card"><div class="course-card-top"><h2>${esc(title)}</h2>${badge}</div>${inner}</section>`;
+  const levelName=level=>/^nhsk\d$/i.test(level)?'HSK '+level.slice(-1):String(level).toUpperCase();
   if(state.courseTab==='tracks'){
-    const shown=(h.live_levels||[]).map(s=>s.toUpperCase()).join(' · ')||'—';
-    const analyticsLabels=['HSK 3.0 трекда','Даража танлаган','Тўлов тасдиқланган'];
-    const kpis=[courseAnalytics?.track_activated_users,courseAnalytics?.selected_level_users,courseAnalytics?.payments?.approved];
-    body=`<div class="grid stat-cards course-stats">${kpis.map((value,i)=>courseMetric(analyticsLabels[i],value==null?'—':String(value),courseAnalytics?shown:'—')).join('')}</div>
-    <div class="v6-two">${courseCard(cx('trackTitle'),`<div class="switchline"><div><strong>${esc(cx('enabled'))}</strong><small>${esc(cx(h.enabled?'yes':'no'))}</small></div><span class="pill ${h.enabled?'green':'gray'}">${esc(cx(h.enabled?'active':'inactive'))}</span></div><div class="course-levels">${(h.available_levels||[]).map(l=>`<span class="v6-check ${h.live_levels.includes(l)?'chosen':''}">${esc(l.toUpperCase())}</span>`).join('')}</div><div class="v6-buttons"><button type="button" class="btn primary" data-action="hsk30Settings">${esc(cx('edit'))}</button></div>`)}
-    ${courseCard(cx('unlock'),`<div class="switchline"><div><strong>${esc(cx('paid'))}</strong><small>${esc(cx(h.unlock_payment_enabled?'paid':'free'))}</small></div><span class="pill ${h.unlock_payment_enabled?'amber':'green'}">${esc(cx(h.unlock_payment_enabled?'yes':'no'))}</span></div><div class="course-price">${esc(String(h.unlock_price_tjs))} TJS</div><div class="v6-buttons"><button type="button" class="btn primary" data-action="hsk30Settings">${esc(cx('edit'))}</button></div>`)}</div>
-    <div class="course-spacer"></div>${courseFunnelPanel()}`;
+    // Penpot «HSK 2.0 / 3.0»: state, levels and price in one card with one action.
+    body=`<div class="course-grid">${card(cx('trackTitle'),`<span class="pill ${h.enabled?'green':'gray'}">${esc(cx(h.enabled?'active':'inactive'))}</span>`,
+      `<p class="course-label">${esc(cx('levels'))}</p><div class="course-levels">${(h.available_levels||[]).map(l=>`<span class="v6-check ${h.live_levels.includes(l)?'chosen':''}">${esc(levelName(l))}</span>`).join('')}</div><div class="course-card-foot"><div><p class="course-label">${esc(cx('unlockShort'))}</p><strong class="course-price">${h.unlock_payment_enabled?esc(String(h.unlock_price_tjs))+' TJS':esc(cx('free'))}</strong></div><button type="button" class="btn primary" data-action="hsk30Settings">${esc(cx('edit'))}</button></div>`)}${courseFunnelPanel()}</div>`;
   } else if(state.courseTab==='access'){
     const rules=courseLimitDraft?.[courseLimitPlan]||{};
     const options=Object.entries(rules).filter(([,rule])=>Number.isInteger(rule.limit));
-    body=`<div class="v6-two">
-    ${courseCard(cx('courseAccess'),`<div class="form-field"><label class="form-label">${esc(cx('courseAccessMode'))}</label><div class="course-mode-value">${esc(cx(a.mode==='free_until'?'freeUntil':'subscription'))}</div></div>${a.mode==='free_until'?`<div class="form-field"><label class="form-label">${esc(cx('until'))}</label><strong>${esc(date(a.free_until))}</strong></div>`:''}<div class="v6-buttons"><button class="btn primary" type="button" data-action="courseSettings">${esc(cx('edit'))}</button></div>`)}
-    ${courseCard(cx('limits'),`<div class="form-field"><label class="form-label" for="courseLimitPlan">${esc(cx('plan'))}</label><select id="courseLimitPlan" class="input"><option value="FREE" ${courseLimitPlan==='FREE'?'selected':''}>${esc(cx('freePlan'))}</option><option value="TRIAL_ACTIVE" ${courseLimitPlan==='TRIAL_ACTIVE'?'selected':''}>${esc(cx('trialPlan'))}</option></select></div><div class="course-limits-rows">${options.map(([key,rule])=>`<div class="v6-limit-row"><span><strong>${esc(courseLimitTitles[key]||key)}</strong><small>${esc(key)}</small></span><label><span class="screen-reader">${esc(cx('limitValue'))}</span><input class="input" type="number" min="0" max="10000" step="1" required data-course-limit="${esc(key)}" value="${esc(rule.limit)}"></label><label><span class="screen-reader">${esc(cx('limitWindow'))}</span><select class="input" data-course-window="${esc(key)}"><option value="daily" ${rule.window!=='lifetime'?'selected':''}>${esc(cx('daily'))}</option><option value="lifetime" ${rule.window==='lifetime'?'selected':''}>${esc(cx('lifetime'))}</option></select></label></div>`).join('')}</div><p class="form-hint">${esc(cx('note'))}</p><div class="v6-buttons"><button type="button" id="courseLimitSave" class="btn primary" data-action="limitsPrepare" ${courseLimitDirty()?'':'disabled'}>${esc(cx('save'))}</button></div>`)}</div>`;
+    const plan=(id,key)=>`<button type="button" class="mini-chip ${courseLimitPlan===id?'active':''}" aria-pressed="${courseLimitPlan===id}" data-course-limit-plan="${id}">${esc(cx(key))}</button>`;
+    body=`<div class="course-grid course-grid-access">${card(cx('courseAccess'),'',
+      `<strong class="course-mode">${esc(cx(a.mode==='free_until'?'freeUntil':'subscription'))}</strong>${a.mode==='free_until'?`<p class="course-label">${esc(cx('until'))}: ${esc(date(a.free_until))}</p>`:''}<button class="btn primary" type="button" data-action="courseSettings">${esc(cx('edit'))}</button>`)}
+    ${card(cx('limitsTitle'),'',`<div class="mini-chips">${plan('FREE','freePlan')}${plan('TRIAL_ACTIVE','trialPlan')}</div><div class="course-limits-rows"><div class="v6-limit-row limit-head"><span>${esc(cx('limitName'))}</span><span>${esc(cx('limitValue'))}</span><span>${esc(cx('limitWindow'))}</span></div>${options.map(([key,rule])=>`<div class="v6-limit-row"><strong>${esc(courseLimitTitles[key]||key)}</strong><label><span class="screen-reader">${esc(courseLimitTitles[key]||key)} · ${esc(cx('limitValue'))}</span><input class="input" type="number" inputmode="numeric" min="0" max="10000" step="1" required data-course-limit="${esc(key)}" value="${esc(rule.limit)}"></label><label><span class="screen-reader">${esc(courseLimitTitles[key]||key)} · ${esc(cx('limitWindow'))}</span><select class="input" data-course-window="${esc(key)}"><option value="daily" ${rule.window!=='lifetime'?'selected':''}>${esc(cx('daily'))}</option><option value="lifetime" ${rule.window==='lifetime'?'selected':''}>${esc(cx('lifetime'))}</option></select></label></div>`).join('')}</div><div class="course-card-foot"><p class="course-label">${esc(cx('zeroNote'))}</p><button type="button" id="courseLimitSave" class="btn primary" data-action="limitsPrepare" ${courseLimitDirty()?'':'disabled'}>${esc(cx('save'))}</button></div>`)}</div>`;
   } else if(state.courseTab==='trial'){
     const draft=courseTrialDraft||limits.trial;
-    body=`<div class="v6-two">
-    ${courseCard(cx('trial'),`<div class="switchline"><div><strong>${esc(cx('trialState'))}</strong></div><input id="courseTrialEnabled" type="checkbox" class="switch" aria-label="${esc(cx('trialState'))}" ${draft.enabled?'checked':''}></div><div class="form-field"><label class="form-label" for="courseTrialDays">${esc(cx('trialDays'))}</label><input id="courseTrialDays" class="input" type="number" min="1" max="90" step="1" required value="${esc(draft.days)}"></div><div class="form-field"><label class="form-label" for="courseTrialReason">${esc(cx('trialReason'))}</label><input id="courseTrialReason" class="input" maxlength="200" value="${esc(draft.disabled_reason||'')}"></div><div class="v6-buttons"><button type="button" id="courseTrialSave" data-action="trialPrepare" class="btn primary" ${courseTrialDirty()?'':'disabled'}>${esc(cx('save'))}</button></div>`)}
-    ${courseCard(cx('trialState'),`<p class="secondary-note">${esc(cx('trialNote'))}</p><div class="profile-kv"><span class="kv-key">AI бюджети</span><strong class="kv-value">${esc(limits.trial.ai_budget_usd)} АҚШ доллари</strong><span class="kv-key">${esc(t('trialMinAccountAge'))}</span><strong class="kv-value">${esc(limits.trial.min_account_age_hours)} ${esc(t('trialRiskHour'))}</strong></div>`)}</div>
-    <div class="course-spacer"></div><section class="panel course-panel"><div class="panel-title"><h2 id="trialRiskHeading" tabindex="-1">${esc(t('trialRiskTitle'))}</h2></div>
-    <p class="source-note">${esc(t('trialRiskHint'))}</p><div id="courseTrialRisk">${trialRiskContent()}</div></section>`;
+    body=`<div class="course-grid">${card(cx('trial'),`<label class="course-switch"><span class="pill ${draft.enabled?'green':'gray'}">${esc(cx(draft.enabled?'yes':'no'))}</span><input id="courseTrialEnabled" type="checkbox" class="switch" aria-label="${esc(cx('trialState'))}" ${draft.enabled?'checked':''}></label>`,
+      `<label class="course-label" for="courseTrialDays">${esc(cx('trialTerm'))}</label><div class="course-days"><input id="courseTrialDays" class="input" type="number" inputmode="numeric" min="1" max="90" step="1" required value="${esc(draft.days)}"><span>${esc(cx('day'))}</span></div><div class="course-card-foot"><div class="course-reason"><label class="course-label" for="courseTrialReason">${esc(cx('trialReason'))}</label><input id="courseTrialReason" class="input" maxlength="200" placeholder="—" value="${esc(draft.disabled_reason||'')}"></div><button type="button" id="courseTrialSave" data-action="trialPrepare" class="btn primary" ${courseTrialDirty()?'':'disabled'}>${esc(cx('save'))}</button></div>`)}
+    <details class="link-details" data-trial-risk-more ${trialRiskOpen?'open':''}><summary class="link-card"><span><strong id="trialRiskHeading" tabindex="-1">${esc(t('trialRiskTitle'))}</strong><small>${esc(t('trialRiskSubtitle'))}</small></span>${icon('chevron')}</summary><div class="link-details-body"><p class="source-note">${esc(t('trialRiskHint'))}</p><div id="courseTrialRisk">${trialRiskContent()}</div>
+      <div class="stat-info-row"><span>AI бюджети</span><strong>${esc(limits.trial.ai_budget_usd)} USD</strong></div><div class="stat-info-row"><span>${esc(t('trialMinAccountAge'))}</span><strong>${esc(limits.trial.min_account_age_hours)} ${esc(t('trialRiskHour'))}</strong></div></div></details></div>`;
   } else {
-    body=`<div class="v6-two">${courseCard(cx('experiment'),`<p class="secondary-note">${esc(cx('experimentNote'))}</p><button type="button" class="btn primary" data-marketing-kind="sales_experiment">${esc(cx('browse'))}</button>`)}
-    ${courseCard(courseSalesCopy.title,courseSalesStats())}</div>`;
+    body=`<div class="course-grid">${card(cx('experiment'),'',`<p class="course-label">${esc(cx('experimentShort'))}</p><button type="button" class="btn primary" data-marketing-kind="sales_experiment">${esc(cx('edit'))}</button>`)}${card(cx('last30'),'',courseSalesStats())}</div>`;
   }
   return `<div class="course-dashboard">${tabBar}<div class="course-content">${body}</div></div>`;
 }
@@ -1238,52 +1311,39 @@ async function saveCourseLimits(){
   }finally{if(signing===control)signing=null;}
 }
 
+let economicsOpen=false;
 function financeView(){
   // V10 finance hierarchy. All records and edits remain first-party API-backed.
   // No demo balances, inferred payment platforms, exchange rates or mock counts.
-  const tabs=[['payments','payments'],['prices','subscriptionPrices'],['methods','paymentDetails'],['portfolio','ledger']];
+  const tabs=[['payments','payments'],['prices','subscriptionPrices'],['methods','paymentDetailsTab'],['portfolio','ledgerTab']];
   const selected=tabs.some(([id])=>id===state.financeTab)?state.financeTab:'payments';
-  const tabBar='<div class="subtabs finance-tabs" role="tablist" aria-label="'+esc(t('payments'))+'">'+tabs.map(([id,label])=>
+  const tabBar='<div class="subtabs page-tabs finance-tabs" role="tablist" aria-label="'+esc(t('payments'))+'">'+tabs.map(([id,label])=>
     '<button type="button" role="tab" id="finance-tab-'+id+'" class="subtab'+(selected===id?' active':'')+'" data-finance-tab="'+id+'" aria-controls="finance-tabpanel" aria-selected="'+(selected===id)+'" tabindex="'+(selected===id?'0':'-1')+'">'+esc(t(label))+'</button>'
   ).join('')+'</div>';
-  const tile=(label,attributes,glyph='wallet')=>'<div class="finance-tile">'+managementRow(t(label),attributes,glyph)+'</div>';
+  const linkCard=(title,note,attributes)=>`<button type="button" class="link-card" ${attributes}><span><strong>${esc(title)}</strong><small>${esc(note)}</small></span>${icon('chevron')}</button>`;
+  const plans=[['10_days','directoryPlan10Days'],['1_month','directoryPlan1Month'],['3_months','directoryPlan3Months']];
   let body='';
   if(selected==='payments'){
     // Existing server-paginated financial ledger and explicit review steps are unchanged.
-    body='<div class="finance-payments-content">'+paymentsView()+'</div>'+
-      '<div class="finance-secondary">'+tile('deliveryQueue','data-action="deliveryList"','bell')+'</div>';
+    body='<div class="finance-payments-content">'+paymentsView()+'</div><button type="button" class="quiet-link" data-action="deliveryList">'+esc(t('deliveryQueue'))+icon('chevron')+'</button>';
   }else if(selected==='prices'){
-    // A selected Prices tab already communicates the destination: expose
-    // actual tariff records directly, not a second identically titled tile.
-    body='<div class="finance-card-grid finance-price-grid">'+
-      [['visa','Visa'],['alipay','Alipay'],['wechat','WeChat']].flatMap(([method,title])=>
-        ['10_days','1_month','3_months'].map(plan=>
-          '<div class="finance-tile">'+managementRow(title+' · '+t(plan),
-            'data-price-target="'+method+'-'+plan+'"','wallet')+'</div>'
-        )).join('')+'</div><div class="finance-secondary">'+tile('fxTitle','data-action="subscriptionFx"','wallet')+'</div>';
+    // Penpot «Обуна нархлари»: one card per method, its three terms side by side.
+    body=linkCard(t('fxTitle'),t('fxSubtitle'),'data-action="subscriptionFx"')+'<div class="method-grid method-grid-3">'+
+      [['visa','Visa'],['alipay','Alipay'],['wechat','WeChat']].map(([method,title])=>`<section class="method-card"><h2>${title}</h2><div class="tile-row">${plans.map(([plan,label])=>`<button type="button" class="tile-btn" data-price-target="${method}-${plan}" aria-label="${title} · ${esc(t(label))}">${esc(t(label))}</button>`).join('')}</div></section>`).join('')+'</div>';
   }else if(selected==='methods'){
-    // One tariff is ONE parent. Both QR scopes are direct child actions;
-    // the 20% scope must never appear as a separate tariff/category card.
-    const qr=['alipay','wechat'].flatMap(method=>['10_days','1_month','3_months'].map(plan=>{
-      const target=method+'-'+plan;
-      const scopeRow=(scope,glyph,title)=>'<button type="button" class="finance-qr-action" data-payment-qr-target="'+target+'" data-qr-scope="'+scope+'"><span class="finance-qr-action-icon">'+icon(glyph)+'</span><span>'+esc(title)+'</span>'+icon('chevron')+'</button>';
-      return '<article class="finance-tile finance-qr-tariff" data-qr-tariff="'+target+'"><div class="finance-qr-tariff-title"><span class="management-row-icon">'+icon('credit')+'</span><strong>'+esc(method==='alipay'?'Alipay':'WeChat')+' · '+esc(t(plan))+'</strong></div><div class="finance-qr-actions">'+
-        scopeRow('subscription','credit',t('paymentQrTitle'))+
-        scopeRow('subscription_20','gift',t('discount')+' 20%')+
-        '</div></article>';
-    })).join('');
-    body='<section class="finance-group"><h2>'+esc(t('paymentDetails'))+'</h2><div class="finance-card-grid">'+
-      tile('paymentDetails','data-setting-kind="payment_details" data-bank="dc_city"','credit').replace('<strong>'+esc(t('paymentDetails'))+'</strong>','<strong>DC City</strong>')+
-      tile('paymentDetails','data-setting-kind="payment_details" data-bank="alif"','credit').replace('<strong>'+esc(t('paymentDetails'))+'</strong>','<strong>Alif</strong>')+
-      '</div></section><section class="finance-group"><h2>'+esc(t('paymentQrTitle'))+'</h2><div class="finance-card-grid">'+qr+'</div></section>'+
-      '<section class="finance-group"><h2>'+esc(t('lavaTop'))+'</h2><div class="finance-card-grid">'+
-      tile('lavaSettings','data-action="lavaSettings"','sliders')+tile('lavaPayments','data-action="lavaPayments"','wallet')+'</div></section>';
+    // Penpot «Реквизитлар»: one tariff is one row; both QR scopes sit beside it.
+    const bank=(id,title)=>linkCard(title,t('bankProtected'),`data-setting-kind="payment_details" data-bank="${id}"`);
+    body=`<section class="finance-group"><h2>${esc(t('bankDetails'))}</h2><div class="bank-grid">${bank('dc_city','DC City')}${bank('alif','Alif')}</div></section><section class="finance-group"><h2>${esc(t('qrByTariff'))}</h2><div class="method-grid method-grid-2">`+
+      [['alipay','Alipay'],['wechat','WeChat']].map(([method,title])=>`<section class="method-card"><h2>${title}</h2>${plans.map(([plan,label])=>`<div class="qr-row" data-qr-tariff="${method}-${plan}"><span>${esc(t(label))}</span>${[['subscription','qrSubscription'],['subscription_20','qrDiscount20']].map(([scope,name])=>`<button type="button" class="tile-btn" data-payment-qr-target="${method}-${plan}" data-qr-scope="${scope}" aria-label="${title} · ${esc(t(label))} · ${esc(t(name))}">${esc(t(name))}</button>`).join('')}</div>`).join('')}</section>`).join('')+
+      `</div></section>${linkCard(t('lavaTop'),t('lavaSubtitle'),'data-action="lavaMenu"')}`;
   }else{
-    // No extra "Ledger" tile inside the already-selected Ledger tab.
+    // Penpot «Ҳисоб дафтари»: the entries come first; economics opens below.
     const entries=(financePortfolio?.items||[]).map(ledgerRowButton).join('');
-    body=economicsSection()+'<section class="finance-portfolio-inline"><div class="finance-portfolio-toolbar"><p class="source-note">'+esc(t('ledgerRateHint'))+'</p>'+btn('addOwnerTime','ownerTimeEditor')+btn('newLedgerEntry','portfolioEditor','primary')+'</div>'+
-      (financePortfolioLoading?statePanel('loading'):financePortfolio?.error?statePanel('error')+btn('retry','portfolioRefresh'):entries||statePanel('empty'))+
-      (financePortfolio?.next_before_id?'<button class="btn" data-finance-portfolio-next="'+Number(financePortfolio.next_before_id)+'">'+esc(t('next'))+'</button>':'')+'</section>';
+    body='<section class="finance-portfolio-inline">'+btn('ledgerAdd','portfolioEditor','primary ledger-new')+
+      (financePortfolioLoading?statePanel('loading'):financePortfolio?.error?statePanel('error')+btn('retry','portfolioRefresh'):entries?`<div class="ledger-list">${entries}</div>`:statePanel('empty'))+
+      (financePortfolio?.next_before_id?'<button class="btn" data-finance-portfolio-next="'+Number(financePortfolio.next_before_id)+'">'+esc(t('next'))+'</button>':'')+
+      '<p class="source-note">'+esc(t('ledgerHistoryKept'))+'</p></section>'+
+      `<details class="link-details finance-economics" data-economics-more ${economicsOpen?'open':''}><summary class="link-card"><span><strong>${esc(t('economicsMore'))}</strong><small>${esc(t('economicsMoreHint'))}</small></span>${icon('chevron')}</summary><div class="link-details-body"><div class="economics-tools">${btn('addOwnerTime','ownerTimeEditor')}</div>${economicsSection()}<p class="source-note">${esc(t('ledgerRateHint'))}</p></div></details>`;
   }
   return '<div class="finance-page">'+tabBar+'<div id="finance-tabpanel" class="finance-content" role="tabpanel" aria-labelledby="finance-tab-'+selected+'">'+body+'</div></div>';
 }
@@ -1359,13 +1419,53 @@ async function loadFinancePortfolio(before=null){
     }
   }
 }
+// Penpot A1 «Реклама жойлари»: status of both places and their seven-day views.
+let adPlacementsData=null,adPlacementsRequest=0;
+async function loadAdPlacements(){
+  const token=++adPlacementsRequest,at=epoch;
+  try{
+    const data=await api('settings/read',{kind:'ad_placements'});
+    if(token!==adPlacementsRequest||at!==epoch)return;
+    if(data.settings?.ad_placements?.version!==2)throw Error('invalid_settings');
+    adPlacementsData={rules:data.settings.ad_placements.placements,stats:data.stats};
+  }catch(error){if(token!==adPlacementsRequest||at!==epoch)return;adPlacementsData={error:true};}
+  if(state.actor&&state.route==='marketing'&&state.marketingTab==='placements'&&state.phase==='ready')render();
+}
+function adPlacementsPage(){
+  const d=adPlacementsData,ids=Object.keys(adPlacementLabels);
+  const card=id=>{
+    const rule=d?.rules?.[id];
+    const note=rule?(rule.daily_cap>0?t('adPlacementDaily').replace('{count}',rule.daily_cap):t('adPlacementNoCap'))+'  ·  '+t('adPlacementPlatforms').replace('{count}',rule.clients.filter(client=>client!=='desktop').length):d?.error?t('error'):t('loading');
+    return `<button type="button" class="placement-card" data-ad-placement="${id}"><span class="placement-main"><strong>${esc(t(adPlacementLabels[id]))}</strong><small>${esc(note)}</small></span>${rule?`<span class="pill ${rule.enabled?'green':'gray'}">${esc(t(rule.enabled?'adPlacementActive':'adPlacementOff'))}</span>`:''}${icon('chevron')}</button>`;
+  };
+  const clients=[['miniapp','adPlacementMiniApp'],['pwa','adPlacementPwa'],['android','analyticsAndroid'],['desktop','adPlacementDesktop'],['unknown','analyticsUnknown']];
+  const count=(id,client)=>{const value=d?.stats?.placements?.[id]?.[client]?.views;return Number.isSafeInteger(value)&&value>=0?value:null;};
+  const total=id=>{const values=clients.map(([client])=>count(id,client));return values.some(value=>value===null)?null:values.reduce((a,b)=>a+b,0);};
+  const cell=value=>`<td>${value===null?'—':esc(number(value))}</td>`;
+  const views=`<section class="panel placement-views"><div class="placement-views-top"><h2>${esc(t('adPlacementViews'))}</h2><span>${esc(t('adPlacementWeek'))}</span></div><table><thead><tr><th scope="col">${esc(t('platform'))}</th>${ids.map(id=>`<th scope="col">${esc(t(adPlacementLabels[id]))}</th>`).join('')}</tr></thead><tbody>${clients.map(([client,label])=>`<tr class="${client==='unknown'?'is-unknown':''}"><th scope="row">${esc(t(label))}</th>${ids.map(id=>cell(count(id,client))).join('')}</tr>`).join('')}</tbody><tfoot><tr><th scope="row">${esc(t('adPlacementTotal'))}</th>${ids.map(id=>cell(total(id))).join('')}</tr></tfoot></table></section>`;
+  return `<div class="placement-page"><h2 class="placement-title">${esc(t('adPlacements'))}</h2><p class="placement-note">${esc(t('adPlacementsNote'))}</p><div class="placement-grid">${ids.map(card).join('')}</div>${views}<button type="button" class="link-card" data-marketing-kind="limit_restore"><span><strong>${esc(t('limitRestore'))}</strong><small>${esc(t('adPlacementViews'))} · ${esc(t('weekly'))}: ${total('limit_restore')===null?'—':esc(number(total('limit_restore')))}</small></span>${icon('chevron')}</button></div>`;
+}
 function managementView(){
-  const group=(label,rows)=>`<section class="management-section"><h2>${esc(t(label))}</h2><div class="management-list">${rows}</div></section>`;
   if(state.route==='course')return renderCourseView();
-  if(state.route==='marketing')return `<div class="management-page">${group('adPlacements',Object.entries(adPlacementLabels).map(([id,key])=>managementRow(t(key),`data-ad-placement="${id}"`,'sliders')).join('')+managementRow(t('limitRestore'),'data-marketing-kind="limit_restore"','sliders'))}${group('marketing',managementRow(t('messages'),'data-action="messageList"','mega')+managementRow(t('adCampaigns'),'data-campaign-list="ad"','mega')+managementRow(t('releaseCampaigns'),'data-campaign-list="release"','bell')+managementRow(t('discountCampaigns'),'data-campaign-list="discount"','wallet')+managementRow(t('desktopPromo'),'data-marketing-kind="desktop_promo"','device')+managementRow(t('courseAds'),'data-marketing-kind="course_ad"','mega')+(shopBridgeAvailable()?managementRow(t('shopRecommendations'),'data-marketing-kind="shop_recommendations"','bag')+managementRow(t('premiumQrOffer'),'data-marketing-kind="premium_qr_offer"','wallet')+managementRow(t('shopMilestones'),'data-marketing-kind="shop_milestones"','target'):'')+managementRow(t('partners'),'data-action="partnerList"','users')+managementRow(t('partnerPayouts'),'data-action="payoutList"','wallet'))}</div>`;
+  const listCard=(title,rows)=>`<section class="panel list-card"><h2>${esc(t(title))}</h2><div class="management-list">${rows}</div></section>`;
+  if(state.route==='marketing'){
+    if(state.marketingTab==='placements')return adPlacementsPage();
+    return `<div class="management-page">${listCard('marketingCampaigns',
+      managementRow(t('messages'),'data-action="messageList"','mega')+managementRow(t('adCampaigns'),'data-campaign-list="ad"','mega')
+      +managementRow(t('adPlacements'),'data-action="adPlacementsOpen"','sliders')
+      +managementRow(t('releaseCampaigns'),'data-campaign-list="release"','mega')+managementRow(t('discountCampaigns'),'data-campaign-list="discount"','mega')
+      +managementRow(t('desktopPromo'),'data-marketing-kind="desktop_promo"','mega')+managementRow(t('courseAds'),'data-marketing-kind="course_ad"','mega')
+      +(shopBridgeAvailable()?managementRow(t('shopRecommendations'),'data-marketing-kind="shop_recommendations"','bag')+managementRow(t('premiumQrOffer'),'data-marketing-kind="premium_qr_offer"','bag')+managementRow(t('shopMilestones'),'data-marketing-kind="shop_milestones"','bag'):'')
+      +managementRow(t('partners'),'data-action="partnerList"','mega')+managementRow(t('partnerPayouts'),'data-action="payoutList"','mega'))}</div>`;
+  }
+  // Penpot «Созламалар»: one list; security is its own last row.
   const security=state.actor?.passkey_management_available
-    ?group('ownerSecurity',managementRow(t('ownerPasskeys'),'data-action="ownerSecurity"','shield')):'';
-  return `<div class="management-page">${security}${group('noticeSmartStudy',managementRow(t('noticeSmartStudy'),'data-notice-key="smart_study"','bell'))}${group('notices',managementRow(t('notices'),'data-action="noticeList"','bell'))}${group('learningLoopTitle',managementRow(t('learningLoopTitle'),'data-setting-kind="learning_loop"','target'))}${group('aiModel',managementRow(t('aiModel'),'data-setting-kind="ai_model"','spark'))}${group('androidUpdates',managementRow(t('androidUpdatePolicy'),'data-setting-kind="android_update"','device'))}${group('requiredChannels',managementRow(t('requiredChannels'),'data-channels-kind="list"','link')+managementRow(t('channelMode'),'data-channels-kind="mode"','shield'))}${group('helpSettings',managementRow(t('helpContact'),'data-setting-kind="help_contact"','link'))}</div>`;
+    ?`<button type="button" class="link-card" data-action="ownerSecurity"><span><strong>${esc(t('ownerSecurity'))}</strong></span>${icon('chevron')}</button>`:'';
+  return `<div class="management-page">${listCard('appSettings',
+    managementRow(t('aiModel'),'data-setting-kind="ai_model"','sliders')+managementRow(t('helpContact'),'data-setting-kind="help_contact"','sliders')
+    +managementRow(t('requiredChannels'),'data-channels-kind="list"','sliders')+managementRow(t('channelMode'),'data-channels-kind="mode"','sliders')
+    +managementRow(t('notices'),'data-action="noticeList"','sliders')+managementRow(t('noticeSmartStudy'),'data-notice-key="smart_study"','sliders')
+    +managementRow(t('learningLoopTitle'),'data-setting-kind="learning_loop"','sliders')+managementRow(t('androidUpdatePolicy'),'data-setting-kind="android_update"','sliders'))}${security}</div>`;
 }
 // Concurrent section reads share one assertion/exchange: each assertion id is
 // single-use on the Shop side, so parallel exchanges would only waste them.
@@ -1549,6 +1649,7 @@ async function load() {
   if(isShopRoute(state.route)){await loadShopData();return;}
   if(state.route==='course'){await loadCourseData();return;}
   resetTrialRisk();
+  if(state.route==='marketing'&&state.marketingTab==='placements'){adPlacementsData=null;void loadAdPlacements();}
    if(['system','marketing'].includes(state.route)||(state.route==='payments'&&state.financeTab!=='payments')){state.phase='ready';render();return;}
   try {
     const data=await api(['home','stats'].includes(state.route)?'analytics':state.route==='users'?'users/search':'payments/list',
@@ -1740,14 +1841,15 @@ function drawer(title,body,foot='',className='') {
   clearTimeout(savedCloseTimer);savedCloseTimer=null;editorBaseline=null;
   if(!$('overlay'))returnFocus=document.activeElement;
   const outgoing=$('overlay')?capturePanel():drawerOutgoing;drawerOutgoing=null;
-  $('dialogs').innerHTML=`<div class="canvas-overlay show" id="overlay"><section class="drawer ${className}" role="dialog" aria-modal="true" aria-labelledby="drawerTitle"><div class="drawer-top"><h2 id="drawerTitle">${esc(t(title))}</h2><button class="drawer-close" data-action="close" aria-label="${esc(t('close'))}">×</button></div><div class="drawer-content" id="drawerContent">${body}</div><div class="drawer-foot" id="drawerFoot">${foot||btn('close','close')}</div></section></div>`;
+  $('dialogs').innerHTML=`<div class="canvas-overlay show" id="overlay"><section class="drawer ${className}" role="dialog" aria-modal="true" aria-labelledby="drawerTitle"><div class="drawer-top"><h2 id="drawerTitle">${esc(typeof title==='object'?title.text:t(title))}</h2><button class="drawer-close" data-action="close" aria-label="${esc(t('close'))}">×</button></div><div class="drawer-content" id="drawerContent">${body}</div><div class="drawer-foot" id="drawerFoot">${foot||btn('close','close')}</div></section></div>`;
   trackDrawerLayer(outgoing);
   $('root').inert=true;document.querySelector('.drawer-close')?.focus();
   // Editors have a single top-right dismissal control; a second bottom
   // Close/Cancel button adds no action and crowds the iPhone safe area.
   const footer=$('drawerFoot');
-  if(footer.querySelector('[data-action="managementPrepare"],[data-action="coursePrepare"],[data-action="hsk30Prepare"],[data-action="lavaPrepare"]'))
+  if(footer.querySelector('button:not([data-action="close"])'))
     footer.querySelectorAll('[data-action="close"]').forEach(button=>button.remove());
+  else footer.hidden=true;
   updateManagementAction();
   // Capture hydrated values after editors synchronously populate dependent
   // inputs (price amount, media type, notification language).
@@ -1775,20 +1877,20 @@ function updateManagementAction(){
   const button=document.querySelector('[data-action="managementPrepare"]'),d=managementDraft;
   if(!button||!d)return;
   let label='saveChanges',danger=false;
-  if(d.type==='campaign'){label=(['ad_send','release_create','discount_send'].includes(d.kind)||d.kind==='discount_state'&&$('discountOperation')?.value==='send')?'sendMessage':d.kind==='discount_create'?'createItem':'saveChanges';}
+  if(d.type==='campaign'){label=d.kind==='release_create'?'createAndSend':(['ad_send','discount_send'].includes(d.kind)||d.kind==='discount_state'&&$('discountOperation')?.value==='send')?'sendMessage':d.kind==='discount_create'?'createItem':'saveChanges';}
   else if(d.type==='user'){label=userOperationLabels[d.userOperation];danger=d.userOperation==='delete';}
   else if(d.type==='message')label=!d.userId&&$('messageKind')?.value==='test'?'sendTestMessage':'sendMessage';
   else if(d.type==='message_control')label=d.controlOperation==='resume'?'messageResume':'messageStop';
   else if(d.type==='payout')label=payoutOperationLabels[$('payoutOperation')?.value]||'saveChanges';
-  else if(d.type==='partner')label={approve:'acceptPartner',reject:'rejectPartner',block:'partnerBlock',unblock:'partnerUnblock'}[$('partnerOperation')?.value]||'saveChanges';
+  else if(d.type==='partner')label={approve:'acceptPartner',reject:'rejectPartner',block:'partnerBlock',unblock:'partnerUnblock'}[$('partnerOperation')?.value]||'partnerSaveDecision';
   else if(d.type==='delivery')label='recordResult';
-  else if(d.type==='portfolio')label='addLedgerEntry';
+  else if(d.type==='portfolio')label='saveChanges';
   else if(d.type==='portfolio_time')label='addOwnerTime';
   else if(d.type==='portfolio_adjustment'&&$('ledgerOperation')?.value==='reverse'){label='ledgerReverse';danger=true;}
   else if(d.type==='trial_revoke'){label='trialRiskClose';danger=true;}
   else if(d.type==='payment_qr')label='replaceMedia';
   else if(d.type==='channel'){label=d.kind==='add'?'addItem':$('channelOperation')?.value==='delete'?'deleteItem':'saveChanges';danger=label==='deleteItem';}
-  else if(d.type==='marketing'){label=d.kind==='campaign_draft'?'createCampaign':d.kind==='course_ad_create'?'createItem':d.kind==='course_ad'?({delete:'deleteItem',replace_image:'replaceMedia',replace_video:'replaceMedia'}[$('adOperation')?.value]||'saveChanges'):'saveChanges';danger=label==='deleteItem';}
+  else if(d.type==='marketing'){label=d.kind==='campaign_draft'?'createDraft':d.kind==='course_ad_create'?'createItem':d.kind==='course_ad'?({delete:'deleteItem',replace_image:'replaceMedia',replace_video:'replaceMedia'}[$('adOperation')?.value]||'saveChanges'):'saveChanges';danger=label==='deleteItem';}
   button.textContent=t(label);button.classList.toggle('danger',danger);button.classList.toggle('primary',!danger);
   updateEditorSaveEnabled();
 }
@@ -1831,6 +1933,7 @@ function updateEditorSaveEnabled(){
   const b=document.querySelector('#drawerFoot [data-action="managementPrepare"],#drawerFoot [data-action="coursePrepare"],#drawerFoot [data-action="hsk30Prepare"],#drawerFoot [data-action="lavaPrepare"]');
   if(!b||!editorBaseline||editorBaseline.panel!==$('overlay'))return;
   const dirty=editorActionOnly()||editorValue()!==editorBaseline.value;
+  const note=$('editorDirtyNote');if(note){note.textContent=t(dirty?'editorDirty':'editorClean');note.classList.toggle('is-dirty',dirty);}
   const requiresProof=managementDraft?.type==='payout'&&$('payoutOperation')?.value==='complete'&&!managementDraft.proofLoaded;
   const mediaPending=['campaign_draft','release_create'].includes(managementDraft?.kind)&&Boolean(managementDraft.assetUploading||managementDraft.campaignMediaFile&&!managementDraft.assetId);
   const priceQrPending=managementDraft?.type==='price'&&['alipay','wechat'].includes($('priceMethod')?.value)&&
@@ -1840,11 +1943,13 @@ function updateEditorSaveEnabled(){
   const ratesInvalid=managementDraft?.type==='partner_settings'&&!partnerRatesInput(true);
   const fxInvalid=managementDraft?.type==='fx'&&!fxDraft(true);
   const ledgerInvalid=managementDraft?.type==='portfolio_adjustment'&&!ledgerAdjustment(true);
-  b.disabled=!dirty||requiresProof||mediaPending||priceQrPending||managementDraft?.priceQrBusy||managementPreparing||!!signing||placementInvalid||(managementDraft?.type==='trial_revoke'&&!trialRiskReasonValue())||ratesInvalid||fxInvalid||ledgerInvalid;
+  b.disabled=!dirty||requiresProof||mediaPending||priceQrPending||managementDraft?.priceQrBusy||managementPreparing||!!signing||placementInvalid||(managementDraft?.type==='trial_revoke'&&!trialRiskReasonValue())||(managementDraft?.type==='partner'&&!$('partnerOperation')?.value)||ratesInvalid||fxInvalid||ledgerInvalid;
 }
 function showSavedAndDismiss(key='changesSaved',dismiss=closeDrawer){
   const check='<svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><circle class="saved-ring" cx="50" cy="50" r="42"/><path class="saved-tick" d="M29 51 44 66 72 35"/></svg>';
   drawer(key,`<div class="saved-animation" role="status" aria-live="polite">${check}<strong>${esc(t(key))}</strong></div>`,'','save-success-drawer');
+  // The placement cards behind the editor show the saved state, not the old one.
+  if(state.route==='marketing'&&state.marketingTab==='placements')void loadAdPlacements();
   const panel=$('overlay');
   $('drawerFoot').hidden=true;
   // Cancel if the user opens another screen before the timeout; never dismiss
@@ -1908,22 +2013,23 @@ const profileLifecycleLabels={
   new:'profileLifecycleNew',current:'profileLifecycleCurrent',reactivated:'profileLifecycleReactivated',
   at_risk:'profileLifecycleAtRisk',dormant:'profileLifecycleDormant',
 };
-const knownProfilePlatforms={android:'Android',macos:'macOS',windows:'Windows',telegram_miniapp:'Telegram Mini App'};
-function profileHeader(u,canOpenMessage) {
+const knownProfilePlatforms={pwa:'PWA',android:'Android',macos:'macOS',windows:'Windows',telegram_miniapp:'Telegram Mini App'};
+// Penpot «Аккаунт профили»: who, what they study, where they use it; the long
+// record and the account actions open below as two rows.
+function profileHeader(u,canOpenMessage,data) {
   const stateKey=u.lifecycle_state;
   const lifecycle=Object.hasOwn(profileLifecycleLabels,stateKey)?profileLifecycleLabels[stateKey]:'analyticsUnknown';
   const known=(u.known_platforms??[]).filter(key=>Object.hasOwn(knownProfilePlatforms,key)).map(key=>knownProfilePlatforms[key]);
+  const platforms=known.join(' · ')||t('analyticsUnknown');
   const streak=Number.isInteger(u.course_streak)?number(u.course_streak)+' '+t('relativeDay'):'—';
-  return `<div class="profile-heading profile-overview">
-    <div class="profile-overview-identity">
-      <h3>${esc(u.name||'—')}</h3><p>#${esc(u.user_id)}${u.username?' · '+esc(u.username):''}</p>
-      <div class="profile-overview-states"><span class="pill" data-profile-lifecycle title="${esc(t('analyticsLifecycleState'))}">${esc(t(lifecycle))}</span>
-      <span class="pill gray">${esc(t(u.access_state))}</span></div>
-    </div>
-    <div class="profile-overview-facts"><span data-profile-streak>${esc(t('profileStreak'))}: <strong>${esc(streak)}</strong></span>
-      <span data-profile-platforms>${esc(t('profileKnownPlatforms'))}: <strong>${esc(known.join(' · ')||t('analyticsUnknown'))}</strong></span></div>
-    ${canOpenMessage?`<button type="button" class="btn primary profile-message" data-message-user="${esc(u.user_id)}">${icon('send')}${esc(t('profileMessage'))}</button>`:''}
-  </div>`;
+  const field=(label,value,attribute='')=>`<span class="u-mini-field"><small>${esc(t(label))}</small><b ${attribute}>${esc(value)}</b></span>`;
+  const linked=(data?.devices||[]).filter(row=>row.linked>0).map(row=>(knownProfilePlatforms[row.platform]||row.platform)+' · '+number(row.linked)+' '+t('profileCount')).join(', ');
+  const plan=[userSelectedDuration(u.selected_plan_type),userPaymentMethod(u.selected_payment_method)].filter(value=>value!=='—').join(' · ')||'—';
+  return `<section class="panel profile-card profile-overview"><div class="profile-card-top"><span class="mini-avatar" aria-hidden="true">${esc((u.name||'H').trim().charAt(0).toUpperCase())}</span><div class="profile-overview-identity"><h3>${esc(u.name||'—')}</h3><p>${esc(t('account'))} #${esc(u.user_id)}${u.username?' · @'+esc(String(u.username).replace(/^@/,'')):''}</p></div>${userAccessBadge(u)}</div>
+      <p class="profile-platforms"><span data-profile-platforms>${esc(platforms)}</span> · <span data-profile-lifecycle title="${esc(t('analyticsLifecycleState'))}">${esc(t(lifecycle))}</span></p>
+      ${canOpenMessage?`<button type="button" class="btn primary profile-message" data-message-user="${esc(u.user_id)}">${icon('send')}${esc(t('profileMessage'))}</button>`:''}</section>
+    <section class="panel profile-card"><h3>${esc(t('profileStudy'))}</h3><div class="profile-fields">${field('profileLanguageLevel',userLanguage(u.language)+' · '+userLevel(u.level))}${field('profileStreak',streak,'data-profile-streak')}<hr>${field('profilePlanMethod',plan)}${field('accessUntil',u.access_expires_at?dateOnly(u.access_expires_at):'—')}</div></section>
+    <section class="panel profile-card"><h3>${esc(t('profilePlatformFacts'))}</h3><div class="profile-fields is-single">${field('lastActive',relativeLastActive(u.last_active_at))}${field('profileKnownPlatforms',platforms)}${field('profileLinkedDevice',linked||t('profileNotConfirmed'))}</div></section>`;
 }
 async function userProfile(userId) {
   closeDrawer();const current=drawerId;drawer('userProfile',statePanel('loading'));
@@ -1944,26 +2050,26 @@ async function userProfile(userId) {
       const preRegistration=row.before_registration?`<p class="source-note">⚠ ${esc(t('created'))}: ${esc(date(u.created_at))}</p>`:'';
       return `<article class="feedback-item"><strong>Telegram Mini App · ${esc(platform)}</strong>${profileFields([['lastActive',date(row.last_opened_at)]])}${preRegistration}</article>`;
     }).join('');
-    drawer('userProfile',profileHeader(u,userId!==state.actor.user_id)+
-      profileFields([['language',u.language],['level',u.level],['created',date(u.created_at)],['lastActive',relativeLastActive(u.last_active_at)],['userSelectedPlan',displayPlan(u.selected_plan_type)],['userSelectedMethod',u.selected_payment_method||'—'],['accessUntil',date(u.access_expires_at)]])+
-      section('course',courseRows||`<p class="source-note">${esc(t('empty'))}</p>`)+
-      section('referrals',profileFields([['invitedTotal',r.invited_total],['invitedActive',r.invited_active],['discountQualified',r.discount_qualified]]))+
-      section('devices',nativeRows+miniappRows||`<p class="source-note">${esc(t('empty'))}</p>`)+
-      section('feedback',profileFields([['botFeedback',data.feedback_counts.bot],['releaseFeedback',data.feedback_counts.release]])+`<button class="btn" data-user-feedback="${userId}">${esc(t('openFeedback'))}</button>`)+
-      section('paymentHistory',`<div id="profilePayments">${profilePayments(data.payments,userId)}</div>`)+
-      section('userActions',`<div class="profile-access-editor">
+    const fold=(title,note,attribute,body)=>`<details class="link-details profile-fold" ${attribute}><summary><span><strong>${esc(t(title))}</strong><small>${esc(t(note))}</small></span>${icon('chevron')}</summary><div class="link-details-body">${body}</div></details>`;
+    drawer('userProfile',`<div class="profile-page">${profileHeader(u,userId!==state.actor.user_id,data)}<div class="profile-folds">${
+      fold('profileDetails','profileDetailsNote','data-profile-details',
+        section('course',courseRows||`<p class="source-note">${esc(t('empty'))}</p>`)+
+        section('paymentHistory',`<div id="profilePayments">${profilePayments(data.payments,userId)}</div>`)+
+        section('referrals',profileFields([['invitedTotal',r.invited_total],['invitedActive',r.invited_active],['discountQualified',r.discount_qualified]]))+
+        section('feedback',profileFields([['botFeedback',data.feedback_counts.bot],['releaseFeedback',data.feedback_counts.release]])+`<button class="btn" data-user-feedback="${userId}">${esc(t('openFeedback'))}</button>`)+
+        section('devices',nativeRows+miniappRows||`<p class="source-note">${esc(t('empty'))}</p>`)+
+        profileFields([['created',dateOnly(u.created_at)]]))}${
+      fold('userActions','profileActionsNote','data-profile-actions',`<div class="profile-access-editor">
         <h4>${esc(t('grantAccess'))}</h4>
         <label for="accessDays">${esc(t('durationDays'))}</label>
         <input class="input" id="accessDays" type="number" min="1" max="365" value="30" step="1" required>
         <div class="profile-day-presets">${[10,30,90].map(days=>`<button type="button" class="profile-day-preset ${days===30?'selected':''}" data-user-days="${days}">${days} ${esc(t('relativeDay'))}</button>`).join('')}</div>
         <p class="source-note">${esc(t('manualGrantHint'))}</p>
         <button type="button" class="btn primary profile-main-action" data-prepare-access="${userId}" ${blocked?'disabled':''}>${esc(t('grantAccess'))}</button>
-      </div>${userId===state.actor.user_id?'':`<button type="button" class="btn profile-block-action" data-user-management="${userId}" data-user-operation="${blocked?'unblock':'block'}">${icon('shield')}${esc(t(blocked?'unblockAccount':'blockAccount'))}</button>
-      <details class="profile-more-actions"><summary>${esc(t('userMoreActions'))}</summary>
-      <div class="profile-extra-buttons">
-        <button type="button" data-user-discount="${userId}">${icon('gift')}${esc(t('userDiscount'))}</button>
-        <button type="button" class="profile-delete-action" data-user-management="${userId}" data-user-operation="delete">${icon('delete')}${esc(t('deleteAccount'))}</button>
-      </div></details>`}`)+`<p class="source-note">${esc(t('updated'))}: ${esc(date(data.generated_at))}</p>`, 
+      </div>${userId===state.actor.user_id?'':`<div class="profile-action-rows">
+        <button type="button" class="profile-action-row" data-user-discount="${userId}"><span><strong>${esc(t('userDiscount'))}</strong></span>${icon('chevron')}</button>
+        <button type="button" class="profile-action-row profile-block-action ${blocked?'':'is-danger'}" data-user-management="${userId}" data-user-operation="${blocked?'unblock':'block'}"><span><strong>${esc(t(blocked?'unblockAccount':'blockAccount'))}</strong><small>${esc(t('profileBlockNote'))}</small></span>${icon('chevron')}</button>
+        <button type="button" class="profile-action-row profile-delete-action is-danger" data-user-management="${userId}" data-user-operation="delete"><span><strong>${esc(t('deleteAccount'))}</strong><small>${esc(t('profileDeleteNote'))}</small></span>${icon('chevron')}</button></div>`}`)}</div><p class="source-note">${esc(date(data.generated_at))} ${esc(t('statsAsOf'))}</p></div>`,
       '', 'user-profile-drawer');
   }catch(error){if(current===drawerId&&state.actor)drawer('userProfile',statePanel(error.status===404?'userMissing':'error'),btn('close','close')+`<button class="btn" data-user-detail="${userId}">${esc(t('retry'))}</button>`);}
 }
@@ -2054,8 +2160,8 @@ async function messageList(before=null){
     const data=await api('messages/read',before?{before_id:before}:{});
     if(current!==drawerId||at!==epoch||!state.actor)return;
     const rows=data.items.map(row=>managementRow(
-      t(messageKindLabels[row.kind])+' · '+t('messageAudience')+': '+row.audience_count,
-      `data-message-job="${esc(row.job_id)}"`,'mega',t(messageJobLabels[row.status]||'unavailable'))).join('');
+      t(messageKindLabels[row.kind]),
+      `data-message-job="${esc(row.job_id)}"`,'mega',t(messageJobLabels[row.status]||'unavailable'),t('messageAudience')+': '+row.audience_count)).join('');
     drawer('messages',(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+(data.next_before_id?`<button class="btn" data-message-next="${esc(data.next_before_id)}">${esc(t('next'))}</button>`:''),btn('close','close')+btn('newMessage','messageEditor','primary'));
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('messages',statePanel(errorKey(error)),btn('close','close')+btn('readCurrent','messageList'));}
 }
@@ -2261,13 +2367,13 @@ async function payoutEditor(id=null,before=null){
     const data=await api('partner-payouts/read',id?{payout_id:id}:before?{before_id:before}:{});
     if(current!==drawerId||at!==epoch||!state.actor)return;
     if(!id){
-      const rows=data.items.map(row=>managementRow(`#${row.id} · ${row.local_amount} ${row.local_currency} · ${t(payoutStatusLabels[row.status])}`,`data-payout-id="${Number(row.id)}"`,'wallet')).join('');
+      const rows=data.items.map(row=>managementRow(money(Number(row.local_amount),row.local_currency),`data-payout-id="${Number(row.id)}"`,'wallet',null,'#'+row.id+' · '+t(payoutStatusLabels[row.status]))).join('');
       drawer('partnerPayouts',(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+(data.next_before_id?`<button class="btn" data-payout-next="${data.next_before_id}">${esc(t('next'))}</button>`:''),btn('close','close'));return;
     }
     const row=data.payout,operations=(row.owned_reservation?['complete',...row.operations]:row.operations).filter(op=>Object.hasOwn(payoutOperationLabels,op));
     managementDraft={type:'payout',payoutId:id,payoutRevision:row.revision_hash};
     const selection=operations.length?`<div class="form-field"><label for="payoutOperation">${esc(t('operation'))}</label><select class="input" id="payoutOperation">${operations.map(op=>`<option value="${op}">${esc(t(payoutOperationLabels[op]))}</option>`).join('')}</select></div><div class="form-field" id="payoutDaysField" ${operations[0]==='deadline'?'':'hidden'}><label for="payoutDays">${esc(t('durationDays'))}</label><select class="input" id="payoutDays">${[1,3,7].map(days=>`<option>${days}</option>`).join('')}</select></div>`:'';
-    drawer('partnerPayouts',`<form id="managementForm"><p class="source-note">${esc(t('payoutReserveHint'))}</p>${managementFields(row,'payout')}${selection}${row.owned_reservation?`<div class="form-field" id="payoutProofField"><label for="payoutProofFile">${esc(t('payoutProofFile'))}</label><input class="input" id="payoutProofFile" type="file" accept="image/jpeg,image/png,image/webp" required><p class="source-note">${esc(t('payoutProofUploadHint'))}</p><div id="payoutProofPreview" aria-live="polite"></div></div>`:''}</form>`,btn('close','close')+(operations.length?btn('saveChanges','managementPrepare','primary',row.owned_reservation):''));
+    drawer('partnerPayouts',`<form id="managementForm"><p class="source-note">${esc(t('payoutReserveHint'))}</p>${managementFields(row,'payout')}${selection}${row.owned_reservation?`<div class="form-field" id="payoutProofField"><p class="source-note">${esc(t('payoutProofAttach'))}</p>${filePick('payoutProofFile','payoutProofPick',imageTypes,'required')}<section class="panel media-card"><h3>${esc(t('payoutProofCheck'))}</h3><div id="payoutProofPreview" aria-live="polite"><p class="source-note">${esc(t('payoutProofClosed'))}</p></div></section><p class="source-note">${esc(t('payoutProofUploadHint'))}</p></div>`:''}</form>`,btn('close','close')+(operations.length?btn('saveChanges','managementPrepare','primary',row.owned_reservation):''));
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('partnerPayouts',statePanel(errorKey(error)),btn('close','close')+btn('readCurrent','payoutList'));}
 }
 async function stagePayoutProof(file){
@@ -2366,15 +2472,19 @@ async function partnerEditor(id=null,before=null){
     const data=await api('partners/read',id?{partner_id:id}:before?{before_id:before}:{});
     if(current!==drawerId||at!==epoch||!state.actor)return;
     if(!id){
-      const rows=data.items.map(row=>managementRow(`#${row.id} · ${row.contact_username} · ${t(partnerStatusLabels[row.status])}`,`data-partner-id="${Number(row.id)}"`,'users')).join('');
+      const rows=data.items.map(row=>managementRow(row.contact_username||'#'+row.id,`data-partner-id="${Number(row.id)}"`,'users',null,t('partnerShort')+' #'+row.id+' · '+t(partnerStatusLabels[row.status]))).join('');
       drawer('partners',(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+(data.next_before_id?`<button class="btn" data-partner-next="${data.next_before_id}">${esc(t('next'))}</button>`:''),btn('close','close'));
-      $('drawerTitle').insertAdjacentHTML('afterend',btn('partnerRates','partnerRates','small partner-rates-open'));
+      $('drawerTitle').insertAdjacentHTML('afterend',btn('partnerRates','partnerRates','primary small partner-rates-open'));
       return;
     }
     const row=data.partner,operations={pending:['approve','reject'],active:['block'],blocked:['unblock'],rejected:[]}[row.status]||[];
     managementDraft={type:'partner',partnerId:id,current:row};
-    const form=`<form id="managementForm">${managementFields(row,'partner')}${operations.length?`<div class="form-field"><label for="partnerOperation">${esc(t('operation'))}</label><select class="input" id="partnerOperation">${operations.map(op=>`<option value="${op}">${esc(t(partnerOperationLabels[op]))}</option>`).join('')}</select></div>`:''}</form>`;
-    drawer('partners',form,btn('close','close')+(operations.length?btn('saveChanges','managementPrepare','primary'):''));
+    // Penpot «Ҳамкор аризаси»: an application is decided only by an explicit choice.
+    const application=row.status==='pending';
+    const line=(label,value)=>`<div class="stat-info-row"><span>${esc(t(label))}</span><strong>${esc(value||'—')}</strong></div>`;
+    const card=`<section class="panel review-card partner-card"><h3>${esc(row.contact_username||t('partners'))}</h3><p class="source-note">${esc(t('partnerShort'))} #${esc(row.id)} · ${esc(t(partnerStatusLabels[row.status]))}</p>${line('partnerPromotion',row.promotion_channel)}${line('partnerAudience',row.audience_size)}${row.signup_bonus_usd!==undefined?line('partnerBonus',row.signup_bonus_usd+' USD'):''}</section>`;
+    const form=`<form id="managementForm">${card}${operations.length?`<div class="form-field"><label for="partnerOperation">${esc(t('partnerDecision'))}</label><select class="input" id="partnerOperation">${application?`<option value="" selected>${esc(t('partnerDecisionChoose'))}</option>`:''}${operations.map(op=>`<option value="${op}">${esc(t(partnerOperationLabels[op]))}</option>`).join('')}</select></div><p class="source-note">${esc(t('partnerNoticeHint'))}</p>`:''}</form>`;
+    drawer(application?'partnerApplication':'partners',form,btn('close','close')+(operations.length?btn('saveChanges','managementPrepare','primary'):''));
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('partners',statePanel(errorKey(error)),btn('close','close')+btn('readCurrent','partnerList'));}
 }
 const smartSituationLabels={unfinished:'smartSituationUnfinished',daily:'smartSituationDaily',streak:'smartSituationStreak',review:'smartSituationReview',habit:'smartSituationHabit',slipping:'smartSituationSlipping',comeback:'smartSituationComeback',long_break:'smartSituationLongBreak',none:'smartSituationOther'};
@@ -2395,7 +2505,7 @@ async function noticeEditor(key=null){
     const data=await api('notifications/read',key?{key}:{});
     if(current!==drawerId||at!==epoch||!state.actor)return;
     if(!key){
-      const rows=data.items.filter(item=>item.key!=='smart_study'&&Object.hasOwn(noticeLabels,item.key)).map(item=>managementRow(t(noticeLabels[item.key])+' · '+t(item.enabled?'hsk30On':'hsk30Off'),`data-notice-key="${item.key}"`,'bell')).join('');
+      const rows=data.items.filter(item=>item.key!=='smart_study'&&Object.hasOwn(noticeLabels,item.key)).map(item=>managementRow(t(noticeLabels[item.key]),`data-notice-key="${item.key}"`,'bell',null,t(item.enabled?'hsk30On':'hsk30Off'))).join('');
       drawer('notices',`<div class="management-list">${rows}</div>`,btn('close','close'));return;
     }
     const template=data.template;
@@ -2419,7 +2529,11 @@ async function noticeEditor(key=null){
         +`<div class="smart-results">${metric('smartStudyDays',overview.counts.study_day_after_attempt)}${metric('smartContactReturns',overview.counts.contact_study_24h)}${metric('smartStudyUnits',overview.counts.study_unit_24h)}</div>`
         +smartSituations(overview.situations);
     }
-    const body=smartStatus+boolSelect('noticeEnabled',smart?'smartPermission':'status',template.enabled)+(smart?`<p class="source-note">${esc(t('smartPermissionHint'))}</p>`:'')+smartFacts+`<p class="source-note">${esc(t(smart?'smartLibraryHint':'noticeDefaultHint'))}</p><p class="source-note">${esc(t('noticePlaceholders'))}: ${template.placeholders.map(esc).join(' ')}</p><div class="form-field"><label for="noticeLanguage">${esc(t('language'))}</label><select class="input" id="noticeLanguage">${['uz','ru','tj'].map(lang=>`<option value="${lang}" ${lang===defaultContentLanguage?'selected':''}>${lang.toUpperCase()}</option>`).join('')}</select></div><div class="form-field"><label for="noticeText">${esc(t('noticeText'))}</label><textarea class="input setting-value" id="noticeText" maxlength="${template.text_max}">${esc(template.custom_texts[defaultContentLanguage])}</textarea></div><p id="noticeValidation" class="alert" role="alert" hidden></p>`;
+    const stateField=boolSelect('noticeEnabled',smart?'smartPermission':'noticeState',template.enabled);
+    const textField=`<div class="form-field"><label class="screen-reader" for="noticeLanguage">${esc(t('language'))}</label>${segmentedSelect('noticeLanguage',['uz','ru','tj'].map(lang=>[lang,lang.toUpperCase()]),defaultContentLanguage,'is-chips')}</div><div class="form-field"><label for="noticeText">${esc(t('noticeText'))}</label><textarea class="input setting-value" id="noticeText" maxlength="${template.text_max}">${esc(template.custom_texts[defaultContentLanguage])}</textarea></div><p class="source-note">${esc(t('noticePlaceholders'))}: ${template.placeholders.map(esc).join(' ')}</p><p class="source-note">${esc(t(smart?'smartLibraryHint':'noticeDefaultHint'))}</p>`;
+    // Penpot «Эслатма шаблони»: text first, the state below it. Smart Reminder
+    // keeps its rollout status and permission on top.
+    const body=(smart?smartStatus+stateField+`<p class="source-note">${esc(t('smartPermissionHint'))}</p>`+smartFacts+textField:textField+stateField)+`<p id="noticeValidation" class="alert" role="alert" hidden></p>`;
     drawer(noticeLabels[key],`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
     $('noticeText').placeholder=smart?'':template.defaults[defaultContentLanguage];
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('notices',statePanel(errorKey(error)),btn('close','close')+btn('readCurrent','noticeList'));}
@@ -2439,10 +2553,9 @@ function ledgerStatus(row){
   return row.can_correct?'':'ledgerReadOnly';
 }
 function ledgerRowButton(row){
-  const status=ledgerStatus(row);
-  return `<button type="button" class="feedback-item ledger-entry" data-ledger-entry="${Number(row.id)}"><span class="ledger-entry-line"><strong>${esc(t(ledgerTypeLabels[row.transaction_type]))} · ${esc(row.amount??'—')} ${esc(row.currency||'')}</strong>${status?`<span class="pill gray">${esc(t(status))}</span>`:''}</span>
-    <span class="ledger-entry-note">${esc(row.note)}${row.note_truncated?'…':''}</span>
-    <small>${esc(date(row.created_at))}</small></button>`;
+  const status=ledgerStatus(row),tone=row.transaction_type==='expense'?'is-expense':'is-income';
+  return `<button type="button" class="link-card ledger-entry" data-ledger-entry="${Number(row.id)}"><span><strong>${esc(t(ledgerTypeLabels[row.transaction_type]))} · <b class="${tone}">${esc(row.amount==null?'—':money(Number(row.amount),row.currency))}</b>${status?` <span class="pill gray">${esc(t(status))}</span>`:''}</strong>
+    <small>${esc(dateOnly(row.created_at))} · ${esc(row.note)}${row.note_truncated?'…':''}</small></span>${icon('chevron')}</button>`;
 }
 function ledgerAmountMinor(raw){
   if(!/^(?:0|[1-9][0-9]{0,6})(?:\.[0-9]{1,2})?$/.test(raw||''))return null;
@@ -2487,12 +2600,11 @@ function ledgerEditFields(row=null){
   const amount=String(row?.amount??'');
   const canonical=ledgerAmountMinor(amount)!==null?amount:'';
   const note=row?.note_truncated?'':row?.note||'';
-  return `<div class="form-field"><label for="portfolioType">${esc(t('ledgerType'))}</label><select class="input" id="portfolioType">${Object.entries(ledgerTypeLabels).map(([key,label])=>
-    `<option value="${key}" ${(row?.transaction_type||'profit')===key?'selected':''}>${esc(t(label))}</option>`).join('')}</select></div>
+  return `<div class="form-field"><label for="portfolioType">${esc(t('ledgerType'))}</label>${segmentedSelect('portfolioType',Object.entries(ledgerTypeLabels).map(([key,label])=>[key,t(label)]),row?.transaction_type||'profit','is-solid')}</div>
+    <div class="management-form-pair"><div class="form-field"><label for="portfolioAmount">${esc(t('amount'))}</label><input class="input" id="portfolioAmount" type="number" inputmode="decimal" min="0.01" max="1000000" step="0.01" value="${esc(canonical)}" required></div>
     <div class="form-field"><label for="portfolioCurrency">${esc(t('ledgerCurrency'))}</label><select class="input" id="portfolioCurrency">
-      ${!currencies.includes(initial)?'<option value="" selected>—</option>':''}${currencies.map(code=>`<option ${initial===code?'selected':''}>${code}</option>`).join('')}</select></div>
+      ${!currencies.includes(initial)?'<option value="" selected>—</option>':''}${currencies.map(code=>`<option ${initial===code?'selected':''}>${code}</option>`).join('')}</select></div></div>
     <div class="form-field" id="portfolioCategoryField" ${(row?.transaction_type||'profit')==='expense'?'':'hidden'}><label for="portfolioCategory">${esc(t('ledgerCategory'))}</label><select class="input" id="portfolioCategory" ${(row?.transaction_type||'profit')==='expense'?'required':''}><option value="" ${row?.category?'':'selected'}>${esc(t('ledgerCategoryChoose'))}</option>${LEDGER_CATEGORIES.map(([key,label])=>`<option value="${key}" ${row?.category===key?'selected':''}>${esc(t(label))}</option>`).join('')}</select></div>
-    <div class="form-field"><label for="portfolioAmount">${esc(t('amount'))}</label><input class="input" id="portfolioAmount" type="number" min="0.01" max="1000000" step="0.01" value="${esc(canonical)}" required></div>
     <div class="form-field"><label for="portfolioNote">${esc(t('ledgerNote'))}</label><textarea class="input setting-value" id="portfolioNote" minlength="2" maxlength="300" required>${esc(note)}</textarea></div>`;
 }
 function ledgerAdjustment(sync=false){
@@ -2513,19 +2625,19 @@ async function ledgerEntry(id){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     const row=data.transaction;
     if(row?.id!==id||typeof row.can_correct!=='boolean'||!/^[0-9a-f]{64}$/.test(row.revision_hash||''))throw Error('invalid_ledger_detail');
-    const summary=profileFields([['ledgerType',t(ledgerTypeLabels[row.transaction_type])],
-      ['amount',`${row.amount??'—'} ${row.currency||''}`],['ledgerUSD',`${row.amount_usd??'—'} USD`],
-      ['ledgerEffectiveDate',date(row.created_at)],['ledgerNote',(row.note||'—')+(row.note_truncated?'…':'')]]);
+    const provider=row.source==='subscription_profit',usdValue=row.amount_usd==null?'—':money(Number(row.amount_usd),'USD');
+    const summary=`<div class="value-block"><small>${esc(t(provider?'ledgerProvider':'ledgerOriginal'))}</small><strong>#${esc(row.id)} · ${esc(row.amount==null?'—':money(Number(row.amount),row.currency))}</strong><small>${esc(t(ledgerTypeLabels[row.transaction_type]))} · ${esc(dateOnly(row.created_at))} · ${esc(usdValue)}</small></div><div class="value-block"><small>${esc(t('ledgerNote'))}</small><strong>${esc((row.note||'—')+(row.note_truncated?'…':''))}</strong></div>`;
     if(!row.can_correct){
-      drawer('ledgerEntryTitle',summary+`<p class="source-note" id="ledgerEntryState">${esc(t(ledgerStatus(row)||'ledgerReadOnly'))}</p>`);return;
+      drawer(provider?'ledgerProviderTitle':'ledgerEntryTitle',summary+`<p class="source-note" id="ledgerEntryState">${esc(t(ledgerStatus(row)||'ledgerReadOnly'))}</p>`,'','sheet-drawer');return;
     }
     managementDraft={type:'portfolio_adjustment',ledgerId:id,revisionHash:row.revision_hash,effectiveAt:row.created_at};
-    drawer('ledgerEntryTitle',summary+`<form id="managementForm" class="ledger-edit">
-      <div class="form-field"><label for="ledgerOperation">${esc(t('operation'))}</label><select class="input" id="ledgerOperation">
-        <option value="correct">${esc(t('ledgerCorrect'))}</option><option value="reverse">${esc(t('ledgerReverse'))}</option>
-      </select></div>
+    // Penpot «Тузатиш ёзуви»: correction is the sheet itself; «Ёзувни бекор
+    // қилиш» is its second button and turns it into the reversal sheet.
+    drawer('ledgerCorrectTitle',summary+`<form id="managementForm" class="ledger-edit">
+      <select class="screen-reader" id="ledgerOperation" tabindex="-1" aria-label="${esc(t('operation'))}">
+        <option value="correct">${esc(t('ledgerCorrect'))}</option><option value="reverse">${esc(t('ledgerReverse'))}</option></select>
       <fieldset id="ledgerReplacement">${ledgerEditFields(row)}<p class="source-note">${esc(t('ledgerKeepDateHint'))}</p></fieldset>
-      <p class="source-note" id="ledgerReverseHint" hidden>${esc(t('ledgerReverseHint'))}</p></form>`,btn('saveChanges','managementPrepare','primary'),'ledger-drawer');
+      <p class="source-note" id="ledgerReverseHint" hidden>${esc(t('ledgerReverseHint'))}</p></form>`,`<button type="button" class="btn danger" data-ledger-reverse>${esc(t('ledgerReverseTitle'))}</button>`+btn('saveChanges','managementPrepare','primary'),'sheet-drawer ledger-drawer');
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('ledgerEntryTitle',statePanel(errorKey(error)),
     `<button class="btn primary" data-ledger-entry="${id}">${esc(t('retry'))}</button>`);}
 }
@@ -2541,8 +2653,8 @@ async function portfolioHistory(before=null){
 }
 function portfolioEditor(){
   closeDrawer();managementDraft={type:'portfolio'};
-  const body=`<p class="source-note">${esc(t('ledgerHint'))}</p>${ledgerEditFields()}`;
-  drawer('newLedgerEntry',`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
+  const body=`${ledgerEditFields()}<p class="source-note">${esc(t('ledgerHint'))}</p>`;
+  drawer('newLedgerEntry',`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'),'sheet-drawer');
 }
 async function channelEditor(kind,before=null){
   if(!['mode','list','add'].includes(kind))return;
@@ -2553,13 +2665,13 @@ async function channelEditor(kind,before=null){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     managementDraft={type:'channel',kind,data};
     if(kind==='list'){
-      const rows=data.items.map(row=>managementRow(`${row.title} · ${row.chat_id}`,`data-channel-id="${Number(row.id)}"`,'link')).join('');
+      const rows=data.items.map(row=>managementRow(row.title,`data-channel-id="${Number(row.id)}"`,'link',null,row.chat_id)).join('');
       const next=data.next_before_id?`<button class="btn" data-channels-next="${data.next_before_id}">${esc(t('next'))}</button>`:'';
-      drawer('requiredChannels',profileFields([['channelMode',t(data.enabled?'hsk30On':'hsk30Off')]])+(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+next,btn('close','close')+`<button class="btn primary" data-channels-kind="add">${esc(t('addChannel'))}</button>`);
+      drawer('requiredChannels',`<div class="stat-info-row channel-check"><span>${esc(t('channelCheck'))}</span><strong>${esc(t(data.enabled?'hsk30On':'hsk30Off'))}</strong></div>`+(rows?`<div class="management-list">${rows}</div>`:`<p class="source-note">${esc(t('channelsEmpty'))}</p>`)+next,btn('close','close')+`<button class="btn primary" data-channels-kind="add">${esc(t('addChannel'))}</button>`);
       return;
     }
     const field=(id,label,max,type='text',required=true)=>`<div class="form-field"><label for="${id}">${esc(t(label))}</label><input class="input" type="${type}" id="${id}" maxlength="${max}" ${required?'required':''}></div>`;
-    const body=kind==='mode'?boolSelect('channelEnabled','channelMode',data.enabled):field('channelChat','channelChatId',40)+field('channelTitle','name',180)+field('channelInvite','channelInvite',300,'url',false);
+    const body=kind==='mode'?boolSelect('channelEnabled','channelMode',data.enabled):field('channelTitle','channelName',180)+field('channelChat','channelChatId',40)+field('channelInvite','channelInvite',300,'url',false);
     drawer(kind==='mode'?'channelMode':'addChannel',`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('requiredChannels',statePanel(errorKey(error)),btn('close','close')+managementReread({type:'channel',kind}));}
 }
@@ -2606,7 +2718,30 @@ function marketingFields(value){
   fields.push([value.operation?'operation':'status',value.operation==='delete'?t('deleteItem'):value.operation==='replace_image'?t('courseAdReplaceImage'):value.operation==='replace_video'?t('courseAdReplaceVideo'):yes(value.is_active)]);
   return profileFields(fields);
 }
-function boolSelect(id,label,value){return `<div class="form-field"><label for="${id}">${esc(t(label))}</label><select class="input" id="${id}"><option value="true" ${value?'selected':''}>${esc(t('hsk30On'))}</option><option value="false" ${!value?'selected':''}>${esc(t('hsk30Off'))}</option></select></div>`;}
+// A two-way choice drawn as in Penpot; the native select stays the one value.
+function segmentedSelect(id,options,value,look=''){
+  return `<div class="segmented ${look}" data-segmented="${id}"><select id="${id}" class="input" tabindex="-1" aria-hidden="true">${options.map(([key,label])=>`<option value="${key}" ${key===value?'selected':''}>${esc(label)}</option>`).join('')}</select>${options.map(([key,label])=>`<button type="button" class="${key===value?'active':''}" aria-pressed="${key===value}" data-segment-value="${key}">${esc(label)}</button>`).join('')}</div>`;
+}
+function boolSelect(id,label,value){return `<div class="form-field"><label for="${id}">${esc(t(label))}</label>${segmentedSelect(id,[['true',t('hsk30On')],['false',t('hsk30Off')]],String(!!value),'is-chips')}</div>`;}
+function syncSegmented(select){
+  select.closest('[data-segmented]')?.querySelectorAll('[data-segment-value]').forEach(button=>{const on=button.dataset.segmentValue===select.value;button.classList.toggle('active',on);button.setAttribute('aria-pressed',String(on));button.disabled=select.disabled;});
+}
+// Penpot: one text field with UZ / RU / TJ tabs; every language stays in the form.
+function langPanels(name,panel,className=''){
+  return `<div class="segment-tabs" role="tablist" aria-label="${esc(t('language'))}">${['uz','ru','tj'].map(lang=>`<button type="button" role="tab" class="segment-tab ${lang===defaultContentLanguage?'active':''}" aria-selected="${lang===defaultContentLanguage}" data-lang-tab="${name}:${lang}">${lang.toUpperCase()}</button>`).join('')}</div>`
+    +['uz','ru','tj'].map(lang=>`<div class="lang-panel ${className}" role="tabpanel" data-lang-panel="${name}:${lang}" ${lang===defaultContentLanguage?'':'hidden'}>${panel(lang)}</div>`).join('');
+}
+function showLangPanel(key){
+  const name=key.split(':')[0];
+  document.querySelectorAll(`[data-lang-tab^="${name}:"]`).forEach(tab=>{const on=tab.dataset.langTab===key;tab.classList.toggle('active',on);tab.setAttribute('aria-selected',String(on));});
+  document.querySelectorAll(`[data-lang-panel^="${name}:"]`).forEach(panel=>{panel.hidden=panel.dataset.langPanel!==key;});
+}
+// The native file input keeps its id, focus and events; only its face is ours.
+function filePick(id,label,accept,extra=''){
+  return `<div class="file-pick"><input id="${id}" class="file-input" type="file" accept="${accept}" ${extra}><label class="btn soft" for="${id}">${esc(t(label))}</label></div>`;
+}
+const imageTypes='image/jpeg,image/png,image/webp';
+const moreFields=(id,body,label='moreSettings')=>`<details class="select-disclosure" id="${id}"><summary>${esc(t(label))}</summary>${body}</details>`;
 function courseAdTargetsText(targets){
   if(targets===null||targets===undefined)return t('courseAdPlatformsInherit');
   if(!Array.isArray(targets)||!targets.length)return t('courseAdPlatformsNone');
@@ -2627,23 +2762,24 @@ function readCourseAdTargets(modeId,checkAttr){
 function courseAdCreateEditor(){
   closeDrawer();managementDraft={type:'marketing',kind:'course_ad_create',mediaFile:null};
   const select=(id,label,options)=>`<div class="form-field"><label for="${id}">${esc(t(label))}</label><select id="${id}" class="input">${options.map(([value,label])=>`<option value="${value}">${esc(['UZ','RU','TJ'].includes(label)?label:t(label))}</option>`).join('')}</select></div>`;
-  const copies=['uz','ru','tj'].map(lang=>`<details class="profile-section notice-languages" id="newAdCopy-${lang}" open><summary>${lang.toUpperCase()}</summary><div class="form-field"><label for="newAdTitle-${lang}">${esc(t('courseAdTitle'))}</label><input id="newAdTitle-${lang}" class="input" maxlength="120" required></div><div class="form-field"><label for="newAdButton-${lang}">${esc(t('courseAdButton'))}</label><input id="newAdButton-${lang}" class="input" maxlength="64"></div></details>`).join('');
-  const body=select('newAdLanguage','language',[['uz','UZ'],['ru','RU'],['tj','TJ'],['all','allLanguages']])+`<p class="form-hint">${esc(t('courseAdCopiesHint'))}</p>${copies}`
-    +select('newAdType','courseAdKind',Object.entries(courseAdTypeLabels))
-    +`<fieldset class="form-field"><legend>${esc(t('promoPlacements'))}</legend>${[['screen_center','courseAdScreenCenter'],['lesson_end','courseAdLessonEnd'],['limit_restore','limitRestore']].map(([value,label])=>`<label class="management-check"><input type="checkbox" data-course-ad-placement="${value}" ${value==='screen_center'?'checked':''}>${esc(t(label))}</label>`).join('')}</fieldset>`
-    +courseAdTargetsPicker('newAdTargetMode','data-course-ad-new-target',null)
-    +`<div class="form-field"><label for="newAdDuration">${esc(t('durationSeconds'))}</label><input id="newAdDuration" type="number" class="input" min="5" max="120" step="1" value="7" required></div><div class="form-field"><label for="newAdLink">${esc(t('courseAdLink'))}</label><input id="newAdLink" type="text" class="input" maxlength="512" placeholder="https://…"></div>`
-    +boolSelect('newAdActive','status',false)+select('newAdMediaType','courseAdMedia',[['photo','courseAdPhoto'],['video','courseAdVideo']])
-    +`<div class="form-field"><label for="courseAdMediaFile">${esc(t('courseAdMedia'))}</label><input class="input" id="courseAdMediaFile" type="file" accept="image/jpeg,image/png,image/webp"><p class="form-hint" id="courseAdMediaHint">${esc(t('courseAdMediaHint'))}</p><div id="courseAdMediaPreview" aria-live="polite"></div><p class="alert" id="courseAdMediaValidation" role="alert" hidden></p></div><p class="alert" id="courseAdCreateValidation" role="alert" hidden>${esc(t('courseAdCreateValidation'))}</p>`;
+  const copies=['uz','ru','tj'].map(lang=>`<fieldset class="ad-copy" id="newAdCopy-${lang}"><legend>${lang.toUpperCase()}</legend><div class="form-field"><label for="newAdTitle-${lang}">${esc(t('courseAdTitle'))}</label><input id="newAdTitle-${lang}" class="input" maxlength="120" required placeholder="${esc(t('courseAdTitleHint'))}"></div><div class="form-field"><label for="newAdButton-${lang}">${esc(t('courseAdButton'))}</label><input id="newAdButton-${lang}" class="input" maxlength="64"></div></fieldset>`).join('');
+  const body=`<div class="form-field"><label class="screen-reader" for="newAdLanguage">${esc(t('language'))}</label>${segmentedSelect('newAdLanguage',[['uz','UZ'],['ru','RU'],['tj','TJ'],['all','UZ / RU / TJ']],defaultContentLanguage,'is-chips')}</div>${copies}`
+    +`<fieldset class="form-field"><legend>${esc(t('courseAdPlace'))}</legend>${[['screen_center','courseAdScreenCenter'],['lesson_end','courseAdLessonEnd'],['limit_restore','limitRestore']].map(([value,label])=>`<label class="management-check"><input type="checkbox" data-course-ad-placement="${value}" ${value==='screen_center'?'checked':''}>${esc(t(label))}</label>`).join('')}</fieldset>`
+    +`<div class="form-field"><label class="screen-reader" for="newAdMediaType">${esc(t('courseAdMedia'))}</label>${segmentedSelect('newAdMediaType',[['photo',t('courseAdPhoto')],['video',t('courseAdVideo')]],'photo','is-chips')}</div>`
+    +`<div class="media-field">${filePick('courseAdMediaFile','pickMedia',imageTypes)}<p class="form-hint" id="courseAdMediaHint">${esc(t('courseAdMediaHint'))}</p><div id="courseAdMediaPreview" aria-live="polite"></div><p class="alert" id="courseAdMediaValidation" role="alert" hidden></p></div>`
+    +`<div class="form-field"><label for="newAdLink">${esc(t('courseAdLinkShort'))}</label><input id="newAdLink" type="text" class="input" maxlength="512" placeholder="https://…"></div>`
+    +`<section class="panel scope-panel"><h3>${esc(t('courseAdScope'))}</h3>${courseAdTargetsPicker('newAdTargetMode','data-course-ad-new-target',null)}<p class="draft-note">${esc(t('courseAdDraft'))}</p></section>`
+    +moreFields('newAdMore',select('newAdType','courseAdKind',Object.entries(courseAdTypeLabels))+`<div class="form-field"><label for="newAdDuration">${esc(t('durationSeconds'))}</label><input id="newAdDuration" type="number" class="input" min="5" max="120" step="1" value="7" required></div>`+boolSelect('newAdActive','status',false))
+    +`<p class="alert" id="courseAdCreateValidation" role="alert" hidden>${esc(t('courseAdCreateValidation'))}</p>`;
   drawer('newCourseAd',`<form id="managementForm">${body}</form>`,btn('createItem','managementPrepare','primary'));
-  $('newAdLanguage').value=defaultContentLanguage;updateCourseAdCreateLanguage();
+  updateCourseAdCreateLanguage();
 }
 function updateCourseAdCreateLanguage(){
   if(managementDraft?.kind!=='course_ad_create')return;
   const selected=$('newAdLanguage').value;
   for(const lang of ['uz','ru','tj']){
     const active=selected==='all'||selected===lang,section=$('newAdCopy-'+lang);
-    section.hidden=!active;section.open=selected!=='all'||lang===defaultContentLanguage;
+    section.hidden=!active;section.classList.toggle('is-single',selected!=='all');
     for(const input of section.querySelectorAll('input'))input.disabled=!active;
   }
 }
@@ -2657,7 +2793,7 @@ function updateCourseAdCreateMedia(){
 }
 const campaignButtonLabels={subscription:'campaignButtonSubscription',partner:'partners',course:'course',reminder:'campaignButtonReminder',help:'campaignButtonHelp',contact:'helpContact',profile:'userProfile',url:'campaignButtonUrl'};
 function campaignMediaFields(){
-  return `<details class="profile-section" id="campaignMediaSection"><summary>${esc(t('courseAdMedia'))}</summary><div class="form-field"><label for="campaignMediaFile">${esc(t('courseAdMedia'))}</label><input class="input" id="campaignMediaFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,video/x-m4v"><p class="form-hint">${esc(t('campaignMediaHint'))}</p><p class="source-note" id="campaignMediaStatus" role="status"></p><div id="campaignMediaPreview"></div><button type="button" class="btn" data-action="campaignMediaClear" id="campaignMediaClear" hidden>${esc(t('campaignMediaClear'))}</button><p class="alert" id="campaignMediaValidation" role="alert" hidden></p></div></details>`;
+  return `<div class="media-field" id="campaignMediaSection">${filePick('campaignMediaFile','addMedia',imageTypes+',video/mp4,video/quicktime,video/webm,video/x-m4v')}<p class="form-hint">${esc(t('campaignMediaHint'))}</p><p class="source-note" id="campaignMediaStatus" role="status"></p><div id="campaignMediaPreview"></div><button type="button" class="btn" data-action="campaignMediaClear" id="campaignMediaClear" hidden>${esc(t('campaignMediaClear'))}</button><p class="alert" id="campaignMediaValidation" role="alert" hidden></p></div>`;
 }
 function updateCampaignMediaButton(){updateEditorSaveEnabled();}
 function clearCampaignMedia(){
@@ -2707,7 +2843,7 @@ async function stageCampaignMedia(file){
 function campaignButtonFields(){
   const select=campaignSelect('campaignButtonAction','campaignButton',[['','campaignButtonNone'],...Object.entries(campaignButtonLabels)]);
   const labels=['uz','ru','tj'].map(lang=>`<div class="form-field"><label for="campaignButtonLabel-${lang}">${lang.toUpperCase()} · ${esc(t('courseAdButton'))}</label><input class="input" id="campaignButtonLabel-${lang}" maxlength="64" disabled></div>`).join('');
-  return `<details class="profile-section" id="campaignButtonSection"><summary>${esc(t('campaignButton'))}</summary>${select}<div id="campaignButtonSettings" hidden><div class="form-field" id="campaignButtonUrlField" hidden><label for="campaignButtonUrl">${esc(t('courseAdLink'))}</label><input class="input" id="campaignButtonUrl" maxlength="512" placeholder="https://…" disabled></div><label class="management-check"><input type="checkbox" id="campaignButtonCustom">${esc(t('campaignButtonCustom'))}</label><div id="campaignButtonLabels" hidden>${labels}</div><p class="source-note">${esc(t('campaignButtonHint'))}</p></div></details>`;
+  return `<div id="campaignButtonSection">${select}<div id="campaignButtonSettings" hidden><div class="form-field" id="campaignButtonUrlField" hidden><label for="campaignButtonUrl">${esc(t('courseAdLink'))}</label><input class="input" id="campaignButtonUrl" maxlength="512" placeholder="https://…" disabled></div><label class="management-check"><input type="checkbox" id="campaignButtonCustom">${esc(t('campaignButtonCustom'))}</label><div id="campaignButtonLabels" hidden>${labels}</div><p class="source-note">${esc(t('campaignButtonHint'))}</p></div></div>`;
 }
 function updateCampaignButtonFields(){
   if(managementDraft?.kind!=='campaign_draft'||!$('campaignButtonAction'))return;
@@ -2751,7 +2887,7 @@ async function campaignList(kind,before=null){
     const data=await api('campaigns/read',{kind,...(before?{before_id:before}:{})});
     if(current!==drawerId||at!==epoch||!state.actor)return;
     if(!Array.isArray(data.items)||data.items.length>30)throw Error('invalid_campaigns');
-    const rows=data.items.map(row=>managementRow(`#${row.id} · ${row.title}`,`data-campaign-detail="${Number(row.id)}" data-campaign-kind="${kind}"`,'mega')).join('');
+    const rows=data.items.map(row=>managementRow(row.title,`data-campaign-detail="${Number(row.id)}" data-campaign-kind="${kind}"`,'mega',null,'#'+row.id)).join('');
     const next=data.next_before_id?`<button class="btn" data-campaign-list="${kind}" data-before="${Number(data.next_before_id)}">${esc(t('next'))}</button>`:'';
     const create=kind==='ad'?`<button class="btn primary" data-marketing-kind="campaign_draft">${esc(t('createCampaign'))}</button>`:`<button class="btn primary" data-campaign-create="${kind}">${esc(t(kind==='release'?'newReleaseCampaign':'newDiscountCampaign'))}</button>`;
     drawer(campaignLabels[kind],(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+next,btn('close','close')+create);
@@ -2779,7 +2915,7 @@ async function campaignDetail(kind,id){
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer(campaignLabels[kind],statePanel(errorKey(error)),btn('close','close'));}
 }
 function campaignScheduleFields(){
-  return `<details class="profile-section"><summary>${esc(t('campaignSendAt'))}</summary><div class="form-field"><label for="campaignSendAt">${esc(t('campaignSendAt'))}</label><input class="input" id="campaignSendAt" type="datetime-local" step="60"><p class="form-hint">${esc(t('campaignScheduleHint'))}</p></div></details>`;
+  return `<div class="form-field"><label for="campaignSendWhen">${esc(t('campaignSendAt'))}</label><select class="input" id="campaignSendWhen"><option value="now">${esc(t('sendNow'))}</option><option value="later">${esc(t('sendLater'))}</option></select></div><div class="form-field" id="campaignSendAtField" hidden><label for="campaignSendAt">${esc(t('sendLaterTime'))}</label><input class="input" id="campaignSendAt" type="datetime-local" step="60"><p class="form-hint">${esc(t('campaignScheduleHint'))}</p></div>`;
 }
 function campaignSendTime(){
   const value=$('campaignSendAt')?.value;
@@ -2791,11 +2927,12 @@ function campaignCreate(kind,userId=null,options=null){
   const input=(id,label,max,extra='')=>`<div class="form-field"><label for="${id}">${esc(t(label))}</label><input class="input" id="${id}" maxlength="${max}" ${extra}></div>`;
   let body='';
   if(kind==='release'){
-    body=`<p class="source-note">${esc(t('releaseCampaignHint'))}</p>`+input('releaseTitle','campaignTitle',120,'required');
-    body+=['uz','ru','tj'].map(lang=>`<details class="profile-section notice-languages" ${lang===defaultContentLanguage?'open':''}><summary>${lang.toUpperCase()}</summary><div class="form-field"><label for="releaseText-${lang}">${esc(t('campaignCopy'))}</label><textarea class="input setting-value" id="releaseText-${lang}" maxlength="3500" rows="5" required></textarea></div></details>`).join('');
+    body=input('releaseTitle','campaignTitle',120,`required placeholder="${esc(t('campaignTitleHint'))}"`);
+    body+=langPanels('release',lang=>`<div class="form-field"><label for="releaseText-${lang}">${esc(t('campaignCopy'))}</label><textarea class="input setting-value" id="releaseText-${lang}" maxlength="3500" rows="4" required placeholder="${esc(t('campaignCopyHint'))}"></textarea></div>`);
     body+=campaignMediaFields()+campaignScheduleFields();
-    body+=campaignSelect('releaseFeature','releaseFeature',Object.entries(campaignFeatureLabels));
-    body+=`<details class="profile-section"><summary>${esc(t('filters'))}</summary><fieldset class="form-field"><legend>${esc(t('targetLanguages'))}</legend>${['uz','ru','tj'].map(lang=>`<label class="management-check"><input type="checkbox" data-release-language="${lang}" checked>${lang.toUpperCase()}</label>`).join('')}</fieldset><div class="management-form-pair">${Object.entries(messageFilterConfig).map(([key,[label,options]])=>campaignSelect('releaseFilter-'+key,label,[['','all'],...options])).join('')}</div></details>`;
+    body+=moreFields('releaseMore',campaignSelect('releaseFeature','releaseFeature',Object.entries(campaignFeatureLabels))
+      +`<fieldset class="form-field"><legend>${esc(t('targetLanguages'))}</legend><div class="check-row">${['uz','ru','tj'].map(lang=>`<label class="management-check"><input type="checkbox" data-release-language="${lang}" checked>${lang.toUpperCase()}</label>`).join('')}</div></fieldset><div class="management-form-pair">${Object.entries(messageFilterConfig).map(([key,[label,options]])=>campaignSelect('releaseFilter-'+key,label,[['','all'],...options])).join('')}</div>`);
+    body+=`<p class="source-note">${esc(t('releaseCampaignHint'))}</p>`;
   }else{
     // Penpot "Чегирма яратиш": Тури, Қиймати, Амал қилиш муддати, UZ/RU/TJ
     // text tabs and the three independent scopes; created paused, the notice
@@ -2896,9 +3033,9 @@ async function marketingEditor(kind,before=null){
   if(kind==='course_ad_create'){courseAdCreateEditor();return;}
   if(kind==='campaign_draft'){
     closeDrawer();managementDraft={type:'marketing',kind};
-    const copy=['uz','ru','tj'].map(language=>`<details class="profile-section notice-languages campaign-locale-copy" ${language===defaultContentLanguage?'open':''}><summary>${language.toUpperCase()}</summary><div class="form-field"><label for="campaignText-${language}">${esc(t('campaignCopy'))}</label><textarea class="input setting-value" id="campaignText-${language}" maxlength="3500" rows="5" required></textarea></div></details>`).join('');
-    const languages=['uz','ru','tj'].map(language=>`<label class="management-check"><input type="checkbox" data-campaign-language="${language}">${language.toUpperCase()}</label>`).join('');
-    const body=`<p class="source-note campaign-paused-note">${esc(t('campaignPausedHint'))}</p><div class="form-field"><label for="campaignTitle">${esc(t('campaignTitle'))}</label><input class="input" id="campaignTitle" maxlength="120" required></div>${copy}<fieldset class="form-field"><legend>${esc(t('targetLanguages'))}</legend><div class="v6-toggles">${languages}</div></fieldset><div class="management-form-pair"><div class="form-field"><label for="campaignTrack">${esc(t('campaignTrack'))}</label><select class="input" id="campaignTrack"><option value="">${esc(t('all'))}</option><option value="hsk20">HSK 2.0</option><option value="hsk30">HSK 3.0</option></select></div><div class="form-field"><label for="campaignDuration">${esc(t('campaignDurationHours'))}</label><input class="input" id="campaignDuration" type="number" min="1" max="720" step="1" value="24" required></div></div><label class="management-check"><input type="checkbox" id="campaignSubscribers">${esc(t('includeActiveSubscribers'))}</label>${campaignButtonFields()}${campaignMediaFields()}<p class="alert" id="campaignValidation" hidden>${esc(t('campaignValidation'))}</p>`;
+    const languages=['uz','ru','tj'].map(language=>`<label class="management-check"><input type="checkbox" data-campaign-language="${language}" checked>${language.toUpperCase()}</label>`).join('');
+    const extra=`<fieldset class="form-field"><legend>${esc(t('targetLanguages'))}</legend><div class="check-row">${languages}</div></fieldset><div class="form-field"><label for="campaignDuration">${esc(t('campaignDurationHours'))}</label><input class="input" id="campaignDuration" type="number" min="1" max="720" step="1" value="24" required></div><label class="management-check"><input type="checkbox" id="campaignSubscribers">${esc(t('includeActiveSubscribers'))}</label>${campaignButtonFields()}`;
+    const body=`<div class="form-field"><label for="campaignTitle">${esc(t('campaignTitle'))}</label><input class="input" id="campaignTitle" maxlength="120" required placeholder="${esc(t('campaignTitleHint'))}"></div>${langPanels('campaign',language=>`<div class="form-field"><label for="campaignText-${language}">${esc(t('campaignCopy'))}</label><textarea class="input setting-value" id="campaignText-${language}" maxlength="3500" rows="4" required placeholder="${esc(t('campaignCopyHint'))}"></textarea></div>`,'campaign-locale-copy')}${campaignMediaFields()}<div class="form-field"><label for="campaignTrack">${esc(t('campaignTrack'))}</label><select class="input" id="campaignTrack"><option value="">${esc(t('campaignTrackAll'))}</option><option value="hsk20">HSK 2.0</option><option value="hsk30">HSK 3.0</option></select></div>${moreFields('campaignMore',extra)}<p class="source-note campaign-paused-note">${esc(t('campaignPausedHint'))}</p><p class="alert" id="campaignValidation" hidden>${esc(t('campaignValidation'))}</p>`;
     drawer('createCampaign',`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
     updateCampaignButtonFields();
     return;
@@ -2913,7 +3050,7 @@ async function marketingEditor(kind,before=null){
     if(kind==='course_ad'){
       const page=data.course_ads;
       if(!Array.isArray(page?.items)||page.items.length>30)throw Error('invalid_ads');
-      const rows=page.items.map(ad=>managementRow(`#${ad.id} · ${ad.title}`,`data-course-ad="${Number(ad.id)}"`,'mega')).join('');
+      const rows=page.items.map(ad=>managementRow(ad.title,`data-course-ad="${Number(ad.id)}"`,'mega',null,'#'+ad.id)).join('');
       drawer('courseAds',(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+(page.next_before_id?`<button class="btn" data-marketing-next="${page.next_before_id}">${esc(t('next'))}</button>`:''),btn('close','close')+`<button class="btn primary" data-marketing-kind="course_ad_create">${esc(t('newCourseAd'))}</button>`);
       return;
     }
@@ -2937,9 +3074,12 @@ async function marketingEditor(kind,before=null){
     else if(kind==='sales_experiment')body=`<div class="form-field"><label for="salesMode">${esc(t('salesMode'))}</label><select id="salesMode" class="input">${Object.entries(salesModes).map(([mode,label])=>`<option value="${mode}" ${value.mode===mode?'selected':''}>${esc(t(label))}</option>`).join('')}</select></div><div class="form-field"><label for="salesPercent">${esc(t('salesPercent'))}</label><select id="salesPercent" class="input">${[0,50,90,100].map(percent=>`<option value="${percent}" ${value.treatment_percent===percent?'selected':''}>${percent}%</option>`).join('')}</select></div>`;
     else{
       const check=(key,value,label)=>`<label class="management-check"><input type="checkbox" id="promo-${key}" ${value?'checked':''}>${esc(label)}</label>`;
-      body=boolSelect('promoEnabled','status',value.enabled)+`<div class="form-field"><label for="promoLimit">${esc(t('dailyLimit'))}</label><input class="input" id="promoLimit" type="number" min="1" max="3" step="1" value="${esc(value.daily_limit)}" required></div><label class="management-check"><input id="promoProgress" type="checkbox" ${value.require_learning_progress?'checked':''}>${esc(t('requireProgress'))}</label><fieldset class="form-field"><legend>${esc(t('promoPlacements'))}</legend>${['home_prompt','lesson_end_promo','ad_promo'].map(key=>check(key,value.placements?.[key],t(promoLabels[key]))).join('')}</fieldset><fieldset class="form-field"><legend>${esc(t('platform'))}</legend>${['macos','windows','android','ios'].map(key=>check(key,value.platforms?.[key],promoLabels[key])).join('')}</fieldset><div class="form-field"><label for="promoPlayUrl">${esc(t('promoPlayUrl'))}</label><input class="input" id="promoPlayUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" placeholder="https://play.google.com/store/apps/details?id=com.pomp.hskai" value="${esc(value.android_play_url||'')}"><p class="form-hint">${esc(t('promoPlayUrlHint'))}</p><p class="alert" id="promoPlayUrlValidation" hidden>${esc(t('promoPlayUrlInvalid'))}</p></div><div class="form-field"><label for="promoMediaFile">${esc(t('promoMedia'))}</label><input class="input" id="promoMediaFile" type="file" accept="image/jpeg,image/png,image/webp"><p class="form-hint">${esc(t('promoMediaHint'))}</p><div id="promoMediaPreview" aria-live="polite"></div><p class="alert" id="promoMediaValidation" hidden>${esc(t('promoMediaValidation'))}</p></div>${value.has_media?`<label class="management-check"><input id="promoMediaClear" type="checkbox">${esc(t('promoMediaRemove'))}</label>`:''}`;
+      const current=value.has_media?t('mediaAttached'):t('promoNoImage');
+      body=boolSelect('promoEnabled','promoState',value.enabled)+filePick('promoMediaFile','promoPickImage',imageTypes)
+        +`<section class="panel media-card"><h3>${esc(t('promoCurrentImage'))}</h3><div id="promoMediaPreview" aria-live="polite"></div><p class="source-note">${esc(current)}</p><p class="form-hint">${esc(t('promoMediaHint'))}</p>${value.has_media?`<label class="management-check"><input id="promoMediaClear" type="checkbox">${esc(t('promoMediaRemove'))}</label>`:''}<p class="alert" id="promoMediaValidation" hidden>${esc(t('promoMediaValidation'))}</p></section>`
+        +moreFields('promoMore',`<div class="form-field"><label for="promoLimit">${esc(t('dailyLimit'))}</label><input class="input" id="promoLimit" type="number" min="1" max="3" step="1" value="${esc(value.daily_limit)}" required></div><label class="management-check"><input id="promoProgress" type="checkbox" ${value.require_learning_progress?'checked':''}>${esc(t('requireProgress'))}</label><fieldset class="form-field"><legend>${esc(t('promoPlacements'))}</legend>${['home_prompt','lesson_end_promo','ad_promo'].map(key=>check(key,value.placements?.[key],t(promoLabels[key]))).join('')}</fieldset><fieldset class="form-field"><legend>${esc(t('platform'))}</legend>${['macos','windows','android','ios'].map(key=>check(key,value.platforms?.[key],promoLabels[key])).join('')}</fieldset><div class="form-field"><label for="promoPlayUrl">${esc(t('promoPlayUrl'))}</label><input class="input" id="promoPlayUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" placeholder="https://play.google.com/store/apps/details?id=com.pomp.hskai" value="${esc(value.android_play_url||'')}"><p class="form-hint">${esc(t('promoPlayUrlHint'))}</p><p class="alert" id="promoPlayUrlValidation" hidden>${esc(t('promoPlayUrlInvalid'))}</p></div>`);
     }
-    drawer(marketingLabels[kind],`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
+    drawer(kind==='sales_experiment'?'salesSettingsTitle':marketingLabels[kind],`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'),kind==='sales_experiment'?'sheet-drawer':'');
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer(marketingLabels[kind],statePanel(errorKey(error)),btn('close','close')+managementReread({type:'marketing',kind}));}
 }
 function editCourseAd(id){
@@ -3164,6 +3304,8 @@ function updatePriceFields(){
   const row=managementDraft.prices.find(row=>row.method===$('priceMethod')?.value&&row.plan===$('pricePlan')?.value);
   if(!row)return;
   $('priceAmount').value=row.amount;$('priceCurrency').textContent=row.currency;
+  $('priceCurrent').textContent=money(Number(row.amount),row.currency);
+  $('drawerTitle').textContent=$('priceMethod').selectedOptions[0].textContent+' · '+$('pricePlan').selectedOptions[0].textContent;
   const qrButton=$('priceQrAction');
   const qrField=$('priceQrField');
   if(qrButton)qrButton.hidden=!['alipay','wechat'].includes(row.method);
@@ -3197,6 +3339,8 @@ function fxDraft(sync=false){
     toggle.disabled=rateChanged||busy;
     input.setAttribute('aria-invalid',String(!modeChanged&&rate===null));
     $('fxRateValidation').hidden=modeChanged||rate!==null;
+    syncSegmented(selector);
+    document.querySelectorAll('[data-fx-auto]').forEach(button=>{const on=button.dataset.fxAuto===String(toggle.checked);button.classList.toggle('active',on);button.setAttribute('aria-pressed',String(on));button.disabled=toggle.disabled;});
   }
   if(modeChanged&&!rateChanged)return {kind:'fx_auto',enabled:toggle.checked};
   if(!modeChanged&&rateChanged&&rate)return {kind:'fx_rate',code,rate};
@@ -3228,13 +3372,13 @@ async function subscriptionFxEditor(){
     managementDraft={type:'fx',current:fx,revisionHash:fx.revision_hash};
     const codes=FX_CODES.map(code=>`<option value="${code}">${code.toUpperCase()}</option>`).join('');
     drawer('fxTitle',`<form id="managementForm" class="fx-editor">
-      <label class="switchline"><span>${esc(t('fxAutoMode'))}</span><input id="fxAuto" type="checkbox" class="switch" ${fx.auto_enabled?'checked':''}></label>
-      <div class="form-field"><label for="fxCode">${esc(t('fxCurrency'))}</label><select class="input" id="fxCode">${codes}</select></div>
-      <div class="form-field"><label for="fxRate">${esc(t('fxManualRate'))} · 1 USD = <span id="fxRateCurrency"></span></label>
-      <input class="input" id="fxRate" inputmode="decimal" autocomplete="off" maxlength="15" aria-describedby="fxRateValidation">
+      <div class="form-field"><label class="screen-reader" for="fxCode">${esc(t('fxCurrency'))}</label>${segmentedSelect('fxCode',FX_CODES.map(code=>[code,code.toUpperCase()]),FX_CODES[0],'is-chips')}</div>
+      <div class="value-block fx-observation" aria-live="polite"><small>${esc(t('fxObserved'))}</small><strong id="fxValueNow"></strong></div>
+      <div class="value-block"><small>${esc(t('fxSource'))}</small><strong id="fxSourceNow"></strong></div>
+      <div class="form-field"><span class="field-label">${esc(t('fxMode'))}</span><div class="two-way" data-fx-mode><input id="fxAuto" type="checkbox" class="screen-reader" tabindex="-1" aria-label="${esc(t('fxAutoMode'))}" ${fx.auto_enabled?'checked':''}><button type="button" data-fx-auto="true">${esc(t('fxModeAuto'))}</button><button type="button" data-fx-auto="false">${esc(t('fxModeManual'))}</button></div></div>
+      <div class="form-field"><label for="fxRate">${esc(t('fxManualRate'))}</label><div class="unit-input"><b>1 USD =</b><input class="input" id="fxRate" inputmode="decimal" autocomplete="off" maxlength="15" aria-describedby="fxRateValidation"><span id="fxRateCurrency"></span></div>
       <p id="fxRateValidation" class="source-note error-text" role="status" hidden>${esc(t('fxInvalidRate'))}</p></div>
-      <div class="fx-observation" aria-live="polite"><span>${esc(t('fxObserved'))}</span><strong id="fxValueNow"></strong><span class="pill gray" id="fxSourceNow"></span></div>
-      <p class="source-note">${esc(t('fxHint'))}</p></form>`,btn('saveChanges','managementPrepare','primary'),'fx-drawer');
+      <p class="source-note">${esc(t('fxHint'))}</p></form>`,btn('saveChanges','managementPrepare','primary'),'sheet-drawer fx-drawer');
     updateFxCurrency();
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('fxTitle',statePanel(errorKey(error)),
     btn('retry','subscriptionFx','primary'),'fx-drawer');}
@@ -3249,10 +3393,12 @@ async function priceSettings(method='visa',plan='10_days'){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     if(!Array.isArray(data.prices)||data.prices.length!==9)throw Error('invalid_prices');
     managementDraft={type:'price',prices:data.prices,priceQrStatus:null,priceQrRefreshTimer:null,priceQrBusy:false};
-    const select=(id,label,options)=>`<div class="form-field"><label for="${id}">${esc(t(label))}</label><select id="${id}" class="input">${options.map(([key,text])=>`<option value="${key}">${esc(text)}</option>`).join('')}</select></div>`;
-    const qrField=(scope,id,title)=>'<div class="form-field"><label for="'+id+'">'+esc(title)+'</label><input id="'+id+'" class="input" type="file" accept="image/jpeg,image/png,image/webp"><p class="form-hint">'+esc(t('paymentQrMediaHint'))+'</p><p class="form-hint" id="'+id+'Status" role="status" aria-live="polite"></p></div>';
-    const body=`<form id="managementForm">${select('priceMethod','method',[['visa','Visa'],['alipay','Alipay'],['wechat','WeChat']])}${select('pricePlan','plan',[['10_days',t('10_days')],['1_month',t('1_month')],['3_months',t('3_months')]])}<div class="form-field"><label for="priceAmount">${esc(t('amount'))} · <span id="priceCurrency"></span></label><input id="priceAmount" class="input" type="number" min="1" max="1000000" step="1" required></div><div id="priceQrField" class="management-qr-inline" hidden><p class="source-note">${esc(t('paymentQrPrivateNote'))}</p>${qrField('subscription','priceQrBaseFile',t('paymentQrImage'))}${qrField('subscription_20','priceQrDiscountFile',t('discount')+' 20% · '+t('paymentQrImage'))}</div></form>`;
-    drawer('subscriptionPrices',body,btn('saveChanges','managementPrepare','primary'));
+    const select=(id,label,options)=>`<div class="form-field"><label for="${id}">${esc(t(label))}</label><select id="${id}" class="input" tabindex="-1">${options.map(([key,text])=>`<option value="${key}">${esc(text)}</option>`).join('')}</select></div>`;
+    const qrField=(scope,id,label)=>`<div class="media-field">${filePick(id,label,imageTypes)}<p class="form-hint" id="${id}Status" role="status" aria-live="polite"></p></div>`;
+    // Penpot «Visa · 1 ой»: the tapped tile already chose the method and the
+    // term, so the sheet holds the current and the new price only.
+    const body=`<form id="managementForm"><div class="price-target" aria-hidden="true">${select('priceMethod','method',[['visa','Visa'],['alipay','Alipay'],['wechat','WeChat']])}${select('pricePlan','plan',[['10_days',t('directoryPlan10Days')],['1_month',t('directoryPlan1Month')],['3_months',t('directoryPlan3Months')]])}</div><div class="value-block"><small>${esc(t('priceCurrent'))}</small><strong id="priceCurrent"></strong></div><div class="form-field"><label for="priceAmount">${esc(t('priceNew'))}</label><div class="unit-input"><input id="priceAmount" class="input" type="number" inputmode="numeric" min="1" max="1000000" step="1" required><span id="priceCurrency"></span></div></div><p class="source-note">${esc(t('priceHint'))}</p><div id="priceQrField" class="management-qr-inline" hidden><p class="source-note">${esc(t('paymentQrPrivateNote'))}</p>${qrField('subscription','priceQrBaseFile','qrPick')}${qrField('subscription_20','priceQrDiscountFile','qrPick20')}<p class="form-hint">${esc(t('paymentQrMediaHint'))}</p></div></form>`;
+    drawer('subscriptionPrices',body,btn('saveChanges','managementPrepare','primary'),'sheet-drawer');
     $('priceMethod').value=method;$('pricePlan').value=plan;
     updatePriceFields();
   }catch(error){
@@ -3271,8 +3417,9 @@ async function priceQrSettings(method=null,plan=null,options={}){
     const qr=data.qr;
     if(!qr||qr.method!==method||qr.plan!==plan)throw Error('invalid_payment_qr');
     managementDraft={type:'payment_qr',method,plan,scope:qr.scope||'subscription',campaignId:qr.campaign_id||null,targetAmount:options.amount||null,current:qr,mediaFile:null};
-    const body=`<form id="managementForm"><p class="source-note">${esc(t('paymentQrPrivateNote'))}</p>${managementFields(qr,'payment_qr')}<div class="form-field"><label for="paymentQrMediaFile">${esc(t('paymentQrImage'))}</label><input class="input" id="paymentQrMediaFile" type="file" accept="image/jpeg,image/png,image/webp"><p class="form-hint">${esc(t('paymentQrMediaHint'))}</p><div id="paymentQrMediaPreview" aria-live="polite"></div><p class="alert" id="paymentQrMediaValidation" role="alert" hidden></p></div></form>`;
-    drawer('paymentQrTitle',body,btn('saveChanges','managementPrepare','primary'));
+    const scopeName=qr.scope==='admin_campaign'?t('discount')+(qr.discount_percent?' '+qr.discount_percent+'%':''):t(qr.scope==='subscription_20'?'qrDiscount20':'qrSubscription');
+    const body=`<form id="managementForm"><p class="sheet-subtitle">${esc(paymentMethodName(method)+' · '+userSelectedDuration(plan)+' · '+scopeName)}</p><div class="value-block"><small>${esc(t('qrCurrent'))}</small><strong>${esc(t(qr.qr_set?'qrCurrentSet':'paymentQrMissing'))}</strong><small>${esc(money(Number(qr.amount),qr.currency))}</small></div><div class="qr-drop"><strong id="paymentQrFileName">${esc(t('qrNoFile'))}</strong><small>${esc(t('qrOnlyTariff'))}</small><div id="paymentQrMediaPreview" aria-live="polite"></div></div>${filePick('paymentQrMediaFile','qrPick',imageTypes)}<p class="form-hint">${esc(t('paymentQrMediaHint'))}</p><p class="source-note">${esc(t('qrAfterSave'))}</p><p class="alert" id="paymentQrMediaValidation" role="alert" hidden></p></form>`;
+    drawer('qrReplaceTitle',body,btn('saveChanges','managementPrepare','primary'),'sheet-drawer');
   }catch(error){
     if(current===drawerId&&at===epoch&&state.actor)drawer('paymentQrTitle',statePanel(errorKey(error)),btn('close','close')+qrRereadButton(method,plan,options.scope||'subscription',options.campaign_id,options.amount));
   }
@@ -3297,16 +3444,6 @@ function adPlacementRule(draft){
     rule.audience===before.audience&&rule.daily_cap===before.daily_cap&&rule.skip_after_seconds===before.skip_after_seconds;
   return scope.length||globalOff?rule:null;
 }
-function adPlacementViews(stats){
-  if(stats?.days!==7||!stats.placements)return '';
-  const placementLabels={...adPlacementLabels,limit_restore:'limitRestore'},placementIds=Object.keys(placementLabels);
-  const labels={...adPlacementClients,unknown:'analyticsUnknown'};
-  const view=(placement,client)=>{
-    const count=stats.placements[placement]?.[client]?.views;
-    return Number.isSafeInteger(count)&&count>=0?count.toLocaleString():'—';
-  };
-  return `<details class="profile-accordion"><summary>${esc(t('adPlacementViewsWeek'))}</summary><div class="acc-inner"><div class="table-wrap ad-placement-stats" tabindex="0" aria-label="${esc(t('adPlacementViewsWeek'))}"><table class="data-table"><thead><tr><th scope="col">${esc(t('platform'))}</th>${placementIds.map(id=>`<th scope="col">${esc(t(placementLabels[id]))}</th>`).join('')}</tr></thead><tbody>${Object.entries(labels).map(([client,label])=>`<tr><th scope="row">${esc(t(label))}</th>${placementIds.map(id=>`<td>${esc(view(id,client))}</td>`).join('')}</tr>`).join('')}</tbody></table></div></div></details>`;
-}
 async function editAdPlacement(placement){
   if(!Object.hasOwn(adPlacementLabels,placement))return;
   closeDrawer();const current=drawerId,at=epoch,label=adPlacementLabels[placement];
@@ -3322,14 +3459,15 @@ async function editAdPlacement(placement){
     managementDraft={type:'setting',kind:'ad_placements',adPlacement:placement,data};
     const rule=value.placements[placement];
     const field=(id,key,number,max,hint)=>`<div class="form-field"><label for="${id}">${esc(t(key))}</label><input class="input" id="${id}" type="number" min="0" max="${max}" step="1" value="${esc(number)}" aria-describedby="${id}Hint" required><p id="${id}Hint" class="form-hint">${esc(t(hint))}</p></div>`;
-    const clients=Object.entries(adPlacementClients).map(([id,key])=>`<label class="management-check"><input type="checkbox" data-ad-placement-client="${id}" ${rule.clients.includes(id)?'checked':''} ${id==='desktop'?'disabled aria-describedby="adPlacementDesktopHint"':''}>${esc(t(key))}</label>`).join('');
+    const clients=Object.entries(adPlacementClients).map(([id,key])=>id==='desktop'
+      ?`<div class="switch-row is-fixed"><span>${esc(t(key))}</span><small id="adPlacementDesktopHint">${esc(t('adPlacementReadOnly'))}</small><input type="checkbox" data-ad-placement-client="desktop" ${rule.clients.includes(id)?'checked':''} disabled hidden aria-describedby="adPlacementDesktopHint"></div>`
+      :`<label class="switch-row"><span>${esc(t(key))}</span><input class="switch" type="checkbox" data-ad-placement-client="${id}" ${rule.clients.includes(id)?'checked':''}></label>`).join('');
     const fields=`<form id="managementForm">
-      <label class="switchline"><span>${esc(t('adPlacementEnabled'))}</span><input class="switch" id="adPlacementEnabled" type="checkbox" ${rule.enabled?'checked':''}></label>
-      <div class="form-field"><label for="adPlacementAudience">${esc(t('adPlacementAudience'))}</label><select class="input" id="adPlacementAudience">${Object.entries(adPlacementAudiences).map(([id,key])=>`<option value="${id}" ${rule.audience===id?'selected':''}>${esc(t(key))}</option>`).join('')}</select></div>
-      <fieldset class="form-field"><legend>${esc(t('statsTabPlatforms'))}</legend><div class="ad-placement-client-grid">${clients}</div><p class="form-hint" id="adPlacementDesktopHint">${esc(t('adPlacementDesktopFixed'))}</p><p class="alert" id="adPlacementScopeValidation" role="alert" hidden>${esc(t('adPlacementClientRequired'))}</p></fieldset>
+      <label class="switch-row is-main"><span>${esc(t('adPlacementEnabled'))}</span><input class="switch" id="adPlacementEnabled" type="checkbox" ${rule.enabled?'checked':''}></label>
+      <div class="placement-types"><small>${esc(t('adPlacementTypes'))}</small><p>${Object.values(courseAdTypeLabels).map(key=>esc(t(key))).join(', ')}</p></div>
+      <fieldset class="placement-clients"><legend>${esc(t('statsTabPlatforms'))}</legend>${clients}<p class="alert" id="adPlacementScopeValidation" role="alert" hidden>${esc(t('adPlacementClientRequired'))}</p></fieldset>
+      <div class="form-field"><label for="adPlacementAudience">${esc(t('adPlacementAudience'))}</label>${segmentedSelect('adPlacementAudience',Object.entries(adPlacementAudiences).map(([id,key])=>[id,t(key)]),rule.audience)}</div>
       <div class="management-form-pair">${field('adPlacementDailyCap','dailyLimit',rule.daily_cap,50,'adPlacementUnlimited')}${field('adPlacementSkipAfter','adPlacementSkip',rule.skip_after_seconds,60,'adPlacementImmediate')}</div>
-      <details class="profile-accordion"><summary>${esc(t('adPlacementTypes'))}</summary><div class="acc-inner"><p class="form-hint">${esc(t('adPlacementTypesHint'))}</p>${Object.values(courseAdTypeLabels).map(key=>`<span class="pill">${esc(t(key))}</span>`).join(' ')}</div></details>
-      ${adPlacementViews(data.stats)}
     </form>`;
     drawer(label,fields,btn('saveChanges','managementPrepare','primary'));
   }catch(error){
@@ -3354,7 +3492,7 @@ async function editSetting(kind,bank=null){
     if(!data.settings||!data.options||(conflict&&typeof data.settings.help_contact?.value!=='string'))throw Error('invalid_settings');
     managementDraft={type:'setting',kind,bank,data};
     const s=data.settings,o=data.options;let body='';
-    if(kind==='ai_model')body=`<div class="form-field"><label for="settingModel">${esc(t(label))}</label><select id="settingModel" class="input">${o.ai_models.map(model=>`<option value="${esc(model)}" ${s.ai_model.model===model?'selected':''}>${esc(model)}</option>`).join('')}</select></div>`;
+    if(kind==='ai_model')body=`<div class="form-field"><label for="settingModel">${esc(t('modelField'))}</label><select id="settingModel" class="input">${o.ai_models.map(model=>`<option value="${esc(model)}" ${s.ai_model.model===model?'selected':''}>${esc(model)}</option>`).join('')}</select></div><p class="source-note">${esc(t('modelHint'))}</p>`;
     else if(kind==='android_update')body=`<div class="form-field"><label for="androidAllowedVersions">${esc(t('androidAllowedVersions'))}</label><select id="androidAllowedVersions" class="input">${o.android_update_allowed_versions.map(n=>`<option value="${n}" ${s.android_update.allowed_versions===n?'selected':''}>${esc(t('androidVersion'+n))}</option>`).join('')}</select></div>`;
     else if(kind==='learning_loop'){
       const loop=s.learning_loop;
@@ -3362,14 +3500,14 @@ async function editSetting(kind,bank=null){
     }
     else{
       let value='',maximum=512;
-      if(kind==='payment_details'){value=s.payment_details[bank];maximum=1500;body=`<p class="setting-target">${bank==='dc_city'?'DC City':'Alif'}</p>`;}
+      if(kind==='payment_details'){value=s.payment_details[bank];maximum=1500;}
       if(kind==='help_contact'){
         value=s.help_contact.value;
         if(conflict)body=statePanel('configChanged')+profileFields([['currentValue',value||t('notSet')]]);
       }
-      body+=`<div class="form-field"><label for="settingValue">${esc(t(conflict?'proposedValue':label))}</label><textarea id="settingValue" class="input setting-value" rows="${kind==='payment_details'?5:3}" maxlength="${maximum}" ${kind==='payment_details'?'required':''}>${esc(value)}</textarea></div>`;
+      body+=`<div class="form-field"><label for="settingValue">${esc(t(conflict?'proposedValue':kind==='payment_details'?'bankDetail':'helpAddress'))}</label><textarea id="settingValue" class="input setting-value ${kind==='help_contact'?'is-line':''}" rows="${kind==='payment_details'?4:1}" maxlength="${maximum}" ${kind==='payment_details'?'required':''}>${esc(value)}</textarea></div><p class="source-note">${esc(t(kind==='payment_details'?'bankDetailHint':'helpAddressHint'))}</p><p class="dirty-note" id="editorDirtyNote" role="status">${esc(t('editorClean'))}</p>`;
     }
-    drawer(label,`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
+    drawer(bank?{text:bank==='dc_city'?'DC City':'Alif'}:label,`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'),bank?'sheet-drawer':'');
     if(conflict){
       // drawer records its baseline in the preceding microtask. Compare
       // against the re-read value, not the carried text or an old revision.
@@ -3757,15 +3895,10 @@ async function courseSettings(){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     coursePolicyRevision=data.revision_hash;
     const policy=data.course_access,selected=policy.mode==='free_until'?'free_until':'subscription';
-    const body='<p class="source-note">'+esc(t('courseHint'))+'</p>'
-      +'<div class="form-field"><label for="courseMode">'+esc(t('courseMode'))+'</label>'
-      +'<select class="input" id="courseMode"><option value="subscription" '+(selected==='subscription'?'selected':'')+'>'+esc(t('courseSubscription'))+'</option>'
-      +'<option value="free_until" '+(selected==='free_until'?'selected':'')+'>'+esc(t('courseFreeUntil'))+'</option></select></div>'
-      +'<div class="form-field" id="courseUntilField" '+(selected!=='free_until'?'hidden':'')+'>'
-      +'<label for="courseUntil">'+esc(t('courseUntil'))+'</label>'
-      +'<input class="input" type="datetime-local" id="courseUntil" value="'+esc(localCourseDate(policy.free_until))+'"></div>'
-      +'<p class="source-note">'+esc(t('updated'))+': '+esc(date(policy.saved_at))+'</p>';
-    drawer('courseAccess',body,btn('saveChanges','coursePrepare','primary'));
+    const body=`<div class="form-field"><label for="courseMode">${esc(t('courseMode'))}</label><select class="input" id="courseMode"><option value="subscription" ${selected==='subscription'?'selected':''}>${esc(t('courseSubscription'))}</option><option value="free_until" ${selected==='free_until'?'selected':''}>${esc(t('courseFreeUntil'))}</option></select></div>
+      <div class="form-field" id="courseUntilField" ${selected!=='free_until'?'hidden':''}><label for="courseUntil">${esc(t('courseUntil'))}</label><input class="input" type="datetime-local" id="courseUntil" value="${esc(localCourseDate(policy.free_until))}"></div>
+      <p class="source-note">${esc(t('courseHint'))}</p>${policy.saved_at?`<p class="source-note">${esc(t('updated'))}: ${esc(date(policy.saved_at))}</p>`:''}`;
+    drawer('courseAccess',body,btn('saveChanges','coursePrepare','primary'),'sheet-drawer');
   }catch(error){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     drawer('courseAccess',statePanel(errorKey(error)),btn('close','close')+btn('retry','courseSettings','primary'));
@@ -3840,15 +3973,11 @@ async function hsk30Settings(){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     const policy=data.hsk30;hsk30Baseline=structuredClone(policy);
     if(!Array.isArray(policy.available_levels)||!Array.isArray(policy.live_levels))throw Error('invalid_hsk30');
-    const pick=(id,value,label)=>'<div class="form-field"><label for="'+id+'">'+esc(t(label))+'</label><select id="'+id+'" class="input"><option value="true" '+(value?'selected':'')+'>'+esc(t('hsk30On'))+'</option><option value="false" '+(!value?'selected':'')+'>'+esc(t('hsk30Off'))+'</option></select></div>';
-    const levels=policy.available_levels.map(level=>'<label class="hsk30-level-option"><input type="checkbox" data-hsk30-level="'+esc(level)+'" '+(policy.live_levels.includes(level)?'checked':'')+'> '+esc(level.toUpperCase())+'</label>').join('');
-    const body='<p class="source-note">'+esc(t('hsk30Note'))+'</p>'
-      +pick('hsk30Enabled',policy.enabled,'hsk30Enabled')
-      +pick('hsk30Pay',policy.unlock_payment_enabled,'hsk30PaymentEnabled')
-      +'<div class="form-field"><label for="hsk30Price">'+esc(t('hsk30Price'))+'</label>'
-      +'<input class="input" id="hsk30Price" type="number" min="1" max="10000" step="1" value="'+esc(policy.unlock_price_tjs)+'" required></div>'
-      +'<fieldset class="form-field"><legend>'+esc(t('hsk30Levels'))+'</legend>'+levels+'</fieldset>';
-    drawer('hsk30Settings',body,btn('saveChanges','hsk30Prepare','primary'));
+    const levels=policy.available_levels.map(level=>`<label class="level-chip"><input type="checkbox" data-hsk30-level="${esc(level)}" ${policy.live_levels.includes(level)?'checked':''}><span>${esc(/^nhsk\d$/i.test(level)?'HSK '+level.slice(-1):level.toUpperCase())}</span></label>`).join('');
+    const body=boolSelect('hsk30Enabled','hsk30Enabled',policy.enabled)+boolSelect('hsk30Pay','hsk30PaymentEnabled',policy.unlock_payment_enabled)
+      +`<div class="form-field"><label for="hsk30Price">${esc(t('hsk30Price'))}</label><div class="unit-input"><input class="input" id="hsk30Price" type="number" inputmode="numeric" min="1" max="10000" step="1" value="${esc(policy.unlock_price_tjs)}" required><span>TJS</span></div></div>
+      <fieldset class="form-field"><legend>${esc(t('hsk30Levels'))}</legend><div class="level-chips">${levels}</div></fieldset><p class="source-note">${esc(t('hsk30Note'))}</p>`;
+    drawer('hsk30Settings',body,btn('saveChanges','hsk30Prepare','primary'),'sheet-drawer');
   }catch(error){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     drawer('hsk30Settings',statePanel(errorKey(error)),btn('close','close')+btn('retry','hsk30Settings','primary'));
@@ -4216,8 +4345,13 @@ async function review(paymentId,previous=null) {
     if(current!==drawerId||!state.actor)return;
     paymentPreview=Object.freeze(structuredClone(preview));confirmation=null;reviewChoice=null;receiptLoaded=false;
     const fingerprint=preview.expected.receipt_sha256;
-    const reject=`<button type="button" class="btn danger" data-action="reject" disabled aria-controls="paymentRejectField" aria-expanded="false">${esc(t('rejectPayment'))}</button>`;
-    drawer('review',summary({payload:preview})+`<p class="alert" id="receiptStatus" role="status">${esc(t(fingerprint?'loading':'receiptMissing'))}</p>${fingerprint?`<img class="receipt-image" id="receiptImage" alt="${esc(t('receipt'))}" hidden>`:''}<div class="form-field" id="paymentRejectField" hidden><label for="rejectReason">${esc(t('reason'))}</label><textarea id="rejectReason" class="input textarea" maxlength="300" required></textarea></div>`,reject+btn('acceptPayment','approve','primary',true));
+    const reject=`<button type="button" class="btn danger" data-action="reject" disabled aria-describedby="paymentRejectField">${esc(t('rejectPayment'))}</button>`;
+    const e=preview.expected,known=state.rows.find(item=>item.payment_id===paymentId);
+    const field=(label,value)=>`<span class="u-mini-field"><small>${esc(t(label))}</small><b>${esc(value)}</b></span>`;
+    const extra=(e.local_amount?field('localAmount',e.local_amount+' '+(e.local_currency||'')):'')+(e.discount_percent?field('discount',e.discount_percent+'% · '+e.discount_source):'');
+    drawer('paymentDetailTitle',`<section class="panel payment-detail review-card"><div class="payment-detail-top"><strong>${esc(known?.name||(e.user_id?'#'+e.user_id:'—'))}</strong><b class="amount-value">${esc(money(e.amount,e.currency))}</b></div><span class="pill amber">${esc(t('pending'))}</span><div class="payment-detail-fields">${field('paymentId','#'+paymentId)}${field('account',e.user_id?'#'+e.user_id:'—')}${field('source',paymentMethodName(e.payment_method))}${field('paymentTariff',userSelectedDuration(e.plan_type))}${field('platform',paymentPlatform(e.source))}${field('paymentSent',date(e.submitted_at))}${extra}</div></section>
+      <section class="panel review-receipt"><h3>${icon('shield')}${esc(t('protectedReceipt'))}</h3><p class="alert" id="receiptStatus" role="status">${esc(t(fingerprint?'loading':'receiptMissing'))}</p>${fingerprint?`<img class="receipt-image" id="receiptImage" alt="${esc(t('receipt'))}" hidden>`:''}</section>
+      <div class="form-field" id="paymentRejectField"><label for="rejectReason">${esc(t('rejectReasonLabel'))}</label><textarea id="rejectReason" class="input textarea" rows="1" maxlength="300"></textarea></div>`,reject+btn('acceptPayment','approve','primary',true),'sheet-drawer review-drawer');
     if(fingerprint) {
       const image=$('receiptImage'),status=$('receiptStatus');
       const settleReceipt=loaded=>{
@@ -4236,11 +4370,9 @@ async function review(paymentId,previous=null) {
 }
 async function prepareDecision(decision){
   if(!receiptLoaded||!paymentPreview||!state.actor||managementPreparing||signing)return;
-  const field=$('paymentRejectField'),reason=$('rejectReason');
-  const rejecting=decision==='reject',wasHidden=field.hidden;
-  field.hidden=!rejecting;
-  $('drawerFoot').querySelector('[data-action="reject"]').setAttribute('aria-expanded',String(rejecting));
-  if(rejecting&&(wasHidden||!reason.value.trim())){reason.focus();return;}
+  const reason=$('rejectReason');
+  if(decision==='reject'&&!reason.value.trim()){reason.setAttribute('aria-invalid','true');reason.focus();return;}
+  reason.removeAttribute('aria-invalid');
   await singleEditorAction(()=>prepareDecisionCommand(decision));
 }
 async function prepareDecisionCommand(decision) {
@@ -4568,9 +4700,23 @@ let currentInboxRows=[];
 let activeInboxDetail=null,inboxFixing=false;
 const fixLabels={fixed:'Тузатилди ✅',apk:'Янги версияда тузатилди 📲',confirm:'Муаммо ҳақиқатан ҳал қилинганини тасдиқлайсизми? Фойдаланувчига хабар юборилади.',queued:'Хатолик тузатилди. Фойдаланувчига хабар навбатга қўйилди ✅'};
 const fixText=key=>fixLabels[key];
+// Penpot «Хабар фильтрлари»: status, period, source and search of one bounded read.
+const inboxFilterDefaults={status:'all',period:'all_time',source:'all',search:''};
+let inboxFilter={...inboxFilterDefaults};
+const inboxFilterSources=[['all','inboxSourceAll'],['payment','inboxSourcePayment'],['android','inboxSourceAndroid'],['bot','inboxSourceBot'],['release','inboxSourceRelease'],['technical','inboxSourceTechnical']];
+function inboxFilterBar(){
+  if(feedbackUserId||inboxSource!=='all')return '';
+  const select=(id,label,options,value,visible)=>`<label class="inbox-select ${value!==options[0][0]?'is-active':''}"><span class="${visible?'':'screen-reader'}">${esc(t(label))}</span><select id="${id}" data-inbox-filter="${id.slice(5).toLowerCase()}">${options.map(([key,text])=>`<option value="${key}" ${key===value?'selected':''}>${esc(t(text))}</option>`).join('')}</select></label>`;
+  const extra=inboxFilter.source!=='all'||inboxFilter.period!=='all_time';
+  return `<div class="inbox-filters">${select('inboxStatus','status',[['all','inboxStatusAll'],['new','inboxStatusNew'],['resolved','inboxStatusResolved']],inboxFilter.status)}<button type="button" class="btn soft ${extra?'is-active':''}" data-inbox-filters aria-expanded="${extra}" aria-controls="inboxFilterPanel">${esc(t('filters'))}</button></div><div id="inboxFilterPanel" class="inbox-filter-fields" ${extra?'':'hidden'}>${select('inboxPeriod','period',[['all_time','all_time'],['weekly','weekly'],['monthly','monthly']],inboxFilter.period,true)}${select('inboxSource','source',inboxFilterSources,inboxFilter.source,true)}</div><form id="inboxSearchForm" class="inbox-search"><label class="screen-reader" for="inboxSearch">${esc(t('inboxSearch'))}</label><input id="inboxSearch" type="search" enterkeyhint="search" minlength="3" maxlength="80" value="${esc(inboxFilter.search)}" placeholder="${esc(t('inboxSearch'))}" autocomplete="off"></form>`;
+}
+async function applyInboxFilter(change){
+  inboxFilter={...inboxFilter,...change};await inbox(null,null,'all',null,true);
+}
 function inboxRequest(before=null,userId=feedbackUserId,requestSignal=null) {
-  return api('inbox/list',{source:inboxSource,priority:'all',status:'all',period:'all_time',
-    search:null,user_id:userId,before,limit:30},{requestSignal});
+  const own=!userId&&inboxSource==='all',search=own&&inboxFilter.search.length>=3?inboxFilter.search:null;
+  return api('inbox/list',{source:own?inboxFilter.source:inboxSource,priority:'all',status:own?inboxFilter.status:'all',period:own?inboxFilter.period:'all_time',
+    search,user_id:userId,before,limit:30},{requestSignal});
 }
 function stopInboxRefresh(){
   clearTimeout(inboxRefreshTimer);inboxRefreshTimer=null;
@@ -4648,7 +4794,7 @@ function paymentInboxOrigin(row){
 }
 function renderInboxList(scrollTop=0,origin=null){
   const body='<div class="inbox-shell inbox-minimal">'+
-    (feedbackUserId?'<p class="inbox-account">'+esc(t('account'))+' #'+esc(feedbackUserId)+'</p>':'')+
+    (feedbackUserId?'<p class="inbox-account">'+esc(t('account'))+' #'+esc(feedbackUserId)+'</p>':'')+inboxFilterBar()+
     (!feedbackUserId&&inboxUnread?.unread_count?
       '<div class="inbox-bulk-tools"><button type="button" class="inbox-bulk-read" data-inbox-mark-all '+(inboxBulkReading?'disabled aria-busy="true"':'')+'>'+
       icon('check')+esc(t('inboxMarkAllRead'))+'</button></div>':'')+
@@ -4803,7 +4949,7 @@ async function openInbox(source,id) {
       opened={...row,...detail};
     }
     activeInboxDetail=opened;
-    drawer('feedback',inboxDetails(opened),null,'inbox-drawer');
+    drawer(['bot','release'].includes(opened.source)?'inboxFeedbackDetail':'inboxMessageDetail',inboxDetails(opened),null,'inbox-drawer inbox-detail-drawer');
     drawerBack=()=>renderInboxList(inboxListScrollTop);
   }catch(error){
     if(current!==drawerId||at!==epoch||!state.actor)return;
@@ -4838,8 +4984,9 @@ async function refreshInboxUnread(requestSignal=null) {
     bell.setAttribute('aria-label',t('feedback')+' · '+t('inboxUnread')+': '+(data.capped?'99+':data.unread_count));
   }catch(_){/* Never invent a zero badge on an unavailable private read. */}
 }
-async function inbox(before=null,userId=null,source='all',origin=null) {
+async function inbox(before=null,userId=null,source='all',origin=null,keepFilter=false) {
   if(origin&&(origin.epoch!==epoch||!state.actor))return;
+  if(!origin&&!keepFilter)inboxFilter={...inboxFilterDefaults};
   closeDrawer();feedbackUserId=userId;inboxSource=source;inboxWindowBefore=before;
   inboxNextCursor=null;currentInboxRows=[];inboxListScrollTop=origin?.scrollTop||0;
   const current=drawerId,at=epoch;
@@ -5019,7 +5166,7 @@ async function ownerSecurity(){
       return '<article class="owner-key-row"><div><strong>'+esc(label)+'</strong><small>'+esc(stamp)+
         '</small></div><button type="button" class="btn" data-owner-key-revoke="'+esc(row.id)+'" '+
         'aria-label="'+esc(t('ownerKeyRevoke')+' · '+label+' · '+stamp)+'" '+(last?'disabled':'')+'>'+
-        esc(t('ownerKeyRevoke'))+'</button></article>';
+        esc(t('ownerKeyRevokeShort'))+'</button></article>';
     }).join('');
     const note=last?'<p class="source-note">'+esc(t('ownerLastKey'))+'</p>':
       data.has_more?'<p class="source-note">'+esc(t('ownerKeysLimited'))+'</p>':'';
@@ -5140,6 +5287,11 @@ async function action(name) {
   if(name==='copyOwnerBackup'){await copyOwnerBackup();return;}
   if(name==='mcpConnections'){await mcpConnections();return;}
   if(name==='pushSettings'){await pushSettings();return;}
+  if(name==='homeActions'){homeActionsOpen=!homeActionsOpen;const top=window.scrollY;render();window.scrollTo(0,top);document.querySelector('[data-action="homeActions"]')?.focus({preventScroll:true});return;}
+  if(name==='sectionBack'){await stepBack();return;}
+  if(name==='adPlacementsOpen'){pushSectionBack();state.marketingTab='placements';await load();window.scrollTo(0,0);return;}
+  if(name==='lavaMenu'){drawer('lavaTop',`<div class="management-list">${managementRow(t('lavaSettings'),'data-action="lavaSettings"','sliders')}${managementRow(t('lavaPayments'),'data-action="lavaPayments"','wallet')}</div>`,'','sheet-drawer');return;}
+  if(name==='homePrices'){pushSectionBack();state.route='payments';state.financeTab='prices';await load();return;}
   if(name==='homeLimits'){pushSectionBack();state.route='course';state.courseTab='access';await load();return;}
   if(name==='courseSettings'){await courseSettings();return;}
   if(name==='limitsPrepare'){await prepareCourseLimits();return;}
@@ -5260,7 +5412,7 @@ function trackDrawerLayer(outgoing){
 // Each back step keeps its own tab, filters, list position and scroll.
 function sectionEntry(){
   const workspace=document.querySelector('#root .workspace');
-  return {route:state.route,statsTab:state.statsTab,courseTab:state.courseTab,financeTab:state.financeTab,
+  return {route:state.route,statsTab:state.statsTab,courseTab:state.courseTab,marketingTab:state.marketingTab,financeTab:state.financeTab,
     status:state.status,query:state.query,segment:state.segment,platforms:[...state.platforms],
     platformCriterion:state.platformCriterion,cursor:state.cursor,previous:[...state.previous],
     scrollY:window.scrollY,screen:workspace?inertCopy(workspace):null};
@@ -5272,7 +5424,7 @@ function pushSectionBack(){
 }
 async function restoreSectionEntry(entry){
   state.route=entry.route;state.statsTab=entry.statsTab;state.courseTab=entry.courseTab;
-  state.financeTab=entry.financeTab;state.status=entry.status;state.query=entry.query;state.segment=entry.segment;
+  state.financeTab=entry.financeTab;state.marketingTab=entry.marketingTab||'campaigns';state.status=entry.status;state.query=entry.query;state.segment=entry.segment;
   state.platforms=[...entry.platforms];state.platformCriterion=entry.platformCriterion;
   state.cursor=entry.cursor;state.previous=[...entry.previous];userFilterOpen=false;
   await load();
@@ -5461,9 +5613,14 @@ document.addEventListener('click',event=>{
   }
   const button=event.target.closest('button');
   if(!button){const row=event.target.closest('tr[data-user-row]');if(row){userProfile(Number(row.dataset.userRow));return;}}
+  if(!button){const link=event.target.closest('tr.payment-row')?.querySelector('.directory-row-link');if(link){link.click();return;}}
   if(!button||button.disabled)return;
   const run=async()=>{
-    if(button.hasAttribute('data-user-filter-toggle')){
+    if(button.hasAttribute('data-user-filter-close')){
+      userFilterOpen=false;const panel=$('userFilterPanel'),toggle=document.querySelector('[data-user-filter-toggle]');
+      if(panel)panel.hidden=true;toggle?.setAttribute('aria-expanded','false');toggle?.focus();
+    }
+    else if(button.hasAttribute('data-user-filter-toggle')){
       userFilterOpen=!userFilterOpen;
       const panel=$('userFilterPanel');
       if(panel)panel.hidden=!userFilterOpen;
@@ -5575,6 +5732,14 @@ document.addEventListener('click',event=>{
       await loadFeedbackStats();
     }
     else if(button.dataset.status){state.status=button.dataset.status;state.cursor=null;state.previous=[];await load();}
+    else if(button.hasAttribute('data-inbox-filters')){const panel=$('inboxFilterPanel');panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));}
+    else if(button.dataset.statsOpen){document.querySelector(`.stats-category-tabs [data-stats-tab="${button.dataset.statsOpen}"]`)?.click();}
+    else if(button.dataset.fxAuto){$('fxAuto').checked=button.dataset.fxAuto==='true';updateEditorSaveEnabled();}
+    else if(button.hasAttribute('data-ledger-reverse')){const select=$('ledgerOperation');select.value='reverse';$('drawerTitle').textContent=t('ledgerReverseTitle');button.remove();select.dispatchEvent(new Event('change',{bubbles:true}));}
+    else if(button.dataset.langTab){showLangPanel(button.dataset.langTab);}
+    else if(button.dataset.segmentValue){const select=button.parentElement.querySelector('select');if(select.disabled)return;select.value=button.dataset.segmentValue;select.dispatchEvent(new Event('change',{bubbles:true}));select.dispatchEvent(new Event('input',{bubbles:true}));}
+    else if(button.dataset.courseLimitPlan){keepCourseEdits();courseLimitPlan=button.dataset.courseLimitPlan;render();document.querySelector(`[data-course-limit-plan="${courseLimitPlan}"]`)?.focus({preventScroll:true});}
+    else if(button.dataset.paymentDetail){openPaymentDetail(Number(button.dataset.paymentDetail));}
     else if(button.dataset.review){await review(Number(button.dataset.review));}
     else if(button.dataset.userDetail){await userProfile(Number(button.dataset.userDetail));}
     else if(button.dataset.accessUser){accessGrantForm(Number(button.dataset.accessUser));}
@@ -5604,14 +5769,28 @@ document.addEventListener('input',event=>{
   if(event.target.matches('[data-course-limit]'))courseLimitTouched[courseLimitPlan]=true;
   if(event.target.matches('[data-course-limit],#courseTrialDays,#courseTrialReason'))keepCourseEdits();
 });
+// A required field in another language tab or a folded group is shown before
+// the browser points at it.
+let revealingInvalid=false;
+document.addEventListener('invalid',event=>{
+  const panel=event.target.closest?.('[data-lang-panel]'),fold=event.target.closest?.('details:not([open])');
+  if(revealingInvalid||(!panel?.hidden&&!fold))return;
+  revealingInvalid=true;queueMicrotask(()=>{revealingInvalid=false;});
+  if(panel?.hidden)showLangPanel(panel.dataset.langPanel);
+  if(fold)fold.open=true;
+},true);
 document.addEventListener('change',event=>{
+  if(event.target.matches('[data-segmented] select'))syncSegmented(event.target);
+  if(event.target.id==='campaignSendWhen'){$('campaignSendAtField').hidden=event.target.value!=='later';if(event.target.value!=='later')$('campaignSendAt').value='';updateEditorSaveEnabled();}
+  if(event.target.matches('[data-inbox-filter]')){void applyInboxFilter({[event.target.dataset.inboxFilter]:event.target.value});return;}
   if(event.target.id==='portfolioType'){const field=$('portfolioCategoryField'),expense=event.target.value==='expense';if(field){field.hidden=!expense;$('portfolioCategory').required=expense;}}
   if(event.target.id==='fxCode'){updateFxCurrency();return;}
   if(event.target.id==='ledgerOperation'){updateManagementAction();return;}
   if(event.target.id==='discountOperation'){if($('discountStateFields'))$('discountStateFields').hidden=event.target.value==='send';updateManagementAction();return;}
+  if(event.target.id==='paymentQrMediaFile')$('paymentQrFileName').textContent=event.target.files?.[0]?.name||t('qrNoFile');
   if(event.target.id==='campaignMediaFile'){void stageCampaignMedia(event.target.files?.[0]);return;}
   if(['campaignButtonAction','campaignButtonCustom'].includes(event.target.id))updateCampaignButtonFields();
-  if(event.target.id==='courseLimitPlan'){keepCourseEdits();courseLimitPlan=event.target.value;render();return;}
+  if(event.target.id==='courseTrialEnabled'){const pill=event.target.parentElement.querySelector('.pill');if(pill){pill.textContent=cx(event.target.checked?'yes':'no');pill.className='pill '+(event.target.checked?'green':'gray');}}
   if(event.target.matches('[data-course-window],#courseTrialEnabled')){
     if(event.target.matches('[data-course-window]'))courseLimitTouched[courseLimitPlan]=true;
     keepCourseEdits();return;
@@ -5701,6 +5880,7 @@ document.addEventListener('change',event=>{
   if(event.target.closest?.('#drawerContent'))queueMicrotask(updateEditorSaveEnabled);
 });
 document.addEventListener('submit',event=>{
+  if(event.target.id==='inboxSearchForm'){event.preventDefault();const value=$('inboxSearch').value.trim();if(value.length===1||value.length===2){$('inboxSearch').reportValidity();return;}void applyInboxFilter({search:value});return;}
   if(event.target.id==='managementForm'){event.preventDefault();prepareManagement();}
   else if(event.target.id==='searchForm'){event.preventDefault();state.query=$('userQuery').value;state.cursor=null;state.previous=[];load();}
 
@@ -5724,7 +5904,7 @@ document.addEventListener('keydown',event=>{
       return;
     }
   }
-  const statsTab=event.target.closest?.('[data-stats-tab]');
+  const statsTab=event.target.closest?.('.stats-category-tabs [data-stats-tab]');
   if(statsTab&&['ArrowLeft','ArrowRight','Home','End'].includes(event.key)){
     const tabs=[...statsTab.closest('.stats-category-tabs').querySelectorAll('[data-stats-tab]')];
     const index=tabs.indexOf(statsTab),n=tabs.length;
