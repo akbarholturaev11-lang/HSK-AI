@@ -1156,7 +1156,7 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await page.locator('[data-stats-tab=sources]').click()
         await expect(page.locator('.stats-category-content .analytics-panel')).to_have_count(3)
         await page.locator('[data-stats-tab=report]').click()
-        await expect(page.locator('.feedback-analysis')).to_contain_text('Шикоятлар таҳлили')
+        await expect(page.locator('.feedback-analysis')).to_contain_text('Фикрлар таҳлили')
         # Task 5.2: freshness per platform. A platform with no verified records
         # stays listed with a dash; only counts and dates reach the page.
         # Audit #40: the global quality table says it ignores filter and period.

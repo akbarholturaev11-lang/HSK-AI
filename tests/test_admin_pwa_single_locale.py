@@ -87,8 +87,8 @@ class AdminPwaSingleLocaleTests(unittest.TestCase):
         app = (ASSETS / "app.js").read_text(encoding="utf-8")
         self.assertNotIn("drawerLocale", app)
         self.assertNotIn("languageSelect(", app)
-        self.assertIn('id="noticeLanguage"', app)
-        self.assertIn("select('newAdLanguage','language',[['uz','UZ'],['ru','RU'],['tj','TJ']", app)
+        self.assertIn("segmentedSelect('noticeLanguage',['uz','ru','tj']", app)
+        self.assertIn("segmentedSelect('newAdLanguage',[['uz','UZ'],['ru','RU'],['tj','TJ']", app)
         self.assertIn("['uz','ru','tj']", app)
 
     def test_fixed_push_copy_keeps_the_category_and_never_uses_delivery_payload_text(self):

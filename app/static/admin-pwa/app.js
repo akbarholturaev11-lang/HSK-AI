@@ -931,7 +931,7 @@ const entryPlatformNames={pwa:'PWA',android:'Android',macos:'macOS',windows:'Win
 const userEntryPlatform=row=>entryPlatformNames[row.entry_platform]||t('analyticsUnknown');
 function userSummary(row){
   const raw=String(row.username||'').trim(),handle=raw?(raw.startsWith('@')?raw:'@'+raw):'—';
-  const pending=row.has_pending_payment?' · <span class="directory-pending">'+esc(t('directoryPending'))+'</span>':'';
+  const pending=row.has_pending_payment?'<span class="directory-pending">'+esc(t('directoryPending'))+'</span>':'';
   const details='<span class="person"><span class="mini-avatar" aria-hidden="true">'+esc((row.name||'H').trim().charAt(0).toUpperCase())+'</span><span class="directory-person"><strong>'+esc(row.name||'—')+'</strong><small>'+esc(handle)+' · #'+esc(row.user_id)+pending+'</small></span></span>';
   const fields=[
     ['directoryAge',accountAge(row.created_at)],
