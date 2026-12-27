@@ -13,6 +13,7 @@ import com.pomp.hskai.core.network.MediaUrl
 import com.pomp.hskai.core.time.AppClock
 import com.pomp.hskai.core.text.ResetTime
 import com.pomp.hskai.data.api.StoriesFeedDto
+import com.pomp.hskai.data.api.StoriesLimitDto
 import com.pomp.hskai.data.api.StoryAskRequest
 import com.pomp.hskai.data.api.StoryCardDto
 import com.pomp.hskai.data.api.StoryCheckDto
@@ -110,6 +111,9 @@ class StoriesViewModel(
     /** What was watched to its end here, also before the server has heard of it. */
     private val behind = mutableSetOf<String>()
     private var left: Int? = null
+
+    /** The refusal of the next new part, which came with the last free one, and when. */
+    private var gate: Pair<ApiError.LimitReached, Long>? = null
     private var cur: Playing? = null
 
     /** Grows with every change of the part; an older answer is dropped. */
@@ -210,7 +214,10 @@ class StoriesViewModel(
     /** What is asked for [ahead] crosses the count of the part on the screen, so it does not say how many are left. */
     private fun learn(answer: StoriesFeedDto, ahead: Boolean = false) {
         answer.parts.forEach { parts[key(it.series, it.part)] = it }
-        if (!ahead) left = answer.limit.remaining
+        if (!ahead) {
+            left = answer.limit.remaining
+            shut(answer.limit)
+        }
         _state.update { state ->
             val fresh = answer.series.associateBy { it.series }
             state.copy(
@@ -503,6 +510,7 @@ class StoriesViewModel(
                     parts[part.key] = part.part.copy(video = answer.video, light = answer.light)
                 }
                 answer.remaining?.let { left = it }
+                answer.limit?.let(::shut)
                 ApiResult.Success(answer.check)
             }
             is ApiResult.Failure -> {
@@ -525,17 +533,28 @@ class StoriesViewModel(
         }
     }
 
-    /** Today's new parts are watched. The server says so itself, with what it offers. */
+    private fun shut(limit: StoriesLimitDto) {
+        gate = if (limit.allowed) null else
+            ApiError.LimitReached(limit.limitText, limit.resetAt, R.string.hsk_course_stories_limit, limit.offer) to tools.now()
+    }
+
+    /**
+     * Today's new parts are watched. The server has said so with the last of them, so the limit window opens at once; it is
+     * asked all the same, because Pro may have come on another device.
+     */
     private fun spent() {
         val part = cur ?: return
-        _state.update { it.copy(panel = StoryPanel.Wait) }
+        val known = gate?.takeIf { (error, at) ->
+            tools.now() - at < GATE_MILLIS && AppClock.now() < (ResetTime.instant(error.resetAt)?.toEpochMilli() ?: 0L)
+        }?.first
+        if (known != null) limit(part, known) else _state.update { it.copy(panel = StoryPanel.Wait) }
         scope.launch {
             val result = begin(part).await()
             if (part !== cur) return@launch
             if (result is ApiResult.Success) {
                 put(parts.getValue(part.key))
                 play()
-            } else if ((result as ApiResult.Failure).error.isTrouble()) {
+            } else if (known == null && (result as ApiResult.Failure).error.isTrouble()) {
                 trouble(R.string.hsk_course_stories_failed, ::spent)
             }
         }
@@ -721,6 +740,7 @@ class StoriesViewModel(
     }
 
     private fun limit(part: Playing, error: ApiError.LimitReached) {
+        if (_state.value.panel is StoryPanel.Limit) return // it is open already, the server has only said so too
         closeSheet(silent = true)
         quiet()
         buttons(true)
@@ -737,8 +757,13 @@ class StoriesViewModel(
         open(series, part)
     }
 
+    override fun closeLimit() = _state.update { state ->
+        state.copy(panel = (state.panel as? StoryPanel.Limit)?.copy(open = false) ?: state.panel)
+    }
+
     /** Pro came on at the limit: the part it stopped at goes on. */
     override fun opened() {
+        gate = null
         val part = cur?.part ?: return
         parts.clear()
         open(part.series, part.part)
@@ -978,6 +1003,9 @@ class StoriesViewModel(
     }
 
     private companion object {
+        /** So long the refusal that came ahead is as good as a new one. */
+        const val GATE_MILLIS = 300_000L
+
         /** A part is counted by the day's limit only after this many seconds: passing by costs nothing. */
         const val COUNTED_AFTER = 5f
 

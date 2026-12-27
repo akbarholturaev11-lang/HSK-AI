@@ -25,9 +25,18 @@ The feed SHALL open on the next unfinished part of the series the learner watche
 - **WHEN** the feed has not arrived yet
 - **THEN** Back, settings, the AI line and the shape of the text are there at once, on the same background as the ready page
 
+### Requirement: Every level has something to watch
+
+A learner of HSK 1 SHALL also get the series of HSK 2, and a learner of HSK 4 those of HSK 3, in the same course and after the series of their own level.
+
+#### Scenario: A level without series of its own
+
+- **WHEN** a learner of HSK 1 opens Lenta and no series is made for HSK 1
+- **THEN** the series of HSK 2 are there, with the words that are new to this learner marked
+
 #### Scenario: No published series for the level
 
-- **WHEN** no series fits the learner's level and track
+- **WHEN** no series fits the learner's level or the one beside it
 - **THEN** the tab says so and leads to Trenirovka, without an error
 
 ### Requirement: Every word can be opened
@@ -126,7 +135,17 @@ The server SHALL decide whether a new part may start, by the daily limit of the 
 #### Scenario: The free limit is spent
 
 - **WHEN** a free learner has used today's new parts and asks for one more
-- **THEN** the server refuses it, the learner sees when the next part opens, and earlier parts still play
+- **THEN** the limit window of the app opens over the part that waits, with the words of Lenta, and after it is left the learner sees when the next part opens, and earlier parts still play
+
+#### Scenario: The window is ready before it is needed
+
+- **WHEN** the last free part of the day starts
+- **THEN** the server's answer carries the refusal of the next one with its offer, the client loads the window and its plans while the video plays, and the tap on the next part opens it without waiting for the network
+
+#### Scenario: Access has changed on another device
+
+- **WHEN** the window opened from the refusal that came ahead, and the server now lets the learner in
+- **THEN** the part is open under the window
 
 #### Scenario: Limit inside a part
 
@@ -260,7 +279,7 @@ A new part SHALL be hidden from learners until it is complete and opened by its 
 
 ### Requirement: Lenta is shown once as a new section
 
-A learner who can open Lenta and has not watched it SHALL get one window in the middle of the course home: a film's picture, the name on one line, at most two short lines under it and, last, one button that opens Lenta. It SHALL come once for the account on every device, never on the account's first day, never without a series for the learner's level, and never beside another window. It SHALL be closable without opening Lenta.
+A learner who can open Lenta and has not watched it SHALL get one window in the middle of the course home: a film's picture, the name on one line, at most two short lines under it and, last, one button that opens Lenta. It SHALL come once for the account on every device, never on the account's first day, never without a series the learner gets by level, and never beside another window. It SHALL be closable without opening Lenta.
 
 #### Scenario: Lenta is opened for everybody
 

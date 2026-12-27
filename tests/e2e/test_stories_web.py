@@ -21,7 +21,7 @@ FIRE, MOON = "fire-mountain", "moon-tea"
 DEMO = story_content.load(story_content.ROOT / f"{FIRE}.json")
 NAMES = {MOON: ("月亮茶", {"uz": "Oy choyi", "ru": "Лунный чай", "tj": "Чойи моҳ"})}
 LIMIT = {"ok": False, "allowed": False, "action": "story.part", "state": "FREE", "limit": 3, "used": 3, "remaining": 0,
-         "window": "daily", "reset_at": "2026-12-26T19:00:00Z", "reason": "daily_limit",
+         "window": "daily", "reset_at": "2099-12-26T19:00:00Z", "reason": "daily_limit",
          "error": "free_feature_limit_reached",
          "paywall": {"surface": "practice", "checkout_allowed": True, "plan_hint": "3_months"}}
 OFFER = {"door": "story_part", "offer": "trial", "opens_at": "2099-12-26T19:00:00Z", "free_path": "wait",
@@ -75,7 +75,7 @@ class Lenta(Course):
         self.ask_steps = ["processing", "done"]
         self.films, self.credit = [], "HSK AI · own drawing"  # the videos the page has asked for
         self.blobs, self.flow, self.pieces = [], in_pieces() if flow else b"", []  # what the page has asked for in pieces
-        self.feedback, self.asks = [], False
+        self.feedback, self.asks, self.silent, self.prices = [], False, False, []
         kwargs.setdefault("training", {"stories": stories, "recognition": 12})
         super().__init__(browser, host, **kwargs)
 
@@ -105,7 +105,7 @@ class Lenta(Course):
                 words |= set(layers[-1]["words"])
                 if not known and left:
                     left -= 1
-        return {"ok": True, "limit": {**LIMIT, "ok": self.left != 0, "allowed": self.left != 0, "remaining": self.left},
+        return {"ok": True, "limit": self.spent() if self.left == 0 else {**LIMIT, "ok": True, "allowed": True, "remaining": self.left},
                 "saved": sorted(words & set(self.saved)), "new": sorted(words & set(self.new)),
                 "due": sorted(words & set(self.due)), "parts": layers, "series": [{
                     "series": one, "zh": self.part(one, 1)[0].zh, "title": getattr(self.part(one, 1)[0].title, body["language"]),
@@ -114,16 +114,20 @@ class Lenta(Course):
                     "credit": self.credit,
                     "done": [n for n in range(1, self.parts[one] + 1) if (one, n) in self.finished]} for one in order]}
 
+    def spent(self):
+        return {**LIMIT, **({"offer": self.offer} if self.offer else {})}
+
     def start(self, body):
-        at = (body["series"], body["part"])
+        at, last = (body["series"], body["part"]), {}
         if at not in self.started:
             if self.left == 0:
-                return {**LIMIT, **({"offer": self.offer} if self.offer else {})}
+                return self.spent()
             self.started.add(at)
             self.left = self.left and self.left - 1
+            last = {"limit": self.spent()} if self.left == 0 else {}
         _, piece = self.part(*at)
         shown = [piece.check[1], piece.check[0], piece.check[2]]
-        return {"ok": True, **story_content.films(piece, MEDIA), "answered": at in self.finished, "remaining": self.left,
+        return {"ok": True, **story_content.films(piece, MEDIA), "answered": at in self.finished, "remaining": self.left, **last,
                 "check": {"word": piece.check[0], "options": [getattr(piece.words[one].g, body["language"]) for one in shown],
                           "right": 1}}
 
@@ -169,6 +173,8 @@ class Lenta(Course):
                 else:
                     route.fulfill(status=status[0], json={"ok": False, "error": status[1], **(status[2] if len(status) > 2 else {})})
                 return
+            if self.silent:
+                return
             answer = getattr(self, command)({**body, "language": self.lang})
             route.fulfill(status=200 if answer["ok"] else 403, json=answer)
         elif "/pwa/feedback/ordinary/" in url.path:
@@ -194,6 +200,12 @@ class Lenta(Course):
             route.fulfill(status=404, body="")
         elif url.path == "/iphone-pwa/dictionary":
             route.fulfill(path=str(quests.STATIC / "hsk-lugat.html"), content_type="text/html")
+        elif url.path in ("/api/subscription-miniapp/overview", "/api/v3/pwa/subscription/overview"):
+            self.prices.append(json.loads(route.request.post_data)["source"])
+            if not self.silent:
+                route.fulfill(json={"ok": True, "lava": {"mode": "both", "plans": [
+                    {"plan_type": "1_month", "amount": "10.00", "currency": "USD"},
+                    {"plan_type": "12_months", "amount": "90.00", "currency": "USD"}]}})
         elif url.path.endswith("/trial/start"):
             self.trials.append(route.request.headers.get("x-hsk-offer-door"))
             self.left = None
@@ -459,28 +471,41 @@ def test_a_question_about_the_line(lenta):
     it.playing()
 
 
+#: What the page asks of the Pro window, in place of the window.
+PRO_SPY = "window.pro = []; window.openLimitPro = (...all) => { pro.push(all) }; 0"
+
+
 def test_the_day_is_spent(lenta):
     it = lenta(left=0, done=[(FIRE, 1)])
+    it.page.evaluate(PRO_SPY)
     page = it.enter()
-    page.locator(".le-pro").wait_for()
-    assert it.commands == ["feed", "start"], "the server says it, once"
+    it.wait("window.pro.length")
+    page.wait_for_timeout(NEVER)
+    assert it.commands == ["feed", "start"], "the server hears of it, once"
+    assert page.evaluate("pro.map(all => all[0])") == ["v3_story_limit"], "the window of every other limit, once"
+    # Under the window stays the part that waits, with the way to the watched ones and no other offer.
     assert page.locator(".le-end h2").inner_text() == text("uz", "stories.limit")
     assert page.locator(".le-end p").inner_text() == text("uz", "stories.tomorrow")
+    assert page.locator(".le-end button").count() == 1
+    assert f"/{FIRE}/2.webp" in page.evaluate("getComputedStyle(document.querySelector('.le-pic')).backgroundImage"), "an iPhone has no other picture"
     it.shot("limit")
-    page.evaluate("window.pro = []; window.openLimitPro = (...all) => { pro.push(all) }; 0")
-    page.locator(".le-pro").click()
-    assert page.evaluate("pro.map(all => all[0])") == ["v3_story_limit"]
+    # The same page does not ask again; the next part that is asked for does.
+    page.evaluate("App.show('course')")
+    it.tab("stories")
+    page.wait_for_timeout(NEVER)
+    assert page.evaluate("pro.length") == 1
+    page.keyboard.press("ArrowDown")
+    it.wait("window.pro.length === 2")
     page.locator(".le-again").click()
     it.playing()
-    assert page.evaluate("document.querySelector('.le video').src").endswith(f"/{FIRE}/1.mp4")
+    assert page.evaluate("document.querySelector('.le video').src").endswith("/1.mp4")
 
 
 def test_pro_opens_the_part_it_stopped_at(lenta):
     it = lenta(left=0)
+    it.page.evaluate("window.openLimitPro = (source, leave, paid) => { window.paid = paid }; 0")
     page = it.enter()
-    page.locator(".le-pro").wait_for()
-    page.evaluate("window.openLimitPro = (source, leave, paid) => { window.paid = paid }; 0")
-    page.locator(".le-pro").click()
+    it.wait("!!window.paid")
     it.left = None
     page.evaluate("paid()")
     it.playing()
@@ -495,16 +520,82 @@ def test_pro_opens_the_part_it_stopped_at(lenta):
 def test_the_offer_at_the_limit_speaks_of_parts(lenta, lang):
     it = lenta(left=0, offer=OFFER, lang=lang)
     page = it.enter()
-    page.locator(".le-pro").click()
     sheet = page.locator("#hsk-pro-offer .po-sheet")
     sheet.wait_for()
     said = sheet.inner_text()
     assert text(lang, "stories.limit") in said and text(lang, "proOffer.story") in said
     assert text(lang, "proOffer.lesson") not in said and text(lang, "proOffer.title") not in said
+    page.wait_for_timeout(NEVER)
     it.shot("offer")
     sheet.locator(".po-go").click()
     it.playing()
     assert it.trials == ["story_part"] and it.commands[-1] == "feed"
+
+
+@pytest.mark.parametrize("offer", [None, OFFER, {**OFFER, "offer": "price"}])
+def test_the_limit_window_is_ready_before_the_video_ends(lenta, offer):
+    it = lenta(left=1, offer=offer)
+    if it.host == "pwa":  # there the server puts it into the page
+        for name in ("hsk-subscription-presentation", "iphone-pwa-inline-pro"):
+            it.page.add_script_tag(path=str(quests.STATIC / f"course_v3_data/{name}.js"))
+    page = it.enter()
+    it.playing()
+    page.evaluate("window.asked = []; const ready = storyLimitReady; window.storyLimitReady = limit => { asked.push(limit.remaining); ready(limit) }; 0")
+    assert not page.evaluate("!!window.HskProOffer")
+    it.to(5.2)
+    it.wait("window.asked.length")
+    assert not page.evaluate("document.querySelector('.le video').ended")
+    if offer:
+        it.wait("window.HskProOffer")
+    # From here the server is silent, and the window opens all the same.
+    it.to_end()
+    it.answer()
+    page.locator(".le-go").wait_for()
+    it.wait("!document.querySelector('.le-end p')")
+    it.silent = True
+    window = "#hsk-pro-offer" if offer else "#hsk-inline-pro:not([hidden]) button.hip-plan"  # with its prices
+    assert it.prices == ([] if (offer or {}).get("offer") == "trial" else ["v3_story_limit"])
+    waited = page.evaluate("""async window => { const from = performance.now(); document.querySelector('.le-go').click();
+        while (!document.querySelector(window)) { if (performance.now() - from > 3000) return null; await new Promise(requestAnimationFrame) }
+        return performance.now() - from }""", window)
+    assert waited is not None and waited < 100, waited
+    assert page.locator(".le-end .le-spin").count() == 0
+    page.wait_for_timeout(NEVER)
+    it.shot(f"ready-{(offer or {}).get('offer')}")
+    page.evaluate("NavBack.goBack()")
+    it.wait(f"!document.querySelector('{window}')")
+    assert page.locator(".le-end h2").inner_text() == text("uz", "stories.limit")
+
+
+def test_pro_from_another_device_opens_the_part_under_the_window(lenta):
+    it = lenta(left=1, offer=OFFER)
+    page = it.enter()
+    it.to_end()
+    it.answer()
+    page.locator(".le-go").wait_for()
+    it.left = None
+    page.locator(".le-go").click()
+    page.locator("#hsk-pro-offer").wait_for()
+    it.series(FIRE, 2)
+    page.wait_for_timeout(NEVER)
+    assert it.paused(), "nothing plays under the window"
+    page.locator("#hsk-pro-offer .po-later").click()
+    page.locator(".le-end").wait_for(state="hidden")
+    page.locator(".le-pp").click()
+    it.playing()
+
+
+def test_access_from_another_place_of_the_app_is_noticed(lenta):
+    it = lenta(left=0)
+    it.page.evaluate(PRO_SPY)
+    page = it.enter()
+    it.wait("window.pro.length")
+    page.evaluate("App.show('course')")
+    it.left = None
+    page.evaluate("MAP.user.state = 'PRO_ACTIVE'")
+    it.tab("stories")
+    it.playing()
+    assert page.evaluate("pro.length") == 1
 
 
 def test_leaving_and_coming_back(lenta):
@@ -1282,7 +1373,7 @@ def test_every_size_of_a_phone(lenta, width, theme):
     assert page.locator(".le-end").evaluate("end => end.scrollHeight <= end.clientHeight + 1"), "the check needs no scrolling"
     it.answer()
     page.locator(".le-go").click()
-    page.locator(".le-end:not([hidden]) :is(.le-pro, .le-opts)").first.wait_for() if it.left == 0 and (FIRE, 2) not in it.started else None
+    page.locator(".le-end:not([hidden]) :is(.le-again, .le-opts)").first.wait_for() if it.left == 0 and (FIRE, 2) not in it.started else None
     fits(it, width)
     it.shot(f"size-{width}-{theme}-after")
 

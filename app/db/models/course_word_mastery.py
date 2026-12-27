@@ -10,6 +10,8 @@ from sqlalchemy import (
     SmallInteger,
     String,
     UniqueConstraint,
+    func,
+    or_,
 )
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -93,3 +95,9 @@ class CourseWordMastery(Base):
         onupdate=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
+
+
+def in_practice():
+    """Which rows a practice tool brings back: recognition asks single characters only, while a lesson and Lenta
+    also record longer words. A number of waiting words counts these, or it would never go down."""
+    return or_(CourseWordMastery.skill != "recognition", func.length(CourseWordMastery.zh) == 1)

@@ -60,9 +60,15 @@ data class StoriesFeedDto(
     @SerialName("parts") val parts: List<StoryPartDto> = emptyList(),
 )
 
-/** New parts left today; null is without a limit. */
+/** New parts left today; null is without a limit. With none left it is the refusal of the next one, ahead of it. */
 @Serializable
-data class StoriesLimitDto(@SerialName("remaining") val remaining: Int? = null)
+data class StoriesLimitDto(
+    @SerialName("remaining") val remaining: Int? = null,
+    @SerialName("allowed") val allowed: Boolean = true,
+    @SerialName("limit_text") val limitText: String? = null,
+    @SerialName("reset_at") val resetAt: String? = null,
+    @SerialName("offer") val offer: ProOfferDto? = null,
+)
 
 @Serializable
 data class StoryCardDto(
@@ -137,6 +143,8 @@ data class StoryStartDto(
     @SerialName("video") val video: String? = null,
     @SerialName("light") val light: String? = null,
     @SerialName("remaining") val remaining: Int? = null,
+    /** Comes with the last free part of the day. */
+    @SerialName("limit") val limit: StoriesLimitDto? = null,
     @SerialName("check") val check: StoryCheckDto = StoryCheckDto(),
 )
 

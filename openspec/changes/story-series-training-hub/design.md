@@ -86,13 +86,15 @@ One router factory for the three surfaces (the `course_friends.py` pattern):
 | Words | The saved words, with a description of those the dictionary does not have; sets or clears one |
 | Ask | A typed question (section 4) |
 
-**Order of the feed,** a plain sort: the series in progress; then those of the learner's level with 85–95 % known words; among them more words due for review. A swipe takes the next one that has an unwatched part.
+**Order of the feed,** a plain sort: the series in progress; then those of the learner's level, then those of the level beside it (`BESIDE`: HSK 2 for HSK 1, HSK 3 for HSK 4; the owner, 2026-12-27, before Lenta opened for everybody); in both, first the ones with 85–95 % known words; among them more words due for review. The file of a series still names only the level it is made for, so the check of its words does not change. A swipe takes the next one that has an unwatched part.
 
 **Tables:** `story_part_progress` (learner + series + part: platform, started, finished, first answer) and `user_words` (learner + word: saved time, number of lookups, last lookup). Both are bounded by the content and by 500 saved words, so no clean-up job is needed. Both go with the account on deletion and reset.
 
 **Learning:** the first answer goes to `CourseWordMasteryService.apply_results(source="story")`, which moves a word only when it is due. Three lookups of a word make it the word of a later check that has it among its answers; a right answer sets the count back. Looking, tapping and saving move nothing. No XP and no streak: watching must not replace a lesson.
 
 **Limit:** action `story.part` in the existing configuration, free 3 new parts a day, trial 10, Pro without a limit; watching again is free. One entry in `DOORS`, closed until the owner opens it.
+
+**The limit window (owner, 2026-12-27):** Lenta has no limit screen of its own. A refused part opens the one limit screen of the app at once, with Lenta's words (`limitPro.story.*`); on Google Play its own screen. The offer window comes only when the owner opens the door `story_part`. So that nobody waits, `start` of the last free part and a feed without a part left carry the same refusal ahead (`limit`); it is good for five minutes, until its reset and until the access changes. The client loads the window's code and plans when the video on the screen has enough ahead. The start is asked all the same behind the window: it counts the reached limit, and it opens the part when Pro came on another device. Under the window stay the picture of the part, when the next one opens, and the way to the watched ones.
 
 ### 6. Budgets
 

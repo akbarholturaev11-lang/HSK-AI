@@ -334,7 +334,7 @@ from app.repositories.course_lesson_repo import CourseLessonRepository
 from app.repositories.course_progress_repo import CourseProgressRepository
 from app.repositories.course_pilot_event_repo import CoursePilotEventRepository
 from app.services.course_miniapp_profile_service import CourseMiniAppProfileService
-from app.services import course_optin, course_training_hub
+from app.services import course_optin, course_training_hub, story_content
 from app.services.course_quests_service import CourseQuestsService
 from app.services.course_today_service import CourseTodayService
 from app.services.course_lesson_plan_service import card_shell_fields
@@ -727,6 +727,9 @@ async def lifespan(app: FastAPI):
     # a worker thread loads it now, so the first voice request finds it ready.
     provider_preload_task = (asyncio.create_task(asyncio.to_thread(preload_provider_sdk))
                              if getattr(settings, "PROVIDER_SDK_PRELOAD_ENABLED", False) is True else None)
+    # Reading the series of Lenta takes half a second: the first learner after a start does not wait for it.
+    stories_task = (asyncio.create_task(asyncio.to_thread(story_content.published, False))
+                    if getattr(settings, "COURSE_STORIES_ENABLED", False) is True else None)
     seed_task = asyncio.create_task(_seed_lessons())        # background seeding
     polling_task = asyncio.create_task(dp.start_polling(bot))
     scheduler_task = asyncio.create_task(_background_scheduler(bot))
@@ -776,6 +779,8 @@ async def lifespan(app: FastAPI):
             await loop_watchdog.stop()
         if provider_preload_task is not None and not provider_preload_task.done():
             provider_preload_task.cancel()                # the thread finishes on its own
+        if stories_task is not None:
+            stories_task.cancel()
         seed_task.cancel()
         polling_task.cancel()
         scheduler_task.cancel()
@@ -6669,21 +6674,10 @@ async def subscription_miniapp_overview(request: Request):
             campaign_id=_positive_int(payload.get("campaign_id")),
             feedback_id=_positive_int(payload.get("feedback_id")),
         )
-        inline_preview = payload.get("inline_preview") is True
-        if result.get("ok") and inline_preview:
+        if result.get("ok") and payload.get("inline_preview") is True:
             # NXT-019: the shared inline Pro sheet only asks for prices here;
             # its real opening is recorded by /inline-opened below.
             user = await UserRepository(session).get_by_telegram_id(telegram_id)
-            if (
-                user is not None
-                and str(payload.get("mode") or "") == "subscription"
-                and payload.get("source") in {"v3_locked_lesson", "v3_mistake_review"}
-            ):
-                from app.services.entitlements.state import EntitlementState, resolve_state
-                result["learning_pro_eligible"] = (
-                    not result.get("pending_payment")
-                    and resolve_state(user) in {EntitlementState.FREE, EntitlementState.EXPIRED}
-                )
         elif result.get("ok"):
             user = await UserRepository(session).get_by_telegram_id(telegram_id)
             source = _checkout_text(payload.get("source") or payload.get("mode") or "subscription_miniapp", 80)

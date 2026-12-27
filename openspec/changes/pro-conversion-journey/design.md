@@ -78,7 +78,7 @@ Stage 1 builds the centre with one door, `lesson_limit`. No caps, no pauses, no 
 | The daily goal ring in the course header | `lesson_icon` (`locked_tap`): the crown | 1 |
 | Lesson end, ALR-26 | `lesson_success` (`after_success`) | 5 |
 | recognition, memorize, pronunciation, test, mistakes, voice, Q&A limits | one door each (`limit_reached`) | 4 |
-| `learning_pro_eligible`, twice | the door's benefit | 4 |
+| `learning_pro_eligible`, twice | the words of the section (`limitPro.*`), done 2026-12-27 | 4 |
 | `trialAfterBoot` | `after_success` rules: quiet time, cap and pauses (owner, 2026-12-23) | 4 |
 
 ### The crown in the course header
