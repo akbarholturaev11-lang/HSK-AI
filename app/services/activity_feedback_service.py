@@ -3,27 +3,38 @@
 Transport authentication stays in adapters; locks, eligibility, codes, cooldown
 and rewards retain the bot contract. Historical helper names are kept for PWA compatibility.
 """
+import logging
 from datetime import datetime, timezone
 from sqlalchemy import select
 from app.bot.keyboards.feedback import (
     ACCEPTED_LIKED_OPTIONS, ACCEPTED_PAID_SUB_POSITIVE, DISLIKED_OPTIONS, LIKE_SUB_OPTIONS,
-    PAID_OPTIONS, PAID_SUB_NEGATIVE, feedback_like_label, feedback_dislike_label,
-    feedback_sub_label, feedback_paid_label,
+    PAID_OPTIONS, PAID_SUB_NEGATIVE, TOPIC_LIKED, feedback_like_label, feedback_dislike_label,
+    feedback_sub_label, feedback_paid_label, feedback_topic_choices, topic_code, topic_disliked,
 )
 from app.bot.handlers.feedback import DISLIKE_DETAIL_REQUIRED_CODES
 from app.bot.generated.bot_i18n import bot_message
+from app.bot.utils.i18n import t
+from app.config import settings
 from app.bot.generated.course_i18n import COURSE_MESSAGES
 from app.db.models.user import User
 from app.db.models.bot_feedback import BotFeedback
 from app.db.models.course_miniapp_event import CourseMiniAppEvent
 from app.repositories.bot_feedback_repo import BotFeedbackRepository
+from app.services import story_feedback
 from app.services.bot_feedback_service import BotFeedbackService
+from app.services.monitoring.backend import report_server_failure
 from app.services.user_access_state_service import UserAccessStateService
 
 class ActivityFeedbackError(Exception):
     def __init__(self, code, *, status_code):
         self.code, self.status_code = code, status_code
         super().__init__(code)
+
+def feedback_failed(site: str) -> ActivityFeedbackError:
+    """Called in an `except`: the learner was thanked already, so only the owner hears of it. The client sends it again."""
+    logging.getLogger(__name__).exception("Learner feedback failed at %s", site)
+    report_server_failure("feedback", "server_exception", site)
+    return ActivityFeedbackError("feedback_unavailable", status_code=503)
 
 def _pwa_feedback_choices(language: str, *, paid: bool, current: str | None = None) -> dict:
     """Expose Telegram's existing localized choice contract, not a second UI catalog.
@@ -82,6 +93,9 @@ async def _pwa_feedback_context_exists(db, user, context) -> bool:
                     and progress.completed_lessons_count >= context.lesson_id)
     if context.lesson_id is not None:
         return False
+    if context.kind == "stories":
+        from app.db.models.story_series import StoryPartProgress
+        return await db.scalar(select(StoryPartProgress.part).where(StoryPartProgress.user_id == user.id).limit(1)) is not None
     if context.kind == "foundation":
         return bool((await CourseMiniAppProfileService(db).foundation_status(user))["completed"])
     names = (("voice_started", "voice_completed") if context.kind == "voice" else
@@ -136,8 +150,30 @@ APP_TELEGRAM_FEEDBACK_RESERVATION = "app_telegram_feedback_reserved"
 
 
 class ActivityFeedbackService:
-    def __init__(self, db):
-        self.db = db
+    def __init__(self, db, settings_obj=settings):
+        self.db, self.settings = db, settings_obj
+
+    async def _about_lenta(self, service, learner, now):
+        """The dialog about Lenta in place of the ordinary one: the same shape, with its own two questions."""
+        if not await story_feedback.due(self.db, self.settings, learner, now):
+            return None
+        feedback = await story_feedback.take(service, learner, now)
+        if feedback is None:
+            return None
+        await service.feedback_repo.mark_prompt_sent(feedback, feedback.prompt_message_id)
+        lang = learner.language if learner.language in {"uz", "ru", "tj"} else "ru"
+        paid, topic = UserAccessStateService.is_paid(learner), feedback.topic
+        return {
+            "reward_hint": None if paid or feedback.reward_granted_at else bot_message("appFeedback.rewardHint", lang),
+            "dismiss_label": COURSE_MESSAGES[lang]["pwaPush.later"],
+            "feedback_id": feedback.id, "compact": None, "presentation": "bot", "topic": topic,
+            # Everybody is asked what is good and what is bad here, a paying learner too.
+            "paid": False,
+            "questions": {side: t(f"feedback_{topic}_{side}_q", lang) for side in ("liked", "disliked")},
+            "liked_code": feedback.liked_code and feedback.liked_code.removeprefix(f"{topic}_"),
+            "disliked_code": None,
+            "choices": feedback_topic_choices(topic, lang, paid=paid),
+        }
 
     async def _reserve_telegram_continuation(self, feedback, now):
         """Allow one app to continue an already-delivered pending invite."""
@@ -178,7 +214,17 @@ class ActivityFeedbackService:
         now = datetime.now(timezone.utc)
         service = BotFeedbackService(db)
         feedback = None
-        if _pwa_feedback_prompt_eligible(learner, service, now):
+        eligible = _pwa_feedback_prompt_eligible(learner, service, now)
+        if data.context and eligible and story_feedback.TOPIC in data.topics:
+            about_lenta = await self._about_lenta(service, learner, now)
+            if about_lenta:
+                await db.commit()
+                return about_lenta
+        # Leaving Lenta asks about Lenta or nothing, and one question of any kind a day is enough.
+        if data.context and (data.context.kind == story_feedback.TOPIC or await db.scalar(
+                select(User.id).where(User.id == learner.id, story_feedback.asked_today(now)))):
+            eligible = False
+        if eligible:
             feedback = await service._get_or_create_due_feedback(learner, now)
         if data.context and feedback:
             # Legacy compact clients cannot replace a partial bot answer.
@@ -221,6 +267,22 @@ class ActivityFeedbackService:
         } if feedback else None)
         return payload
 
+    @staticmethod
+    async def _save_topic(repo, feedback, data, lang, *, paid):
+        topic = feedback.topic
+        said = {"liked": (data.liked_code, (data.liked_other_text or "").strip()),
+                "disliked": (data.disliked_code, (data.disliked_detail_text or "").strip())}
+        if (data.liked_code not in TOPIC_LIKED[topic] or data.disliked_code not in topic_disliked(topic, paid=paid)
+                or any((data.liked_sub_code, data.paid_code, data.paid_sub_code, data.paid_other_text))
+                or any(len(text) > 1000 or (code == "other") != bool(text) for code, text in said.values())):
+            raise ActivityFeedbackError("pwa_request_invalid", status_code=422)
+        if feedback.liked_code and feedback.liked_code != topic_code(topic, data.liked_code):
+            raise ActivityFeedbackError("feedback_state_changed", status_code=409)
+        for side, save, label in (("liked", repo.save_liked, feedback_like_label),
+                                  ("disliked", repo.save_disliked, feedback_dislike_label)):
+            code, text = topic_code(topic, said[side][0]), said[side][1]
+            await save(feedback, code, text or label(code, lang))
+
     async def submit(self, user_id, data, *, platform: str = "iphone_pwa"):
         db = self.db
         if not 1 <= data.feedback_id <= 2147483647:
@@ -259,6 +321,8 @@ class ActivityFeedbackService:
             )
         elif data.answer is not None or data.comment is not None:
             raise ActivityFeedbackError("pwa_request_invalid", status_code=422)
+        elif feedback.topic:
+            await self._save_topic(repo, feedback, data, lang, paid=UserAccessStateService.is_paid(learner))
         elif UserAccessStateService.is_paid(learner):
             if (
                 data.paid_code not in PAID_OPTIONS

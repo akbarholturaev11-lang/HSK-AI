@@ -2255,66 +2255,68 @@ async def admin_feedback_stats_callback(callback: CallbackQuery, session):
     week_ago = now - timedelta(days=7)
     month_ago = now - timedelta(days=30)
 
+    # Answers about one part of the app (Lenta) are counted in the Admin app, not here.
+    ordinary = (BotFeedback.status == "completed", BotFeedback.topic.is_(None))
     completed = (await session.execute(
-        select(func.count()).select_from(BotFeedback).where(BotFeedback.status == "completed")
+        select(func.count()).select_from(BotFeedback).where(*ordinary)
     )).scalar() or 0
     completed_week = (await session.execute(
         select(func.count()).select_from(BotFeedback).where(
-            BotFeedback.status == "completed",
+            *ordinary,
             BotFeedback.completed_at >= week_ago,
         )
     )).scalar() or 0
     completed_month = (await session.execute(
         select(func.count()).select_from(BotFeedback).where(
-            BotFeedback.status == "completed",
+            *ordinary,
             BotFeedback.completed_at >= month_ago,
         )
     )).scalar() or 0
     price_high = (await session.execute(
         select(func.count()).select_from(BotFeedback).where(
-            BotFeedback.status == "completed",
+            *ordinary,
             BotFeedback.disliked_code == "price",
         )
     )).scalar() or 0
     limit_unhappy = (await session.execute(
         select(func.count()).select_from(BotFeedback).where(
-            BotFeedback.status == "completed",
+            *ordinary,
             BotFeedback.disliked_code == "limits",
         )
     )).scalar() or 0
     unclear = (await session.execute(
         select(func.count()).select_from(BotFeedback).where(
-            BotFeedback.status == "completed",
+            *ordinary,
             BotFeedback.disliked_code == "unclear",
         )
     )).scalar() or 0
     pace = (await session.execute(
         select(func.count()).select_from(BotFeedback).where(
-            BotFeedback.status == "completed",
+            *ordinary,
             BotFeedback.disliked_code == "pace",
         )
     )).scalar() or 0
     other = (await session.execute(
         select(func.count()).select_from(BotFeedback).where(
-            BotFeedback.status == "completed",
+            *ordinary,
             BotFeedback.disliked_code == "other",
         )
     )).scalar() or 0
     disliked_total = (await session.execute(
         select(func.count()).select_from(BotFeedback).where(
-            BotFeedback.status == "completed",
+            *ordinary,
             BotFeedback.disliked_code.is_not(None),
         )
     )).scalar() or 0
     text_comments = (await session.execute(
         select(func.count()).select_from(BotFeedback).where(
-            BotFeedback.status == "completed",
+            *ordinary,
             BotFeedback.disliked_text.is_not(None),
         )
     )).scalar() or 0
     screenshots = (await session.execute(
         select(func.count()).select_from(BotFeedback).where(
-            BotFeedback.status == "completed",
+            *ordinary,
             BotFeedback.disliked_attachment_file_id.is_not(None),
         )
     )).scalar() or 0
@@ -2332,7 +2334,7 @@ async def admin_feedback_stats_callback(callback: CallbackQuery, session):
         for row in (await session.execute(
             select(BotFeedback.liked_code, func.count().label("cnt"))
             .where(
-                BotFeedback.status == "completed",
+                *ordinary,
                 BotFeedback.liked_code.startswith("paid_"),
             )
             .group_by(BotFeedback.liked_code)

@@ -30,6 +30,24 @@ APP_PAID_SUB_POSITIVE = ("lessons", "voice", "pronunciation", "daily", "other")
 ACCEPTED_LIKED_OPTIONS = tuple(dict.fromkeys(LIKED_OPTIONS + APP_LIKED_OPTIONS))
 ACCEPTED_PAID_SUB_POSITIVE = tuple(dict.fromkeys(PAID_SUB_POSITIVE + APP_PAID_SUB_POSITIVE))
 
+# A feedback can be about one part of the app (`BotFeedback.topic`): the same two questions, buttons,
+# reward and inbox with answers of its own. They are stored as "<topic>_<code>", like "paid_<code>".
+TOPIC_LIKED = {"stories": ("story", "words", "text", "speech", "short", "ai", "none", "other")}
+TOPIC_DISLIKED = {"stories": ("boring", "fast", "level", "few", "loading", "quality", "confusing", "limits", "none", "other")}
+
+
+def topic_code(topic: str | None, code: str) -> str:
+    return f"{topic}_{code}" if topic else code
+
+
+def topic_disliked(topic: str, *, paid: bool) -> tuple[str, ...]:
+    """A paying learner has no limits to complain about."""
+    return tuple(code for code in TOPIC_DISLIKED[topic] if not (paid and code == "limits"))
+
+
+def _answer(topic: str | None, code: str) -> str:
+    return code if code == "other" else topic_code(topic, code)
+
 
 def feedback_like_label(code: str, lang: str) -> str:
     return t(f"feedback_like_{code}", lang)
@@ -59,32 +77,45 @@ def _column_keyboard(rows: list[tuple[str, str]]) -> InlineKeyboardMarkup:
     )
 
 
-def feedback_like_keyboard(feedback_id: int, lang: str) -> InlineKeyboardMarkup:
+def feedback_like_keyboard(feedback_id: int, lang: str, topic: str | None = None) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=feedback_like_label(code, lang),
+                    text=feedback_like_label(_answer(topic, code), lang),
                     callback_data=f"fb:{feedback_id}:like:{code}",
                 )
             ]
-            for code in LIKED_OPTIONS
+            for code in (TOPIC_LIKED[topic] if topic else LIKED_OPTIONS)
         ]
     )
 
 
-def feedback_dislike_keyboard(feedback_id: int, lang: str) -> InlineKeyboardMarkup:
+def feedback_dislike_keyboard(feedback_id: int, lang: str, topic: str | None = None,
+                              *, paid: bool = False) -> InlineKeyboardMarkup:
     return InlineKeyboardMarkup(
         inline_keyboard=[
             [
                 InlineKeyboardButton(
-                    text=feedback_dislike_label(code, lang),
+                    text=feedback_dislike_label(_answer(topic, code), lang),
                     callback_data=f"fb:{feedback_id}:dislike:{code}",
                 )
             ]
-            for code in DISLIKED_OPTIONS
+            for code in (topic_disliked(topic, paid=paid) if topic else DISLIKED_OPTIONS)
         ]
     )
+
+
+def feedback_topic_choices(topic: str, lang: str, *, paid: bool) -> dict:
+    """The answers of the app's dialog about one part of the app, in its usual shape."""
+    return {
+        "liked": [{"code": code, "label": feedback_like_label(_answer(topic, code), lang)}
+                  for code in TOPIC_LIKED[topic]],
+        "liked_sub": {},
+        "disliked": [{"code": code, "label": feedback_dislike_label(_answer(topic, code), lang)}
+                     for code in topic_disliked(topic, paid=paid)],
+        "disliked_detail_required": ["other"],
+    }
 
 
 def feedback_like_sub_keyboard(feedback_id: int, parent: str, lang: str) -> InlineKeyboardMarkup:

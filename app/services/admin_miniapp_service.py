@@ -2976,7 +2976,7 @@ class AdminMiniAppService:
 
     async def _feedback_summary(self) -> dict:
         rows = (await self.session.execute(
-            select(BotFeedback.status, func.count().label("cnt")).group_by(BotFeedback.status)
+            select(BotFeedback.status, func.count().label("cnt")).where(BotFeedback.topic.is_(None)).group_by(BotFeedback.status)
         )).fetchall()
         values = {str(row.status or "—"): int(row.cnt or 0) for row in rows}
         return {

@@ -45,7 +45,7 @@ def _paid_user(**kwargs):
 
 
 def _feedback(**kwargs):
-    base = dict(id=7, liked_code=None, disliked_code=None, reward_granted_at=None, price_offer_due_at=None, prompted_at=None, prompt_attempts=0)
+    base = dict(id=7, topic=None, liked_code=None, disliked_code=None, reward_granted_at=None, price_offer_due_at=None, prompted_at=None, prompt_attempts=0)
     base.update(kwargs)
     return SimpleNamespace(**base)
 

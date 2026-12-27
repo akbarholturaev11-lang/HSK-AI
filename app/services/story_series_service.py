@@ -224,7 +224,8 @@ class StorySeriesService:
         asked, words = self._question(user, item, piece, row)
         return {"ok": True, **story_content.films(piece, self.media), "answered": row.correct is not None,
                 "remaining": left,
-                "check": {"word": asked, "options": [getattr(piece.words[word].g, lang) for word in words]}}
+                "check": {"word": asked, "options": [getattr(piece.words[word].g, lang) for word in words],
+                          "right": words.index(asked)}}  # a client says at once whether an answer is right
 
     async def _check_word(self, user, piece: Part) -> str:
         """The author's word, or one of the check's words the learner keeps looking up."""

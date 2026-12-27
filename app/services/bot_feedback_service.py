@@ -12,6 +12,7 @@ from app.bot.keyboards.feedback import (
     feedback_price_offer_keyboard,
 )
 from app.bot.utils.i18n import t
+from app.config import settings
 from app.db.models.bot_feedback import BotFeedback
 from app.db.models.user import User
 from app.repositories.bot_feedback_repo import (
@@ -19,6 +20,7 @@ from app.repositories.bot_feedback_repo import (
     BotFeedbackRepository,
 )
 from app.repositories.user_repo import UserRepository
+from app.services import course_training_hub, story_feedback
 from app.services.user_access_state_service import UserAccessStateService
 from app.services.bot_block_status_service import BotBlockStatusService
 
@@ -36,12 +38,28 @@ FEEDBACK_SEND_BATCH_LIMIT = 60
 FEEDBACK_SEND_DELAY = 0.05
 
 
+def feedback_dislike_prompt(user: User, feedback: BotFeedback, lang: str):
+    """Ikkinchi savol: butun bot haqida yoki bitta bo'lim (`topic`) haqida."""
+    topic = feedback.topic
+    if topic:
+        return (f"<b>{t(f'feedback_{topic}_disliked_q', lang)}</b>",
+                feedback_dislike_keyboard(feedback.id, lang, topic, paid=UserAccessStateService.is_paid(user)))
+    return t("feedback_dislike_question", lang), feedback_dislike_keyboard(feedback.id, lang)
+
+
 def feedback_prompt_for(user: User, feedback: BotFeedback, lang: str):
     """Obunachiga chegirma emas, "obuna arzidimi?" savoli beriladi."""
+    if feedback.topic:
+        if feedback.liked_code:
+            return feedback_dislike_prompt(user, feedback, lang)
+        text = f"<b>{t(f'feedback_{feedback.topic}_liked_q', lang)}</b>"
+        if not UserAccessStateService.is_paid(user):
+            text += f"\n\n<blockquote>{t('bot.appFeedback.rewardHint', lang)}</blockquote>"
+        return text, feedback_like_keyboard(feedback.id, lang, feedback.topic)
     if UserAccessStateService.is_paid(user):
         return t("feedback_paid_question", lang), feedback_paid_keyboard(feedback.id, lang)
     if feedback.liked_code and not feedback.disliked_code:
-        return t("feedback_dislike_question", lang), feedback_dislike_keyboard(feedback.id, lang)
+        return feedback_dislike_prompt(user, feedback, lang)
     return t("feedback_like_question", lang), feedback_like_keyboard(feedback.id, lang)
 
 
@@ -90,6 +108,7 @@ class BotFeedbackService:
             .where(User.created_at <= oldest_join_time)
             .where(User.status != "blocked")
             .where(User.last_active_at >= now - FEEDBACK_ACTIVE_WINDOW)
+            .where(~story_feedback.asked_today(now))
             .where(
                 or_(
                     User.bot_blocked_at.is_(None),
@@ -98,16 +117,38 @@ class BotFeedbackService:
             )
             .order_by(User.created_at.asc())
         )
-        users = list(result.scalars().all())
+        async def due(user):
+            feedback = await self._get_or_create_due_feedback(user, now)
+            return feedback if feedback and self._is_prompt_due(feedback, now) else None
 
+        return await self._send_prompts(bot, list(result.scalars().all()), due)
+
+    async def send_due_story_questions(self, bot: Bot, settings_obj=settings) -> int:
+        """The same prompt about Lenta, for learners who watch it in Telegram. The apps ask in their own dialog."""
+        if not (settings_obj.COURSE_STORIES_ENABLED or settings_obj.COURSE_STORIES_ALLOWLIST.strip()):
+            return 0
+        now = datetime.now(timezone.utc)
+        users = (await self.session.execute(
+            story_feedback.telegram_learners(now)
+            .where(User.telegram_id > 0, User.status != "blocked", User.created_at <= now - FEEDBACK_JOIN_DELAY,
+                   or_(User.bot_blocked_at.is_(None), User.bot_unblocked_at >= User.bot_blocked_at))
+            .order_by(User.id).limit(FEEDBACK_SEND_BATCH_LIMIT)
+            .with_for_update(of=User, skip_locked=True))).scalars().all()
+
+        async def due(user):
+            return await story_feedback.take(self, user, now) if course_training_hub.is_open(settings_obj, user) else None
+
+        return await self._send_prompts(bot, users, due)
+
+    async def _send_prompts(self, bot: Bot, users, due) -> int:
         sent_count = 0
         attempted_count = 0
         for user in users:
             if attempted_count >= FEEDBACK_SEND_BATCH_LIMIT:
                 break
 
-            feedback = await self._get_or_create_due_feedback(user, now)
-            if not feedback or not self._is_prompt_due(feedback, now):
+            feedback = await due(user)
+            if not feedback:
                 continue
 
             lang = user.language if user.language else "ru"

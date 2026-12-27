@@ -156,6 +156,8 @@ CLIENT_SITES = frozenset({
     "friends",
     # Lenta: its requests, and the video itself
     "stories", "stories_media",
+    # an answer of the learner feedback that never arrived
+    "feedback",
     # Mini App onboarding (mirrors the Inbox technical explanation codes)
     "onboarding_save", "onboarding_timeout", "onboarding_placement", "tts_fallback", "mic_unavailable",
     # live voice client-side reasons (server-sent codes are never reported)

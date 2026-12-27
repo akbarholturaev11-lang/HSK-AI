@@ -387,19 +387,27 @@ class AdminPwaInboxTriageTests(fixtures.PaymentFixtures, unittest.IsolatedAsynci
                 disliked_code="paid_daily", disliked_text="Ежедневная практика",
                 completed_at=now,
             )
+            lenta = BotFeedback(
+                user_id=1, telegram_id=1001, status="completed", language="tj", topic="stories",
+                liked_code="stories_story", liked_text="Воқеа шавқовар аст", disliked_code="stories_fast",
+                disliked_text="Тез гап мезананд", completed_at=now,
+            )
             unfinished = BotFeedback(
                 user_id=1, telegram_id=1001, status="pending",
                 liked_code="course", liked_text="draft"
             )
-            db.add_all([paid, unfinished])
+            db.add_all([paid, lenta, unfinished])
             await db.flush()
-            paid_id, unfinished_id = paid.id, unfinished.id
+            paid_id, lenta_id, unfinished_id = paid.id, lenta.id, unfinished.id
             await db.commit()
 
         listed = await self.post("inbox/list", {"source": "bot"})
         self.assertEqual(listed.status_code, 200, listed.text)
         self.assertNotIn("telegram_id", listed.text)
         self.assertNotIn("Feedback Learner", listed.text)
+        self.assertEqual({row["source_id"]: row["feedback_parts"]["topic"] for row in listed.json()["items"]}[lenta_id], "stories")
+        about = await self.post("inbox/feedback-detail", {"source": "bot", "source_id": lenta_id})
+        self.assertEqual(about.json()["feedback_parts"], {"liked": "Воқеа шавқовар аст", "disliked": "Тез гап мезананд", "paid": False, "topic": "stories"})
 
         free = await self.post("inbox/feedback-detail", {"source": "bot", "source_id": ids["bot"]})
         self.assertEqual(free.status_code, 200, free.text)

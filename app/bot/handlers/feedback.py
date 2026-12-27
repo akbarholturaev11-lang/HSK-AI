@@ -17,6 +17,8 @@ from app.bot.keyboards.feedback import (
     PAID_SUB_POSITIVE,
     admin_feedback_reply_cancel_keyboard,
     feedback_cancel_keyboard,
+    TOPIC_DISLIKED,
+    TOPIC_LIKED,
     feedback_dislike_keyboard,
     feedback_dislike_label,
     feedback_like_keyboard,
@@ -27,12 +29,17 @@ from app.bot.keyboards.feedback import (
     feedback_paid_sub_keyboard,
     feedback_sub_label,
     is_paid_positive,
+    topic_code,
 )
 from app.bot.utils.i18n import t
 from app.config import settings
 from app.repositories.bot_feedback_repo import BotFeedbackRepository
 from app.services.admin_notify_service import AdminNotifyService
-from app.services.bot_feedback_service import BotFeedbackService
+from app.services.bot_feedback_service import (
+    BotFeedbackService,
+    feedback_dislike_prompt,
+    feedback_prompt_for,
+)
 from app.services.user_access_state_service import UserAccessStateService
 from app.bot.utils.workflow_message import (
     delete_message_safely,
@@ -220,11 +227,9 @@ async def feedback_callback_handler(callback: CallbackQuery, state: FSMContext, 
                 feedback_like_sub_keyboard(feedback.id, parent, lang),
             )
         elif field in {"disliked", "disliked_detail"}:
-            await _edit_message(
-                callback.message,
-                t("feedback_dislike_question", lang),
-                feedback_dislike_keyboard(feedback.id, lang),
-            )
+            await _edit_message(callback.message, *feedback_dislike_prompt(user, feedback, lang))
+        elif feedback.topic:
+            await _edit_message(callback.message, *feedback_prompt_for(user, feedback, lang))
         elif UserAccessStateService.is_paid(user):
             await _edit_message(
                 callback.message,
@@ -237,6 +242,12 @@ async def feedback_callback_handler(callback: CallbackQuery, state: FSMContext, 
                 t("feedback_like_question", lang),
                 feedback_like_keyboard(feedback.id, lang),
             )
+        await callback.answer()
+        return
+
+    # A button of a question about one part of the app answers only that question.
+    answers = {"like": TOPIC_LIKED, "dislike": TOPIC_DISLIKED}.get(action)
+    if feedback.topic and (answers is None or code not in answers[feedback.topic]):
         await callback.answer()
         return
 
@@ -310,6 +321,7 @@ async def feedback_callback_handler(callback: CallbackQuery, state: FSMContext, 
             await callback.answer()
             return
 
+        code = topic_code(feedback.topic, code)
         await feedback_repo.save_liked(feedback, code, feedback_like_label(code, lang))
         if code in LIKE_SUB_OPTIONS:
             await _edit_message(
@@ -318,11 +330,7 @@ async def feedback_callback_handler(callback: CallbackQuery, state: FSMContext, 
                 feedback_like_sub_keyboard(feedback.id, code, lang),
             )
         else:
-            await _edit_message(
-                callback.message,
-                t("feedback_dislike_question", lang),
-                feedback_dislike_keyboard(feedback.id, lang),
-            )
+            await _edit_message(callback.message, *feedback_dislike_prompt(user, feedback, lang))
         await session.commit()
         await callback.answer()
         return
@@ -396,6 +404,7 @@ async def feedback_callback_handler(callback: CallbackQuery, state: FSMContext, 
             await callback.answer()
             return
 
+        code = topic_code(feedback.topic, code)
         await feedback_repo.save_disliked(feedback, code, feedback_dislike_label(code, lang))
         await BotFeedbackService(session).finish_feedback(
             feedback, user, platform="telegram_bot",
@@ -566,14 +575,13 @@ async def feedback_other_text_handler(message: Message, state: FSMContext, sessi
         return
 
     if field == "liked":
-        await feedback_repo.save_liked(feedback, "other", text[:1000])
+        await feedback_repo.save_liked(feedback, topic_code(feedback.topic, "other"), text[:1000])
         await state.clear()
         await session.commit()
         await _edit_stored_message(
             message,
             int(message_id or feedback.prompt_message_id or message.message_id),
-            t("feedback_dislike_question", lang),
-            feedback_dislike_keyboard(feedback.id, lang),
+            *feedback_dislike_prompt(user, feedback, lang),
         )
         return
 
@@ -591,7 +599,7 @@ async def feedback_other_text_handler(message: Message, state: FSMContext, sessi
         return
 
     if field in {"disliked", "paid_sub"}:
-        code = "paid_other" if field == "paid_sub" else "other"
+        code = "paid_other" if field == "paid_sub" else topic_code(feedback.topic, "other")
         await feedback_repo.save_disliked(feedback, code, text[:1000])
         await BotFeedbackService(session).finish_feedback(
             feedback, user, platform="telegram_bot",

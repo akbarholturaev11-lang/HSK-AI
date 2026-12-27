@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import com.pomp.hskai.core.network.ApiResult
 import com.pomp.hskai.core.network.ApiError
 import com.pomp.hskai.core.network.apiCall
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
@@ -15,7 +16,9 @@ import retrofit2.Response
 import retrofit2.http.*
 
 @Serializable data class ActivityFeedbackContext(val kind: String, val level: String, val lesson_id: Int? = null)
-@Serializable data class FeedbackPrepare(val context: ActivityFeedbackContext)
+/** [topics]: the parts of the app this client can ask about with their own words. */
+@Serializable data class FeedbackPrepare(val context: ActivityFeedbackContext, val topics: List<String>)
+@Serializable data class FeedbackOwnQuestions(val liked: String = "", val disliked: String = "")
 @Serializable data class FeedbackOption(val code: String, val label: String)
 @Serializable data class FeedbackChoices(
     val liked: List<FeedbackOption> = emptyList(), val disliked: List<FeedbackOption> = emptyList(),
@@ -25,7 +28,7 @@ import retrofit2.http.*
 )
 @Serializable data class ActivityFeedbackPrompt(val feedback_id: Int, val paid: Boolean = false,
     val liked_code: String? = null, val disliked_code: String? = null, val choices: FeedbackChoices = FeedbackChoices(),
-    val reward_hint: String? = null, val dismiss_label: String? = null)
+    val reward_hint: String? = null, val dismiss_label: String? = null, val questions: FeedbackOwnQuestions? = null)
 @Serializable data class FeedbackPrepareReply(val ok: Boolean = false, val ordinary: ActivityFeedbackPrompt? = null)
 @Serializable data class FeedbackSubmitReply(val ok: Boolean = false, val completed: Boolean = false)
 interface AndroidActivityFeedbackApi {
@@ -42,7 +45,7 @@ class ActivityFeedbackRepository(private val api: AndroidActivityFeedbackApi,
         if (result is ApiResult.Failure && result.error is ApiError.SessionExpired) expired()
         return result
     }
-    suspend fun prepare(context: ActivityFeedbackContext) = call { api.prepareFeedback(it, FeedbackPrepare(context)) }
+    suspend fun prepare(context: ActivityFeedbackContext) = call { api.prepareFeedback(it, FeedbackPrepare(context, listOf("stories"))) }
     suspend fun submit(id: Int, draft: Map<String,String>) = call { api.submitFeedback(it, draft + ("feedback_id" to id.toString())) }
 }
 
@@ -65,14 +68,19 @@ fun feedbackQuestions(prompt: ActivityFeedbackPrompt, draft: Map<String,String>)
     }
 }
 data class ActivityFeedbackState(val prompt: ActivityFeedbackPrompt? = null, val draft: Map<String,String> = emptyMap(),
-    val step: Int = 0, val busy: Boolean = false, val error: Boolean = false, val completed: Boolean = false) {
+    val step: Int = 0, val completed: Boolean = false) {
     val questions get() = prompt?.let { feedbackQuestions(it,draft) }.orEmpty()
     val question get() = questions.getOrNull(step)
 }
 class ActivityFeedbackViewModel(private val repository: ActivityFeedbackRepository,
-    private val nowMillis: () -> Long = System::currentTimeMillis) : ViewModel() {
+    private val nowMillis: () -> Long = System::currentTimeMillis,
+    /** The learner was thanked, but no attempt brought the answer to the server. */
+    private val lost: () -> Unit = {}) : ViewModel() {
     private val _state = MutableStateFlow(ActivityFeedbackState())
     val state = _state.asStateFlow()
+    private val _delivered = MutableStateFlow(0)
+    /** Answers the server has taken: the reward it gives with them can be asked for now. */
+    val delivered = _delivered.asStateFlow()
     private var generation = 0
     private val attempted = mutableMapOf<ActivityFeedbackContext, Long>()
     private var nextPromptAt = 0L
@@ -89,6 +97,8 @@ class ActivityFeedbackViewModel(private val repository: ActivityFeedbackReposito
         viewModelScope.launch {
             val reply = repository.prepare(context)
             preparing = false
+            // Not enough of Lenta was watched yet: the next time it is left may be the one.
+            if (kind == "stories") attempted.remove(context)
             if (current != generation) return@launch
             if (reply is ApiResult.Success && reply.value.ok && reply.value.ordinary != null) {
                 val prompt = reply.value.ordinary
@@ -101,7 +111,7 @@ class ActivityFeedbackViewModel(private val repository: ActivityFeedbackReposito
     }
     fun answer(value: String) {
         val old = _state.value; val question = old.question ?: return
-        if (old.busy || old.completed || (question.options.isNotEmpty() && question.options.none { it.code == value })) return
+        if (old.completed || (question.options.isNotEmpty() && question.options.none { it.code == value })) return
         val draft = old.draft.toMutableMap()
         if (question.options.isNotEmpty()) {
             val downstream = when(question.key) {
@@ -115,20 +125,41 @@ class ActivityFeedbackViewModel(private val repository: ActivityFeedbackReposito
             downstream.forEach { draft.remove(it) }
         }
         draft[question.key] = value.take(1000)
-        _state.update { it.copy(draft = draft, error = false) }
+        _state.update { it.copy(draft = draft) }
         if (question.options.isNotEmpty()) next()
     }
     fun next() {
         val old = _state.value; val prompt = old.prompt ?: return; val question = old.question ?: return
-        if (old.busy || old.completed || old.draft[question.key].isNullOrBlank()) return
+        if (old.completed || old.draft[question.key].isNullOrBlank()) return
         if (old.step < old.questions.lastIndex) { _state.update { it.copy(step = it.step+1) }; return }
-        _state.update { it.copy(busy = true, error = false) }
-        viewModelScope.launch {
-            val reply = repository.submit(prompt.feedback_id, old.draft)
-            _state.update { it.copy(busy = false, completed = reply is ApiResult.Success && reply.value.ok && reply.value.completed,
-                error = reply !is ApiResult.Success || !reply.value.ok || !reply.value.completed) }
-        }
+        _state.update { it.copy(completed = true) }
+        viewModelScope.launch { deliver(prompt.feedback_id, old.draft) }
     }
-    fun back() { if (!_state.value.busy) _state.update { it.copy(step = (it.step-1).coerceAtLeast(0), error = false) } }
-    fun close() { if (!_state.value.busy) { generation++; _state.value = ActivityFeedbackState() } }
+    /**
+     * Nobody waits for the server (owner, 2026-12-26): the thanks are said at once, the answer goes out
+     * behind them, also when the dialog is closed, and is sent again after a failure.
+     */
+    private suspend fun deliver(id: Int, answer: Map<String, String>) {
+        var offline = false
+        for (pause in RESEND_MILLIS) {
+            delay(pause)
+            when (val reply = repository.submit(id, answer)) {
+                is ApiResult.Success -> if (reply.value.ok && reply.value.completed) { _delivered.update { it + 1 }; return }
+                is ApiResult.Failure -> {
+                    if ((reply.error as? ApiError.Server)?.code in REFUSED) return
+                    offline = reply.error is ApiError.Offline || reply.error is ApiError.SessionExpired
+                }
+            }
+        }
+        if (!offline) lost() // a phone without a network is not a failure of ours
+    }
+    fun back() { _state.update { it.copy(step = (it.step-1).coerceAtLeast(0)) } }
+    fun close() { generation++; _state.value = ActivityFeedbackState() }
+
+    private companion object {
+        val RESEND_MILLIS = listOf(0L, 2_000L, 8_000L, 30_000L, 120_000L)
+
+        /** Answered already or not accepted: sending it again changes nothing. */
+        val REFUSED = listOf("feedback_already_completed", "feedback_not_available", "feedback_state_changed", "pwa_request_invalid")
+    }
 }

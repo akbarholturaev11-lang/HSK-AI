@@ -42,6 +42,8 @@ import androidx.compose.material.icons.filled.Edit
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.StarBorder
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
@@ -71,6 +73,8 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
@@ -127,6 +131,8 @@ data class DictionaryActions(
     val onRestartWritingRound: () -> Unit,
     val onWriteAgain: () -> Unit,
     val onWriteNextCharacter: () -> Unit,
+    val onToggleSavedOnly: () -> Unit = {},
+    val onKeepWord: () -> Unit = {},
     val onBack: () -> Unit,
 )
 
@@ -187,6 +193,7 @@ fun DictionaryScreen(
                 onRetry = actions.onRetry,
                 onOpenWord = actions.onOpenWord,
                 onOpenRecent = actions.onOpenRecent,
+                onToggleSavedOnly = actions.onToggleSavedOnly,
                 onBack = actions.onBack,
             )
         }
@@ -204,6 +211,7 @@ private fun DictionaryList(
     onRetry: () -> Unit,
     onOpenWord: (DictionaryWord) -> Unit,
     onOpenRecent: (DictionaryWord) -> Unit,
+    onToggleSavedOnly: () -> Unit,
     onBack: () -> Unit,
 ) {
     val focusManager = LocalFocusManager.current
@@ -212,13 +220,19 @@ private fun DictionaryList(
     var searchFocused by remember { mutableStateOf(false) }
     var filtersOpen by remember { mutableStateOf(false) }
     val recent = state.history.filter { dictionaryWordMatches(it, state.versionFilter, state.levelFilter) }
-    val showRecent = searchFocused && state.query.isBlank() && recent.isNotEmpty()
+    val showRecent = searchFocused && state.query.isBlank() && recent.isNotEmpty() && !state.savedOnly
     LaunchedEffect(showRecent) { if (showRecent) listState.scrollToItem(0) }
     // With the search box focused, back leaves the search first.
     BackHandler(enabled = searchFocused) { focusManager.clearFocus() }
 
     Column(Modifier.fillMaxSize().statusBarsPadding()) {
-        DictionaryHeader(onBack, stringResource(R.string.practice_dictionary_title), trailing = if (state.isLoading) null else state.words.size.toString())
+        DictionaryHeader(
+            onBack,
+            stringResource(if (state.savedOnly) R.string.hsk_course_dictionary_page_saved else R.string.practice_dictionary_title),
+            trailing = if (state.isLoading) null else state.words.size.toString(),
+        ) {
+            if (state.saved != null) SavedStar(state.savedOnly, stringResource(R.string.hsk_course_dictionary_page_saved), onToggleSavedOnly)
+        }
         OutlinedTextField(
             value = state.query,
             onValueChange = onQueryChange,
@@ -259,6 +273,11 @@ private fun DictionaryList(
             state.isUnavailable -> DictionaryMessage(
                 stringResource(state.error?.messageRes ?: R.string.dictionary_unavailable),
                 onRetry,
+            )
+            state.words.isEmpty() && state.savedOnly && state.query.isBlank() -> DictionaryMessage(
+                stringResource(R.string.hsk_course_dictionary_page_saved_empty) + "\n" +
+                    stringResource(R.string.hsk_course_dictionary_page_saved_empty_sub),
+                null,
             )
             state.words.isEmpty() -> DictionaryMessage(
                 stringResource(R.string.dictionary_no_match, state.query),
@@ -415,7 +434,9 @@ private fun DictionaryDetail(state: DictionaryUiState, actions: DictionaryAction
         DictionaryHeader(
             actions.onCloseWord, stringResource(R.string.dictionary_detail_title), level = word.level,
             versionFilter = state.versionFilter, levelFilter = state.levelFilter,
-        )
+        ) {
+            state.saved?.let { SavedStar(word.hanzi in it, stringResource(R.string.hsk_course_stories_save), actions.onKeepWord) }
+        }
         LazyColumn(
             state = listState,
             modifier = Modifier.weight(1f).fillMaxWidth(),
@@ -995,6 +1016,7 @@ private fun DictionaryHeader(
     level: String = "",
     versionFilter: String = "all",
     levelFilter: String = "all",
+    star: @Composable () -> Unit = {},
 ) {
     Row(
         modifier = Modifier.fillMaxWidth().padding(start = 4.dp, end = 16.dp, top = 8.dp),
@@ -1006,6 +1028,15 @@ private fun DictionaryHeader(
         HskSectionTitle(title, modifier = Modifier.weight(1f))
         if (trailing != null) Text(trailing, style = MaterialTheme.typography.bodyMedium, color = PompColors.InkSecondary)
         if (level.isNotBlank()) LevelPill(level, versionFilter, levelFilter)
+        star()
+    }
+}
+
+/** The star of a saved word; on the list it shows only the saved ones. */
+@Composable
+private fun SavedStar(on: Boolean, label: String, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.semantics { selected = on }) {
+        Icon(if (on) Icons.Filled.Star else Icons.Filled.StarBorder, label, tint = if (on) PompColors.Gold else PompColors.InkSecondary)
     }
 }
 

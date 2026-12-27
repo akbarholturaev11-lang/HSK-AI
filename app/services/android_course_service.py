@@ -19,7 +19,7 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-from app.services import course_moments, course_streak_journey
+from app.services import course_moments, course_streak_journey, course_training_hub
 from app.services.course_gamification_service import CourseGamificationService
 from app.services.course_levels import is_hsk30_level
 from app.services.course_miniapp_analytics_service import CourseMiniAppAnalyticsService
@@ -170,6 +170,13 @@ class AndroidCourseService(DesktopCourseService):
         from app.services.course_friends_service import is_open as friends_open
         if friends_open(self.settings, context.user):
             result["friends"] = True
+        # Lenta and Trenirovka in place of Practice and AI Voice, as in the Mini App map.
+        if course_training_hub.is_open(self.settings, context.user):
+            result["training"] = {
+                "stories": course_training_hub.series(self.settings, context.user),
+                **await course_training_hub.payload(self.session, context.user,
+                                                    local_date=result["progress"]["local_date"], site="v3_android_course_map"),
+            }
         # Reminder asks on the course home; absent leaves the app as it is today.
         optin = await self._optin(context, "v3_android_course_map", course_optin.home)
         if optin is not None:

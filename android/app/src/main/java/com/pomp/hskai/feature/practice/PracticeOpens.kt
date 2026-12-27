@@ -19,9 +19,10 @@ enum class PracticeSection(val key: String) {
     TESTS("tests"),
     MISTAKES("mistakes"),
     VOICE("voice"),
-    // Not Practice, but the same question: who opens Quests and Friends at all.
+    // Not Practice, but the same question: who opens Quests, Friends and Lenta at all.
     QUESTS("quests"),
     FRIENDS("friends"),
+    STORIES("stories"),
 }
 
 enum class PracticeEntry(val key: String) {

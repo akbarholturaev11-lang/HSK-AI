@@ -26,6 +26,7 @@ class BotFeedbackRepository:
         result = await self.session.execute(
             select(BotFeedback)
             .where(BotFeedback.user_id == user_id)
+            .where(BotFeedback.topic.is_(None))
             .where(BotFeedback.status == "pending")
             .order_by(BotFeedback.created_at.desc())
             .limit(1)
@@ -36,19 +37,21 @@ class BotFeedbackRepository:
         result = await self.session.execute(
             select(BotFeedback.id)
             .where(BotFeedback.user_id == user_id)
+            .where(BotFeedback.topic.is_(None))
             .where(BotFeedback.status == "completed")
             .where(BotFeedback.completed_at >= since)
             .limit(1)
         )
         return result.scalar_one_or_none() is not None
 
-    async def create_pending(self, user: User) -> BotFeedback:
+    async def create_pending(self, user: User, topic: Optional[str] = None) -> BotFeedback:
         now = datetime.now(timezone.utc)
         feedback = BotFeedback(
             user_id=user.id,
             # A provider-only PWA learner has no Telegram transport.
             telegram_id=user.telegram_id,
             language=user.language or "ru",
+            topic=topic,
             status="pending",
             created_at=now,
             updated_at=now,

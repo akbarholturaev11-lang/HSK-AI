@@ -12,7 +12,7 @@ It needs an OpenSpec change because it adds tables, a limit and a navigation cha
 
 - **Tabs:** Course / **Lenta** / **Trenirovka** (centre) / Rating / Profile.
 - **Trenirovka:** the AI voice call, the dictionary, the HSK test, recognition, pronunciation, mistakes. Every old link to Practice or AI Voice opens it.
-- **Lenta:** parts of about half a minute, cut from films the owner gives. The picture is on top; hanzi, pinyin, meanings and a translation run under it. A tap on a word explains it, plays it and can save it. One check ends a part, then «Davomini ko‘rish». A swipe goes to another series.
+- **Lenta:** parts of one to one and a half minutes, cut from films the owner gives. The picture is on top; hanzi, pinyin, meanings and a translation run under it. A tap on a word explains it, plays it and can save it. One check ends a part, then «Davomini ko‘rish». A swipe goes to another series.
 - **Questions:** ready ones answer without AI; a typed one goes to the existing assistant.
 - **One switch, off by default.** Off means every client looks and behaves as today.
 
