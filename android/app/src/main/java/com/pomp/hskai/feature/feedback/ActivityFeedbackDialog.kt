@@ -78,6 +78,8 @@ fun ActivityFeedbackDialog(
 
     HskCenteredModal(
         onDismissRequest = onClose,
+        // An answer can be written here: the button stays above the keyboard.
+        adjustResize = true,
         title = titleText,
         icon = if (state.completed) Icons.Filled.CheckCircle else Icons.Filled.ChatBubbleOutline,
         tone = if (state.completed) HskModalTone.SUCCESS else HskModalTone.FEEDBACK,

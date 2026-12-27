@@ -91,8 +91,12 @@ class StoriesViewModelTest {
         var finish: (Int?) -> ApiResult<StoryFinishDto> = { ApiResult.Success(StoryFinishDto(ok = true, correct = it == 1, right = 1, next = 2)) }
         var save: ApiResult<SavedWordsDto> = ApiResult.Success(SavedWordsDto(ok = true))
         var answers = ArrayDeque<ApiResult<StoryAskDto>>()
-        override suspend fun feed(language: String, series: String?, part: Int?): ApiResult<StoriesFeedDto> { feeds += series to part; return feed(series, part) }
-        override suspend fun start(language: String, series: String, part: Int): ApiResult<StoryStartDto> { starts += part; return start(part) }
+
+        /** How long the server takes, in milliseconds. */
+        var feedTakes = 0L
+        var startTakes = 0L
+        override suspend fun feed(language: String, series: String?, part: Int?): ApiResult<StoriesFeedDto> { feeds += series to part; return feed(series, part).also { delay(feedTakes) } }
+        override suspend fun start(language: String, series: String, part: Int): ApiResult<StoryStartDto> { starts += part; return start(part).also { delay(startTakes) } }
         override suspend fun finish(series: String, part: Int, answer: Int?, lookups: Map<String, Int>): ApiResult<StoryFinishDto> {
             finishes += Triple(part, answer, lookups.toMap())
             return finish(answer)
@@ -174,6 +178,23 @@ class StoriesViewModelTest {
         assertEquals(StoryMark.DUE, model.state.value.mark("喝"))
         assertEquals(setOf("我"), model.state.value.saved)
         model.leave()
+    }
+
+    /** The start of a part and the feed of the next one leave together, and the feed was counted before the start. */
+    @Test
+    fun `the last new part of the day does not promise one more`() = runTest(dispatcher) {
+        source.feed = { series, part -> ApiResult.Success(feedOf(series, part).let { it.copy(limit = StoriesLimitDto(1), parts = it.parts.take(1)) }) }
+        source.start = { ApiResult.Success(started(remaining = 0)) }
+        val model = entered()
+        source.startTakes = 100
+        source.feedTakes = 200
+        filmAt(6f)
+        advanceTimeBy(500)
+        assertEquals("the feed of the next part was asked too", 2, source.feeds.size)
+        ended(model)
+        model.answer(1)
+        advanceTimeBy(900)
+        assertEquals(StoryPanel.More(next = 2, left = 0), model.state.value.panel)
     }
 
     @Test

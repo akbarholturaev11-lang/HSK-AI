@@ -110,6 +110,9 @@ class StoriesViewModel(
     /** What was watched to its end here, also before the server has heard of it. */
     private val behind = mutableSetOf<String>()
     private var left: Int? = null
+
+    /** Grows with every new part the server has counted; a feed asked before that has an older number. */
+    private var counted = 0
     private var cur: Playing? = null
 
     /** Grows with every change of the part; an older answer is dropped. */
@@ -207,9 +210,9 @@ class StoriesViewModel(
 
     // ---------- the feed ----------
 
-    private fun learn(answer: StoriesFeedDto) {
+    private fun learn(answer: StoriesFeedDto, asked: Int) {
         answer.parts.forEach { parts[key(it.series, it.part)] = it }
-        left = answer.limit.remaining
+        if (asked == counted) left = answer.limit.remaining
         _state.update { state ->
             val fresh = answer.series.associateBy { it.series }
             state.copy(
@@ -242,12 +245,13 @@ class StoriesViewModel(
         }
         val mine = clear(card)
         scope.launch {
+            val asked = counted
             val result = source.feed(language, series, part)
             if (mine != turn) return@launch
             when (result) {
                 is ApiResult.Success -> {
                     if (series == null) _state.update { it.copy(series = emptyList(), seen = emptySet(), again = false) }
-                    learn(result.value)
+                    learn(result.value, asked)
                     val first = result.value.parts.firstOrNull()
                     val to = _state.value.pick(-1)
                     when {
@@ -461,9 +465,10 @@ class StoriesViewModel(
         val mine = turn
         bringing = scope.launch {
             if (parts[key(card.series, next)]?.video == null) {
+                val asked = counted
                 val answer = source.feed(language, card.series, part.part.part) as? ApiResult.Success ?: return@launch
                 if (mine != turn) return@launch
-                learn(answer.value)
+                learn(answer.value, asked)
             }
             val coming = parts[key(card.series, next)] ?: return@launch
             if (coming.video == null || tools.connection().saving) return@launch
@@ -491,7 +496,10 @@ class StoriesViewModel(
                     part.lightVideo = answer.light
                     parts[part.key] = part.part.copy(video = answer.video, light = answer.light)
                 }
-                answer.remaining?.let { left = it }
+                answer.remaining?.let {
+                    left = it
+                    counted += 1
+                }
                 ApiResult.Success(answer.check)
             }
             is ApiResult.Failure -> {

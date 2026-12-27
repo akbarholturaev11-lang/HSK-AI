@@ -142,6 +142,8 @@ fun HskCenteredModal(
             LocalDensity provides parentDensity,
         ) {
             if (adjustResize) {
+                // Without this the window shrinks above the keyboard and the content does not.
+                FullScreenDialogInsets()
                 val dialogView = LocalView.current
                 DisposableEffect(dialogView) {
                     val window = (dialogView.parent as? DialogWindowProvider)?.window
