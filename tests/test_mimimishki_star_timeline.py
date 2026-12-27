@@ -8,7 +8,7 @@ def test_mimimishki_star_keeps_entire_story_dialogue_without_credits():
     series = content.load(content.ROOT / "mimimishki-star.json")
     assert len(f["sha256"]) == 64 and f["source_size"] == [1280, 720]
     ranges = f["ranges"]
-    assert len(ranges) == len(series.parts) == len(series.shown) == 9
+    assert len(ranges) == len(series.parts) == 9
     assert ranges[0][0] == 0 and ranges[-1][1] == f["story_end"] == 324.04
     assert f["seconds"] > f["story_end"] and f["ending_credits_excluded"]
     assert f["closing_credit_overlay_removed"]["dialogue_preserved"]

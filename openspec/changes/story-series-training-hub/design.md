@@ -39,7 +39,7 @@ They are not in the owner's layout, so Trenirovka has no card for them. Their fi
 
 ### 3. A part
 
-- **File:** MP4, H.264, 720 wide and 404–608 high, 30 fps, AAC mono 64 kbit/s, fast start, 10–75 seconds, at most 95 KB a second (3 MB for half a minute, usually half of that). Poster: WebP, at most 40 KB. The name contains the content hash. A second, light copy has the same picture 480 wide at about 150 kbit/s (section 3a). The height is that of the clip: a wide film gets a lower picture and more text under it, and nothing is cut off without need.
+- **File:** MP4, H.264, 720 wide and 404–608 high, 30 fps, AAC mono 64 kbit/s, fast start, one to one and a half minutes (owner, 2026-12-27; the last part of a film and a short clip may differ, 10–100 seconds), at most 95 KB a second (about 5 MB for a part, 1.5 MB for its light copy). Poster: WebP, at most 40 KB. The name contains the content hash. A second, light copy has the same picture 480 wide at about 150 kbit/s (section 3a). The height is that of the clip: a wide film gets a lower picture and more text under it, and nothing is cut off without need.
 - **Layer:** lines with times; words with pinyin, meaning and their dictionary rows; the translation in the asked language; one to three ready questions with answers per line; the end question. It comes with the feed, about 5 KB compressed a part, so nothing on the screen needs another request. The check comes with Start: its word depends on what the learner looks up, and the right answer never travels before the learner has answered.
 - **Whose film it is:** what the owner gives counts as the owner's own (decision of 2026-12-26), so nothing is asked and nothing is shown. A maker or a licence that must be named has fields in the series; the learner sees them in the settings of the part.
 - **Text:** one file per series in `app/course_content/stories`, checked and completed by `scripts/story_part.py`. `levels` names one level of a course, or the same level of both courses (HSK 1 and HSK 3.0 1). A series without a media host in the settings (`COURSE_STORIES_MEDIA_URL`) is not shown.
@@ -47,15 +47,19 @@ They are not in the owner's layout, so Trenirovka has no card for them. Their fi
 
 *Rejected:* our web animation in the clients (Android would need a second drawing engine); an embedded YouTube player (its rules, no clean picture, blocked in Russia, a video can disappear).
 
-### 3a. A slow connection
+### 3a. A slow connection, and no waiting between two videos
 
-A plain MP4 with its index in front already starts with what has arrived. Three things keep it going:
+A plain MP4 with its index in front already starts with what has arrived. Four things keep it going:
 
 - **The light copy.** The client takes it when the phone reports a slow line or data saver, or when the video stood still here before, for 2.5 seconds or twice in a part; in the middle of a part it goes on from the same second. The full copy comes back when a part loaded ahead arrived at 150 KB a second or more. An iPhone reports nothing about its connection, so what the player sees itself decides.
-- **The next part whole on the device.** When the part on the screen has arrived (or 12 seconds are ready ahead), the next one is fetched as one piece and plays from memory. The hidden second player of the first version did not load on an iPhone. The fetch stops when the part on the screen needs the line, and when the learner leaves. It needs the bucket's CORS answer.
+- **What can come next starts from the device** (owner, 2026-12-27: the first opening and the next part felt slow). Two videos can come next: the one a swipe brings and the next part of the series. A video is published once more in pieces of half a second (`flow`, the same frames; the tool writes their times itself, because FFmpeg's own made a browser drop every twentieth), which a web page gives to its one player with MediaSource (ManagedMediaSource on an iPhone from iOS 17.1). One request at a time, in this order: the part on the screen until six seconds are ready ahead; the first 480 KB (170 KB of a light copy), some seven seconds, of the two that can come next; the part on the screen until forty seconds are ready; the rest of the next part of the series. What has arrived is never thrown away when a part is opened, and at most four videos are kept. The fetch stops when the part on the screen needs the line, and when the learner leaves. It needs the bucket's CORS answer.
+- **A phone that takes no pieces** (iOS before 17.1, a refused request, a player that shows nothing for 2.5 seconds) gets the file from the same second, and the next part of the series is fetched whole as before. After the third time the phone is not asked again. Android has no pieces: its player reads any part of a file, so the first 600 KB of the video a swipe brings go into its cache, then the whole next part.
+- **The first opening.** For a learner who has opened Lenta before, or who is shown the window about it, its code, its feed and the beginning of its first video come while the course page is idle; the answer is used for five minutes. Nobody else loads anything.
 - **Patience.** «The video did not open» comes after 10 seconds without data, not without a picture.
 
-*Rejected:* HLS or DASH with short pieces: parts of half a minute do not need it, Android WebViews need 100 KB of code for it, and it brings many small files; a quality menu: the learner should not have to think about it.
+What is asked for ahead crosses the count of the part on the screen, so its answer does not change how many parts are left today.
+
+*Rejected:* a second hidden player (an iPhone does not load it, and allows sound only for the element a tap has started); whole files of both videos (three times the data of a learner who only swipes); HLS or DASH with short pieces: parts of a minute or so do not need it, Android WebViews need 100 KB of code for it, and it brings many small files; a quality menu: the learner should not have to think about it.
 
 ### 4. One help sheet
 
@@ -99,7 +103,7 @@ One router factory for the three surfaces (the `course_friends.py` pattern):
 | Feed | 40 KB compressed; at most 10 reads, the same number for any number of series |
 | First picture | The poster in reserved space, no layout shift |
 | Video start after a tap | p75 1.5 s in the lab, 2.5 s in the field |
-| Preloading | The next part only, after the current one has arrived, never with data saver |
+| Preloading | Seven seconds of the two videos that can come next, then the rest of the next part of the series; the video on the screen comes first; never with data saver |
 
 The first plan said 4 SQL statements for the feed. The rules it follows (who the learner is, the free policy, the limit, progress, level, due words, saved words) are each one short read of rows of one learner, and they stay in the services that own them. `tests/test_story_series.py` holds the number.
 
@@ -136,7 +140,7 @@ The owner gives a film, an agent brings it out by `.agents/skills/hsk-ai-lenta-c
 
 A found clip is not written for our dictionary, so a word outside it is allowed with its own pinyin and meanings; its sound comes once from the app's voice and is kept. The new-word share is descriptive. It never rejects material or removes part of the film. Narrative songs, titles, silence and original language remain. Closing credits, their names/roles and credit-only end animations are not study material. Preserve any final dialogue that overlaps credits, cover only its credit pixels, and cut after the last story line. Record the inspected story endpoint in split/make. Only the owner may request additional edits. The check asks only words of the course, because its answer moves a review.
 
-A published part is hidden until it is opened by its own command; giving the film is the word to do that. Until then only the accounts of `COURSE_STORIES_ALLOWLIST` get it, of any level. One field hides a part or a series again. Another one, `replaced_by`, names the whole film that takes the place of a shorter copy: nobody gets the copy, not even the accounts that check, and its records keep their name in Admin. Lenta opens for testers with 3 finished series.
+A published part is hidden until it is opened by its own command; giving the film is the word to do that. Until then only the accounts of `COURSE_STORIES_ALLOWLIST` get it, of any level. One field hides a part or a series again. Another one, `replaced_by`, names the whole film that takes the place of a shorter copy: nobody gets the copy, not even the accounts that check, and its records keep their name in Admin. The same way a series gets longer parts: `join` puts its published neighbouring parts together under a new id, without the film. The frames are copied as they are, the texts stay, and the question of the last short part is the question of the long one. Lenta opens for testers with 3 finished series.
 
 ## Risks / Trade-offs
 

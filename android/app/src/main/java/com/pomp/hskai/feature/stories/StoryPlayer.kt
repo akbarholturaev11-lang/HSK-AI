@@ -72,8 +72,8 @@ interface StoryStore {
     /** The whole film is here. */
     fun has(url: String): Boolean
 
-    /** Brings the whole film. Bytes a millisecond, or null when it did not come. */
-    suspend fun bring(url: String): Long?
+    /** Brings the whole film, or only its first [bytes]. Bytes a millisecond, or null when nothing came. */
+    suspend fun bring(url: String, bytes: Long? = null): Long?
     fun forget(url: String)
 }
 
@@ -111,10 +111,11 @@ class StoryMedia(context: Context) : StoryStore {
         return length > 0 && cache.isCached(url, 0, length)
     }
 
-    override suspend fun bring(url: String): Long? = coroutineScope {
+    override suspend fun bring(url: String, bytes: Long?): Long? = coroutineScope {
         if (has(url)) return@coroutineScope null
         var fresh = 0L
-        val writer = CacheWriter(source.createDataSource(), DataSpec.Builder().setUri(url).build(), null) { _, _, bytes -> fresh += bytes }
+        val spec = DataSpec.Builder().setUri(url).setLength(bytes ?: C.LENGTH_UNSET.toLong()).build()
+        val writer = CacheWriter(source.createDataSource(), spec, null) { _, _, more -> fresh += more }
         // The writer blocks its thread, so it is told to stop from outside.
         val stop = launch(start = CoroutineStart.UNDISPATCHED) { try { awaitCancellation() } finally { writer.cancel() } }
         val began = System.nanoTime()
