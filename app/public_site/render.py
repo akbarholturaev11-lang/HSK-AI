@@ -172,7 +172,7 @@ def structured_data(path, origin):
          "inLanguage": ["ru", "tg", "uz"], "publisher": {"@id": origin + "/#organization"}},
         {"@type": "SoftwareApplication", "@id": origin + "/#application", "name": "HSK AI",
          "alternateName": list(BRAND_ALTERNATE_NAMES[:-1]),
-         "applicationCategory": "EducationalApplication", "operatingSystem": ["Android", "macOS", "Windows", "Telegram Mini App", "iOS (PWA)"],
+         "applicationCategory": "EducationalApplication", "operatingSystem": ["Android", "macOS", "Windows", "Web browser", "Telegram Mini App", "iOS (PWA)"],
          "url": origin + "/", "installUrl": origin + DOWNLOAD_PATH, "inLanguage": ["ru", "tg", "uz"],
          "description": PAGES["/"]["intro"], "publisher": {"@id": origin + "/#organization"}},
         {"@type": "WebPage", "@id": origin + canonical_path(path) + "#page", "url": origin + canonical_path(path),
@@ -260,13 +260,13 @@ def product_media(lang, slot):
         return f'<figure class="product-proof media-unavailable" data-media-slot="{slot}"><p>{escape(copy["media_fallback"])}</p></figure>'
     if slot != "hero" or not (root / (stem + ".mp4")).is_file():
         return (f'<figure class="product-proof" data-media-slot="{slot}">'
-                f'<img width="390" height="844" loading="lazy" src="/public-assets/{stem}.webp?v=3" alt=""></figure>')
+                f'<img width="390" height="844" loading="lazy" src="/public-assets/{stem}.webp?v=4" alt=""></figure>')
     return (
         f'<figure class="product-proof" data-media-slot="{slot}">'
-        f'<video width="390" height="844" poster="/public-assets/{stem}.webp?v=3" preload="none" muted playsinline disablepictureinpicture '
-        f'loop data-product-video data-src="/public-assets/{stem}.mp4?v=3" aria-label="{escape(copy["proofs"][1][0])}">'
-        f'<a href="/public-assets/{stem}.mp4?v=3">{escape(copy["play"])}</a></video>'
-        f'<noscript><a href="/public-assets/{stem}.mp4?v=3">{escape(copy["play"])}</a></noscript>'
+        f'<video width="390" height="844" poster="/public-assets/{stem}.webp?v=4" preload="none" muted playsinline disablepictureinpicture '
+        f'loop data-product-video data-src="/public-assets/{stem}.mp4?v=4" aria-label="{escape(copy["proofs"][1][0])}">'
+        f'<a href="/public-assets/{stem}.mp4?v=4">{escape(copy["play"])}</a></video>'
+        f'<noscript><a href="/public-assets/{stem}.mp4?v=4">{escape(copy["play"])}</a></noscript>'
         '</figure>'
     )
 
