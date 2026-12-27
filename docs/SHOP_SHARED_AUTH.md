@@ -56,3 +56,8 @@ creates an account, issues a session, or reports account existence. It is
 no-store, size/purpose/client checked and rate bounded. The Shop still must
 resolve the alias against its own existing verified identity; without the
 resolver, the Mini App stays guest and cannot create a second account.
+
+The paired deterministic contract is now v2 (`2026-12-27.v2` in both
+`fixtures.v2.json` files), preserving historical v1 bytes. Returning learners
+reuse the pinned issuer subject without Telegram disclosure. New fixtures deny
+Google/existing-session aliases and Telegram without the scoped alias.

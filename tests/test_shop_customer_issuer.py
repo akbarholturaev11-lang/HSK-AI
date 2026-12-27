@@ -184,6 +184,22 @@ class CustomerIssuerTests(unittest.IsolatedAsyncioTestCase):
             # Alias derivation didn't create users/principals.
             self.assertEqual(await db.scalar(select(func.count(SharedPrincipal.id))),2)
 
+    async def test_telegram_alias_auth_first_body_bound_missing_hmac_and_rate_limit(self):
+        endpoint="/oauth/shop-telegram-subject"
+        auth=base64.b64encode((self.settings.SHOP_CUSTOMER_CLIENT_ID+":"+self.settings.SHOP_CUSTOMER_CLIENT_CREDENTIAL).encode()).decode()
+        headers={"Authorization":"Basic "+auth,"Content-Type":"application/json"}
+        oversized=b"x"*513
+        self.assertEqual((await self.client.post(endpoint,content=oversized)).status_code,401)
+        self.assertEqual((await self.client.post(endpoint,content=oversized,headers=headers)).status_code,413)
+        req={"purpose":"shop_telegram_subject","telegram_id":"70001"}
+        secret=self.settings.DESKTOP_AUTH_SIGNING_SECRET
+        self.settings.DESKTOP_AUTH_SIGNING_SECRET=""
+        self.assertEqual((await self.client.post(endpoint,json=req,headers=headers)).status_code,503)
+        self.settings.DESKTOP_AUTH_SIGNING_SECRET=secret
+        for _ in range(118):
+            self.assertEqual((await self.client.post(endpoint,json=req,headers=headers)).status_code,200)
+        self.assertEqual((await self.client.post(endpoint,json=req,headers=headers)).status_code,429)
+
     async def test_explicit_telegram_choice_requires_proof_on_google_account(self):
         response=await self.client.get("/oauth/authorize",params=authorization(self.settings)|{"method_hint":"telegram"})
         self.assertEqual(response.status_code,303,response.text)

@@ -157,14 +157,6 @@ fetch('/oauth/telegram/return',{method:'POST',headers:{'Content-Type':'applicati
     async def shop_telegram_subject(request: Request):
         """Derive one alias for the trusted Shop worker, not an auth session."""
         try:
-            if request.headers.get("content-type", "").split(";")[0] != "application/json":
-                raise PwaAuthError("invalid_request", status_code=400)
-            raw = await request.body()
-            if len(raw) > 512:
-                raise PwaAuthError("invalid_request", status_code=413)
-            values = json.loads(raw)
-            if not isinstance(values, dict) or set(values) != {"purpose", "telegram_id"} or values["purpose"] != "shop_telegram_subject":
-                raise PwaAuthError("invalid_request", status_code=400)
             header = request.headers.get("authorization", "")
             if not header.startswith("Basic ") or len(header) > 1024:
                 raise PwaAuthError("invalid_client")
@@ -172,14 +164,27 @@ fetch('/oauth/telegram/return',{method:'POST',headers:{'Content-Type':'applicati
                 client, credential = base64.b64decode(header[6:], validate=True).decode("ascii").split(":", 1)
             except (ValueError, UnicodeError):
                 raise PwaAuthError("invalid_client") from None
-            # This derivation uses no database connection or identity lookup.
-            subject = ShopCustomerIssuer(None, settings_obj).telegram_subject_for_client(values["telegram_id"], client, credential)
+            # Authenticate BEFORE reading any body or doing HMAC work.
+            svc = ShopCustomerIssuer(None, settings_obj)
+            svc.require_telegram_alias_client(client, credential)
             now = monotonic()
             while alias_calls and now - alias_calls[0] >= 60:
                 alias_calls.popleft()
             if len(alias_calls) >= 120:
                 raise PwaAuthError("rate_limited", status_code=429)
             alias_calls.append(now)
+            if request.headers.get("content-type", "").split(";")[0] != "application/json":
+                raise PwaAuthError("invalid_request", status_code=400)
+            raw = bytearray()
+            async for chunk in request.stream():
+                if len(raw) + len(chunk) > 512:
+                    raise PwaAuthError("invalid_request", status_code=413)
+                raw.extend(chunk)
+            values = json.loads(raw)
+            if not isinstance(values, dict) or set(values) != {"purpose", "telegram_id"} or values["purpose"] != "shop_telegram_subject":
+                raise PwaAuthError("invalid_request", status_code=400)
+            # Stateless: no database connection or identity lookup.
+            subject = svc.telegram_subject_for_client(values["telegram_id"], client, credential)
             return JSONResponse({"subject": subject}, headers=_NO_STORE)
         except PwaAuthError as exc:
             return error(exc)

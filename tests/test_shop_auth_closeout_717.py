@@ -33,7 +33,7 @@ from app.services.shop_auth_contract import (
 )
 from tests.test_identity_link_service import _settings, _verified
 
-FIXTURE = Path(__file__).parent / "fixtures/shop_auth/fixtures.v1.json"
+FIXTURE = Path(__file__).parent / "fixtures/shop_auth/fixtures.v2.json"
 ID_ACCEPTANCE_IDS = ("ID-01", "ID-02", "ID-03", "ID-04", "ID-05", "ID-06", "ID-07")
 
 
@@ -94,7 +94,7 @@ class JointCloseout717Tests(unittest.IsolatedAsyncioTestCase):
         parent_hash = hashlib.sha256(FIXTURE.read_bytes()).hexdigest()
 
         shop_root = Path(os.environ.get("SHOP_AUTH_CONTRACT_ROOT", str(Path.cwd().parent / "HSK AI SHOP")))
-        shop_fixture = shop_root / "shared/src/auth/fixtures.v1.json"
+        shop_fixture = shop_root / "shared/src/auth/fixtures.v2.json"
         if shop_fixture.exists():
             shop_hash = hashlib.sha256(shop_fixture.read_bytes()).hexdigest()
             self.assertEqual(parent_hash, shop_hash)

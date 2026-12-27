@@ -97,7 +97,17 @@ class ShopCustomerIssuer:
 
     def telegram_subject(self, provider_hash):
         """Shop-scoped pseudonym; never the raw Telegram ID or learner HMAC."""
-        return self.digest("telegram-sub:" + self.client_id, provider_hash)
+        try:
+            return self.digest("telegram-sub:" + self.client_id, provider_hash)
+        except DesktopAuthError:
+            raise PwaAuthError("shop_auth_unavailable", status_code=503) from None
+
+    def require_telegram_alias_client(self, client_id, credential):
+        self.require_enabled()
+        expected = str(getattr(self.settings, "SHOP_CUSTOMER_CLIENT_CREDENTIAL", ""))
+        if (client_id != self.client_id or len(expected) < 32 or not isinstance(credential, str)
+                or not hmac.compare_digest(expected, credential)):
+            raise PwaAuthError("invalid_client", status_code=401)
 
     def telegram_subject_for_client(self, telegram_id, client_id, credential):
         """Stateless alias for the confidential Shop worker after it verifies initData.
@@ -106,14 +116,14 @@ class ShopCustomerIssuer:
         account exists, create a user, or issue any session. Shop still has to
         match an existing local verified Telegram binding.
         """
-        self.require_enabled()
-        expected = str(getattr(self.settings, "SHOP_CUSTOMER_CLIENT_CREDENTIAL", ""))
-        if (client_id != self.client_id or len(expected) < 32 or not isinstance(credential, str)
-                or not hmac.compare_digest(expected, credential)):
-            raise PwaAuthError("invalid_client", status_code=401)
+        self.require_telegram_alias_client(client_id, credential)
         if not isinstance(telegram_id, str) or not re.fullmatch(r"[1-9][0-9]{0,19}", telegram_id):
             raise PwaAuthError("invalid_request", status_code=400)
-        return self.telegram_subject(self.desktop.identity_subject_hash("telegram", telegram_id))
+        try:
+            provider_hash = self.desktop.identity_subject_hash("telegram", telegram_id)
+        except DesktopAuthError:
+            raise PwaAuthError("shop_auth_unavailable", status_code=503) from None
+        return self.telegram_subject(provider_hash)
 
     async def mint_account_session(self, principal_id, *, method):
         from app.db.models.shop_customer_auth import CustomerAccountSession
