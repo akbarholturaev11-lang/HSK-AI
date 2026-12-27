@@ -358,7 +358,7 @@ function render() {
   const navigation=currentRoutes.map(navButton).join('');
   // Penpot shell: every bottom tab carries its short name; the filters of Home
   // and Statistics are a second header row on phones and inline on desktop.
-  const tabLabel=route=>t({home:'navHome',stats:'navStats',users:'navUsers'}[route]||route);
+  const tabLabel=route=>t({home:'navHome',stats:'navStats',users:'navUsers',shopDemand:'navShopDemand'}[route]||route);
   const mobileNav=currentRoutes.slice(0,4).map(([route,glyph])=>`<button type="button" data-route="${route}" aria-label="${esc(t(route))}" title="${esc(t(route))}" class="${state.route===route?'active':''}" ${state.route===route?'aria-current="page"':''}>${icon(glyph)}<span>${esc(tabLabel(route))}</span></button>`).join('')
     +`<button type="button" data-action="more" aria-label="${esc(t('more'))}" title="${esc(t('more'))}" class="${['course','marketing','system'].includes(state.route)?'active':''}" ${busy?'disabled':''}>${icon('dots')}<span>${esc(t('more'))}</span></button>`;
   const sideLink=(label,action,glyph)=>`<button type="button" class="side-link" data-action="${action}">${icon(glyph)}<span>${esc(t(label))}</span></button>`;
@@ -1599,7 +1599,7 @@ function shopQueueRows(sectionId){
   return `<div class="management-list">${items.map(item=>{
     const reason=adminCopy['shopReason_'+item.reason]||t('shopUnknown');
     const tone=item.reason==='effect_unknown'?'amber':item.reason==='blocked'?'red':'gray';
-    return `<div class="management-row shop-queue-row"><strong>${esc(item.kind||'—')}<small>${esc(item.target_kind||'')} · ${esc(date(item.created_at))}</small></strong><span class="pill ${tone}">${esc(reason)}</span></div>`;
+    return `<div class="management-row shop-queue-row"><strong>${esc(adminCopy['shopKind_'+item.kind]||item.kind||'—')}<small>${esc(item.order_ref||item.target_kind||'')} · ${esc(date(item.created_at))}</small></strong><span class="pill ${tone}">${esc(reason)}</span></div>`;
   }).join('')}</div>`;
 }
 function shopPauseStrip(){
