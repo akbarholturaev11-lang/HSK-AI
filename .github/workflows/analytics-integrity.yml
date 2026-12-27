@@ -129,6 +129,7 @@ jobs:
           tests/test_monitoring_pwa_chain.py
           tests/test_course_quests_service.py
           tests/test_course_quests_postgres.py
+          tests/test_early_days_platforms.py
           tests/test_monitoring_admin_inbox.py
           tests/test_monitoring_push.py
           tests/test_monitoring_telegram_chain.py

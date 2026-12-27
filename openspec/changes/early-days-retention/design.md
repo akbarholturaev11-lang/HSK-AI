@@ -62,7 +62,7 @@ Title: «Davom etamizmi?». Panda with a speech bubble on top, three rows with i
 
 - The server sends only rows that work. A closed or locked HSK 3.0 level is not offered; access is decided by `CourseTrackService`, not by this screen.
 - A level change resets the band to its beginning. This learner has finished nothing, so nothing is lost. A level change does not travel with the moment's report: it goes through the existing track switch of each host (`/api/v3/course-tracks/switch`, its PWA twin and Android's `switch_course_track`). These three requests get one optional field that means "only if nothing was finished yet". `CourseTrackService.change_level` checks it after it has locked the owner's row and answers 409 when XP exists, so a stale screen of a second phone cannot reset real progress; the client then opens the course as it is. Without the field the switch works as before. The moment is reported after the switch has answered.
-- **Starter 0 opens by itself** on the web (`finishBootIntents`) and on Android (`foundation.mustComeFirst`). The question must stand before that; «Davom etaman» then goes on along the same path. A learner who comes through a reminder, a link or «Davom» has already answered: no question, the lesson opens.
+- **Starter 0 opens by itself** on the web (`finishBootIntents`); on Android only right after onboarding. The question must stand before that; «Davom etaman» then goes on along the same path. A learner who comes through a reminder, a link or «Davom» has already answered: no question, the lesson opens.
 
 `MomentAck.action` gets `easier` and `harder`. Facts: `moment_shown` and `moment_completed` with the kind, the choice and whether it was Starter 0.
 
@@ -104,6 +104,19 @@ Switch: `ANDROID_LEAVING_SHORTCUT_*`, sent as `leaving_shortcut` inside the exis
 - Events `android_leaving_opened` and `android_leaving_choice` with the row's name only.
 
 Risk: a shortcut called «O'chirish» that opens our screen can look like a trick. It is honest only because the screen really leads to deletion in one tap. The owner decides about it when he opens the switch.
+
+## What the code changed in this design (stage A, 2026-12-27)
+
+The plan was checked against `main`; where they differed, the code was followed.
+
+- **The last start.** `last_lesson_start` takes the newest of the new row and the older events, not the older ones only when the row is missing: a learner can have started after the switch was closed again.
+- **Rows that change a level** are offered, and the conditional change is accepted, only while the course has no completed lesson. A skip test completes lessons without XP, so `xp_total == 0` alone is not enough. The refusal is 409 `course_already_started`.
+- **A beginner who left Starter 0** gets HSK 1 among the levels of «Men buni bilaman»: Starter 0 comes before HSK 1, so HSK 1 is already "higher".
+- **The Admin label** exists only in Uzbek Cyrillic. The catalogs `ui.admin_pwa.*` have one language by the rule in `localization/README.md`; there is no Russian or Tajik place for it.
+- **Starter 0 on Android** opens by itself only right after onboarding. At any later opening the course home shows its card, so the question stands on the idle course home and nothing has to be held back. A learner who comes to the current lesson through a reminder, a widget or a link while this question waits goes straight into Starter 0; before, such a visit stopped at the course home.
+- **«Keyinroq» on the web** leaves the learner on the course home: a required Starter 0 does not open by itself in that visit. It opens at the next one, as before.
+- **The level sheet** opened by «Men buni bilaman» shows only the offered levels: no choice of the HSK version and no note about losing the place, because nothing was finished.
+- **The goal for the year** also waits when the same map brings a greeting after a long pause, and on both clients it does not follow another moment on the same day. A promise that was shown before the window closed is still accepted after it.
 
 ## Tests that decide
 
