@@ -481,8 +481,8 @@ class ExercisePagesTests(unittest.TestCase):
             self.assertNotIn(f"{report}()", finish, page)
             # `pagehide` hands its event over: only a real `true` is an end.
             self.assertIn(f'addEventListener("pagehide",{report})', source, page)
-            self.assertIn("if(done===true)body.finished=true", source, page)
-            self.assertIn("if(done!==true&&", source, page)
+            self.assertIn("var done=arguments[0]===true;", source, page)
+            self.assertIn("if(done)body.finished=true", source, page)
 
 
 class SQLiteLearnerTests(LearnerChecks, unittest.IsolatedAsyncioTestCase):

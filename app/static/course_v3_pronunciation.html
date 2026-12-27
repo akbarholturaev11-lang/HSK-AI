@@ -262,10 +262,10 @@ var COACH="monkey";
    server o'zi baholaydi, shuning uchun bu yerdan faqat `correct:false`
    yuboriladi: o'tkazib yuborish va 3 urinishdan keyingi taslim. */
 var RESULTS=[];
-function reportResults(done){ /* true only from finish(): the server then keeps that the exercise was done */
-  if(done!==true&&!RESULTS.length)return;
+function reportResults(){ var done=arguments[0]===true; /* only finish() says so: the server then keeps that the exercise was done */
+  if(!done&&!RESULTS.length)return;
   var body={feature:"pronunciation",level:LV||"hsk1",language:LANG,
-    results:RESULTS.slice(0,30),initData:initData()};if(done===true)body.finished=true;
+    results:RESULTS.slice(0,30),initData:initData()};if(done)body.finished=true;
   RESULTS=[];
   try{
     pronunciationPost("/api/v3/practice/report",body,true).catch(function(){});
