@@ -23,6 +23,8 @@ ALLOWED = (
     # Product and brand names exactly as the owner wrote them in the Penpot
     # file ("macOS", "Windows", "Desktop тарғиботи", "Lava.top"), 2026-12-27.
     "macOS", "Windows", "Desktop", "Lava.top", "USD", "TJS", "CNY",
+    # File formats and size units are written the way the picker names them.
+    "JPG", "PNG", "WebP", "MP4", "MOV", "WebM", "M4V", "MiB",
 )
 # These are structural spans, not extra UI words: interpolation, markup
 # syntax, entities and the actual URL/service address.

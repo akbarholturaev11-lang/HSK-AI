@@ -264,11 +264,11 @@ function auth() {
   }
   else {
     const recovery=state.telegramRecoveryUnavailable
-      ?`<p class="source-note auth-telegram-status" role="status">${esc(t('telegramUnavailable'))}</p>`
+      ?`<div class="auth-telegram-status" role="status"><strong>${esc(t('telegramDown'))}</strong><span>${esc(t('telegramDownHint'))}</span></div>`
       :`<details><summary>${esc(t('google'))}</summary><p>${esc(t('googleHint'))}</p>${btn('googleStart','google','',busy)}</details>`;
     content=`<h1>${esc(t('signInTitle'))}</h1><p>${esc(t('passkeyHint'))}</p>${btn('signIn','signin','primary',busy)}${recovery}`;
   }
-  return `<main class="auth-wrap"><section class="auth-panel"><div class="brand-logo"><img src="/admin/assets/icon.png" alt="HSK AI"></div>${state.error?`<p class="alert" role="alert">${esc(t(state.error))}</p>`:''}${content}</section></main>`;
+  return `<main class="auth-wrap"><section class="auth-panel"><div class="brand-logo"><img src="/admin/assets/icon.png" alt=""></div><p class="auth-brand">HSK AI</p>${state.error?`<p class="alert" role="alert">${esc(t(state.error))}</p>`:''}${content}</section></main>`;
 }
 let shopBridgeState={token:null,expiresAt:0,origin:null,me:null,overview:null,pauses:null,error:false};
 // S41/D27: two business contexts in one panel. HSK AI keeps its seven routes;
@@ -658,6 +658,9 @@ async function loadAdvancedAnalytics(){
   }catch(error){if(controller!==advancedController||current!==view||at!==epoch)return;advancedAnalytics={error:true};}
   finally{if(advancedController===controller){advancedController=null;const body=$('advancedAnalyticsBody');if(body)body.innerHTML=advancedAnalyticsView();}}
 }
+// Recorded on the tap itself: a render can replace the group before its late
+// «toggle» event arrives, and the next tab would then open folded again.
+document.addEventListener('click',event=>{const fold=event.target.closest?.('[data-stats-more]>summary');if(fold)statsMoreOpen=!fold.parentElement.open;},true);
 document.addEventListener('toggle',event=>{if(event.target.matches('[data-stats-more]'))statsMoreOpen=event.target.open;if(event.target.matches('[data-economics-more]'))economicsOpen=event.target.open;if(event.target.matches('[data-trial-risk-more]'))trialRiskOpen=event.target.open;if(event.target.matches('[data-advanced-analytics]')&&event.target.open)void loadAdvancedAnalytics();},true);
 function categorizedStatsView(){
   const data=state.stats,nav=statsCategoryNav();if(!data)return nav+statePanel('loading');
@@ -667,7 +670,7 @@ function categorizedStatsView(){
   else if(tab==='overview'){
     const c=m.course_engagement;
     body=`<div class="columns">${analyticPanel('analyticsLearningActivity',activityChart(m.activity),'','statsDailyLearning')}${analyticPanel('courseEngagement',analyticRows([['engagedAccounts',number(c.engaged_accounts)],['startedAccounts',number(c.started_accounts)],['completedAccounts',number(c.completed_accounts)]]),'courseMetricNote')}</div>`;
-    body+=`<button type="button" class="link-card" data-stats-tab="platform"><span><strong>${esc(t('statsTabPlatforms'))}</strong><small>${esc(t('statsOverlap'))}</small></span>${icon('chevron')}</button>`;
+    body+=`<button type="button" class="link-card" data-stats-open="platform"><span><strong>${esc(t('statsTabPlatforms'))}</strong><small>${esc(t('statsOverlap'))}</small></span>${icon('chevron')}</button>`;
     body+=moreStats(analyticCards('statsAccounts',[['usersTotal',number(m.users_total)],['newAccounts',number(m.new_accounts)],[state.period==='all_time'?'active30':'activeAccounts',number(m.active_accounts)],['analyticsActivePro',number(m.active_pro)],['analyticsPayers',number(m.paying_accounts)],['homePending',number(m.pending_current)],['approved',number(m.payments_by_status.approved)],['userFilterBotBlocked',number(m.bot_blocked)]])
       +`<div class="double">${analyticPanel('analyticsLevels',analyticTable(['level','analyticsAccounts'],m.levels.map(r=>[(r.key==='beginner'?t('messageBeginner'):r.key==='unknown'?t('analyticsUnknown'):r.key.toUpperCase()),number(r.accounts)])))}${analyticPanel('analyticsLanguages',analyticTable(['language','analyticsAccounts'],m.languages.map(r=>[(r.key==='unknown'?t('analyticsUnknown'):r.key.toUpperCase()),number(r.accounts)])))}</div>`);
   }else if(tab==='course'){
@@ -773,7 +776,7 @@ function homeView(m){
   const row=(label,count,cohort)=>`<button type="button" class="home-action-row" data-home-cohort="${cohort}"><span>${esc(t(label))}</span><b>${esc(number(count))}</b>${icon('chevron')}</button>`;
   const quick=(label,attributes)=>`<button type="button" class="tile-btn" ${attributes}>${esc(t(label))}</button>`;
   const actions=homeActionsOpen
-    ?`<section class="panel home-actions"><div class="home-actions-top"><h2>${esc(t('homeOtherActions'))}</h2><button type="button" class="top-icon-btn" data-action="homeActions" aria-expanded="true" aria-label="${esc(t('close_panel'))}">${icon('close')}</button></div>${row('analyticsExpiringPro',m.expiring_pro,'expiring_pro')}${row('homeBlocked',m.blocked_current,'blocked')}<div class="home-quick">${quick('grantAccess','data-home-cohort="grant"')}${quick('analyticsSendMessage','data-action="messageEditor"')}${quick('limits','data-action="homeLimits"')}${quick('subscriptionPrices','data-action="priceSettings"')}</div></section>`
+    ?`<section class="panel home-actions"><div class="home-actions-top"><h2>${esc(t('homeOtherActions'))}</h2><button type="button" class="top-icon-btn" data-action="homeActions" aria-expanded="true" aria-label="${esc(t('close_panel'))}">${icon('close')}</button></div>${row('analyticsExpiringPro',m.expiring_pro,'expiring_pro')}${row('homeBlocked',m.blocked_current,'blocked')}<div class="home-quick">${quick('grantAccess','data-home-cohort="grant"')}${quick('analyticsSendMessage','data-action="messageEditor"')}${quick('limits','data-action="homeLimits"')}${quick('subscriptionPrices','data-action="homePrices"')}</div></section>`
     :`<button type="button" class="home-more" data-action="homeActions" aria-expanded="false"><span>${esc(t('homeOtherActions'))}</span>${icon('chevron')}</button>`;
   return `<div class="home-page">${metrics}${attention}${actions}<p class="source-note home-daily">${esc(t('homeDaily'))}</p></div>`;
 }
@@ -985,8 +988,8 @@ function openPaymentDetail(id){
   const field=(label,value)=>`<span class="u-mini-field"><small>${esc(t(label))}</small><b>${esc(value)}</b></span>`;
   drawer('paymentDetailTitle',`<div class="payment-detail"><div class="payment-detail-top"><strong>${esc(row.name||'—')}</strong><b>${esc(money(row.amount,row.currency))}</b></div><span class="pill ${paymentTone[row.status]||'gray'}">${esc(t(row.status))}</span><div class="payment-detail-fields">${field('paymentId','#'+row.payment_id)}${field('account',row.user_id?'#'+row.user_id:'—')}${field('source',paymentMethodName(row.payment_method))}${field('paymentTariff',userSelectedDuration(row.plan_type))}${field('platform',paymentPlatform(row.source))}${field('paymentSent',shortStamp(row.submitted_at))}</div></div>`,'','sheet-drawer');
 }
-function managementRow(label,attributes,glyph='settings',status=null){
-  return `<button class="management-row" ${attributes}><span class="management-row-icon">${icon(glyph)}</span><strong>${esc(label)}</strong>${status?`<span class="pill">${esc(status)}</span>`:''}${icon('chevron')}</button>`;
+function managementRow(label,attributes,glyph='settings',status=null,note=''){
+  return `<button class="management-row" ${attributes}><span class="management-row-icon">${icon(glyph)}</span><strong>${esc(label)}${note?`<small>${esc(note)}</small>`:''}</strong>${status?`<span class="pill">${esc(status)}</span>`:''}${icon('chevron')}</button>`;
 }
 
 const courseCopy={tracks:'HSK 2.0 / 3.0',access:'Кириш ва лимитлар',trial:'Pro синови',experiment:'Сотув A/B',trackTitle:'HSK 3.0',unlockShort:'Бир марталик очиш',limitsTitle:'Функция лимитлари',limitName:'Функция',zeroNote:'0 = функция ёпиқ',day:'кун',trialTerm:'Муддат',experimentShort:'Сотув тажрибаси',last30:'Охирги 30 кун',funnelTitle:'Курсни очиш кўрсаткичлари',unlock:'Бир марталик очиш тўлови',active:'Фаол',inactive:'Ўчирилган',yes:'Ёқилган',no:'Ўчирилган',enabled:'Курс ҳолати',levels:'Фаол даражалар',price:'Бир марталик нарх',paid:'Тўлов талаб қилинади',free:'Бепул очилади',edit:'Таҳрирлаш',courseAccess:'Курсга кириш режими',courseAccessMode:'Кириш шарти',subscription:'Pro обуна талаб қилинади',freeUntil:'Маълум муддат бепул',until:'Бепул муддат тугайди',limits:'Бепул ва синов лимитлари',plan:'Режа',freePlan:'Бепул',trialPlan:'Pro синови',limitValue:'Миқдор',limitWindow:'Давр',daily:'Кунлик',lifetime:'Бир умр',save:'Сақлаш',note:'0 = функция ёпиқ. 1–10000 = рухсат этилган миқдор. Фақат кунлик ёки бир умр режими.',trialDays:'Муддат (кун)',trialReason:'Ўчириш сабаби',trialState:'Синов ҳолати',experimentNote:'Сотув тажрибаси ҳозирги хавфсиз бошқарув орқали созланади.',trialNote:'Синовда AI бюджети ва бошқа қоидалар ўзгартирилмайди.',browse:'Кўриш ва бошқариш',count:'Қоида',limitSaving:'Сақланаётган ўзгаришлар',trialSaving:'Синов созламаларини сақлаш',unchanged:'Ўзгариш киритилмаган',saved:'Сақланди'};
@@ -1838,7 +1841,7 @@ function drawer(title,body,foot='',className='') {
   clearTimeout(savedCloseTimer);savedCloseTimer=null;editorBaseline=null;
   if(!$('overlay'))returnFocus=document.activeElement;
   const outgoing=$('overlay')?capturePanel():drawerOutgoing;drawerOutgoing=null;
-  $('dialogs').innerHTML=`<div class="canvas-overlay show" id="overlay"><section class="drawer ${className}" role="dialog" aria-modal="true" aria-labelledby="drawerTitle"><div class="drawer-top"><h2 id="drawerTitle">${esc(t(title))}</h2><button class="drawer-close" data-action="close" aria-label="${esc(t('close'))}">×</button></div><div class="drawer-content" id="drawerContent">${body}</div><div class="drawer-foot" id="drawerFoot">${foot||btn('close','close')}</div></section></div>`;
+  $('dialogs').innerHTML=`<div class="canvas-overlay show" id="overlay"><section class="drawer ${className}" role="dialog" aria-modal="true" aria-labelledby="drawerTitle"><div class="drawer-top"><h2 id="drawerTitle">${esc(typeof title==='object'?title.text:t(title))}</h2><button class="drawer-close" data-action="close" aria-label="${esc(t('close'))}">×</button></div><div class="drawer-content" id="drawerContent">${body}</div><div class="drawer-foot" id="drawerFoot">${foot||btn('close','close')}</div></section></div>`;
   trackDrawerLayer(outgoing);
   $('root').inert=true;document.querySelector('.drawer-close')?.focus();
   // Editors have a single top-right dismissal control; a second bottom
@@ -1846,7 +1849,7 @@ function drawer(title,body,foot='',className='') {
   const footer=$('drawerFoot');
   if(footer.querySelector('button:not([data-action="close"])'))
     footer.querySelectorAll('[data-action="close"]').forEach(button=>button.remove());
-  if(className.split(' ').includes('sheet-drawer')&&!foot)footer.hidden=true;
+  else footer.hidden=true;
   updateManagementAction();
   // Capture hydrated values after editors synchronously populate dependent
   // inputs (price amount, media type, notification language).
@@ -1874,20 +1877,20 @@ function updateManagementAction(){
   const button=document.querySelector('[data-action="managementPrepare"]'),d=managementDraft;
   if(!button||!d)return;
   let label='saveChanges',danger=false;
-  if(d.type==='campaign'){label=(['ad_send','release_create','discount_send'].includes(d.kind)||d.kind==='discount_state'&&$('discountOperation')?.value==='send')?'sendMessage':d.kind==='discount_create'?'createItem':'saveChanges';}
+  if(d.type==='campaign'){label=d.kind==='release_create'?'createAndSend':(['ad_send','discount_send'].includes(d.kind)||d.kind==='discount_state'&&$('discountOperation')?.value==='send')?'sendMessage':d.kind==='discount_create'?'createItem':'saveChanges';}
   else if(d.type==='user'){label=userOperationLabels[d.userOperation];danger=d.userOperation==='delete';}
   else if(d.type==='message')label=!d.userId&&$('messageKind')?.value==='test'?'sendTestMessage':'sendMessage';
   else if(d.type==='message_control')label=d.controlOperation==='resume'?'messageResume':'messageStop';
   else if(d.type==='payout')label=payoutOperationLabels[$('payoutOperation')?.value]||'saveChanges';
-  else if(d.type==='partner')label={approve:'acceptPartner',reject:'rejectPartner',block:'partnerBlock',unblock:'partnerUnblock'}[$('partnerOperation')?.value]||'saveChanges';
+  else if(d.type==='partner')label={approve:'acceptPartner',reject:'rejectPartner',block:'partnerBlock',unblock:'partnerUnblock'}[$('partnerOperation')?.value]||'partnerSaveDecision';
   else if(d.type==='delivery')label='recordResult';
-  else if(d.type==='portfolio')label='addLedgerEntry';
+  else if(d.type==='portfolio')label='saveChanges';
   else if(d.type==='portfolio_time')label='addOwnerTime';
   else if(d.type==='portfolio_adjustment'&&$('ledgerOperation')?.value==='reverse'){label='ledgerReverse';danger=true;}
   else if(d.type==='trial_revoke'){label='trialRiskClose';danger=true;}
   else if(d.type==='payment_qr')label='replaceMedia';
   else if(d.type==='channel'){label=d.kind==='add'?'addItem':$('channelOperation')?.value==='delete'?'deleteItem':'saveChanges';danger=label==='deleteItem';}
-  else if(d.type==='marketing'){label=d.kind==='campaign_draft'?'createCampaign':d.kind==='course_ad_create'?'createItem':d.kind==='course_ad'?({delete:'deleteItem',replace_image:'replaceMedia',replace_video:'replaceMedia'}[$('adOperation')?.value]||'saveChanges'):'saveChanges';danger=label==='deleteItem';}
+  else if(d.type==='marketing'){label=d.kind==='campaign_draft'?'createDraft':d.kind==='course_ad_create'?'createItem':d.kind==='course_ad'?({delete:'deleteItem',replace_image:'replaceMedia',replace_video:'replaceMedia'}[$('adOperation')?.value]||'saveChanges'):'saveChanges';danger=label==='deleteItem';}
   button.textContent=t(label);button.classList.toggle('danger',danger);button.classList.toggle('primary',!danger);
   updateEditorSaveEnabled();
 }
@@ -1930,6 +1933,7 @@ function updateEditorSaveEnabled(){
   const b=document.querySelector('#drawerFoot [data-action="managementPrepare"],#drawerFoot [data-action="coursePrepare"],#drawerFoot [data-action="hsk30Prepare"],#drawerFoot [data-action="lavaPrepare"]');
   if(!b||!editorBaseline||editorBaseline.panel!==$('overlay'))return;
   const dirty=editorActionOnly()||editorValue()!==editorBaseline.value;
+  const note=$('editorDirtyNote');if(note){note.textContent=t(dirty?'editorDirty':'editorClean');note.classList.toggle('is-dirty',dirty);}
   const requiresProof=managementDraft?.type==='payout'&&$('payoutOperation')?.value==='complete'&&!managementDraft.proofLoaded;
   const mediaPending=['campaign_draft','release_create'].includes(managementDraft?.kind)&&Boolean(managementDraft.assetUploading||managementDraft.campaignMediaFile&&!managementDraft.assetId);
   const priceQrPending=managementDraft?.type==='price'&&['alipay','wechat'].includes($('priceMethod')?.value)&&
@@ -1939,7 +1943,7 @@ function updateEditorSaveEnabled(){
   const ratesInvalid=managementDraft?.type==='partner_settings'&&!partnerRatesInput(true);
   const fxInvalid=managementDraft?.type==='fx'&&!fxDraft(true);
   const ledgerInvalid=managementDraft?.type==='portfolio_adjustment'&&!ledgerAdjustment(true);
-  b.disabled=!dirty||requiresProof||mediaPending||priceQrPending||managementDraft?.priceQrBusy||managementPreparing||!!signing||placementInvalid||(managementDraft?.type==='trial_revoke'&&!trialRiskReasonValue())||ratesInvalid||fxInvalid||ledgerInvalid;
+  b.disabled=!dirty||requiresProof||mediaPending||priceQrPending||managementDraft?.priceQrBusy||managementPreparing||!!signing||placementInvalid||(managementDraft?.type==='trial_revoke'&&!trialRiskReasonValue())||(managementDraft?.type==='partner'&&!$('partnerOperation')?.value)||ratesInvalid||fxInvalid||ledgerInvalid;
 }
 function showSavedAndDismiss(key='changesSaved',dismiss=closeDrawer){
   const check='<svg viewBox="0 0 100 100" fill="none" aria-hidden="true"><circle class="saved-ring" cx="50" cy="50" r="42"/><path class="saved-tick" d="M29 51 44 66 72 35"/></svg>';
@@ -2156,8 +2160,8 @@ async function messageList(before=null){
     const data=await api('messages/read',before?{before_id:before}:{});
     if(current!==drawerId||at!==epoch||!state.actor)return;
     const rows=data.items.map(row=>managementRow(
-      t(messageKindLabels[row.kind])+' · '+t('messageAudience')+': '+row.audience_count,
-      `data-message-job="${esc(row.job_id)}"`,'mega',t(messageJobLabels[row.status]||'unavailable'))).join('');
+      t(messageKindLabels[row.kind]),
+      `data-message-job="${esc(row.job_id)}"`,'mega',t(messageJobLabels[row.status]||'unavailable'),t('messageAudience')+': '+row.audience_count)).join('');
     drawer('messages',(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+(data.next_before_id?`<button class="btn" data-message-next="${esc(data.next_before_id)}">${esc(t('next'))}</button>`:''),btn('close','close')+btn('newMessage','messageEditor','primary'));
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('messages',statePanel(errorKey(error)),btn('close','close')+btn('readCurrent','messageList'));}
 }
@@ -2363,13 +2367,13 @@ async function payoutEditor(id=null,before=null){
     const data=await api('partner-payouts/read',id?{payout_id:id}:before?{before_id:before}:{});
     if(current!==drawerId||at!==epoch||!state.actor)return;
     if(!id){
-      const rows=data.items.map(row=>managementRow(`#${row.id} · ${row.local_amount} ${row.local_currency} · ${t(payoutStatusLabels[row.status])}`,`data-payout-id="${Number(row.id)}"`,'wallet')).join('');
+      const rows=data.items.map(row=>managementRow(money(Number(row.local_amount),row.local_currency),`data-payout-id="${Number(row.id)}"`,'wallet',null,'#'+row.id+' · '+t(payoutStatusLabels[row.status]))).join('');
       drawer('partnerPayouts',(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+(data.next_before_id?`<button class="btn" data-payout-next="${data.next_before_id}">${esc(t('next'))}</button>`:''),btn('close','close'));return;
     }
     const row=data.payout,operations=(row.owned_reservation?['complete',...row.operations]:row.operations).filter(op=>Object.hasOwn(payoutOperationLabels,op));
     managementDraft={type:'payout',payoutId:id,payoutRevision:row.revision_hash};
     const selection=operations.length?`<div class="form-field"><label for="payoutOperation">${esc(t('operation'))}</label><select class="input" id="payoutOperation">${operations.map(op=>`<option value="${op}">${esc(t(payoutOperationLabels[op]))}</option>`).join('')}</select></div><div class="form-field" id="payoutDaysField" ${operations[0]==='deadline'?'':'hidden'}><label for="payoutDays">${esc(t('durationDays'))}</label><select class="input" id="payoutDays">${[1,3,7].map(days=>`<option>${days}</option>`).join('')}</select></div>`:'';
-    drawer('partnerPayouts',`<form id="managementForm"><p class="source-note">${esc(t('payoutReserveHint'))}</p>${managementFields(row,'payout')}${selection}${row.owned_reservation?`<div class="form-field" id="payoutProofField"><label for="payoutProofFile">${esc(t('payoutProofFile'))}</label><input class="input" id="payoutProofFile" type="file" accept="image/jpeg,image/png,image/webp" required><p class="source-note">${esc(t('payoutProofUploadHint'))}</p><div id="payoutProofPreview" aria-live="polite"></div></div>`:''}</form>`,btn('close','close')+(operations.length?btn('saveChanges','managementPrepare','primary',row.owned_reservation):''));
+    drawer('partnerPayouts',`<form id="managementForm"><p class="source-note">${esc(t('payoutReserveHint'))}</p>${managementFields(row,'payout')}${selection}${row.owned_reservation?`<div class="form-field" id="payoutProofField"><p class="source-note">${esc(t('payoutProofAttach'))}</p>${filePick('payoutProofFile','payoutProofPick',imageTypes,'required')}<section class="panel media-card"><h3>${esc(t('payoutProofCheck'))}</h3><div id="payoutProofPreview" aria-live="polite"><p class="source-note">${esc(t('payoutProofClosed'))}</p></div></section><p class="source-note">${esc(t('payoutProofUploadHint'))}</p></div>`:''}</form>`,btn('close','close')+(operations.length?btn('saveChanges','managementPrepare','primary',row.owned_reservation):''));
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('partnerPayouts',statePanel(errorKey(error)),btn('close','close')+btn('readCurrent','payoutList'));}
 }
 async function stagePayoutProof(file){
@@ -2468,15 +2472,19 @@ async function partnerEditor(id=null,before=null){
     const data=await api('partners/read',id?{partner_id:id}:before?{before_id:before}:{});
     if(current!==drawerId||at!==epoch||!state.actor)return;
     if(!id){
-      const rows=data.items.map(row=>managementRow(`#${row.id} · ${row.contact_username} · ${t(partnerStatusLabels[row.status])}`,`data-partner-id="${Number(row.id)}"`,'users')).join('');
+      const rows=data.items.map(row=>managementRow(row.contact_username||'#'+row.id,`data-partner-id="${Number(row.id)}"`,'users',null,t('partnerShort')+' #'+row.id+' · '+t(partnerStatusLabels[row.status]))).join('');
       drawer('partners',(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+(data.next_before_id?`<button class="btn" data-partner-next="${data.next_before_id}">${esc(t('next'))}</button>`:''),btn('close','close'));
-      $('drawerTitle').insertAdjacentHTML('afterend',btn('partnerRates','partnerRates','small partner-rates-open'));
+      $('drawerTitle').insertAdjacentHTML('afterend',btn('partnerRates','partnerRates','primary small partner-rates-open'));
       return;
     }
     const row=data.partner,operations={pending:['approve','reject'],active:['block'],blocked:['unblock'],rejected:[]}[row.status]||[];
     managementDraft={type:'partner',partnerId:id,current:row};
-    const form=`<form id="managementForm">${managementFields(row,'partner')}${operations.length?`<div class="form-field"><label for="partnerOperation">${esc(t('operation'))}</label><select class="input" id="partnerOperation">${operations.map(op=>`<option value="${op}">${esc(t(partnerOperationLabels[op]))}</option>`).join('')}</select></div>`:''}</form>`;
-    drawer('partners',form,btn('close','close')+(operations.length?btn('saveChanges','managementPrepare','primary'):''));
+    // Penpot «Ҳамкор аризаси»: an application is decided only by an explicit choice.
+    const application=row.status==='pending';
+    const line=(label,value)=>`<div class="stat-info-row"><span>${esc(t(label))}</span><strong>${esc(value||'—')}</strong></div>`;
+    const card=`<section class="panel review-card partner-card"><h3>${esc(row.contact_username||t('partners'))}</h3><p class="source-note">${esc(t('partnerShort'))} #${esc(row.id)} · ${esc(t(partnerStatusLabels[row.status]))}</p>${line('partnerPromotion',row.promotion_channel)}${line('partnerAudience',row.audience_size)}${row.signup_bonus_usd!==undefined?line('partnerBonus',row.signup_bonus_usd+' USD'):''}</section>`;
+    const form=`<form id="managementForm">${card}${operations.length?`<div class="form-field"><label for="partnerOperation">${esc(t('partnerDecision'))}</label><select class="input" id="partnerOperation">${application?`<option value="" selected>${esc(t('partnerDecisionChoose'))}</option>`:''}${operations.map(op=>`<option value="${op}">${esc(t(partnerOperationLabels[op]))}</option>`).join('')}</select></div><p class="source-note">${esc(t('partnerNoticeHint'))}</p>`:''}</form>`;
+    drawer(application?'partnerApplication':'partners',form,btn('close','close')+(operations.length?btn('saveChanges','managementPrepare','primary'):''));
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('partners',statePanel(errorKey(error)),btn('close','close')+btn('readCurrent','partnerList'));}
 }
 const smartSituationLabels={daily:'smartSituationDaily',streak:'smartSituationStreak',review:'smartSituationReview',habit:'smartSituationHabit',slipping:'smartSituationSlipping',comeback:'smartSituationComeback',long_break:'smartSituationLongBreak',none:'smartSituationOther'};
@@ -2497,7 +2505,7 @@ async function noticeEditor(key=null){
     const data=await api('notifications/read',key?{key}:{});
     if(current!==drawerId||at!==epoch||!state.actor)return;
     if(!key){
-      const rows=data.items.filter(item=>item.key!=='smart_study'&&Object.hasOwn(noticeLabels,item.key)).map(item=>managementRow(t(noticeLabels[item.key])+' · '+t(item.enabled?'hsk30On':'hsk30Off'),`data-notice-key="${item.key}"`,'bell')).join('');
+      const rows=data.items.filter(item=>item.key!=='smart_study'&&Object.hasOwn(noticeLabels,item.key)).map(item=>managementRow(t(noticeLabels[item.key]),`data-notice-key="${item.key}"`,'bell',null,t(item.enabled?'hsk30On':'hsk30Off'))).join('');
       drawer('notices',`<div class="management-list">${rows}</div>`,btn('close','close'));return;
     }
     const template=data.template;
@@ -2521,7 +2529,11 @@ async function noticeEditor(key=null){
         +`<div class="smart-results">${metric('smartStudyDays',overview.counts.study_day_after_attempt)}${metric('smartContactReturns',overview.counts.contact_study_24h)}${metric('smartStudyUnits',overview.counts.study_unit_24h)}</div>`
         +smartSituations(overview.situations);
     }
-    const body=smartStatus+boolSelect('noticeEnabled',smart?'smartPermission':'status',template.enabled)+(smart?`<p class="source-note">${esc(t('smartPermissionHint'))}</p>`:'')+smartFacts+`<p class="source-note">${esc(t(smart?'smartLibraryHint':'noticeDefaultHint'))}</p><p class="source-note">${esc(t('noticePlaceholders'))}: ${template.placeholders.map(esc).join(' ')}</p><div class="form-field"><label for="noticeLanguage">${esc(t('language'))}</label><select class="input" id="noticeLanguage">${['uz','ru','tj'].map(lang=>`<option value="${lang}" ${lang===defaultContentLanguage?'selected':''}>${lang.toUpperCase()}</option>`).join('')}</select></div><div class="form-field"><label for="noticeText">${esc(t('noticeText'))}</label><textarea class="input setting-value" id="noticeText" maxlength="${template.text_max}">${esc(template.custom_texts[defaultContentLanguage])}</textarea></div><p id="noticeValidation" class="alert" role="alert" hidden></p>`;
+    const stateField=boolSelect('noticeEnabled',smart?'smartPermission':'noticeState',template.enabled);
+    const textField=`<div class="form-field"><label class="screen-reader" for="noticeLanguage">${esc(t('language'))}</label>${segmentedSelect('noticeLanguage',['uz','ru','tj'].map(lang=>[lang,lang.toUpperCase()]),defaultContentLanguage,'is-chips')}</div><div class="form-field"><label for="noticeText">${esc(t('noticeText'))}</label><textarea class="input setting-value" id="noticeText" maxlength="${template.text_max}">${esc(template.custom_texts[defaultContentLanguage])}</textarea></div><p class="source-note">${esc(t('noticePlaceholders'))}: ${template.placeholders.map(esc).join(' ')}</p><p class="source-note">${esc(t(smart?'smartLibraryHint':'noticeDefaultHint'))}</p>`;
+    // Penpot «Эслатма шаблони»: text first, the state below it. Smart Reminder
+    // keeps its rollout status and permission on top.
+    const body=(smart?smartStatus+stateField+`<p class="source-note">${esc(t('smartPermissionHint'))}</p>`+smartFacts+textField:textField+stateField)+`<p id="noticeValidation" class="alert" role="alert" hidden></p>`;
     drawer(noticeLabels[key],`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
     $('noticeText').placeholder=smart?'':template.defaults[defaultContentLanguage];
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('notices',statePanel(errorKey(error)),btn('close','close')+btn('readCurrent','noticeList'));}
@@ -2588,12 +2600,11 @@ function ledgerEditFields(row=null){
   const amount=String(row?.amount??'');
   const canonical=ledgerAmountMinor(amount)!==null?amount:'';
   const note=row?.note_truncated?'':row?.note||'';
-  return `<div class="form-field"><label for="portfolioType">${esc(t('ledgerType'))}</label><select class="input" id="portfolioType">${Object.entries(ledgerTypeLabels).map(([key,label])=>
-    `<option value="${key}" ${(row?.transaction_type||'profit')===key?'selected':''}>${esc(t(label))}</option>`).join('')}</select></div>
+  return `<div class="form-field"><label for="portfolioType">${esc(t('ledgerType'))}</label>${segmentedSelect('portfolioType',Object.entries(ledgerTypeLabels).map(([key,label])=>[key,t(label)]),row?.transaction_type||'profit','is-solid')}</div>
+    <div class="management-form-pair"><div class="form-field"><label for="portfolioAmount">${esc(t('amount'))}</label><input class="input" id="portfolioAmount" type="number" inputmode="decimal" min="0.01" max="1000000" step="0.01" value="${esc(canonical)}" required></div>
     <div class="form-field"><label for="portfolioCurrency">${esc(t('ledgerCurrency'))}</label><select class="input" id="portfolioCurrency">
-      ${!currencies.includes(initial)?'<option value="" selected>—</option>':''}${currencies.map(code=>`<option ${initial===code?'selected':''}>${code}</option>`).join('')}</select></div>
+      ${!currencies.includes(initial)?'<option value="" selected>—</option>':''}${currencies.map(code=>`<option ${initial===code?'selected':''}>${code}</option>`).join('')}</select></div></div>
     <div class="form-field" id="portfolioCategoryField" ${(row?.transaction_type||'profit')==='expense'?'':'hidden'}><label for="portfolioCategory">${esc(t('ledgerCategory'))}</label><select class="input" id="portfolioCategory" ${(row?.transaction_type||'profit')==='expense'?'required':''}><option value="" ${row?.category?'':'selected'}>${esc(t('ledgerCategoryChoose'))}</option>${LEDGER_CATEGORIES.map(([key,label])=>`<option value="${key}" ${row?.category===key?'selected':''}>${esc(t(label))}</option>`).join('')}</select></div>
-    <div class="form-field"><label for="portfolioAmount">${esc(t('amount'))}</label><input class="input" id="portfolioAmount" type="number" min="0.01" max="1000000" step="0.01" value="${esc(canonical)}" required></div>
     <div class="form-field"><label for="portfolioNote">${esc(t('ledgerNote'))}</label><textarea class="input setting-value" id="portfolioNote" minlength="2" maxlength="300" required>${esc(note)}</textarea></div>`;
 }
 function ledgerAdjustment(sync=false){
@@ -2614,19 +2625,19 @@ async function ledgerEntry(id){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     const row=data.transaction;
     if(row?.id!==id||typeof row.can_correct!=='boolean'||!/^[0-9a-f]{64}$/.test(row.revision_hash||''))throw Error('invalid_ledger_detail');
-    const summary=profileFields([['ledgerType',t(ledgerTypeLabels[row.transaction_type])],
-      ['amount',`${row.amount??'—'} ${row.currency||''}`],['ledgerUSD',`${row.amount_usd??'—'} USD`],
-      ['ledgerEffectiveDate',date(row.created_at)],['ledgerNote',(row.note||'—')+(row.note_truncated?'…':'')]]);
+    const provider=row.source==='subscription_profit',usdValue=row.amount_usd==null?'—':money(Number(row.amount_usd),'USD');
+    const summary=`<div class="value-block"><small>${esc(t(provider?'ledgerProvider':'ledgerOriginal'))}</small><strong>#${esc(row.id)} · ${esc(row.amount==null?'—':money(Number(row.amount),row.currency))}</strong><small>${esc(t(ledgerTypeLabels[row.transaction_type]))} · ${esc(dateOnly(row.created_at))} · ${esc(usdValue)}</small></div><div class="value-block"><small>${esc(t('ledgerNote'))}</small><strong>${esc((row.note||'—')+(row.note_truncated?'…':''))}</strong></div>`;
     if(!row.can_correct){
-      drawer('ledgerEntryTitle',summary+`<p class="source-note" id="ledgerEntryState">${esc(t(ledgerStatus(row)||'ledgerReadOnly'))}</p>`);return;
+      drawer(provider?'ledgerProviderTitle':'ledgerEntryTitle',summary+`<p class="source-note" id="ledgerEntryState">${esc(t(ledgerStatus(row)||'ledgerReadOnly'))}</p>`,'','sheet-drawer');return;
     }
     managementDraft={type:'portfolio_adjustment',ledgerId:id,revisionHash:row.revision_hash,effectiveAt:row.created_at};
-    drawer('ledgerEntryTitle',summary+`<form id="managementForm" class="ledger-edit">
-      <div class="form-field"><label for="ledgerOperation">${esc(t('operation'))}</label><select class="input" id="ledgerOperation">
-        <option value="correct">${esc(t('ledgerCorrect'))}</option><option value="reverse">${esc(t('ledgerReverse'))}</option>
-      </select></div>
+    // Penpot «Тузатиш ёзуви»: correction is the sheet itself; «Ёзувни бекор
+    // қилиш» is its second button and turns it into the reversal sheet.
+    drawer('ledgerCorrectTitle',summary+`<form id="managementForm" class="ledger-edit">
+      <select class="screen-reader" id="ledgerOperation" tabindex="-1" aria-label="${esc(t('operation'))}">
+        <option value="correct">${esc(t('ledgerCorrect'))}</option><option value="reverse">${esc(t('ledgerReverse'))}</option></select>
       <fieldset id="ledgerReplacement">${ledgerEditFields(row)}<p class="source-note">${esc(t('ledgerKeepDateHint'))}</p></fieldset>
-      <p class="source-note" id="ledgerReverseHint" hidden>${esc(t('ledgerReverseHint'))}</p></form>`,btn('saveChanges','managementPrepare','primary'),'ledger-drawer');
+      <p class="source-note" id="ledgerReverseHint" hidden>${esc(t('ledgerReverseHint'))}</p></form>`,`<button type="button" class="btn danger" data-ledger-reverse>${esc(t('ledgerReverseTitle'))}</button>`+btn('saveChanges','managementPrepare','primary'),'sheet-drawer ledger-drawer');
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('ledgerEntryTitle',statePanel(errorKey(error)),
     `<button class="btn primary" data-ledger-entry="${id}">${esc(t('retry'))}</button>`);}
 }
@@ -2642,8 +2653,8 @@ async function portfolioHistory(before=null){
 }
 function portfolioEditor(){
   closeDrawer();managementDraft={type:'portfolio'};
-  const body=`<p class="source-note">${esc(t('ledgerHint'))}</p>${ledgerEditFields()}`;
-  drawer('newLedgerEntry',`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
+  const body=`${ledgerEditFields()}<p class="source-note">${esc(t('ledgerHint'))}</p>`;
+  drawer('newLedgerEntry',`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'),'sheet-drawer');
 }
 async function channelEditor(kind,before=null){
   if(!['mode','list','add'].includes(kind))return;
@@ -2654,13 +2665,13 @@ async function channelEditor(kind,before=null){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     managementDraft={type:'channel',kind,data};
     if(kind==='list'){
-      const rows=data.items.map(row=>managementRow(`${row.title} · ${row.chat_id}`,`data-channel-id="${Number(row.id)}"`,'link')).join('');
+      const rows=data.items.map(row=>managementRow(row.title,`data-channel-id="${Number(row.id)}"`,'link',null,row.chat_id)).join('');
       const next=data.next_before_id?`<button class="btn" data-channels-next="${data.next_before_id}">${esc(t('next'))}</button>`:'';
-      drawer('requiredChannels',profileFields([['channelMode',t(data.enabled?'hsk30On':'hsk30Off')]])+(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+next,btn('close','close')+`<button class="btn primary" data-channels-kind="add">${esc(t('addChannel'))}</button>`);
+      drawer('requiredChannels',`<div class="stat-info-row channel-check"><span>${esc(t('channelCheck'))}</span><strong>${esc(t(data.enabled?'hsk30On':'hsk30Off'))}</strong></div>`+(rows?`<div class="management-list">${rows}</div>`:`<p class="source-note">${esc(t('channelsEmpty'))}</p>`)+next,btn('close','close')+`<button class="btn primary" data-channels-kind="add">${esc(t('addChannel'))}</button>`);
       return;
     }
     const field=(id,label,max,type='text',required=true)=>`<div class="form-field"><label for="${id}">${esc(t(label))}</label><input class="input" type="${type}" id="${id}" maxlength="${max}" ${required?'required':''}></div>`;
-    const body=kind==='mode'?boolSelect('channelEnabled','channelMode',data.enabled):field('channelChat','channelChatId',40)+field('channelTitle','name',180)+field('channelInvite','channelInvite',300,'url',false);
+    const body=kind==='mode'?boolSelect('channelEnabled','channelMode',data.enabled):field('channelTitle','channelName',180)+field('channelChat','channelChatId',40)+field('channelInvite','channelInvite',300,'url',false);
     drawer(kind==='mode'?'channelMode':'addChannel',`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('requiredChannels',statePanel(errorKey(error)),btn('close','close')+managementReread({type:'channel',kind}));}
 }
@@ -2707,7 +2718,30 @@ function marketingFields(value){
   fields.push([value.operation?'operation':'status',value.operation==='delete'?t('deleteItem'):value.operation==='replace_image'?t('courseAdReplaceImage'):value.operation==='replace_video'?t('courseAdReplaceVideo'):yes(value.is_active)]);
   return profileFields(fields);
 }
-function boolSelect(id,label,value){return `<div class="form-field"><label for="${id}">${esc(t(label))}</label><select class="input" id="${id}"><option value="true" ${value?'selected':''}>${esc(t('hsk30On'))}</option><option value="false" ${!value?'selected':''}>${esc(t('hsk30Off'))}</option></select></div>`;}
+// A two-way choice drawn as in Penpot; the native select stays the one value.
+function segmentedSelect(id,options,value,look=''){
+  return `<div class="segmented ${look}" data-segmented="${id}"><select id="${id}" class="input" tabindex="-1" aria-hidden="true">${options.map(([key,label])=>`<option value="${key}" ${key===value?'selected':''}>${esc(label)}</option>`).join('')}</select>${options.map(([key,label])=>`<button type="button" class="${key===value?'active':''}" aria-pressed="${key===value}" data-segment-value="${key}">${esc(label)}</button>`).join('')}</div>`;
+}
+function boolSelect(id,label,value){return `<div class="form-field"><label for="${id}">${esc(t(label))}</label>${segmentedSelect(id,[['true',t('hsk30On')],['false',t('hsk30Off')]],String(!!value),'is-chips')}</div>`;}
+function syncSegmented(select){
+  select.closest('[data-segmented]')?.querySelectorAll('[data-segment-value]').forEach(button=>{const on=button.dataset.segmentValue===select.value;button.classList.toggle('active',on);button.setAttribute('aria-pressed',String(on));button.disabled=select.disabled;});
+}
+// Penpot: one text field with UZ / RU / TJ tabs; every language stays in the form.
+function langPanels(name,panel,className=''){
+  return `<div class="segment-tabs" role="tablist" aria-label="${esc(t('language'))}">${['uz','ru','tj'].map(lang=>`<button type="button" role="tab" class="segment-tab ${lang===defaultContentLanguage?'active':''}" aria-selected="${lang===defaultContentLanguage}" data-lang-tab="${name}:${lang}">${lang.toUpperCase()}</button>`).join('')}</div>`
+    +['uz','ru','tj'].map(lang=>`<div class="lang-panel ${className}" role="tabpanel" data-lang-panel="${name}:${lang}" ${lang===defaultContentLanguage?'':'hidden'}>${panel(lang)}</div>`).join('');
+}
+function showLangPanel(key){
+  const name=key.split(':')[0];
+  document.querySelectorAll(`[data-lang-tab^="${name}:"]`).forEach(tab=>{const on=tab.dataset.langTab===key;tab.classList.toggle('active',on);tab.setAttribute('aria-selected',String(on));});
+  document.querySelectorAll(`[data-lang-panel^="${name}:"]`).forEach(panel=>{panel.hidden=panel.dataset.langPanel!==key;});
+}
+// The native file input keeps its id, focus and events; only its face is ours.
+function filePick(id,label,accept,extra=''){
+  return `<div class="file-pick"><input id="${id}" class="file-input" type="file" accept="${accept}" ${extra}><label class="btn soft" for="${id}">${esc(t(label))}</label></div>`;
+}
+const imageTypes='image/jpeg,image/png,image/webp';
+const moreFields=(id,body,label='moreSettings')=>`<details class="select-disclosure" id="${id}"><summary>${esc(t(label))}</summary>${body}</details>`;
 function courseAdTargetsText(targets){
   if(targets===null||targets===undefined)return t('courseAdPlatformsInherit');
   if(!Array.isArray(targets)||!targets.length)return t('courseAdPlatformsNone');
@@ -2728,23 +2762,24 @@ function readCourseAdTargets(modeId,checkAttr){
 function courseAdCreateEditor(){
   closeDrawer();managementDraft={type:'marketing',kind:'course_ad_create',mediaFile:null};
   const select=(id,label,options)=>`<div class="form-field"><label for="${id}">${esc(t(label))}</label><select id="${id}" class="input">${options.map(([value,label])=>`<option value="${value}">${esc(['UZ','RU','TJ'].includes(label)?label:t(label))}</option>`).join('')}</select></div>`;
-  const copies=['uz','ru','tj'].map(lang=>`<details class="profile-section notice-languages" id="newAdCopy-${lang}" open><summary>${lang.toUpperCase()}</summary><div class="form-field"><label for="newAdTitle-${lang}">${esc(t('courseAdTitle'))}</label><input id="newAdTitle-${lang}" class="input" maxlength="120" required></div><div class="form-field"><label for="newAdButton-${lang}">${esc(t('courseAdButton'))}</label><input id="newAdButton-${lang}" class="input" maxlength="64"></div></details>`).join('');
-  const body=select('newAdLanguage','language',[['uz','UZ'],['ru','RU'],['tj','TJ'],['all','allLanguages']])+`<p class="form-hint">${esc(t('courseAdCopiesHint'))}</p>${copies}`
-    +select('newAdType','courseAdKind',Object.entries(courseAdTypeLabels))
-    +`<fieldset class="form-field"><legend>${esc(t('promoPlacements'))}</legend>${[['screen_center','courseAdScreenCenter'],['lesson_end','courseAdLessonEnd'],['limit_restore','limitRestore']].map(([value,label])=>`<label class="management-check"><input type="checkbox" data-course-ad-placement="${value}" ${value==='screen_center'?'checked':''}>${esc(t(label))}</label>`).join('')}</fieldset>`
-    +courseAdTargetsPicker('newAdTargetMode','data-course-ad-new-target',null)
-    +`<div class="form-field"><label for="newAdDuration">${esc(t('durationSeconds'))}</label><input id="newAdDuration" type="number" class="input" min="5" max="120" step="1" value="7" required></div><div class="form-field"><label for="newAdLink">${esc(t('courseAdLink'))}</label><input id="newAdLink" type="text" class="input" maxlength="512" placeholder="https://…"></div>`
-    +boolSelect('newAdActive','status',false)+select('newAdMediaType','courseAdMedia',[['photo','courseAdPhoto'],['video','courseAdVideo']])
-    +`<div class="form-field"><label for="courseAdMediaFile">${esc(t('courseAdMedia'))}</label><input class="input" id="courseAdMediaFile" type="file" accept="image/jpeg,image/png,image/webp"><p class="form-hint" id="courseAdMediaHint">${esc(t('courseAdMediaHint'))}</p><div id="courseAdMediaPreview" aria-live="polite"></div><p class="alert" id="courseAdMediaValidation" role="alert" hidden></p></div><p class="alert" id="courseAdCreateValidation" role="alert" hidden>${esc(t('courseAdCreateValidation'))}</p>`;
+  const copies=['uz','ru','tj'].map(lang=>`<fieldset class="ad-copy" id="newAdCopy-${lang}"><legend>${lang.toUpperCase()}</legend><div class="form-field"><label for="newAdTitle-${lang}">${esc(t('courseAdTitle'))}</label><input id="newAdTitle-${lang}" class="input" maxlength="120" required placeholder="${esc(t('courseAdTitleHint'))}"></div><div class="form-field"><label for="newAdButton-${lang}">${esc(t('courseAdButton'))}</label><input id="newAdButton-${lang}" class="input" maxlength="64"></div></fieldset>`).join('');
+  const body=`<div class="form-field"><label class="screen-reader" for="newAdLanguage">${esc(t('language'))}</label>${segmentedSelect('newAdLanguage',[['uz','UZ'],['ru','RU'],['tj','TJ'],['all','UZ / RU / TJ']],defaultContentLanguage,'is-chips')}</div>${copies}`
+    +`<fieldset class="form-field"><legend>${esc(t('courseAdPlace'))}</legend>${[['screen_center','courseAdScreenCenter'],['lesson_end','courseAdLessonEnd'],['limit_restore','limitRestore']].map(([value,label])=>`<label class="management-check"><input type="checkbox" data-course-ad-placement="${value}" ${value==='screen_center'?'checked':''}>${esc(t(label))}</label>`).join('')}</fieldset>`
+    +`<div class="form-field"><label class="screen-reader" for="newAdMediaType">${esc(t('courseAdMedia'))}</label>${segmentedSelect('newAdMediaType',[['photo',t('courseAdPhoto')],['video',t('courseAdVideo')]],'photo','is-chips')}</div>`
+    +`<div class="media-field">${filePick('courseAdMediaFile','pickMedia',imageTypes)}<p class="form-hint" id="courseAdMediaHint">${esc(t('courseAdMediaHint'))}</p><div id="courseAdMediaPreview" aria-live="polite"></div><p class="alert" id="courseAdMediaValidation" role="alert" hidden></p></div>`
+    +`<div class="form-field"><label for="newAdLink">${esc(t('courseAdLinkShort'))}</label><input id="newAdLink" type="text" class="input" maxlength="512" placeholder="https://…"></div>`
+    +`<section class="panel scope-panel"><h3>${esc(t('courseAdScope'))}</h3>${courseAdTargetsPicker('newAdTargetMode','data-course-ad-new-target',null)}<p class="draft-note">${esc(t('courseAdDraft'))}</p></section>`
+    +moreFields('newAdMore',select('newAdType','courseAdKind',Object.entries(courseAdTypeLabels))+`<div class="form-field"><label for="newAdDuration">${esc(t('durationSeconds'))}</label><input id="newAdDuration" type="number" class="input" min="5" max="120" step="1" value="7" required></div>`+boolSelect('newAdActive','status',false))
+    +`<p class="alert" id="courseAdCreateValidation" role="alert" hidden>${esc(t('courseAdCreateValidation'))}</p>`;
   drawer('newCourseAd',`<form id="managementForm">${body}</form>`,btn('createItem','managementPrepare','primary'));
-  $('newAdLanguage').value=defaultContentLanguage;updateCourseAdCreateLanguage();
+  updateCourseAdCreateLanguage();
 }
 function updateCourseAdCreateLanguage(){
   if(managementDraft?.kind!=='course_ad_create')return;
   const selected=$('newAdLanguage').value;
   for(const lang of ['uz','ru','tj']){
     const active=selected==='all'||selected===lang,section=$('newAdCopy-'+lang);
-    section.hidden=!active;section.open=selected!=='all'||lang===defaultContentLanguage;
+    section.hidden=!active;section.classList.toggle('is-single',selected!=='all');
     for(const input of section.querySelectorAll('input'))input.disabled=!active;
   }
 }
@@ -2758,7 +2793,7 @@ function updateCourseAdCreateMedia(){
 }
 const campaignButtonLabels={subscription:'campaignButtonSubscription',partner:'partners',course:'course',reminder:'campaignButtonReminder',help:'campaignButtonHelp',contact:'helpContact',profile:'userProfile',url:'campaignButtonUrl'};
 function campaignMediaFields(){
-  return `<details class="profile-section" id="campaignMediaSection"><summary>${esc(t('courseAdMedia'))}</summary><div class="form-field"><label for="campaignMediaFile">${esc(t('courseAdMedia'))}</label><input class="input" id="campaignMediaFile" type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/quicktime,video/webm,video/x-m4v"><p class="form-hint">${esc(t('campaignMediaHint'))}</p><p class="source-note" id="campaignMediaStatus" role="status"></p><div id="campaignMediaPreview"></div><button type="button" class="btn" data-action="campaignMediaClear" id="campaignMediaClear" hidden>${esc(t('campaignMediaClear'))}</button><p class="alert" id="campaignMediaValidation" role="alert" hidden></p></div></details>`;
+  return `<div class="media-field" id="campaignMediaSection">${filePick('campaignMediaFile','addMedia',imageTypes+',video/mp4,video/quicktime,video/webm,video/x-m4v')}<p class="form-hint">${esc(t('campaignMediaHint'))}</p><p class="source-note" id="campaignMediaStatus" role="status"></p><div id="campaignMediaPreview"></div><button type="button" class="btn" data-action="campaignMediaClear" id="campaignMediaClear" hidden>${esc(t('campaignMediaClear'))}</button><p class="alert" id="campaignMediaValidation" role="alert" hidden></p></div>`;
 }
 function updateCampaignMediaButton(){updateEditorSaveEnabled();}
 function clearCampaignMedia(){
@@ -2808,7 +2843,7 @@ async function stageCampaignMedia(file){
 function campaignButtonFields(){
   const select=campaignSelect('campaignButtonAction','campaignButton',[['','campaignButtonNone'],...Object.entries(campaignButtonLabels)]);
   const labels=['uz','ru','tj'].map(lang=>`<div class="form-field"><label for="campaignButtonLabel-${lang}">${lang.toUpperCase()} · ${esc(t('courseAdButton'))}</label><input class="input" id="campaignButtonLabel-${lang}" maxlength="64" disabled></div>`).join('');
-  return `<details class="profile-section" id="campaignButtonSection"><summary>${esc(t('campaignButton'))}</summary>${select}<div id="campaignButtonSettings" hidden><div class="form-field" id="campaignButtonUrlField" hidden><label for="campaignButtonUrl">${esc(t('courseAdLink'))}</label><input class="input" id="campaignButtonUrl" maxlength="512" placeholder="https://…" disabled></div><label class="management-check"><input type="checkbox" id="campaignButtonCustom">${esc(t('campaignButtonCustom'))}</label><div id="campaignButtonLabels" hidden>${labels}</div><p class="source-note">${esc(t('campaignButtonHint'))}</p></div></details>`;
+  return `<div id="campaignButtonSection">${select}<div id="campaignButtonSettings" hidden><div class="form-field" id="campaignButtonUrlField" hidden><label for="campaignButtonUrl">${esc(t('courseAdLink'))}</label><input class="input" id="campaignButtonUrl" maxlength="512" placeholder="https://…" disabled></div><label class="management-check"><input type="checkbox" id="campaignButtonCustom">${esc(t('campaignButtonCustom'))}</label><div id="campaignButtonLabels" hidden>${labels}</div><p class="source-note">${esc(t('campaignButtonHint'))}</p></div></div>`;
 }
 function updateCampaignButtonFields(){
   if(managementDraft?.kind!=='campaign_draft'||!$('campaignButtonAction'))return;
@@ -2852,7 +2887,7 @@ async function campaignList(kind,before=null){
     const data=await api('campaigns/read',{kind,...(before?{before_id:before}:{})});
     if(current!==drawerId||at!==epoch||!state.actor)return;
     if(!Array.isArray(data.items)||data.items.length>30)throw Error('invalid_campaigns');
-    const rows=data.items.map(row=>managementRow(`#${row.id} · ${row.title}`,`data-campaign-detail="${Number(row.id)}" data-campaign-kind="${kind}"`,'mega')).join('');
+    const rows=data.items.map(row=>managementRow(row.title,`data-campaign-detail="${Number(row.id)}" data-campaign-kind="${kind}"`,'mega',null,'#'+row.id)).join('');
     const next=data.next_before_id?`<button class="btn" data-campaign-list="${kind}" data-before="${Number(data.next_before_id)}">${esc(t('next'))}</button>`:'';
     const create=kind==='ad'?`<button class="btn primary" data-marketing-kind="campaign_draft">${esc(t('createCampaign'))}</button>`:`<button class="btn primary" data-campaign-create="${kind}">${esc(t(kind==='release'?'newReleaseCampaign':'newDiscountCampaign'))}</button>`;
     drawer(campaignLabels[kind],(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+next,btn('close','close')+create);
@@ -2880,7 +2915,7 @@ async function campaignDetail(kind,id){
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer(campaignLabels[kind],statePanel(errorKey(error)),btn('close','close'));}
 }
 function campaignScheduleFields(){
-  return `<details class="profile-section"><summary>${esc(t('campaignSendAt'))}</summary><div class="form-field"><label for="campaignSendAt">${esc(t('campaignSendAt'))}</label><input class="input" id="campaignSendAt" type="datetime-local" step="60"><p class="form-hint">${esc(t('campaignScheduleHint'))}</p></div></details>`;
+  return `<div class="form-field"><label for="campaignSendWhen">${esc(t('campaignSendAt'))}</label><select class="input" id="campaignSendWhen"><option value="now">${esc(t('sendNow'))}</option><option value="later">${esc(t('sendLater'))}</option></select></div><div class="form-field" id="campaignSendAtField" hidden><label for="campaignSendAt">${esc(t('sendLaterTime'))}</label><input class="input" id="campaignSendAt" type="datetime-local" step="60"><p class="form-hint">${esc(t('campaignScheduleHint'))}</p></div>`;
 }
 function campaignSendTime(){
   const value=$('campaignSendAt')?.value;
@@ -2892,11 +2927,12 @@ function campaignCreate(kind,userId=null,options=null){
   const input=(id,label,max,extra='')=>`<div class="form-field"><label for="${id}">${esc(t(label))}</label><input class="input" id="${id}" maxlength="${max}" ${extra}></div>`;
   let body='';
   if(kind==='release'){
-    body=`<p class="source-note">${esc(t('releaseCampaignHint'))}</p>`+input('releaseTitle','campaignTitle',120,'required');
-    body+=['uz','ru','tj'].map(lang=>`<details class="profile-section notice-languages" ${lang===defaultContentLanguage?'open':''}><summary>${lang.toUpperCase()}</summary><div class="form-field"><label for="releaseText-${lang}">${esc(t('campaignCopy'))}</label><textarea class="input setting-value" id="releaseText-${lang}" maxlength="3500" rows="5" required></textarea></div></details>`).join('');
+    body=input('releaseTitle','campaignTitle',120,`required placeholder="${esc(t('campaignTitleHint'))}"`);
+    body+=langPanels('release',lang=>`<div class="form-field"><label for="releaseText-${lang}">${esc(t('campaignCopy'))}</label><textarea class="input setting-value" id="releaseText-${lang}" maxlength="3500" rows="4" required placeholder="${esc(t('campaignCopyHint'))}"></textarea></div>`);
     body+=campaignMediaFields()+campaignScheduleFields();
-    body+=campaignSelect('releaseFeature','releaseFeature',Object.entries(campaignFeatureLabels));
-    body+=`<details class="profile-section"><summary>${esc(t('filters'))}</summary><fieldset class="form-field"><legend>${esc(t('targetLanguages'))}</legend>${['uz','ru','tj'].map(lang=>`<label class="management-check"><input type="checkbox" data-release-language="${lang}" checked>${lang.toUpperCase()}</label>`).join('')}</fieldset><div class="management-form-pair">${Object.entries(messageFilterConfig).map(([key,[label,options]])=>campaignSelect('releaseFilter-'+key,label,[['','all'],...options])).join('')}</div></details>`;
+    body+=moreFields('releaseMore',campaignSelect('releaseFeature','releaseFeature',Object.entries(campaignFeatureLabels))
+      +`<fieldset class="form-field"><legend>${esc(t('targetLanguages'))}</legend><div class="check-row">${['uz','ru','tj'].map(lang=>`<label class="management-check"><input type="checkbox" data-release-language="${lang}" checked>${lang.toUpperCase()}</label>`).join('')}</div></fieldset><div class="management-form-pair">${Object.entries(messageFilterConfig).map(([key,[label,options]])=>campaignSelect('releaseFilter-'+key,label,[['','all'],...options])).join('')}</div>`);
+    body+=`<p class="source-note">${esc(t('releaseCampaignHint'))}</p>`;
   }else{
     // Penpot "Чегирма яратиш": Тури, Қиймати, Амал қилиш муддати, UZ/RU/TJ
     // text tabs and the three independent scopes; created paused, the notice
@@ -2997,9 +3033,9 @@ async function marketingEditor(kind,before=null){
   if(kind==='course_ad_create'){courseAdCreateEditor();return;}
   if(kind==='campaign_draft'){
     closeDrawer();managementDraft={type:'marketing',kind};
-    const copy=['uz','ru','tj'].map(language=>`<details class="profile-section notice-languages campaign-locale-copy" ${language===defaultContentLanguage?'open':''}><summary>${language.toUpperCase()}</summary><div class="form-field"><label for="campaignText-${language}">${esc(t('campaignCopy'))}</label><textarea class="input setting-value" id="campaignText-${language}" maxlength="3500" rows="5" required></textarea></div></details>`).join('');
-    const languages=['uz','ru','tj'].map(language=>`<label class="management-check"><input type="checkbox" data-campaign-language="${language}">${language.toUpperCase()}</label>`).join('');
-    const body=`<p class="source-note campaign-paused-note">${esc(t('campaignPausedHint'))}</p><div class="form-field"><label for="campaignTitle">${esc(t('campaignTitle'))}</label><input class="input" id="campaignTitle" maxlength="120" required></div>${copy}<fieldset class="form-field"><legend>${esc(t('targetLanguages'))}</legend><div class="v6-toggles">${languages}</div></fieldset><div class="management-form-pair"><div class="form-field"><label for="campaignTrack">${esc(t('campaignTrack'))}</label><select class="input" id="campaignTrack"><option value="">${esc(t('all'))}</option><option value="hsk20">HSK 2.0</option><option value="hsk30">HSK 3.0</option></select></div><div class="form-field"><label for="campaignDuration">${esc(t('campaignDurationHours'))}</label><input class="input" id="campaignDuration" type="number" min="1" max="720" step="1" value="24" required></div></div><label class="management-check"><input type="checkbox" id="campaignSubscribers">${esc(t('includeActiveSubscribers'))}</label>${campaignButtonFields()}${campaignMediaFields()}<p class="alert" id="campaignValidation" hidden>${esc(t('campaignValidation'))}</p>`;
+    const languages=['uz','ru','tj'].map(language=>`<label class="management-check"><input type="checkbox" data-campaign-language="${language}" checked>${language.toUpperCase()}</label>`).join('');
+    const extra=`<fieldset class="form-field"><legend>${esc(t('targetLanguages'))}</legend><div class="check-row">${languages}</div></fieldset><div class="form-field"><label for="campaignDuration">${esc(t('campaignDurationHours'))}</label><input class="input" id="campaignDuration" type="number" min="1" max="720" step="1" value="24" required></div><label class="management-check"><input type="checkbox" id="campaignSubscribers">${esc(t('includeActiveSubscribers'))}</label>${campaignButtonFields()}`;
+    const body=`<div class="form-field"><label for="campaignTitle">${esc(t('campaignTitle'))}</label><input class="input" id="campaignTitle" maxlength="120" required placeholder="${esc(t('campaignTitleHint'))}"></div>${langPanels('campaign',language=>`<div class="form-field"><label for="campaignText-${language}">${esc(t('campaignCopy'))}</label><textarea class="input setting-value" id="campaignText-${language}" maxlength="3500" rows="4" required placeholder="${esc(t('campaignCopyHint'))}"></textarea></div>`,'campaign-locale-copy')}${campaignMediaFields()}<div class="form-field"><label for="campaignTrack">${esc(t('campaignTrack'))}</label><select class="input" id="campaignTrack"><option value="">${esc(t('campaignTrackAll'))}</option><option value="hsk20">HSK 2.0</option><option value="hsk30">HSK 3.0</option></select></div>${moreFields('campaignMore',extra)}<p class="source-note campaign-paused-note">${esc(t('campaignPausedHint'))}</p><p class="alert" id="campaignValidation" hidden>${esc(t('campaignValidation'))}</p>`;
     drawer('createCampaign',`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
     updateCampaignButtonFields();
     return;
@@ -3014,7 +3050,7 @@ async function marketingEditor(kind,before=null){
     if(kind==='course_ad'){
       const page=data.course_ads;
       if(!Array.isArray(page?.items)||page.items.length>30)throw Error('invalid_ads');
-      const rows=page.items.map(ad=>managementRow(`#${ad.id} · ${ad.title}`,`data-course-ad="${Number(ad.id)}"`,'mega')).join('');
+      const rows=page.items.map(ad=>managementRow(ad.title,`data-course-ad="${Number(ad.id)}"`,'mega',null,'#'+ad.id)).join('');
       drawer('courseAds',(rows?`<div class="management-list">${rows}</div>`:statePanel('empty'))+(page.next_before_id?`<button class="btn" data-marketing-next="${page.next_before_id}">${esc(t('next'))}</button>`:''),btn('close','close')+`<button class="btn primary" data-marketing-kind="course_ad_create">${esc(t('newCourseAd'))}</button>`);
       return;
     }
@@ -3038,9 +3074,12 @@ async function marketingEditor(kind,before=null){
     else if(kind==='sales_experiment')body=`<div class="form-field"><label for="salesMode">${esc(t('salesMode'))}</label><select id="salesMode" class="input">${Object.entries(salesModes).map(([mode,label])=>`<option value="${mode}" ${value.mode===mode?'selected':''}>${esc(t(label))}</option>`).join('')}</select></div><div class="form-field"><label for="salesPercent">${esc(t('salesPercent'))}</label><select id="salesPercent" class="input">${[0,50,90,100].map(percent=>`<option value="${percent}" ${value.treatment_percent===percent?'selected':''}>${percent}%</option>`).join('')}</select></div>`;
     else{
       const check=(key,value,label)=>`<label class="management-check"><input type="checkbox" id="promo-${key}" ${value?'checked':''}>${esc(label)}</label>`;
-      body=boolSelect('promoEnabled','status',value.enabled)+`<div class="form-field"><label for="promoLimit">${esc(t('dailyLimit'))}</label><input class="input" id="promoLimit" type="number" min="1" max="3" step="1" value="${esc(value.daily_limit)}" required></div><label class="management-check"><input id="promoProgress" type="checkbox" ${value.require_learning_progress?'checked':''}>${esc(t('requireProgress'))}</label><fieldset class="form-field"><legend>${esc(t('promoPlacements'))}</legend>${['home_prompt','lesson_end_promo','ad_promo'].map(key=>check(key,value.placements?.[key],t(promoLabels[key]))).join('')}</fieldset><fieldset class="form-field"><legend>${esc(t('platform'))}</legend>${['macos','windows','android','ios'].map(key=>check(key,value.platforms?.[key],promoLabels[key])).join('')}</fieldset><div class="form-field"><label for="promoPlayUrl">${esc(t('promoPlayUrl'))}</label><input class="input" id="promoPlayUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" placeholder="https://play.google.com/store/apps/details?id=com.pomp.hskai" value="${esc(value.android_play_url||'')}"><p class="form-hint">${esc(t('promoPlayUrlHint'))}</p><p class="alert" id="promoPlayUrlValidation" hidden>${esc(t('promoPlayUrlInvalid'))}</p></div><div class="form-field"><label for="promoMediaFile">${esc(t('promoMedia'))}</label><input class="input" id="promoMediaFile" type="file" accept="image/jpeg,image/png,image/webp"><p class="form-hint">${esc(t('promoMediaHint'))}</p><div id="promoMediaPreview" aria-live="polite"></div><p class="alert" id="promoMediaValidation" hidden>${esc(t('promoMediaValidation'))}</p></div>${value.has_media?`<label class="management-check"><input id="promoMediaClear" type="checkbox">${esc(t('promoMediaRemove'))}</label>`:''}`;
+      const current=value.has_media?t('mediaAttached'):t('promoNoImage');
+      body=boolSelect('promoEnabled','promoState',value.enabled)+filePick('promoMediaFile','promoPickImage',imageTypes)
+        +`<section class="panel media-card"><h3>${esc(t('promoCurrentImage'))}</h3><div id="promoMediaPreview" aria-live="polite"></div><p class="source-note">${esc(current)}</p><p class="form-hint">${esc(t('promoMediaHint'))}</p>${value.has_media?`<label class="management-check"><input id="promoMediaClear" type="checkbox">${esc(t('promoMediaRemove'))}</label>`:''}<p class="alert" id="promoMediaValidation" hidden>${esc(t('promoMediaValidation'))}</p></section>`
+        +moreFields('promoMore',`<div class="form-field"><label for="promoLimit">${esc(t('dailyLimit'))}</label><input class="input" id="promoLimit" type="number" min="1" max="3" step="1" value="${esc(value.daily_limit)}" required></div><label class="management-check"><input id="promoProgress" type="checkbox" ${value.require_learning_progress?'checked':''}>${esc(t('requireProgress'))}</label><fieldset class="form-field"><legend>${esc(t('promoPlacements'))}</legend>${['home_prompt','lesson_end_promo','ad_promo'].map(key=>check(key,value.placements?.[key],t(promoLabels[key]))).join('')}</fieldset><fieldset class="form-field"><legend>${esc(t('platform'))}</legend>${['macos','windows','android','ios'].map(key=>check(key,value.platforms?.[key],promoLabels[key])).join('')}</fieldset><div class="form-field"><label for="promoPlayUrl">${esc(t('promoPlayUrl'))}</label><input class="input" id="promoPlayUrl" type="url" inputmode="url" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="512" placeholder="https://play.google.com/store/apps/details?id=com.pomp.hskai" value="${esc(value.android_play_url||'')}"><p class="form-hint">${esc(t('promoPlayUrlHint'))}</p><p class="alert" id="promoPlayUrlValidation" hidden>${esc(t('promoPlayUrlInvalid'))}</p></div>`);
     }
-    drawer(marketingLabels[kind],`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
+    drawer(kind==='sales_experiment'?'salesSettingsTitle':marketingLabels[kind],`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'),kind==='sales_experiment'?'sheet-drawer':'');
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer(marketingLabels[kind],statePanel(errorKey(error)),btn('close','close')+managementReread({type:'marketing',kind}));}
 }
 function editCourseAd(id){
@@ -3265,6 +3304,8 @@ function updatePriceFields(){
   const row=managementDraft.prices.find(row=>row.method===$('priceMethod')?.value&&row.plan===$('pricePlan')?.value);
   if(!row)return;
   $('priceAmount').value=row.amount;$('priceCurrency').textContent=row.currency;
+  $('priceCurrent').textContent=money(Number(row.amount),row.currency);
+  $('drawerTitle').textContent=$('priceMethod').selectedOptions[0].textContent+' · '+$('pricePlan').selectedOptions[0].textContent;
   const qrButton=$('priceQrAction');
   const qrField=$('priceQrField');
   if(qrButton)qrButton.hidden=!['alipay','wechat'].includes(row.method);
@@ -3298,6 +3339,8 @@ function fxDraft(sync=false){
     toggle.disabled=rateChanged||busy;
     input.setAttribute('aria-invalid',String(!modeChanged&&rate===null));
     $('fxRateValidation').hidden=modeChanged||rate!==null;
+    syncSegmented(selector);
+    document.querySelectorAll('[data-fx-auto]').forEach(button=>{const on=button.dataset.fxAuto===String(toggle.checked);button.classList.toggle('active',on);button.setAttribute('aria-pressed',String(on));button.disabled=toggle.disabled;});
   }
   if(modeChanged&&!rateChanged)return {kind:'fx_auto',enabled:toggle.checked};
   if(!modeChanged&&rateChanged&&rate)return {kind:'fx_rate',code,rate};
@@ -3329,13 +3372,13 @@ async function subscriptionFxEditor(){
     managementDraft={type:'fx',current:fx,revisionHash:fx.revision_hash};
     const codes=FX_CODES.map(code=>`<option value="${code}">${code.toUpperCase()}</option>`).join('');
     drawer('fxTitle',`<form id="managementForm" class="fx-editor">
-      <label class="switchline"><span>${esc(t('fxAutoMode'))}</span><input id="fxAuto" type="checkbox" class="switch" ${fx.auto_enabled?'checked':''}></label>
-      <div class="form-field"><label for="fxCode">${esc(t('fxCurrency'))}</label><select class="input" id="fxCode">${codes}</select></div>
-      <div class="form-field"><label for="fxRate">${esc(t('fxManualRate'))} · 1 USD = <span id="fxRateCurrency"></span></label>
-      <input class="input" id="fxRate" inputmode="decimal" autocomplete="off" maxlength="15" aria-describedby="fxRateValidation">
+      <div class="form-field"><label class="screen-reader" for="fxCode">${esc(t('fxCurrency'))}</label>${segmentedSelect('fxCode',FX_CODES.map(code=>[code,code.toUpperCase()]),FX_CODES[0],'is-chips')}</div>
+      <div class="value-block fx-observation" aria-live="polite"><small>${esc(t('fxObserved'))}</small><strong id="fxValueNow"></strong></div>
+      <div class="value-block"><small>${esc(t('fxSource'))}</small><strong id="fxSourceNow"></strong></div>
+      <div class="form-field"><span class="field-label">${esc(t('fxMode'))}</span><div class="two-way" data-fx-mode><input id="fxAuto" type="checkbox" class="screen-reader" tabindex="-1" aria-label="${esc(t('fxAutoMode'))}" ${fx.auto_enabled?'checked':''}><button type="button" data-fx-auto="true">${esc(t('fxModeAuto'))}</button><button type="button" data-fx-auto="false">${esc(t('fxModeManual'))}</button></div></div>
+      <div class="form-field"><label for="fxRate">${esc(t('fxManualRate'))}</label><div class="unit-input"><b>1 USD =</b><input class="input" id="fxRate" inputmode="decimal" autocomplete="off" maxlength="15" aria-describedby="fxRateValidation"><span id="fxRateCurrency"></span></div>
       <p id="fxRateValidation" class="source-note error-text" role="status" hidden>${esc(t('fxInvalidRate'))}</p></div>
-      <div class="fx-observation" aria-live="polite"><span>${esc(t('fxObserved'))}</span><strong id="fxValueNow"></strong><span class="pill gray" id="fxSourceNow"></span></div>
-      <p class="source-note">${esc(t('fxHint'))}</p></form>`,btn('saveChanges','managementPrepare','primary'),'fx-drawer');
+      <p class="source-note">${esc(t('fxHint'))}</p></form>`,btn('saveChanges','managementPrepare','primary'),'sheet-drawer fx-drawer');
     updateFxCurrency();
   }catch(error){if(current===drawerId&&at===epoch&&state.actor)drawer('fxTitle',statePanel(errorKey(error)),
     btn('retry','subscriptionFx','primary'),'fx-drawer');}
@@ -3350,10 +3393,12 @@ async function priceSettings(method='visa',plan='10_days'){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     if(!Array.isArray(data.prices)||data.prices.length!==9)throw Error('invalid_prices');
     managementDraft={type:'price',prices:data.prices,priceQrStatus:null,priceQrRefreshTimer:null,priceQrBusy:false};
-    const select=(id,label,options)=>`<div class="form-field"><label for="${id}">${esc(t(label))}</label><select id="${id}" class="input">${options.map(([key,text])=>`<option value="${key}">${esc(text)}</option>`).join('')}</select></div>`;
-    const qrField=(scope,id,title)=>'<div class="form-field"><label for="'+id+'">'+esc(title)+'</label><input id="'+id+'" class="input" type="file" accept="image/jpeg,image/png,image/webp"><p class="form-hint">'+esc(t('paymentQrMediaHint'))+'</p><p class="form-hint" id="'+id+'Status" role="status" aria-live="polite"></p></div>';
-    const body=`<form id="managementForm">${select('priceMethod','method',[['visa','Visa'],['alipay','Alipay'],['wechat','WeChat']])}${select('pricePlan','plan',[['10_days',t('10_days')],['1_month',t('1_month')],['3_months',t('3_months')]])}<div class="form-field"><label for="priceAmount">${esc(t('amount'))} · <span id="priceCurrency"></span></label><input id="priceAmount" class="input" type="number" min="1" max="1000000" step="1" required></div><div id="priceQrField" class="management-qr-inline" hidden><p class="source-note">${esc(t('paymentQrPrivateNote'))}</p>${qrField('subscription','priceQrBaseFile',t('paymentQrImage'))}${qrField('subscription_20','priceQrDiscountFile',t('discount')+' 20% · '+t('paymentQrImage'))}</div></form>`;
-    drawer('subscriptionPrices',body,btn('saveChanges','managementPrepare','primary'));
+    const select=(id,label,options)=>`<div class="form-field"><label for="${id}">${esc(t(label))}</label><select id="${id}" class="input" tabindex="-1">${options.map(([key,text])=>`<option value="${key}">${esc(text)}</option>`).join('')}</select></div>`;
+    const qrField=(scope,id,label)=>`<div class="media-field">${filePick(id,label,imageTypes)}<p class="form-hint" id="${id}Status" role="status" aria-live="polite"></p></div>`;
+    // Penpot «Visa · 1 ой»: the tapped tile already chose the method and the
+    // term, so the sheet holds the current and the new price only.
+    const body=`<form id="managementForm"><div class="price-target" aria-hidden="true">${select('priceMethod','method',[['visa','Visa'],['alipay','Alipay'],['wechat','WeChat']])}${select('pricePlan','plan',[['10_days',t('directoryPlan10Days')],['1_month',t('directoryPlan1Month')],['3_months',t('directoryPlan3Months')]])}</div><div class="value-block"><small>${esc(t('priceCurrent'))}</small><strong id="priceCurrent"></strong></div><div class="form-field"><label for="priceAmount">${esc(t('priceNew'))}</label><div class="unit-input"><input id="priceAmount" class="input" type="number" inputmode="numeric" min="1" max="1000000" step="1" required><span id="priceCurrency"></span></div></div><p class="source-note">${esc(t('priceHint'))}</p><div id="priceQrField" class="management-qr-inline" hidden><p class="source-note">${esc(t('paymentQrPrivateNote'))}</p>${qrField('subscription','priceQrBaseFile','qrPick')}${qrField('subscription_20','priceQrDiscountFile','qrPick20')}<p class="form-hint">${esc(t('paymentQrMediaHint'))}</p></div></form>`;
+    drawer('subscriptionPrices',body,btn('saveChanges','managementPrepare','primary'),'sheet-drawer');
     $('priceMethod').value=method;$('pricePlan').value=plan;
     updatePriceFields();
   }catch(error){
@@ -3372,8 +3417,9 @@ async function priceQrSettings(method=null,plan=null,options={}){
     const qr=data.qr;
     if(!qr||qr.method!==method||qr.plan!==plan)throw Error('invalid_payment_qr');
     managementDraft={type:'payment_qr',method,plan,scope:qr.scope||'subscription',campaignId:qr.campaign_id||null,targetAmount:options.amount||null,current:qr,mediaFile:null};
-    const body=`<form id="managementForm"><p class="source-note">${esc(t('paymentQrPrivateNote'))}</p>${managementFields(qr,'payment_qr')}<div class="form-field"><label for="paymentQrMediaFile">${esc(t('paymentQrImage'))}</label><input class="input" id="paymentQrMediaFile" type="file" accept="image/jpeg,image/png,image/webp"><p class="form-hint">${esc(t('paymentQrMediaHint'))}</p><div id="paymentQrMediaPreview" aria-live="polite"></div><p class="alert" id="paymentQrMediaValidation" role="alert" hidden></p></div></form>`;
-    drawer('paymentQrTitle',body,btn('saveChanges','managementPrepare','primary'));
+    const scopeName=qr.scope==='admin_campaign'?t('discount')+(qr.discount_percent?' '+qr.discount_percent+'%':''):t(qr.scope==='subscription_20'?'qrDiscount20':'qrSubscription');
+    const body=`<form id="managementForm"><p class="sheet-subtitle">${esc(paymentMethodName(method)+' · '+userSelectedDuration(plan)+' · '+scopeName)}</p><div class="value-block"><small>${esc(t('qrCurrent'))}</small><strong>${esc(t(qr.qr_set?'qrCurrentSet':'paymentQrMissing'))}</strong><small>${esc(money(Number(qr.amount),qr.currency))}</small></div><div class="qr-drop"><strong id="paymentQrFileName">${esc(t('qrNoFile'))}</strong><small>${esc(t('qrOnlyTariff'))}</small><div id="paymentQrMediaPreview" aria-live="polite"></div></div>${filePick('paymentQrMediaFile','qrPick',imageTypes)}<p class="form-hint">${esc(t('paymentQrMediaHint'))}</p><p class="source-note">${esc(t('qrAfterSave'))}</p><p class="alert" id="paymentQrMediaValidation" role="alert" hidden></p></form>`;
+    drawer('qrReplaceTitle',body,btn('saveChanges','managementPrepare','primary'),'sheet-drawer');
   }catch(error){
     if(current===drawerId&&at===epoch&&state.actor)drawer('paymentQrTitle',statePanel(errorKey(error)),btn('close','close')+qrRereadButton(method,plan,options.scope||'subscription',options.campaign_id,options.amount));
   }
@@ -3397,10 +3443,6 @@ function adPlacementRule(draft){
   const globalOff=before.enabled&&!rule.enabled&&clients.length===before.clients.length&&
     rule.audience===before.audience&&rule.daily_cap===before.daily_cap&&rule.skip_after_seconds===before.skip_after_seconds;
   return scope.length||globalOff?rule:null;
-}
-// A two-way choice drawn as in Penpot; the native select stays the one value.
-function segmentedSelect(id,options,value){
-  return `<div class="segmented" data-segmented="${id}"><select id="${id}" class="input" tabindex="-1" aria-hidden="true">${options.map(([key,label])=>`<option value="${key}" ${key===value?'selected':''}>${esc(label)}</option>`).join('')}</select>${options.map(([key,label])=>`<button type="button" class="${key===value?'active':''}" aria-pressed="${key===value}" data-segment-value="${key}">${esc(label)}</button>`).join('')}</div>`;
 }
 async function editAdPlacement(placement){
   if(!Object.hasOwn(adPlacementLabels,placement))return;
@@ -3450,7 +3492,7 @@ async function editSetting(kind,bank=null){
     if(!data.settings||!data.options||(conflict&&typeof data.settings.help_contact?.value!=='string'))throw Error('invalid_settings');
     managementDraft={type:'setting',kind,bank,data};
     const s=data.settings,o=data.options;let body='';
-    if(kind==='ai_model')body=`<div class="form-field"><label for="settingModel">${esc(t(label))}</label><select id="settingModel" class="input">${o.ai_models.map(model=>`<option value="${esc(model)}" ${s.ai_model.model===model?'selected':''}>${esc(model)}</option>`).join('')}</select></div>`;
+    if(kind==='ai_model')body=`<div class="form-field"><label for="settingModel">${esc(t('modelField'))}</label><select id="settingModel" class="input">${o.ai_models.map(model=>`<option value="${esc(model)}" ${s.ai_model.model===model?'selected':''}>${esc(model)}</option>`).join('')}</select></div><p class="source-note">${esc(t('modelHint'))}</p>`;
     else if(kind==='android_update')body=`<div class="form-field"><label for="androidAllowedVersions">${esc(t('androidAllowedVersions'))}</label><select id="androidAllowedVersions" class="input">${o.android_update_allowed_versions.map(n=>`<option value="${n}" ${s.android_update.allowed_versions===n?'selected':''}>${esc(t('androidVersion'+n))}</option>`).join('')}</select></div>`;
     else if(kind==='learning_loop'){
       const loop=s.learning_loop;
@@ -3458,14 +3500,14 @@ async function editSetting(kind,bank=null){
     }
     else{
       let value='',maximum=512;
-      if(kind==='payment_details'){value=s.payment_details[bank];maximum=1500;body=`<p class="setting-target">${bank==='dc_city'?'DC City':'Alif'}</p>`;}
+      if(kind==='payment_details'){value=s.payment_details[bank];maximum=1500;}
       if(kind==='help_contact'){
         value=s.help_contact.value;
         if(conflict)body=statePanel('configChanged')+profileFields([['currentValue',value||t('notSet')]]);
       }
-      body+=`<div class="form-field"><label for="settingValue">${esc(t(conflict?'proposedValue':label))}</label><textarea id="settingValue" class="input setting-value" rows="${kind==='payment_details'?5:3}" maxlength="${maximum}" ${kind==='payment_details'?'required':''}>${esc(value)}</textarea></div>`;
+      body+=`<div class="form-field"><label for="settingValue">${esc(t(conflict?'proposedValue':kind==='payment_details'?'bankDetail':'helpAddress'))}</label><textarea id="settingValue" class="input setting-value ${kind==='help_contact'?'is-line':''}" rows="${kind==='payment_details'?4:1}" maxlength="${maximum}" ${kind==='payment_details'?'required':''}>${esc(value)}</textarea></div><p class="source-note">${esc(t(kind==='payment_details'?'bankDetailHint':'helpAddressHint'))}</p><p class="dirty-note" id="editorDirtyNote" role="status">${esc(t('editorClean'))}</p>`;
     }
-    drawer(label,`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'));
+    drawer(bank?{text:bank==='dc_city'?'DC City':'Alif'}:label,`<form id="managementForm">${body}</form>`,btn('saveChanges','managementPrepare','primary'),bank?'sheet-drawer':'');
     if(conflict){
       // drawer records its baseline in the preceding microtask. Compare
       // against the re-read value, not the carried text or an old revision.
@@ -3853,15 +3895,10 @@ async function courseSettings(){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     coursePolicyRevision=data.revision_hash;
     const policy=data.course_access,selected=policy.mode==='free_until'?'free_until':'subscription';
-    const body='<p class="source-note">'+esc(t('courseHint'))+'</p>'
-      +'<div class="form-field"><label for="courseMode">'+esc(t('courseMode'))+'</label>'
-      +'<select class="input" id="courseMode"><option value="subscription" '+(selected==='subscription'?'selected':'')+'>'+esc(t('courseSubscription'))+'</option>'
-      +'<option value="free_until" '+(selected==='free_until'?'selected':'')+'>'+esc(t('courseFreeUntil'))+'</option></select></div>'
-      +'<div class="form-field" id="courseUntilField" '+(selected!=='free_until'?'hidden':'')+'>'
-      +'<label for="courseUntil">'+esc(t('courseUntil'))+'</label>'
-      +'<input class="input" type="datetime-local" id="courseUntil" value="'+esc(localCourseDate(policy.free_until))+'"></div>'
-      +'<p class="source-note">'+esc(t('updated'))+': '+esc(date(policy.saved_at))+'</p>';
-    drawer('courseAccess',body,btn('saveChanges','coursePrepare','primary'));
+    const body=`<div class="form-field"><label for="courseMode">${esc(t('courseMode'))}</label><select class="input" id="courseMode"><option value="subscription" ${selected==='subscription'?'selected':''}>${esc(t('courseSubscription'))}</option><option value="free_until" ${selected==='free_until'?'selected':''}>${esc(t('courseFreeUntil'))}</option></select></div>
+      <div class="form-field" id="courseUntilField" ${selected!=='free_until'?'hidden':''}><label for="courseUntil">${esc(t('courseUntil'))}</label><input class="input" type="datetime-local" id="courseUntil" value="${esc(localCourseDate(policy.free_until))}"></div>
+      <p class="source-note">${esc(t('courseHint'))}</p>${policy.saved_at?`<p class="source-note">${esc(t('updated'))}: ${esc(date(policy.saved_at))}</p>`:''}`;
+    drawer('courseAccess',body,btn('saveChanges','coursePrepare','primary'),'sheet-drawer');
   }catch(error){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     drawer('courseAccess',statePanel(errorKey(error)),btn('close','close')+btn('retry','courseSettings','primary'));
@@ -3936,15 +3973,11 @@ async function hsk30Settings(){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     const policy=data.hsk30;hsk30Baseline=structuredClone(policy);
     if(!Array.isArray(policy.available_levels)||!Array.isArray(policy.live_levels))throw Error('invalid_hsk30');
-    const pick=(id,value,label)=>'<div class="form-field"><label for="'+id+'">'+esc(t(label))+'</label><select id="'+id+'" class="input"><option value="true" '+(value?'selected':'')+'>'+esc(t('hsk30On'))+'</option><option value="false" '+(!value?'selected':'')+'>'+esc(t('hsk30Off'))+'</option></select></div>';
-    const levels=policy.available_levels.map(level=>'<label class="hsk30-level-option"><input type="checkbox" data-hsk30-level="'+esc(level)+'" '+(policy.live_levels.includes(level)?'checked':'')+'> '+esc(level.toUpperCase())+'</label>').join('');
-    const body='<p class="source-note">'+esc(t('hsk30Note'))+'</p>'
-      +pick('hsk30Enabled',policy.enabled,'hsk30Enabled')
-      +pick('hsk30Pay',policy.unlock_payment_enabled,'hsk30PaymentEnabled')
-      +'<div class="form-field"><label for="hsk30Price">'+esc(t('hsk30Price'))+'</label>'
-      +'<input class="input" id="hsk30Price" type="number" min="1" max="10000" step="1" value="'+esc(policy.unlock_price_tjs)+'" required></div>'
-      +'<fieldset class="form-field"><legend>'+esc(t('hsk30Levels'))+'</legend>'+levels+'</fieldset>';
-    drawer('hsk30Settings',body,btn('saveChanges','hsk30Prepare','primary'));
+    const levels=policy.available_levels.map(level=>`<label class="level-chip"><input type="checkbox" data-hsk30-level="${esc(level)}" ${policy.live_levels.includes(level)?'checked':''}><span>${esc(/^nhsk\d$/i.test(level)?'HSK '+level.slice(-1):level.toUpperCase())}</span></label>`).join('');
+    const body=boolSelect('hsk30Enabled','hsk30Enabled',policy.enabled)+boolSelect('hsk30Pay','hsk30PaymentEnabled',policy.unlock_payment_enabled)
+      +`<div class="form-field"><label for="hsk30Price">${esc(t('hsk30Price'))}</label><div class="unit-input"><input class="input" id="hsk30Price" type="number" inputmode="numeric" min="1" max="10000" step="1" value="${esc(policy.unlock_price_tjs)}" required><span>TJS</span></div></div>
+      <fieldset class="form-field"><legend>${esc(t('hsk30Levels'))}</legend><div class="level-chips">${levels}</div></fieldset><p class="source-note">${esc(t('hsk30Note'))}</p>`;
+    drawer('hsk30Settings',body,btn('saveChanges','hsk30Prepare','primary'),'sheet-drawer');
   }catch(error){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     drawer('hsk30Settings',statePanel(errorKey(error)),btn('close','close')+btn('retry','hsk30Settings','primary'));
@@ -4916,7 +4949,7 @@ async function openInbox(source,id) {
       opened={...row,...detail};
     }
     activeInboxDetail=opened;
-    drawer('feedback',inboxDetails(opened),null,'inbox-drawer');
+    drawer(['bot','release'].includes(opened.source)?'inboxFeedbackDetail':'inboxMessageDetail',inboxDetails(opened),null,'inbox-drawer inbox-detail-drawer');
     drawerBack=()=>renderInboxList(inboxListScrollTop);
   }catch(error){
     if(current!==drawerId||at!==epoch||!state.actor)return;
@@ -5133,7 +5166,7 @@ async function ownerSecurity(){
       return '<article class="owner-key-row"><div><strong>'+esc(label)+'</strong><small>'+esc(stamp)+
         '</small></div><button type="button" class="btn" data-owner-key-revoke="'+esc(row.id)+'" '+
         'aria-label="'+esc(t('ownerKeyRevoke')+' · '+label+' · '+stamp)+'" '+(last?'disabled':'')+'>'+
-        esc(t('ownerKeyRevoke'))+'</button></article>';
+        esc(t('ownerKeyRevokeShort'))+'</button></article>';
     }).join('');
     const note=last?'<p class="source-note">'+esc(t('ownerLastKey'))+'</p>':
       data.has_more?'<p class="source-note">'+esc(t('ownerKeysLimited'))+'</p>':'';
@@ -5258,6 +5291,7 @@ async function action(name) {
   if(name==='sectionBack'){await stepBack();return;}
   if(name==='adPlacementsOpen'){pushSectionBack();state.marketingTab='placements';await load();window.scrollTo(0,0);return;}
   if(name==='lavaMenu'){drawer('lavaTop',`<div class="management-list">${managementRow(t('lavaSettings'),'data-action="lavaSettings"','sliders')}${managementRow(t('lavaPayments'),'data-action="lavaPayments"','wallet')}</div>`,'','sheet-drawer');return;}
+  if(name==='homePrices'){pushSectionBack();state.route='payments';state.financeTab='prices';await load();return;}
   if(name==='homeLimits'){pushSectionBack();state.route='course';state.courseTab='access';await load();return;}
   if(name==='courseSettings'){await courseSettings();return;}
   if(name==='limitsPrepare'){await prepareCourseLimits();return;}
@@ -5699,7 +5733,11 @@ document.addEventListener('click',event=>{
     }
     else if(button.dataset.status){state.status=button.dataset.status;state.cursor=null;state.previous=[];await load();}
     else if(button.hasAttribute('data-inbox-filters')){const panel=$('inboxFilterPanel');panel.hidden=!panel.hidden;button.setAttribute('aria-expanded',String(!panel.hidden));}
-    else if(button.dataset.segmentValue){const select=button.parentElement.querySelector('select');select.value=button.dataset.segmentValue;button.parentElement.querySelectorAll('button').forEach(item=>{const on=item===button;item.classList.toggle('active',on);item.setAttribute('aria-pressed',String(on));});select.dispatchEvent(new Event('change',{bubbles:true}));select.dispatchEvent(new Event('input',{bubbles:true}));}
+    else if(button.dataset.statsOpen){document.querySelector(`.stats-category-tabs [data-stats-tab="${button.dataset.statsOpen}"]`)?.click();}
+    else if(button.dataset.fxAuto){$('fxAuto').checked=button.dataset.fxAuto==='true';updateEditorSaveEnabled();}
+    else if(button.hasAttribute('data-ledger-reverse')){const select=$('ledgerOperation');select.value='reverse';$('drawerTitle').textContent=t('ledgerReverseTitle');button.remove();select.dispatchEvent(new Event('change',{bubbles:true}));}
+    else if(button.dataset.langTab){showLangPanel(button.dataset.langTab);}
+    else if(button.dataset.segmentValue){const select=button.parentElement.querySelector('select');if(select.disabled)return;select.value=button.dataset.segmentValue;select.dispatchEvent(new Event('change',{bubbles:true}));select.dispatchEvent(new Event('input',{bubbles:true}));}
     else if(button.dataset.courseLimitPlan){keepCourseEdits();courseLimitPlan=button.dataset.courseLimitPlan;render();document.querySelector(`[data-course-limit-plan="${courseLimitPlan}"]`)?.focus({preventScroll:true});}
     else if(button.dataset.paymentDetail){openPaymentDetail(Number(button.dataset.paymentDetail));}
     else if(button.dataset.review){await review(Number(button.dataset.review));}
@@ -5731,12 +5769,25 @@ document.addEventListener('input',event=>{
   if(event.target.matches('[data-course-limit]'))courseLimitTouched[courseLimitPlan]=true;
   if(event.target.matches('[data-course-limit],#courseTrialDays,#courseTrialReason'))keepCourseEdits();
 });
+// A required field in another language tab or a folded group is shown before
+// the browser points at it.
+let revealingInvalid=false;
+document.addEventListener('invalid',event=>{
+  const panel=event.target.closest?.('[data-lang-panel]'),fold=event.target.closest?.('details:not([open])');
+  if(revealingInvalid||(!panel?.hidden&&!fold))return;
+  revealingInvalid=true;queueMicrotask(()=>{revealingInvalid=false;});
+  if(panel?.hidden)showLangPanel(panel.dataset.langPanel);
+  if(fold)fold.open=true;
+},true);
 document.addEventListener('change',event=>{
+  if(event.target.matches('[data-segmented] select'))syncSegmented(event.target);
+  if(event.target.id==='campaignSendWhen'){$('campaignSendAtField').hidden=event.target.value!=='later';if(event.target.value!=='later')$('campaignSendAt').value='';updateEditorSaveEnabled();}
   if(event.target.matches('[data-inbox-filter]')){void applyInboxFilter({[event.target.dataset.inboxFilter]:event.target.value});return;}
   if(event.target.id==='portfolioType'){const field=$('portfolioCategoryField'),expense=event.target.value==='expense';if(field){field.hidden=!expense;$('portfolioCategory').required=expense;}}
   if(event.target.id==='fxCode'){updateFxCurrency();return;}
   if(event.target.id==='ledgerOperation'){updateManagementAction();return;}
   if(event.target.id==='discountOperation'){if($('discountStateFields'))$('discountStateFields').hidden=event.target.value==='send';updateManagementAction();return;}
+  if(event.target.id==='paymentQrMediaFile')$('paymentQrFileName').textContent=event.target.files?.[0]?.name||t('qrNoFile');
   if(event.target.id==='campaignMediaFile'){void stageCampaignMedia(event.target.files?.[0]);return;}
   if(['campaignButtonAction','campaignButtonCustom'].includes(event.target.id))updateCampaignButtonFields();
   if(event.target.id==='courseTrialEnabled'){const pill=event.target.parentElement.querySelector('.pill');if(pill){pill.textContent=cx(event.target.checked?'yes':'no');pill.className='pill '+(event.target.checked?'green':'gray');}}

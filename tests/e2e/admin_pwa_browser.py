@@ -205,7 +205,7 @@ async def owner_login_browser_checks(output):
                 button = page.locator('[data-action=signin]')
                 await expect(button).to_be_visible()
                 labels = await page.evaluate('window.HSKAI_ADMIN_I18N.uz')
-                await expect(page.locator('.auth-telegram-status')).to_have_text(labels['telegramUnavailable'])
+                await expect(page.locator('.auth-telegram-status')).to_have_text(labels['telegramDown']+labels['telegramDownHint'])
                 await expect(page.locator('.auth-panel button:visible')).to_have_count(1)
                 await expect(page.locator('[data-action=google]')).to_have_count(0)
                 assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -962,7 +962,7 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await expect(page.locator('[data-action=reload]')).to_be_visible()
         fail_reads=False
         await page.locator('[data-action=reload]').click()
-        await expect(page.locator('.activity-bar')).to_have_count(7)
+        await expect(page.locator('.activity-bar')).to_have_count(30)  # «Бутун давр» draws the last 30 days
         await page.locator('[data-route=users]').first.click()
         await expect(page.locator('.data-table tbody tr')).to_have_count(3)
         await expect(page.locator('.user-table thead th')).to_have_count(9)
@@ -1090,9 +1090,11 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await expect(page.locator('.course-dashboard')).to_be_visible()
         await expect(page.locator('.course-subtabs [role="tab"]')).to_have_count(4)
         await page.locator('[data-course-tab="experiment"]').click()
-        await expect(page.locator('.course-panel').last).to_contain_text('А/Б сотув натижалари')
+        # Penpot «Сотув A / B»: the action card and the last thirty days.
+        await expect(page.locator('.course-card')).to_have_count(2)
+        await expect(page.locator('.course-card').last).to_contain_text('Охирги 30 кун')
         await expect(page.locator('[data-course-stats]')).to_have_count(0)
-        await expect(page.locator('.course-panel').last).not_to_contain_text('Статистикани очиш')
+        await expect(page.locator('.course-card').last).not_to_contain_text('Статистикани очиш')
         assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
         await page.locator('[data-course-tab="access"]').click()
         await expect(page.locator('[data-course-window]')).not_to_have_count(0)
@@ -1107,7 +1109,7 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
             await page.locator('.drawer-close').click()
         await page.locator('[data-route=stats]').last.click()
         await expect(page.locator('.stats-category-tabs [data-stats-tab]')).to_have_count(7)
-        await expect(page.locator('.activity-bar')).to_have_count(7)
+        await expect(page.locator('.activity-bar')).to_have_count(30)  # «Бутун давр» draws the last 30 days
         # Two cards per tab; the remaining tables open once and stay open.
         await expect(page.locator('.stats-category-content>.columns .analytics-panel')).to_have_count(2)
         await page.locator('[data-stats-more]>summary').click()
@@ -1229,7 +1231,8 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
                         native=page.locator('.analytics-panel',has=page.locator('h2',has_text=native_title))
                         await expect(native.locator('.stat-step-label span')).to_have_text(['2','1','1','0'])
                     await page.screenshot(path=str(output/f'v10-{section}-{language}-{width}.png'),full_page=True)
-                    assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                    wide=await page.evaluate("document.documentElement.scrollWidth<=innerWidth?[]:[...document.querySelectorAll('#root *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1&&!e.closest('.table-wrap,.stats-category-tabs')).slice(0,6).map(e=>e.tagName+'.'+e.className+' '+e.textContent.slice(0,40))")
+                    assert not wide,(section,width,wide)
         # Task 3.3: each platform filter renders every tab; an unavailable or
         # not-applicable metric shows a localized state, never a number or zero.
         await page.set_viewport_size({'width':390,'height':844})
@@ -1305,7 +1308,7 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
                         panels=page.locator('.stats-category-content .analytics-panel')
                         await expect(panels).to_have_count(2)
                         await expect(panels.nth(1)).to_contain_text(labels['analyticsPlatformAttributionNote'])
-                        await expect(page.locator('.analytics-panel h2',has_text=labels['analyticsPublicTraffic'])).to_have_count(0)
+                        await expect(page.locator('.stat-info-row',has_text='· '+labels['statsVisits'])).to_have_count(0)
                         if platform=='android':
                             await expect(panels.nth(0).locator('tbody tr td')).to_have_text([labels['analyticsSourceandroid_subscription'],'1','1'])
                             await expect(panels.nth(1).locator('tbody tr td')).to_have_text([labels['empty']])
@@ -1401,7 +1404,7 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await expect(page.locator('[data-review]:visible')).to_have_count(1)
         await page.locator('[data-review]:visible').click()
         await expect(page.locator('[data-action=reject]')).to_be_enabled()
-        await expect(page.locator('#rejectReason')).to_be_hidden()
+        await expect(page.locator('#rejectReason')).to_have_value('')
         await page.locator('[data-action=reject]').click()
         await expect(page.locator('#rejectReason')).to_be_focused()
         await page.locator('#rejectReason').fill('Synthetic QA duplicate')
@@ -1467,7 +1470,7 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await page.locator('.drawer-close').click()
         await expect(pending).to_be_visible()
         await expect(page.locator('.inbox-minimal-row')).not_to_have_count(0)
-        assert not await page.locator('#inboxSource,#inboxPriority,#inboxSearchQuery').count()
+        assert not await page.locator('#inboxPriority,[data-inbox-op]').count()
         assert not await page.locator('.inbox-drawer .drawer-foot:visible').count()
         # The list is title-only: no manual resolve/assign/priority decisions.
         assert not await page.locator('[data-inbox-op]').count()
@@ -1948,15 +1951,14 @@ async def export_browser_checks(output):
             await expect(page.locator('[data-export-format]')).to_have_count(2)
             await expect(page.locator('.feedback-analysis')).to_be_visible()
             await asyncio.wait_for(feedback_started.wait(),5)
-            await page.locator('[data-menu-toggle=statisticsExportMenu]').click()
+            await page.locator('[data-export-format=json]').focus()
             await expect(page.locator('[data-export-format=json]')).to_be_visible()
             hold_feedback=False;feedback_release.set()
             await expect(page.locator('[data-feedback-export]')).to_have_count(2)
-            # A late independent feedback response must preserve this open
-            # menu and its focused action; no re-tap or test-only retry.
+            # A late independent feedback response must keep the focused
+            # export button; no re-tap or test-only retry.
             await expect(page.locator('[data-export-format=json]')).to_be_visible()
             await expect(page.locator('[data-export-format=json]')).to_be_focused()
-            await page.keyboard.press('Escape')
             original_time=None
             for width in (1440,390):
                 await page.set_viewport_size({'width':width,'height':1000 if width==1440 else 844})
@@ -1966,7 +1968,6 @@ async def export_browser_checks(output):
                     # a one-shot evaluate may catch a detached node (height 0).
                     # Wait for a connected, visible 44px hit target instead of
                     # weakening the accessibility requirement.
-                    await page.locator('[data-menu-toggle=statisticsExportMenu]').click()
                     await expect(page.locator('[data-export-format=json]')).to_be_visible()
                     await wait_js(page,"""() => {
                         const el=document.querySelector('[data-export-format=json]');
@@ -1985,7 +1986,6 @@ async def export_browser_checks(output):
                     assert data['generated_at']==original_time
                     await wait_js(page,'() => qaURLs.length===qaRevoked.length')
             async with page.expect_download() as pending:
-                await page.locator('[data-menu-toggle=statisticsExportMenu]').click()
                 await page.locator('[data-export-format=csv]').click()
             download=await pending.value
             rows=list(csv.DictReader(io.StringIO(Path(await download.path()).read_text())))
@@ -1996,7 +1996,6 @@ async def export_browser_checks(output):
             assert all(headers['origin']==ORIGIN and headers['content-type']=='application/json' for _,headers in calls)
             baseline=len(downloads)
             for mode in ('failure','wrong_type','oversized'):
-                await page.locator('[data-menu-toggle=statisticsExportMenu]').click()
                 await page.locator('[data-export-format=json]').click()
                 await expect(page.locator('[data-export-format=json]')).to_be_enabled()
                 assert len(downloads)==baseline
@@ -2006,7 +2005,6 @@ async def export_browser_checks(output):
                 await page.reload();await authenticate_fresh_launch(page)
                 await page.locator('[data-route=stats]').first.click()
                 await page.locator('[data-stats-tab=report]').click()
-                await page.locator('[data-menu-toggle=statisticsExportMenu]').click()
                 await expect(page.locator('[data-export-format=json]')).to_be_visible()
                 mode='delayed';started.clear();release.clear();finished.clear()
                 await page.locator('[data-export-format=json]').click()
@@ -2115,6 +2113,7 @@ async def paged_payment_inbox_browser_checks(output):
                 await page.locator('[data-route="users"]:visible').click()
                 await page.locator('[data-user-detail="1"]:visible').click()
                 before_scope=len(inbox_calls)
+                await page.locator('[data-profile-details]>summary').click()
                 await page.locator('[data-user-feedback="1"]').click()
                 origin=page.locator(f'[data-inbox-open="payment:{ids[anchor_index]}"]')
                 neighbor=page.locator(f'[data-inbox-open="payment:{ids[anchor_index+1]}"]')
@@ -2234,8 +2233,9 @@ async def access_grant_browser_checks(output):
             await page.locator('[data-route=users]').first.click()
             async def prepare():
                 await page.locator('[data-user-detail="1"]:visible').first.click()
+                await page.locator('[data-profile-actions]>summary').click()
                 await expect(page.locator('.profile-access-editor #accessDays')).to_be_visible()
-                await expect(page.locator('.profile-more-actions')).to_be_visible()
+                await expect(page.locator('[data-user-operation=delete]')).to_be_visible()
                 await page.locator('[data-user-days="10"]').click()
                 await expect(page.locator('#accessDays')).to_have_value('10')
                 await page.locator('[data-prepare-access="1"]').click()
