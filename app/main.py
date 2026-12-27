@@ -2688,6 +2688,9 @@ async def course_v3_data_file(filename: str):
         # The Pro offer at a limit: loaded only when a refusal carries it.
         "hsk-pro-offer.js": "application/javascript",
         "hsk-pro-offer.css": "text/css",
+        # A product advised after a lesson: loaded only when the server names one.
+        "shop-scene.js": "application/javascript",
+        "shop-scene.css": "text/css",
         # The streak journey: loaded by course-v3.html only for learners who have it.
         "course-streak.js": "application/javascript",
         "course-streak.css": "text/css",

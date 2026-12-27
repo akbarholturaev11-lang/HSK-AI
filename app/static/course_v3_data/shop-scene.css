@@ -1,0 +1,28 @@
+/* One product advised for the learner's own difficulty (shop-scene.js) on both web hosts. The colours are the scene's own. */
+html.ss-open,html.ss-open body{overflow:hidden!important}
+#shop-scene{position:fixed;inset:0;z-index:9100;display:flex;justify-content:center;background:linear-gradient(var(--ss-top),var(--ss-end));color:var(--ss-ink);font-family:var(--hsk-font-ui,inherit);outline:none;animation:ssIn .22s ease-out}
+.ss-page{position:relative;display:flex;flex-direction:column;width:100%;max-width:520px;min-height:0;box-sizing:border-box;padding:calc(12px + max(env(safe-area-inset-top,0px),var(--safe-t,0px))) 14px calc(14px + max(env(safe-area-inset-bottom,0px),var(--safe-b,0px)))}
+#shop-scene button{border:0;font-family:inherit;cursor:pointer}
+#shop-scene button:focus-visible{outline:3px solid var(--ss-ink);outline-offset:2px}
+.ss-goods button:focus-visible{outline-color:#211d17!important}
+.ss-page h2{flex:none;margin:30px 6px 0;text-align:center;font-size:27px;line-height:1.18;font-weight:900;letter-spacing:-.01em;text-wrap:balance;overflow-wrap:anywhere}
+.ss-tip{flex:none;margin:8px 14px 0;text-align:center;font-size:16.5px;line-height:1.35;font-weight:700;color:var(--ss-soft);text-wrap:balance}
+.ss-stage{position:relative;flex:1 1 0;min-height:120px;margin:8px 0 0}
+.ss-art{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.ss-art svg{display:block;flex:1 1 0;min-width:0;width:100%;height:100%;max-width:350px;max-height:350px;overflow:visible}
+.ss-han{font-family:var(--han,"Noto Sans SC","PingFang SC",sans-serif)}
+.ss-panda{position:absolute;right:-4px;bottom:-10px;width:min(118px,40%);aspect-ratio:100/110;max-height:46%}
+.ss-goods{position:relative;flex:none;padding:14px;border-radius:26px;background:#fff;color:#211d17;box-shadow:0 10px 30px rgba(20,14,10,.16)}
+.ss-row{display:flex;align-items:center;gap:14px}
+.ss-row img{flex:none;width:76px;height:76px;border-radius:18px;object-fit:cover}
+.ss-row div{min-width:0;display:grid;gap:3px}
+.ss-row b{font-size:18px;line-height:1.22;font-weight:800;overflow-wrap:anywhere;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:3;overflow:hidden}
+.ss-row strong{font-size:17px;font-weight:800;color:var(--ss-edge)}
+.ss-row small{font-size:14px;font-weight:700;color:#665d50}
+#shop-scene .ss-go{display:block;width:100%;min-height:52px;margin-top:14px;padding:10px 12px;border-radius:16px;background:var(--ss-go);box-shadow:0 4px 0 var(--ss-edge);color:#fff;font-size:17px;font-weight:800}
+#shop-scene .ss-go:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ss-edge)}
+.ss-more{display:flex;justify-content:center;gap:4px;margin-top:8px}.ss-more:has(.ss-free){justify-content:space-between}
+.ss-more button{min-width:0;min-height:46px;padding:6px 10px;border-radius:14px;background:none;color:#665d50;font-size:16px;line-height:1.2;font-weight:700}
+@keyframes ssIn{from{opacity:0}}
+@media (max-height:620px){.ss-page h2{font-size:22px;margin-top:12px}.ss-tip{font-size:15px;margin-top:4px}.ss-row img{width:56px;height:56px}#shop-scene .ss-go{margin-top:10px}}
+@media (prefers-reduced-motion:reduce){#shop-scene{animation:none}}

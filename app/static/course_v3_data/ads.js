@@ -28,7 +28,9 @@
      kartasini chizish uchun. Kimga reklama tegishini SERVER hal qiladi
      (`ad_placements_v1` dagi `audience`), shuning uchun obunachi ham
      reklama olishi mumkin — u holda unga "obuna bo'ling" demaymiz. */
-  var CFG = {lang:"uz", initData:"", feature:"", level:"hsk1", slot:"", lessonOrder:0, paid:false, onSubscribe:null, onOffer:null};
+  /* `scene` — dars yakunida bitta tovar maslahatining ekranini ochadigan funksiya
+     (shop-scene.js). U berilmagan sahifa serverdan tovar so'ramaydi. */
+  var CFG = {lang:"uz", initData:"", feature:"", level:"hsk1", slot:"", lessonOrder:0, paid:false, onSubscribe:null, onOffer:null, headers:null, scene:null, onPractice:null};
   function isLessonEnd(){return CFG.slot==="lesson_end"}
 
   /* Darsdagi T() ad-* kalitlaridan olingan matnlar (3 til). */
@@ -331,33 +333,69 @@
 
   /* Serverdan shu JOY uchun reklama. Bo'sh javob XATO EMAS: chegara tugagan,
      joy o'chirilgan, foydalanuvchi obunachi yoki katalog bo'sh bo'lishi
-     mumkin. Kunlik chegara SERVERDA sanaladi — bu yerda hisoblanmaydi. */
+     mumkin. Kunlik chegara SERVERDA sanaladi — bu yerda hisoblanmaydi.
+     Server keyingi vaqtni aytgan bo'lsa (`again_at`), ungacha so'rov ketmaydi;
+     qurilma soati adashsa ham bir kundan sal ko'proqdan uzoq jim turilmaydi. */
+  var HOUR=3600000;
+  function quiet(placement){try{return Date.now()<(Number(localStorage.getItem("caa_quiet_"+placement))||0)}catch(e){return false}}
+  function rest(placement,at,empty){
+    var until=Date.parse(at||"");
+    if(isNaN(until)){if(!empty)return;until=Date.now()+HOUR}
+    try{localStorage.setItem("caa_quiet_"+placement,String(Math.min(until,Date.now()+26*HOUR)))}catch(e){}
+  }
+  /* {ad} yoki dars yakunida {offer} — SHOP birinchi, bir vaqtda bittasi. */
   function fetchPlacementAd(placement){
-    var url="/api/v3/ad?placement="+encodeURIComponent(placement)
+    if(quiet(placement))return Promise.resolve({});
+    var advised=placement==="lesson_end"&&!!CFG.scene,headers=typeof CFG.headers==="function"?CFG.headers():{};
+    var url="/api/v3/ad?placement="+encodeURIComponent(placement)+(advised?"&offers=1":"")
       +"&lesson="+encodeURIComponent(Number(CFG.lessonOrder)||0)
       +"&lang="+encodeURIComponent(["tj","uz","ru"].indexOf(CFG.lang)>=0?CFG.lang:"tj");
     var controller=window.AbortController?new window.AbortController():null,timer;
     var deadline=new Promise(function(resolve){timer=setTimeout(function(){if(controller)controller.abort();resolve(null)},8000)});
-    var request=(CFG.requestGet?CFG.requestGet(url,{signal:controller?controller.signal:undefined}):fetch(url,{headers:{"X-Telegram-Init-Data":CFG.initData||""},signal:controller?controller.signal:undefined}))
+    var request=(CFG.requestGet?CFG.requestGet(url,{headers:headers,signal:controller?controller.signal:undefined}):fetch(url,{headers:Object.assign({"X-Telegram-Init-Data":CFG.initData||""},headers),signal:controller?controller.signal:undefined}))
       .then(function(r){return r.ok?r.json().catch(function(){return {}}):{}})
       .then(function(d){
-        var ad=d&&d.ad;
-        if(!d||d.ok!==true||!ad||!ad.media_url||ad.media_available===false)return null;
-        return ad;
+        if(!d||d.ok!==true)return {};
+        if(advised&&d.offer&&d.offer.scene)return {offer:d.offer};
+        var ad=d.ad&&d.ad.media_url&&d.ad.media_available!==false?d.ad:null;
+        rest(placement,d.again_at,!d.ad);
+        return {ad:ad};
       })
-      .catch(function(){return null});
-    return Promise.race([request,deadline]).then(function(ad){clearTimeout(timer);return ad});
+      .catch(function(){return {}});
+    return Promise.race([request,deadline]).then(function(found){clearTimeout(timer);return found||{}});
   }
   /* Ko'rilganini yozadi. Ilgari bu yerda `access_ref` va `attempt_token` ham
      bor edi — reklama ko'rib DARSNI OCHISH uchun. U mexanizm olib tashlandi,
      shuning uchun bu chaqiruv endi faqat hisob uchun. */
   function recordView(ad,placement,watched){
-    if((!CFG.initData&&!CFG.requestPost)||!ad)return Promise.resolve({ok:false});
+    if(!ad)return Promise.resolve({ok:false});
     var body={ad_id:ad.id,level:CFG.level||"hsk1",lesson_order:Number(CFG.lessonOrder)||0,placement:placement,watched_seconds:watched};
+    if(appState.linked)body.action="link";
+    return report(body);
+  }
+  function report(body){
+    if(!CFG.initData&&!CFG.requestPost)return Promise.resolve({ok:false});
     if(CFG.requestPost)body.lang=CFG.lang;
-    return (CFG.requestPost?CFG.requestPost("/api/v3/ad/view",body):fetch("/api/v3/ad/view",{
-      method:"POST",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":CFG.initData},body:JSON.stringify(body)}))
+    /* `keepalive` — havola ochilib sahifa yopilsa ham hisob yetib boradi. */
+    return (CFG.requestPost?CFG.requestPost("/api/v3/ad/view",body,{keepalive:true}):fetch("/api/v3/ad/view",{
+      method:"POST",headers:{"Content-Type":"application/json","X-Telegram-Init-Data":CFG.initData},body:JSON.stringify(body),keepalive:true}))
       .then(function(r){return r.json()}).catch(function(){return {ok:false}});
+  }
+  /* Tovar maslahati: ko'ringani darhol, tanlovi yopilganda yoziladi. */
+  function showScene(offer){
+    var close=CFG.onClose,practice=CFG.onPractice,seen=null;
+    var place={placement:"lesson_end",level:CFG.level||"hsk1",lesson_order:Number(CFG.lessonOrder)||0};
+    return CFG.scene(offer,{
+      may:function(){return !CFG.canShow||CFG.canShow()},
+      shown:function(){appState.scene=true;seen=report(Object.assign({offer:offer.ref},place))},
+      link:openUrl,
+      left:function(action,seconds){
+        appState.scene=false;
+        seen.then(function(view){if(view&&view.view_id)report(Object.assign({view_id:view.view_id,watched_seconds:seconds},place,action?{action:action}:{}))});
+        if(typeof close==="function")close();
+        if(action==="practice"&&typeof practice==="function")practice();
+      }
+    });
   }
 
   function openAdLink(){
@@ -646,7 +684,8 @@
     /* Tashqi havola faqat admin uni qo'ygan bo'lsa chiqadi. */
     e.cta.textContent=String(ad.button_text||{hamkorlik:t.psWrite,bot:t.psTry}[ad.ad_type]||t.adVisit);
     e.cta.hidden=!ad.link_url;
-    e.cta.onclick=function(){ e.video.pause(); openUrl(ad.link_url); };
+    appState.linked=false;
+    e.cta.onclick=function(){ e.video.pause(); appState.linked=true; openUrl(ad.link_url); };
     e.x.disabled=true;
     e.x.onclick=closeCenterAd;
     e.video.hidden=e.sound.hidden=photo;e.photo.hidden=!photo;e.play.hidden=true;
@@ -730,9 +769,10 @@
      o'tmaydi. Bu yerdagi `shownInSession` faqat bitta ochilishda ikki marta
      chiqib qolmasligi uchun — chegara emas. */
   function playScreenCenter(){
-    if(appState.open||appState.shownInSession||appState.loading) return Promise.resolve(false);
+    if(appState.open||appState.scene||appState.shownInSession||appState.loading) return Promise.resolve(false);
     CFG.slot="";appState.loading=true;
-    return fetchPlacementAd("screen_center").then(function(ad){
+    return fetchPlacementAd("screen_center").then(function(found){
+      var ad=found.ad;
       return !!ad&&mediaReady(ad).then(function(ready){
         if(!ready||CFG.canShow&&!CFG.canShow()) return false;
         showCenterAd(ad,"screen_center");
@@ -743,12 +783,14 @@
 
   /* Dars yakunidagi reklama — alohida full-screen overlay, markaz reklamasi modal. */
   function playLessonEnd(lessonOrder){
-    if(appState.open||appState.loading) return Promise.resolve(false);
+    if(appState.open||appState.scene||appState.loading) return Promise.resolve(false);
     if(lessonOrder!=null) CFG.lessonOrder=lessonOrder;
     /* Dars yakunida obuna kartasi va tashqi CTA chiqadi — `isLessonEnd()`
        shu bayroqqa qaraydi. */
     CFG.slot="lesson_end";appState.loading=true;
-    return fetchPlacementAd("lesson_end").then(function(ad){
+    return fetchPlacementAd("lesson_end").then(function(found){
+      var ad=found.ad;
+      if(found.offer)return showScene(found.offer);
       return !!ad&&mediaReady(ad).then(function(ready){
         if(!ready||CFG.canShow&&!CFG.canShow()) return false;
         showCenterAd(ad,"lesson_end");

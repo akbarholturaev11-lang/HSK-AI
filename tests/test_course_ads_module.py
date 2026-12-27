@@ -368,7 +368,7 @@ class AdFullscreenPlacementContractTests(unittest.TestCase):
         self.assertEqual(2, self.ANDROID_SCREEN.count("FilmWindow(onBack = leave)"))
         # The seconds count from the moment the ad is seen, and the cross alone ends it.
         self.assertIn("fun onShown()", self.ANDROID_VM)
-        self.assertIn("val leave = { if (state.canContinue) onContinue() }", self.ANDROID_SCREEN)
+        self.assertIn("val leave = { if (state.canContinue) model.onLeave() }", self.ANDROID_SCREEN)
         # The external link exists only when the admin set one.
         self.assertIn("val label = link?.let {", self.ANDROID_SCREEN)
         # The video that gives a lesson back stands in the same window.

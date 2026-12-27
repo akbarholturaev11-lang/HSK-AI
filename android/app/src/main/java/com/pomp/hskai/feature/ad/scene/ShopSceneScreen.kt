@@ -18,14 +18,9 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Close
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -152,12 +147,7 @@ internal fun ShopSceneScreen(
     Box(Modifier.fillMaxSize().background(Brush.verticalGradient(scene.back.map(::sceneColour).ifEmpty { listOf(Color.White) }
         .let { if (it.size == 1) it + it else it })).testTag("shop-scene")) {
         Column(Modifier.fillMaxSize().safeDrawingPadding().widthIn(max = 560.dp).align(Alignment.TopCenter)) {
-            // «Later» below closes the screen too, and two buttons for one thing are one too many (owner,
-            // 2026-12-28): the cross stands only where the second button leads to the practice.
-            if (offer.practice) IconButton(onClick = onClose, modifier = Modifier.padding(start = 14.dp, top = 8.dp).size(48.dp)
-                .background(Color.Black.copy(alpha = .16f), CircleShape).testTag("shop-close")) {
-                Icon(Icons.Default.Close, stringResource(R.string.hsk_course_pro_offer_watch_close), tint = Color.White)
-            } else Spacer(Modifier.height(28.dp))
+            Spacer(Modifier.height(28.dp))
             Text(scene.say, color = ink, fontSize = 28.sp, lineHeight = 33.sp, fontWeight = FontWeight.Black, textAlign = TextAlign.Center, style = EVEN,
                 modifier = Modifier.fillMaxWidth().padding(start = 24.dp, end = 24.dp, top = 6.dp).semantics { heading() })
             Text(scene.tip, color = sceneColour(scene.soft), fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.Bold,
@@ -205,12 +195,19 @@ private fun Goods(
             .heightIn(min = 52.dp).testTag("shop-open")) {
         Text(offer.button, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
     }
-    TextButton(onClick = if (offer.practice) onPractice else onClose,
-        modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp).heightIn(min = 48.dp).testTag("shop-free")) {
-        Text(stringResource(if (offer.practice) R.string.hsk_course_shop_advice_practice else R.string.hsk_course_shop_advice_later),
-            color = GOODS_SOFT, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    // No cross anywhere (owner, 2026-12-28): «Later» is the one way to close, and it is always there.
+    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = if (offer.practice) Arrangement.SpaceBetween else Arrangement.Center) {
+        if (offer.practice) Choice(R.string.hsk_course_shop_advice_practice, "shop-practice", Modifier.weight(1f, fill = false), onPractice)
+        Choice(R.string.hsk_course_shop_advice_later, "shop-later", Modifier, onClose)
     }
 }
+
+@Composable
+private fun Choice(text: Int, tag: String, modifier: Modifier, onClick: () -> Unit) =
+    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).testTag(tag)) {
+        Text(stringResource(text), color = GOODS_SOFT, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
+    }
 
 /** Two lines of like length, never one word alone. */
 private val EVEN = TextStyle(lineBreak = LineBreak.Heading)
