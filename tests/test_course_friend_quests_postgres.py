@@ -155,8 +155,10 @@ class FriendQuestSurfacesTests(quests.QuestsSurfacesTests):
             for uid, local in day.items():
                 db.add(Xp(user_id=uid, activity_type="lesson", activity_ref="lesson:1", xp=10, activity_date=local,
                           week_start=local - timedelta(days=local.weekday())))
+        # On the last day of a week nobody can start one. This is about the surfaces, on any day: the rule is off in both places.
+        live = patch.dict(fq.FriendQuests._live.__kwdefaults__, left=timedelta(0))
         for one, other in ((1, 2), (2, 3), (3, 1)):
-            with self.subTest(one=one, other=other), patch.object(fq, "MIN_LEFT", timedelta(0)):
+            with self.subTest(one=one, other=other), patch.object(fq, "MIN_LEFT", timedelta(0)), live:
                 people = (await self.friend(one, action="partners")).json()["people"]
                 self.assertIn(await self.ref(other), [row["person_ref"] for row in people])
                 asked = await self.friend(one, action="offer", person_ref=await self.ref(other))

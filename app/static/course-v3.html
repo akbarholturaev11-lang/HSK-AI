@@ -8425,8 +8425,7 @@ function syncTabs(){
   if(on)$("#s-mashq").replaceChildren(); /* its cards carry the same ids */
   nav.querySelectorAll("[data-ntag]").forEach(function(tag){if(!on)tag.remove()});
   if(on&&MAP&&!nav.querySelector("[data-ntag]")){nav.children[1].insertAdjacentHTML("beforeend",newTag("stories","tab"));nav.children[2].insertAdjacentHTML("beforeend",newTag("training","tab"))}
-  if(MAP&&(on?SCREEN==="mashq":SCREEN==="stories"))App.show(on?"voice":"course");
-  if(on)warmStories();
+  if(MAP&&(on?SCREEN==="mashq":SCREEN==="stories"))App.show(on?"voice":"course"); if(on)warmStories();
 }
 /* The tour shows the same cards on their new page; its words and voice stay. */
 function trainingTour(steps){
