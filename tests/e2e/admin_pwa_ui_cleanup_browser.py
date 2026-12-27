@@ -308,6 +308,7 @@ async def browser_checks(output, *, lava_only=False):
                             await page.screenshot(path=str(output/f'lava-invoices-{width}.png'))
                             await page.locator('.drawer-close').click()
                             lava_catalog_available[0]=False
+                            await page.locator('[data-action="lavaMenu"]').click()
                             await page.locator('[data-action="lavaSettings"]').click()
                             catalog=page.locator('#drawerContent section').filter(has=page.locator('#lavaRegionalCatalog'))
                             await expect(catalog).to_contain_text('Бу маълумот ҳали мавжуд эмас')
@@ -315,6 +316,7 @@ async def browser_checks(output, *, lava_only=False):
                             await expect(catalog).not_to_contain_text('900.00')
                             await page.locator('.drawer-close').click()
                             lava_catalog_available[0]=True
+                        await page.locator('[data-action="lavaMenu"]').click()
                         await page.locator('[data-action="lavaSettings"]').click()
                         save = page.locator('[data-action="lavaPrepare"]')
                         await expect(save).to_be_disabled()
@@ -365,7 +367,15 @@ async def browser_checks(output, *, lava_only=False):
                             continue
                     await page.locator('[data-action="feedback"]').click()
                     await expect(page.locator(".inbox-minimal-row")).to_have_count(4)
-                    assert not await page.locator("#inboxSource,#inboxPriority,#inboxStatus,#inboxPeriod,#inboxSearchQuery").count()
+                    # Penpot «Хабар фильтрлари»: status beside one button for period and source.
+                    assert not await page.locator("#inboxPriority").count()
+                    await expect(page.locator("#inboxStatus,#inboxSearch")).to_have_count(2)
+                    await expect(page.locator("#inboxFilterPanel")).to_be_hidden()
+                    await page.locator("[data-inbox-filters]").click()
+                    await page.locator("#inboxSource").select_option("bot")
+                    await expect(page.locator(".inbox-minimal-row")).to_have_count(1)
+                    await page.locator("#inboxSource").select_option("all")
+                    await expect(page.locator(".inbox-minimal-row")).to_have_count(4)
                     assert not await page.locator('.inbox-drawer .drawer-foot:visible').count()
                     assert not await page.locator('[data-inbox-op],.inbox-primary-action').count()
                     await expect(page.locator(".inbox-minimal-row.is-important.is-unread")).to_have_count(2)
@@ -421,8 +431,10 @@ async def browser_checks(output, *, lava_only=False):
                     await page.locator("#feedbackPeriod").select_option("monthly")
                     await expect(page.locator("#feedbackPeriod")).to_have_value("monthly")
                     for dataset in ("statistics", "feedback"):
-                        menu_trigger = page.locator(f'[data-menu-toggle="{dataset}ExportMenu"]')
-                        await menu_trigger.click()
+                        # Penpot «Ҳисобот»: the base export is two plain buttons.
+                        menu_trigger = page.locator('[data-export-format="json"]' if dataset == "statistics" else '[data-menu-toggle="feedbackExportMenu"]')
+                        if dataset != "statistics":
+                            await menu_trigger.click()
                         attribute = "data-export-format" if dataset == "statistics" else "data-feedback-export"
                         async with page.expect_download() as pending:
                             await page.locator(f'[{attribute}="json"]').click()
@@ -430,7 +442,8 @@ async def browser_checks(output, *, lava_only=False):
                         assert downloaded.suggested_filename.endswith(".json")
                         assert json.loads(Path(await downloaded.path()).read_text())["generated_at"] == STAMP
                         await expect(menu_trigger).to_be_enabled()
-                        await expect(menu_trigger).to_be_focused()
+                        if dataset != "statistics":
+                            await expect(menu_trigger).to_be_focused()
                     await page.locator('.feedback-analysis').scroll_into_view_if_needed()
                     await page.screenshot(path=str(output / f"feedback-stats-{language}-{width}.png"))
                     assert await page.evaluate("document.documentElement.scrollWidth <= innerWidth"), language
@@ -489,7 +502,7 @@ async def browser_checks(output, *, lava_only=False):
                 await page.set_viewport_size({"width": width, "height": height})
                 await page.locator('.sidebar [data-route="course"]').click()
                 await expect(page.locator(".course-subtabs [role=tab]")).to_have_count(4)
-                await expect(page.locator('[data-action="hsk30Settings"]')).to_have_count(2)
+                await expect(page.locator('[data-action="hsk30Settings"]')).to_have_count(1)
                 await page.locator('[data-course-tab="access"]').click()
                 await expect(page.locator('[data-course-window]')).to_have_count(3)
                 await expect(page.locator("html")).to_have_attribute("lang","uz-Cyrl")

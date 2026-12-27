@@ -9,6 +9,15 @@
 - This applies to **every Admin PWA section**, new pages and future refactors on desktop and mobile. Do not undo it while updating demo parity, translations, automation or legacy tests. Tests must be updated to the accepted interaction, not the other way around.
 - Do not weaken security for visual minimalism. Explicit actions requiring WebAuthn and irreversible/high-risk flows keep their distinct security boundaries. Uncertain transactions still require a recoverable status/reread and **must not** display a success checkmark. A necessary new independent action or exceptional second control requires owner approval before it is introduced.
 
+## Penpot is the layout source — owner direction 2026-12-27
+
+Every Admin PWA screen, sheet and editor follows its board in the owner's Penpot
+file "Admin PWA" (index: planning §17.4). Matching the palette is not enough:
+compare structure, order, labels and sizes side by side at 390 and 1280 before
+calling a screen done. Where older text in this contract differs from a board
+(for example the 2026-10-26 title-only Inbox without filters), the board wins.
+A feature without a board reuses the nearest board's pattern and folds below it.
+
 ## One-line hints — owner direction 2026-11-05
 
 Explanatory text must not crowd a screen. Every hint (`.source-note`,
