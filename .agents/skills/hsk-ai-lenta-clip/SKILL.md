@@ -31,16 +31,27 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
    Record source duration, exact inspected story endpoint and excluded credit interval; use
    `split my-series film.mp4 --story-end <time>` and the same endpoint with `make`.
    A plan covers every frame from zero to that endpoint without gaps, normally in 25–45 second parts.
-   If there are no closing credits, use the source duration. Keep all narrative scenes, opening, story songs and silence.
+   The owner’s 2026-12-27 episode review also excludes non-narrative opening themes, logos and title cards
+   where the owner has requested this edit. Preserve narrative openings, even when a song or title appears.
+   Inspect the first narrative frame and prepare a reviewed source copy from that frame to the story endpoint.
+   Record both original source times and the excluded opening/closing intervals. Run split/make on that reviewed
+   copy with its duration as --story-end. Keep all narrative scenes, story songs and silence.
 2. Read the plan and place boundaries between sentences or at scene changes. Every boundary is shared by two
    neighbouring parts. Never leave gaps, reorder scenes, mute dialogue, replace the original sound or remove
    material because of its words, difficulty, humour, weapons or subject. Only the owner may request an edit.
    `look film.mp4` draws frames with times. Save the source hash and a coverage check in the ignored work folder.
 3. `make my-series film.mp4 --level hsk3 --level nhsk3 --whole` prepares every part and its hidden materials.
-   Keep the whole original frame, including its subtitles and marks. Do not crop or use generated replacement art.
+   Keep the whole original main picture. The owner’s Lenta default removes burnt-in subtitles from the video
+   and uses the interactive learning text instead. Inspect and cover only the subtitle region. Do not crop
+   the main picture or use generated replacement art.
+   For a trimmed or masked intermediate, check that both stream start timestamps agree with the first
+   narrative frame. Stream-copy seeking can retain audio pre-roll and shift the picture. When needed,
+   decode both streams from the original source at the same inspected timestamp. Verify measured durations
+   against the reviewed intervals, and compare original picture and sound near the start, middle and end
+   of each main and light asset before publishing. A nominally gapless plan alone is not proof.
    Levels describe the learning materials. The new-word share is reported and never rejects or drops a scene.
-   When the owner asks to remove burnt-in subtitles, cover only their inspected region during their actual times.
-   Keep the whole narrative timeline, main picture, episode titles and original sound. Do not make a credit-only part.
+   Remove the burnt-in subtitles only in their inspected region during their actual times.
+   Keep the whole narrative timeline, main picture and original story sound. Never retain a title- or credit-only part.
    Look at the posters. More film for an existing series uses the next numbers. If replacing a previously shortened
    edition would change the meaning of existing part numbers, publish a full edition under a new series id and
    retain the old progress unchanged. Write `"replaced_by": "<the new id>"` into the old file, so the same scenes do
