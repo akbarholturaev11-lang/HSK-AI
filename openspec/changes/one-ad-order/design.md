@@ -41,7 +41,11 @@ See `proposal.md` for the reasons. `AdPlacementService` already owns the places,
 | Where a screen lives | A folder of the product in this repository: `scene.json` and one picture | Reviewed and tested like a lesson; no table, no panel to build |
 | How the learner's character gets on it | The picture has no characters; `scene.json` marks places, and each client writes there | One picture for every learner; a new product needs no release of the apps |
 | What a client draws | The background, the picture, texts at the marked places, the Panda, the card | The same few parts on the web and Android |
-| How the picture moves | Steps in `scene.json`: `write`, `flip`, `mark`, `wipe`, `press`, each with a start and a length. One pass of 5–7 seconds, then the solved state | A few known steps make many different processes. The stroke order is already in the apps (`strokes`), so any learner's character can be written |
+| How the picture moves | Steps in `scene.json`: `write`, `wipe`, `flip`, `pop`, `press`, `show`, `hide`, each with a start and a length. One pass of 5–7 seconds, then the solved state | A few known steps make many different processes. The stroke order is already in the apps (`strokes`), so any learner's character can be written |
+| Where the button leads | `product_page` in `shop_recommendation_policy.py`: a LakLak offer only to `laklak.tj/<language>/products/<number>`, the Shop's own only to the Shop's origin; anything else is no address | The owner, 2026-12-28: straight to the seller. One rule for the advice screen and the lesson's video, the same as the Shop's own `isDirectLaklakProductUrl` |
+| What the phone keeps | Pictures have an address that changes with them and are kept for good; films play from the 64 MB store of Lenta on Android | Loaded once, then the server only decides whether and what |
+| How often the phone asks | The answer carries `again_at`; the place is quiet until then, at most 26 hours | Most openings then cost the server nothing. A new ad may reach a phone up to 6 hours later when there was none before |
+| How it is closed | «Later», always; no cross | The owner, 2026-12-28: two buttons for one thing are one too many |
 | Where the photo and the price come from | Two new optional fields of the signed catalogue | The Shop owns them. An older catalogue without them stays valid and offers nothing |
 
 **Installed apps.** The Shop card comes in a new field `offer`; `ad` keeps its shape. A client says that it can draw the card (`offers=1`); without that the server skips the Shop and records nothing.

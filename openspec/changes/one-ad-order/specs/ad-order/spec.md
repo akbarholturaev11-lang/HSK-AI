@@ -56,7 +56,7 @@ The server SHALL name a product only for a skill in which the learner has repeat
 
 ### Requirement: Every product has its own screen
 
-A Shop card SHALL be a full window made for that one product. It SHALL show, from top to bottom: the learner's own repeated difficulty and the way out in the learner's language; the product at work on that difficulty; the Shop's photo, name and price with a button to the Shop and a button to free practice. It SHALL close at once.
+A Shop card SHALL be a full window made for that one product. It SHALL show, from top to bottom: the learner's own repeated difficulty and the way out in the learner's language; the product at work on that difficulty; the Shop's photo, name and price with a button to its seller, a button to free practice while today's practice is open, and «Later», which closes at once. No other button SHALL close it.
 
 #### Scenario: Two learners, one product
 
@@ -82,6 +82,54 @@ A Shop card SHALL be a full window made for that one product. It SHALL show, fro
 
 - **WHEN** the learner chooses free practice
 - **THEN** practice of the same difficulty opens and nothing is bought
+
+#### Scenario: Today's practice is over
+
+- **WHEN** the free practice of the day is used
+- **THEN** only the seller's button and «Later» are there
+
+#### Scenario: A new product after the app was installed
+
+- **WHEN** a product with a screen of a known format is added on the server
+- **THEN** an installed app draws it without a new release, and one of a newer format is skipped
+
+#### Scenario: The second showing
+
+- **WHEN** the pictures of a screen or an ad's film were loaded once
+- **THEN** the phone uses its own copy and the server only says whether and what to show
+
+### Requirement: A product opens at its own seller
+
+Every button that leads to a product SHALL open the product's page at the seller of that offer, LakLak or the Shop, and SHALL name that place in the learner's language. This holds for the advice screen and for the video that gives a lesson back.
+
+#### Scenario: Goods of LakLak
+
+- **WHEN** the offer is LakLak's
+- **THEN** the button opens the product's own page at laklak.tj, not a page of the Shop
+
+#### Scenario: Goods of the Shop
+
+- **WHEN** the offer is the Shop's own
+- **THEN** the button opens the product's page in the Shop
+
+#### Scenario: The address belongs to somebody else
+
+- **WHEN** an offer carries an address that is not its seller's product page
+- **THEN** no advice screen is shown for it, and the video is shown without a button
+
+### Requirement: The phone asks no more often than it has to
+
+The server SHALL name the moment before which a place has nothing to show, and a client SHALL not ask for that place again before it, for at most 26 hours.
+
+#### Scenario: Nothing today
+
+- **WHEN** the day's number of a place is used
+- **THEN** later openings of that day send no request for the place
+
+#### Scenario: A failed request
+
+- **WHEN** the request fails
+- **THEN** the next opening asks again
 
 ### Requirement: One daily number for a place
 

@@ -1,4 +1,6 @@
 """The folders of app/shop_scenes: everything a person can get wrong is refused before it ships."""
+import contextlib
+import io
 import json
 import shutil
 import tempfile
@@ -46,6 +48,24 @@ class ShippedScenesTests(unittest.TestCase):
         self.assertEqual("pencil.webp", shop_scenes.picture(item.rev, "pencil.webp").name)
         for rev, name in ((item.rev, "scene.json"), (item.rev, "../scene.json"), ("0" * 16, "pencil.webp"), (item.rev, "board.webp")):
             self.assertIsNone(shop_scenes.picture(rev, name))
+
+
+class ToolTests(unittest.TestCase):
+    """What a person runs when they add a product."""
+
+    def test_the_check_passes_and_a_preview_needs_no_server(self):
+        from scripts import shop_scene as tool
+
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(0, tool.main(["check"]))
+        self.assertEqual(len(shop_scenes.library()), said.getvalue().count("ok     "))
+        for slug in shop_scenes.library():
+            made = tool.page(slug, "ru")
+            self.assertNotIn("/shop-scenes/", made)
+            self.assertNotRegex(made, r'(src|href)="(https?:|/)')
+        with contextlib.redirect_stdout(io.StringIO()) as said:
+            self.assertEqual(1, tool.main(["preview", "writing-notebook", "--char", "㐀", "--out", "never-written.html"]))
+        self.assertIn("sample facts are not enough", said.getvalue())
 
 
 class BrokenSceneTests(unittest.TestCase):
