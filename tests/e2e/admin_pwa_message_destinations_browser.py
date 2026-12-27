@@ -173,9 +173,11 @@ async def check(output):
             cards = page.locator('.user-cards [data-user-detail]')
             listed = lambda: cards.evaluate_all('(b)=>b.map(x=>Number(x.dataset.userDetail))')
             await expect(cards).to_have_count(3)
-            # Penpot "Танланган платформалар": chip under the search opens the sheet.
-            chip = page.locator('.user-platform-row [data-action=userPlatforms]')
-            await expect(chip).to_have_text((await copy(page, 'userPlatformsAll')) + '⌄')
+            # Penpot "Рўйхат · 390": the devices icon in the header opens the sheet and
+            # carries the count; the chosen scope is named beside the criterion.
+            chip = page.locator('.topbar [data-action=userPlatforms]')
+            scope = page.locator('.user-platform-row .platform-scope')
+            await expect(chip.locator('b')).to_have_count(0)
             await chip.click()
             await expect(page.locator('#userPlatformAll')).to_be_checked()
             await page.locator('label:has([data-sheet-platform=pwa])').click()
@@ -187,7 +189,8 @@ async def check(output):
             assert (await searched.value).request.post_data_json['platforms'] == ['pwa']
             await expect(cards).to_have_count(2)
             assert await listed() == [2, 1], await listed()
-            await expect(chip).to_have_text('PWA⌄')
+            await expect(chip.locator('b')).to_have_text('1')
+            await expect(scope).to_contain_text('PWA')
             # "Хабар етказиш мумкин" disables "Номаълум манба" and uses delivery reach.
             await chip.click()
             await page.locator('#userPlatformCriterion').select_option('reachable')
@@ -221,14 +224,15 @@ async def check(output):
                 await widen.click()
             body = (await searched.value).request.post_data_json
             assert body['segment'] == 'blocked' and 'platforms' not in body, body
-            await expect(chip).to_have_text((await copy(page, 'userPlatformsAll')) + '⌄')
+            await expect(chip.locator('b')).to_have_count(0)
             await expect(status_chip).to_have_text(blocked_label + '×')
             await expect(page.locator('[data-action=userSearchAllPlatforms]')).to_have_count(0)
             # «Clear optional filters» only appears while one is applied and keeps the platform scope.
             await chip.click()
             await page.locator('label:has([data-sheet-platform=pwa])').click()
             await page.locator('[data-action=applyUserPlatforms]').click()
-            await expect(chip).to_have_text('PWA⌄')
+            await expect(chip.locator('b')).to_have_text('1')
+            await expect(scope).to_contain_text('PWA')
             await page.locator('[data-user-filter-toggle]').click()
             clear = page.locator('[data-user-filter-reset]')
             await expect(clear).to_have_text(await copy(page, 'clearOptionalFilters'))
@@ -237,7 +241,8 @@ async def check(output):
             body = (await searched.value).request.post_data_json
             assert body['segment'] == 'all' and body['platforms'] == ['pwa'], body
             await expect(status_chip).to_have_count(0)
-            await expect(chip).to_have_text('PWA⌄')
+            await expect(chip.locator('b')).to_have_text('1')
+            await expect(scope).to_contain_text('PWA')
             await expect(cards).to_have_count(2)
             await page.locator('[data-user-filter-toggle]').click()
             await expect(page.locator('[data-user-filter-reset]')).to_have_count(0)

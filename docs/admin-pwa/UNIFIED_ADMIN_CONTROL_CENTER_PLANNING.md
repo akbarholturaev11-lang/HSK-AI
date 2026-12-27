@@ -2522,6 +2522,36 @@ and the Shop owner bridge) were justified only in prose; they are now named
 in this table. CI path triggers now also cover `business_economics.py`,
 `portfolio_service.py`, the portfolio model and migration 0179.
 
+#### 16.8.24 Main screens and editors on the owner's Penpot layouts (2026-12-27)
+
+Owner complaint after the 2026-12-21 merge: the interface is not what was
+drawn. Cause: §17.4 marked the Home, Users, Payments, Course, Marketing,
+Settings and Statistics boards «existing reference», so only the O14 palette
+had been applied to them. **That reading is withdrawn: every non-archive board
+in §17.4 is an acceptance source for its screen.**
+
+Method: the 299 boards of the `.penpot` export were rendered and compared with
+the running shell at 390 and 1280, screen by screen.
+
+- Shell: named bottom tabs, second-row period/platform filters on phones,
+  inline on desktop. The search, message and settings icons stay (owner UX
+  2026-12-21).
+- Home: four figures, one «Эътибор талаб қилади» card, folded «Бошқа амаллар».
+- Users: compact cards, header platform tool with a count, bottom-sheet status
+  filter, «Кириш платформаси» (`users/search.entry_platform`: newest
+  `desktop_devices.last_seen_at` or Mini App foreground; absent is «Номаълум»).
+- Payments, Course, Marketing, Settings: board layouts; payment and course
+  editors are bottom sheets on phones and centred dialogs on desktop. Economics
+  (no board) folds under the ledger.
+- Statistics: two cards per tab; the remaining verified tables fold under
+  «Батафсил». No metric was removed.
+- Editors: UZ/RU/TJ tabs instead of stacked groups, own file buttons, a partner
+  application needs an explicit decision, visible reject reason.
+
+Not from the boards, on purpose: message photo/video (owner, 2026-12-21);
+«Хабарлар тарихи» per account (no read API); «Ёрдам видеолари» (the server
+keeps `help_videos` empty); extra Settings rows for existing features.
+
 ## 17. Screen inventory and Penpot mockup plan
 
 ### 17.4 Native Penpot frame → task inventory (W0 1.6)
@@ -2539,7 +2569,8 @@ approval or equate the separate private Finance demo to native coverage.
 The required cases below follow canonical §17.2 at `fe40518e1`. “Present”
 means an actual design reference exists; it is not a claim that every state,
 interaction, language string or platform is approved or implemented. Existing
-reference screens do not open extra work. Archives are not acceptance sources.
+reference screens are acceptance sources for their layout (§16.8.24). Archives
+are not acceptance sources.
 
 | Required design | Linked implementation tasks | Native evidence or gap |
 |---|---|---|

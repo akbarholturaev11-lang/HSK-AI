@@ -138,9 +138,7 @@ async def browser_checks(output):
                         await page.locator('#discountPercent').fill('20')
                     for lang in ('uz', 'ru', 'tj'):
                         if kind == 'release':
-                            panel = page.locator('details.notice-languages').filter(has=page.locator('#releaseText-' + lang))
-                            if await panel.get_attribute('open') is None:
-                                await panel.locator('summary').click()
+                            await page.locator(f'[data-lang-tab="release:{lang}"]').click()
                             await page.locator('#releaseText-' + lang).fill('QA 中文 ' + lang + ' <b>plain</b>')
                         else:
                             # Penpot "Чегирма яратиш": UZ/RU/TJ tabs, first line = title.
@@ -174,7 +172,8 @@ async def browser_checks(output):
                     for kind in ('release', 'discount'):
                         await create(kind)
                         await fill(kind)
-                        await page.locator('details.notice-languages').evaluate_all("(panels,lang)=>panels.forEach(panel=>panel.open=panel.querySelector('summary').textContent===lang.toUpperCase())",language)
+                        if kind == 'release':
+                            await page.locator(f'[data-lang-tab="release:{language}"]').click()
                         if kind == 'discount':
                             await page.locator(f'[data-discount-tab={language}]').click()
                         await page.locator('#drawerContent').evaluate('(el)=>el.scrollTop=0')
@@ -221,12 +220,12 @@ async def browser_checks(output):
                 await create('release')
                 await fill('release')
                 buffer=BytesIO();Image.new('RGB',(160,90),(26,108,116)).save(buffer,format='PNG')
-                await page.locator('#campaignMediaSection summary').click()
                 await page.locator('#campaignMediaFile').set_input_files({'name':'QA-release.png','mimeType':'image/png','buffer':buffer.getvalue()})
                 await expect(page.locator('#campaignMediaPreview img')).to_be_visible(timeout=15000)
                 await begin();await page.evaluate('window.cancelStepUp()')
                 await expect(page.locator('.drawer')).not_to_have_attribute('aria-busy','true')
                 await expect(page.locator('#campaignMediaPreview img')).to_be_visible()
+                await page.locator('#releaseMore>summary').click()
                 await page.locator('#releaseFeature').select_option('course')
                 await page.set_viewport_size({'width': 390, 'height': 844})
                 await begin()
@@ -266,12 +265,11 @@ async def browser_checks(output):
                     await page.locator('[data-marketing-kind=campaign_draft]').click()
                     await page.locator('#campaignTitle').fill('QA button campaign')
                     for lang in ('uz','ru','tj'):
-                        panel=page.locator('.campaign-locale-copy').filter(has=page.locator('#campaignText-'+lang))
-                        if await panel.get_attribute('open') is None:
-                            await panel.locator('summary').click()
+                        await page.locator(f'[data-lang-tab="campaign:{lang}"]').click()
                         await page.locator('#campaignText-'+lang).fill('QA button copy '+lang)
-                    await page.locator('[data-campaign-language=ru]').check()
-                    await page.locator('#campaignButtonSection summary').click()
+                    await page.locator('#campaignMore>summary').click()
+                    await page.locator('[data-campaign-language=uz]').uncheck()
+                    await page.locator('[data-campaign-language=tj]').uncheck()
                     await page.locator('#campaignButtonAction').select_option('url')
                     await page.locator('#campaignButtonUrl').fill('https://example.invalid/course')
                     await page.locator('#campaignButtonCustom').check()
@@ -314,7 +312,6 @@ async def browser_checks(output):
                 photo=buffer.getvalue()
                 for language in ('uz','ru','tj'):
                     await button_draft()
-                    await page.locator('#campaignMediaSection summary').click()
                     await page.locator('#campaignMediaFile').set_input_files({'name':'QA-photo.png','mimeType':'image/png','buffer':photo})
                     await expect(page.locator('#campaignMediaPreview img')).to_be_visible(timeout=15000)
                     assert await page.locator('#campaignMediaPreview img').evaluate('(image)=>image.naturalWidth===160')
@@ -331,7 +328,6 @@ async def browser_checks(output):
                     await page.locator('.drawer-close').click()
                 for media in ('photo','video'):
                     await button_draft()
-                    await page.locator('#campaignMediaSection summary').click()
                     payload=photo if media=='photo' else (ROOT/'tests/fixtures/admin_pwa_course_ad_test.mp4').read_bytes()
                     await page.locator('#campaignMediaFile').set_input_files({'name':'QA-media.'+('png' if media=='photo' else 'mp4'),'mimeType':'image/png' if media=='photo' else 'video/mp4','buffer':payload})
                     await expect(page.locator('#campaignMediaPreview '+('img' if media=='photo' else 'video'))).to_be_visible(timeout=150000)
@@ -356,7 +352,7 @@ async def browser_checks(output):
                     await expect(page.locator('#overlay')).to_have_count(0,timeout=6500)
                 await create('release');await fill('release')
                 schedule_input=page.locator('#campaignSendAt')
-                await schedule_input.locator('xpath=ancestor::details/summary').click()
+                await page.locator('#campaignSendWhen').select_option('later')
                 planned=await page.evaluate("new Date(Date.now()+180000-new Date().getTimezoneOffset()*60000).toISOString().slice(0,16)")
                 await schedule_input.fill(planned)
                 await begin();await page.evaluate('window.cancelStepUp()')

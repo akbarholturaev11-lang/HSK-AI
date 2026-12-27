@@ -329,10 +329,12 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await page.locator('[data-course-tab="tracks"]').click()
                     reads_before=len(risk_reads())
                     await page.locator('[data-course-tab="access"]').click()
-                    await expect(page.locator('#courseLimitPlan')).to_be_visible()
+                    await expect(page.locator('[data-course-limit-plan=FREE]')).to_have_attribute('aria-pressed','true')
                     assert len(risk_reads())==reads_before
                     fail_trial_read=True
                     await page.locator('[data-course-tab="trial"]').click()
+                    # Penpot «Pro синови»: the risks are one row that opens the list.
+                    await page.locator('[data-trial-risk-more]>summary').click()
                     await expect(page.locator('#courseTrialRisk')).to_contain_text("Синовлар рўйхатини юклаб бўлмади.")
                     assert len(risk_reads())==reads_before+1
                     await page.locator('#courseTrialRisk [data-action="trialRiskRefresh"]').click()
@@ -475,7 +477,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         assert await open_rates.evaluate("button=>button.getBoundingClientRect().height>=44")
                         assert len(settings_read())==baseline+index
                         await open_rates.click()
-                        await expect(page.locator('#drawerTitle')).to_have_text("Ҳамкорлик ставкалари")
+                        await expect(page.locator('#drawerTitle')).to_have_text("Ҳамкор ставкалари")
                         await expect(page.locator('#overlay .drawer')).to_have_count(1)
                         await expect(page.locator('#managementForm .input')).to_have_count(7)
                         assert len(settings_read())==baseline+index+1
@@ -505,7 +507,8 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         assert await page.evaluate("document.documentElement.scrollWidth<=innerWidth")
                         y=await page.evaluate("""() => ["commission_percent","commission_fixed_usd"]
                           .map(key=>document.getElementById("partnerRate-"+key).getBoundingClientRect().top)""")
-                        assert abs(y[0]-y[1])<1
+                        # Penpot «Ҳамкор ставкалари»: one field per row.
+                        assert y[1]-y[0]>=60,y
                         if width==390:
                             await page.set_viewport_size({"width":320,"height":700})
                             assert await page.evaluate("document.documentElement.scrollWidth<=innerWidth")
@@ -603,7 +606,8 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await page.locator('#fxCode').select_option('cny')
                     await expect(page.locator('#fxSourceNow')).to_have_text('Қўлда')
                     await expect(page.locator('#fxRate')).to_have_value('6.8012')
-                    await page.locator('#fxAuto').check()
+                    await page.locator('[data-fx-auto=true]').click()
+                    await expect(page.locator('#fxAuto')).to_be_checked()
                     await expect(page.locator('#fxRate')).to_be_disabled()
                     await expect(save).to_be_enabled()
                     await page.screenshot(path=str(output/'fx-editor-390.png'))
@@ -663,6 +667,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await page.locator('[data-finance-tab="portfolio"]').click()
                     # §9.4: read-only economics above the ledger; every line labelled.
                     uz=await page.evaluate('() => window.HSKAI_ADMIN_I18N.uz')
+                    await page.locator('[data-economics-more]>summary').click()
                     panels=page.locator('.economics-panel')
                     await expect(panels).to_have_count(4)
                     await expect(panels.nth(0).locator('h2')).to_have_text(uz['economicsCashFlow']+' · '+uz['monthly'])
@@ -752,13 +757,15 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await page.set_viewport_size({"width":390,"height":844})
                     replacement=ids["replacement_id"]
                     await page.locator(f'[data-ledger-entry="{replacement}"]').click()
-                    await page.locator('#ledgerOperation').select_option('reverse')
+                    await page.locator('[data-ledger-reverse]').click()
+                    await expect(page.locator('[data-ledger-reverse]')).to_have_count(0)
                     await expect(page.locator('#ledgerReplacement')).to_be_hidden()
                     await expect(page.locator('#ledgerReverseHint')).to_contain_text('Тарих ўчмайди')
                     await expect(save).to_have_text('Ёзувни бекор қилиш')
                     assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                     await page.set_viewport_size({"width":320,"height":680})
-                    assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
+                    wide=await page.evaluate("document.documentElement.scrollWidth<=innerWidth?[]:[...document.querySelectorAll('#root *')].filter(e=>e.getBoundingClientRect().right>innerWidth+1).slice(0,6).map(e=>e.tagName+'.'+e.className)")
+                    assert not wide,wide
                     await page.set_viewport_size({"width":390,"height":844})
                     await page.screenshot(path=str(output/'ledger-reverse-390.png'))
                     offset=len(calls)
@@ -802,17 +809,18 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         await nav.click()
                         await page.locator('[data-user-detail="2"]:visible').click()
                         header=page.locator('.user-profile-drawer .profile-overview')
+                        study=page.locator('.user-profile-drawer [data-profile-streak]')
                         await expect(header.get_by_role('heading',name='Азиза Нурова',exact=True)).to_be_visible()
-                        await expect(header.locator('.profile-overview-identity p')).to_have_text('#2 · qa_profile_user')
+                        await expect(header.locator('.profile-overview-identity p')).to_have_text('Аккаунт ID #2 · @qa_profile_user')
                         await expect(header.locator('[data-profile-lifecycle]')).to_have_text('Янги')
-                        await expect(header.locator('[data-profile-streak]')).to_have_text('Кетма-кет ўқиш: 4 кун')
+                        await expect(study).to_have_text('4 кун')
                         await expect(header.locator('[data-profile-platforms]')).to_have_text(
-                            'Платформалар: Android · Telegram Mini App')
-                        action=header.get_by_role('button',name='Хабар юбориш',exact=True)
+                            'Android · Telegram Mini App')
+                        action=header.get_by_role('button',name='Хабар ёзиш',exact=True)
                         await expect(action).to_be_visible()
                         assert (await action.bounding_box())['height']>=44
                         await expect(page.locator('.user-profile-drawer [data-message-user]')).to_have_count(1)
-                        await expect(page.locator('.profile-more-actions [data-message-user]')).to_have_count(0)
+                        await expect(page.locator('[data-profile-actions] [data-message-user]')).to_have_count(0)
                         assert await header.evaluate('(el)=>el.scrollWidth<=el.clientWidth+1')
                         assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                         if width!=320:
@@ -826,8 +834,8 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         assert not any('/messages/' in path or '/step-up/' in path for path,_ in calls[offset:])
                         await close_or_wait()
                     await page.locator('[data-user-detail="1"]:visible').click()
-                    await expect(page.locator('[data-profile-platforms]')).to_have_text('Платформалар: Номаълум')
-                    await expect(page.locator('[data-profile-streak]')).to_have_text('Кетма-кет ўқиш: 0 кун')
+                    await expect(page.locator('[data-profile-platforms]')).to_have_text('Номаълум')
+                    await expect(page.locator('[data-profile-streak]')).to_have_text('0 кун')
                     await close_or_wait()
                     assert await audit_count()==before
                     assert not errors,errors
@@ -1018,8 +1026,15 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     for width,placement in ((1280,"lesson_end"),(390,"screen_center")):
                         await page.set_viewport_size({"width":width,"height":844})
                         await navigate("marketing",width)
+                        await page.locator('[data-action="adPlacementsOpen"]').click()
                         await expect(page.get_by_role("heading",name="Реклама жойлари")).to_be_visible()
-                        await page.locator(f'.management-list [data-ad-placement="{placement}"]').click()
+                        # Penpot A1: status and seven-day views sit on the page itself.
+                        views=page.locator(".placement-views")
+                        missing=views.get_by_role("row").filter(has_text="Номаълум")
+                        await expect(missing.get_by_role("cell")).to_have_text(["1","0"])
+                        await expect(page.locator('[data-marketing-kind="limit_restore"] small')).to_have_text("Кўришлар · 7 кун: 0")
+                        await page.screenshot(path=str(output/f"ad-placement-views-{width}.png"))
+                        await page.locator(f'.placement-card[data-ad-placement="{placement}"]').click()
                         expected_title="Дарс якуни" if placement=="lesson_end" else "Экран маркази"
                         await expect(page.locator("#drawerTitle")).to_have_text(expected_title)
                         await expect(page.locator("#overlay .drawer")).to_have_count(1)
@@ -1035,14 +1050,6 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         await expect(save).to_be_disabled()
                         desktop=page.locator('[data-ad-placement-client="desktop"]')
                         await expect(desktop).to_be_disabled()
-                        await page.locator('#drawerContent summary').filter(has_text="Кўришлар · 7 кун").click()
-                        views=page.locator(".ad-placement-stats")
-                        await expect(views).to_be_visible()
-                        missing=views.get_by_role("row").filter(has_text="Номаълум")
-                        # The third column: videos watched for a lesson at the limit.
-                        assert await missing.get_by_role("cell").all_text_contents()==["1","0","0"]
-                        await views.scroll_into_view_if_needed()
-                        await page.screenshot(path=str(output/f"ad-placement-views-{width}.png"))
                         assert await page.evaluate("() => document.documentElement.scrollWidth <= window.innerWidth")
                         if placement=="lesson_end":
                             await expect(desktop).to_be_checked()
@@ -1088,8 +1095,8 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         "screen_center":{**baseline["placements"]["screen_center"],
                                          "clients":["android"],"skip_after_seconds":6},
                     }
-                    assert sum(path=="/api/admin/v1/settings/read" and body=={"kind":"ad_placements"}
-                               for path,body in calls)==2
+                    reads=sum(path=="/api/admin/v1/settings/read" and body=={"kind":"ad_placements"} for path,body in calls)
+                    assert reads==6,reads  # per placement: page, editor, page again after the save
                     assert not any(path.startswith("/api/admin-miniapp/") for path,_ in calls)
                     assert len([path for path,_ in calls if path.endswith("step-up/options")])==initial_options+2
                     assert await audit_count()==initial_audits+2
@@ -1104,7 +1111,8 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                             await AdPlacementService(db).save_settings(config)
                             await db.commit()
                         await navigate("marketing",390)
-                        await page.locator('.management-list [data-ad-placement="lesson_end"]').click()
+                        await page.locator('[data-action="adPlacementsOpen"]').click()
+                        await page.locator('.placement-card[data-ad-placement="lesson_end"]').click()
                         await expect(page.locator('[data-ad-placement-client="desktop"]')).to_be_checked()
                         await expect(page.locator("#adPlacementScopeValidation")).to_be_visible()
                         await page.locator("#adPlacementEnabled").uncheck()
@@ -1307,8 +1315,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                             ) from exc
                     await install_inline_qr('priceQrBaseFile', 'price-standard.png', 'subscription', 79)
                     await expect(price_save).to_be_disabled()
-                    assert await page.locator('#drawerTitle').inner_text() == (
-                        await page.evaluate('() => window.HSKAI_ADMIN_I18N.uz.subscriptionPrices'))
+                    assert await page.locator('#drawerTitle').inner_text() == 'Alipay · 1 ой'
                     await install_inline_qr('priceQrDiscountFile', 'price-discount-20.png', 'subscription_20', 63)
                     await expect(price_save).to_be_enabled()
                     await prepare_and_save('uz','price-inline-qr-confirm.png')
@@ -1414,7 +1421,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         await navigate('marketing', width)
                         for kind in ('desktop_promo','course_ad'):
                             await page.locator(f'[data-marketing-kind="{kind}"]').click()
-                            await expect(page.locator('#salesMode' if kind=='sales_experiment' else '#promoEnabled' if kind=='desktop_promo' else '[data-course-ad="1"]')).to_be_visible()
+                            await expect(page.locator('#salesMode' if kind=='sales_experiment' else '[data-segmented=promoEnabled]' if kind=='desktop_promo' else '[data-course-ad="1"]')).to_be_visible()
                             assert await page.evaluate('document.documentElement.scrollWidth <= innerWidth')
                             assert await page.locator('#drawerContent img').count() == 0
                             await page.screenshot(path=str(output / f'marketing-{kind}-{language}-{width}.png'))
@@ -1430,16 +1437,16 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                 await page.locator('[data-marketing-kind="campaign_draft"]').click()
                 await page.locator('#campaignTitle').fill('QA campaign')
                 await page.locator('#campaignText-uz').fill('Yangi kurs <img src=x onerror=alert(1)>')
-                await page.locator('.campaign-locale-copy').nth(1).locator('summary').click()
+                await page.locator('[data-lang-tab="campaign:ru"]').click()
                 await page.locator('#campaignText-ru').fill('Новый курс <b>без HTML</b>')
-                await page.locator('.campaign-locale-copy').nth(2).locator('summary').click()
+                await page.locator('[data-lang-tab="campaign:tj"]').click()
                 await page.locator('#campaignText-tj').fill('Курси нав')
-                await page.locator('[data-campaign-language="uz"]').check()
-                await page.locator('[data-campaign-language="ru"]').check()
+                await page.locator('#campaignMore>summary').click()
+                await page.locator('[data-campaign-language="tj"]').uncheck()
                 await page.locator('#campaignTrack').select_option('hsk30')
                 await page.locator('#campaignDuration').fill('72')
                 await begin_management()
-                assert await page.locator('#drawerContent .notice-languages').count()==3
+                assert await page.locator('#drawerContent .lang-panel').count()==3
                 assert await page.locator('#drawerContent img').count()==0
                 assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                 await page.screenshot(path=str(output/'campaign-draft-confirm-uz.png'))
@@ -1466,17 +1473,18 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await page.locator('[data-marketing-kind="desktop_promo"]').click()
                     await page.locator('#promoMediaFile').set_input_files({
                         'name':'qa-promo.png','mimeType':'image/png','buffer':promo_image})
-                    assert await page.locator('#promoMediaPreview img').evaluate('(img)=>img.naturalWidth===320&&img.naturalHeight===180')
+                    assert await page.locator('#promoMediaPreview img').evaluate('async (img)=>{await img.decode();return img.naturalWidth===320&&img.naturalHeight===180}')
                     assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                     await page.screenshot(path=str(output/f'desktop-promo-image-{language}-390.png'))
                     await close_or_wait()
                 await page.locator('[data-marketing-kind="desktop_promo"]').click()
                 await page.locator('#promoEnabled').select_option('true')
+                await page.locator('#promoMore>summary').click()
                 await page.locator('#promoLimit').fill('2')
                 await page.locator('#promoMediaFile').set_input_files({
                     'name':'qa-promo.png','mimeType':'image/png','buffer':promo_image})
                 await expect(page.locator('#promoMediaPreview img')).to_be_visible()
-                assert await page.locator('#promoMediaPreview img').evaluate('(img)=>img.naturalWidth===320&&img.naturalHeight===180')
+                assert await page.locator('#promoMediaPreview img').evaluate('async (img)=>{await img.decode();return img.naturalWidth===320&&img.naturalHeight===180}')
                 await begin_management()
                 assert await page.locator('#drawerContent img').count()==1
                 assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -1507,6 +1515,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                 await page.locator('[data-marketing-kind="desktop_promo"]').click()
                 assert await page.locator('#promoPlayUrl').input_value()==''
                 assert await page.locator('[data-action="managementPrepare"]').is_disabled()
+                await page.locator('#promoMore>summary').click()
                 await page.locator('#promoPlayUrl').fill('https://play.google.com/store/apps/details?id=com.other.app')
                 prepares=sum(path=='/api/admin/v1/marketing/prepare' for path,_ in calls)
                 await page.locator('[data-action="managementPrepare"]').click()
@@ -1524,6 +1533,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                 await close_or_wait()
                 await page.locator('[data-marketing-kind="desktop_promo"]').click()
                 assert await page.locator('#promoPlayUrl').input_value()==play_url
+                await page.locator('#promoMore>summary').click()
                 await page.locator('#promoPlayUrl').fill('')
                 await begin_management()
                 await finish_step_up(page)
@@ -1615,12 +1625,10 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     for language,title,button in (('uz','中文 kursi','O‘rganish'),
                                                    ('ru','Курс китайского','Учиться'),
                                                    ('tj','Курси чинӣ','Омӯхтан')):
-                        section=page.locator('#newAdCopy-'+language)
-                        if await section.get_attribute('open') is None:
-                            await section.locator('summary').click()
                         await page.locator('#newAdTitle-'+language).fill(title)
                         await page.locator('#newAdButton-'+language).fill(button)
                     await page.locator('[data-course-ad-placement="lesson_end"]').check()
+                    await page.locator('#newAdMore>summary').click()
                     await page.locator('#newAdDuration').fill('12')
                     await page.locator('#newAdLink').fill('https://example.invalid/course')
                     await page.locator('#courseAdMediaFile').set_input_files({
@@ -1662,7 +1670,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                             await expect(tariff.locator('[data-qr-scope="subscription_20"]')).to_have_count(1)
                     await page.locator('[data-qr-tariff="alipay-10_days"] [data-qr-scope="subscription_20"]').click()
                     await expect(page.locator('#paymentQrMediaFile')).to_be_visible()
-                    await expect(page.locator('#drawerContent')).to_contain_text('23 ¥')
+                    await expect(page.locator('#drawerContent')).to_contain_text('23,00 ¥')
                     await close_or_wait()
                     await page.locator('[data-qr-tariff="alipay-3_months"] [data-qr-scope="subscription_20"]').click()
                     await expect(page.locator('#paymentQrMediaFile')).to_be_visible()
@@ -1719,6 +1727,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await page.set_viewport_size({'width':390,'height':844})
                     await page.locator('.mobile-tabs [data-route="users"]').click()
                     await page.locator('[data-user-detail="2"]:visible').click()
+                    await page.locator('[data-profile-actions]>summary').click()
                     await page.locator('[data-user-management="2"][data-user-operation="block"]').click()
                     await begin_management()
                     assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
@@ -1727,8 +1736,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await page.set_viewport_size({'width':1440,'height':1000})
                 for operation,user_id in (('block',2),('unblock',2),('delete',1)):
                     await page.locator('[data-user-detail="'+str(user_id)+'"]:visible').click()
-                    if operation == 'delete':
-                        await page.locator('.profile-more-actions summary').click()
+                    await page.locator('[data-profile-actions]>summary').click()
                     await page.locator(f'[data-user-management="{user_id}"][data-user-operation="{operation}"]').click()
                     if operation=='delete':
                         before_prepare=len([p for p,_ in calls if p.endswith('prepare-management')])
@@ -1746,7 +1754,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await db.commit()
                 for language in ('uz',):
                     await page.locator('[data-channels-kind="mode"]').click()
-                    await expect(page.locator('#channelEnabled')).to_be_visible()
+                    await expect(page.locator('[data-segmented=channelEnabled]')).to_be_visible()
                     await page.set_viewport_size({'width':390,'height':844})
                     assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
                     await page.screenshot(path=str(output/f'channel-mode-{language}-390.png'))
@@ -1855,7 +1863,10 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     await page.locator('[data-action="partnerList"]').click()
                     await page.locator('[data-partner-id="1"]').click()
                     await page.set_viewport_size({'width':390,'height':844})
-                    await expect(page.locator('#partnerOperation')).to_have_value('approve')
+                    # Penpot «Ҳамкор аризаси»: nothing is decided until the owner chooses.
+                    await expect(page.locator('#partnerOperation')).to_have_value('')
+                    await expect(page.locator('[data-action="managementPrepare"]')).to_be_disabled()
+                    await page.locator('#partnerOperation').select_option('approve')
                     await begin_management()
                     assert await page.locator('#partnerOperation').input_value()=='approve'
                     assert await page.locator('#drawerContent img').count()==0
