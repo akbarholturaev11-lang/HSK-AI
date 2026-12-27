@@ -215,7 +215,7 @@ fun StoriesScreen(
         val ratio = known(if (state.none) null else state.part?.ratio ?: state.card?.ratio)
         val page = remember(swipe) { swipe.fingers { back() } }.graphicsLayer { translationY = swipe.at }
         val turns = swipe.coming != 0
-        val coming = if (turns) state.beside(swipe.coming) else null
+        val coming = if (turns) swipe.brings { state.beside(swipe.coming) } else null
         val behind = if (state.sheet == null) Modifier else Modifier.clearAndSetSemantics {}
         if (wide) {
             val picture = minOf(across * 0.56f, tall * DEFAULT_RATIO)
@@ -335,7 +335,8 @@ private fun StoryPicture(
             .pointerInput(Unit) { detectTapGestures { act.touchPicture() } }
             .testTag("stories-picture"),
     ) {
-        if (screen != null) StoryFilm(screen, state.rolling, Modifier.fillMaxSize())
+        // With nothing new left there is no film: it would keep its last picture behind the words.
+        if (screen != null && !state.none) StoryFilm(screen, state.rolling, Modifier.fillMaxSize())
         if (!state.picture && poster != null) {
             AsyncImage(model = poster, contentDescription = null, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
         }

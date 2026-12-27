@@ -1,5 +1,7 @@
 package com.pomp.hskai.feature.stories
 
+import android.view.View
+import android.view.ViewGroup
 import androidx.activity.ComponentActivity
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.size
@@ -22,11 +24,16 @@ import androidx.compose.ui.test.swipeDown
 import androidx.compose.ui.test.swipeRight
 import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
+import androidx.core.view.children
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import com.pomp.hskai.R
 import com.pomp.hskai.core.design.PompHskAiTheme
 import com.pomp.hskai.core.network.ApiError
+import com.pomp.hskai.core.testing.useSmallPhoneBars
 import com.pomp.hskai.data.api.StoryCardDto
 import com.pomp.hskai.data.api.StoryCharDto
 import com.pomp.hskai.data.api.StoryLineDto
@@ -84,15 +91,16 @@ class StoriesScreenTest {
 
     private fun text(id: Int) = context.getString(id)
 
-    private fun show(limit: LimitGate = LimitGate(), modifier: Modifier = Modifier) = compose.setContent {
+    private fun show(limit: LimitGate = LimitGate(), modifier: Modifier = Modifier, screen: Player? = null) = compose.setContent {
         PompHskAiTheme {
             Box(modifier) {
-                StoriesScreen(state, MutableStateFlow(1f), MutableStateFlow(9f), MutableSharedFlow(), null, actions, limit, onBack = { left++ }, onOpenTraining = {})
+                StoriesScreen(state, MutableStateFlow(1f), MutableStateFlow(9f), MutableSharedFlow(), screen, actions, limit, onBack = { left++ }, onOpenTraining = {})
             }
         }
     }
 
     @Test fun theTextIsUnderThePictureOnTheSmallestPhone() {
+        compose.activity.useSmallPhoneBars()
         show(modifier = Modifier.size(320.dp, 568.dp))
         val picture = compose.onNodeWithTag("stories-picture").getUnclippedBoundsInRoot()
         val words = compose.onNodeWithTag("stories-text").getUnclippedBoundsInRoot()
@@ -155,11 +163,13 @@ class StoriesScreenTest {
         compose.waitForIdle()
         assertEquals(listOf("keepWord", "askReady:Explain", "draft:A"), asked.take(3))
         assertEquals(0, left)
-        if (asked.size == 3) { // The first back only put the keyboard away.
+        if ("closeSheet" !in asked) { // The first back only put the keyboard away.
             compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
             compose.waitForIdle()
         }
-        assertEquals("closeSheet", asked.last())
+        // A keyboard that goes away may say its text once more, also after the sheet.
+        assertEquals("$asked", 1, asked.count { it == "closeSheet" })
+        assertEquals(0, left)
     }
 
     @Test fun anAnswerLeavesAStripOfThePictureAboveTheSheet() {
@@ -170,6 +180,20 @@ class StoriesScreenTest {
         assertTrue("a strip stays: ${sheet.top}", sheet.top >= 50.dp && sheet.top <= 120.dp)
         compose.onNodeWithText("yurak", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("Javob", useUnmergedTree = true).assertIsDisplayed()
+    }
+
+    /** The film keeps its last picture for as long as it is there. */
+    @Test fun theLastFilmLeavesItsPlaceToTheWords() {
+        lateinit var player: Player
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { player = ExoPlayer.Builder(context).build() }
+        fun films(view: View): Int = if (view is PlayerView) 1 else (view as? ViewGroup)?.children?.sumOf(::films) ?: 0
+        show(screen = player)
+        assertEquals(1, compose.runOnUiThread { films(compose.activity.window.decorView) })
+        val done = card.copy(next = null, done = listOf(1, 2, 3))
+        state = state.copy(series = listOf(done), card = done, part = null, none = true, picture = false)
+        compose.onNodeWithText(text(R.string.hsk_course_stories_nomore)).assertIsDisplayed()
+        assertEquals(0, compose.runOnUiThread { films(compose.activity.window.decorView) })
+        InstrumentationRegistry.getInstrumentation().runOnMainSync { player.release() }
     }
 
     @Test fun afterTheLastFilmThePlaceOfThePictureSaysSo() {
