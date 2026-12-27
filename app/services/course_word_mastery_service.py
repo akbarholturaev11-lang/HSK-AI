@@ -29,6 +29,7 @@ from app.db.models.course_word_mastery import (
     WORD_MASTERY_MAX_BOX,
     WORD_MASTERY_SKILLS,
     CourseWordMastery,
+    in_practice,
 )
 from app.repositories.course_progress_repo import CourseProgressRepository
 from app.services.course_review_evidence import (
@@ -149,6 +150,7 @@ class CourseWordMasteryService:
                 CourseWordMastery.user_id == user_id,
                 CourseWordMastery.skill == skill,
                 CourseWordMastery.due_on <= today,
+                in_practice(),  # longer words would take the places of DUE_FETCH_LIMIT
             )
             .order_by(
                 CourseWordMastery.due_on.asc(),

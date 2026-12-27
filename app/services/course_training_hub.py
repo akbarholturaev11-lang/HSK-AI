@@ -11,7 +11,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from sqlalchemy import func, select
 
-from app.db.models.course_word_mastery import WORD_MASTERY_SKILLS, CourseWordMastery
+from app.db.models.course_word_mastery import WORD_MASTERY_SKILLS, CourseWordMastery, in_practice
 from app.db.models.story_series import StoryPartProgress
 from app.repositories.bot_setting_repo import BotSettingRepository
 from app.services import story_content
@@ -61,7 +61,7 @@ async def news(session, settings_obj, user, *, now: datetime | None = None) -> s
     if not media or not is_open(settings_obj, user):
         return None
     listed, level = is_listed(settings_obj, user), normalize_level(getattr(user, "level", None))
-    mine = [one for one in story_content.published(listed) if listed or level in one.levels]
+    mine = [one for one in story_content.published(listed) if listed or story_content.fits(one, level)]
     if not mine:
         return None
     if not listed:
@@ -69,17 +69,18 @@ async def news(session, settings_obj, user, *, now: datetime | None = None) -> s
         if (now or datetime.now(timezone.utc)) - created < FIRST_DAY or await session.scalar(
                 select(StoryPartProgress.part).where(StoryPartProgress.user_id == user.id).limit(1)) is not None:
             return None
-    chosen = next((one for one in mine if level in one.levels), mine[0])
+    chosen = next((one for one in mine if story_content.fits(one, level)), mine[0])
     return f"{media}/{chosen.shown[0].poster}"
 
 
 async def waiting(session, user, *, today: date) -> dict[str, int]:
-    """What waits today: words due per skill and open mistakes of the learner's track."""
+    """What waits today: words the practice brings back, per skill, and open mistakes of the learner's track."""
     due = dict((await session.execute(
         select(CourseWordMastery.skill, func.count()).where(
             CourseWordMastery.user_id == user.id,
             CourseWordMastery.skill.in_(WORD_MASTERY_SKILLS),
             CourseWordMastery.due_on <= today,
+            in_practice(),
         ).group_by(CourseWordMastery.skill))).all())
     track = CourseMistakeService._track_for_level(getattr(user, "level", None))
     mistakes = await CourseMistakeTargetStore(session).counts(user.id, track=track)
