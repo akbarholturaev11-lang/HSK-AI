@@ -347,6 +347,35 @@ async def check(output):
             await expect(page.locator('.shop-product-row')).to_have_count(2)
             assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             await page.screenshot(path=str(output/'shop-products-390.png'),full_page=True)
+            # The owner stays in the Shop: leaving the app locks it and drops every
+            # figure, and a new Face ID returns to the same section.
+            shop_tabs=['shopProducts','shopBatches','shopFinance','shopDemand','more']
+            mobile_tabs=lambda:page.locator('.mobile-tabs button').evaluate_all('(b)=>b.map(x=>x.dataset.route||x.dataset.action)')
+            set_hidden='''value=>{for(const [name,state] of [['hidden',value],['visibilityState',value?'hidden':'visible']])
+                Object.defineProperty(document,name,{configurable:true,get:()=>state});
+                document.dispatchEvent(new Event('visibilitychange'));}'''
+            await page.locator('.mobile-tabs [data-route=shopBatches]').click()
+            await expect(page.locator('.shop-batch-row')).to_have_count(1)
+            await page.evaluate(set_hidden,True)
+            await expect(page.locator('.shop-batch-row')).to_have_count(0)
+            await page.evaluate(set_hidden,False)
+            await authenticate_fresh_launch(page)
+            await expect(page.locator('.shop-batch-row')).to_have_count(1)
+            assert await mobile_tabs()==shop_tabs, await mobile_tabs()
+            # Reopened or updated: the business is kept, and it is the only word stored.
+            await page.reload();await authenticate_fresh_launch(page)
+            await expect(page.locator('.shop-product-row')).to_have_count(2)
+            assert await mobile_tabs()==shop_tabs, await mobile_tabs()
+            assert await page.evaluate('JSON.stringify({...localStorage})')=='{"hskai.admin.business":"shop"}'
+            # Without a bridge the Shop cannot open, so HSK AI does; it returns with it.
+            fixture.settings.ADMIN_PWA_SHOP_BRIDGE_ENABLED=False
+            await page.reload();await authenticate_fresh_launch(page)
+            assert await mobile_tabs()==['home','stats','users','payments','more'], await mobile_tabs()
+            fixture.settings.ADMIN_PWA_SHOP_BRIDGE_ENABLED=True
+            await page.reload();await authenticate_fresh_launch(page)
+            await expect(page.locator('.shop-product-row')).to_have_count(2)
+            failures.clear();errors.clear()
+
             await page.locator('.mobile-tabs [data-action=more]').click()
             sheet=page.locator('#drawerContent .context-dropdown')
             await sheet.locator('.brand-switch').click()

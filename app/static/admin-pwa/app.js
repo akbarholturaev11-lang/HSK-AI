@@ -136,7 +136,7 @@ function clearPrivate(phase) {
   stopApprovalWatch();stopInboxRefresh();
   cancelAdvancedAnalytics();cancelStatisticsDownload();feedbackLoadId++;
   feedbackStats.data=null;feedbackStats.loading=false;feedbackStats.error=false;
-  epoch++;view++;sectionCache.clear();financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};resetShopSections();workspaceContext='hsk';contextRoutes={hsk:'home',shop:'shopProducts'};if(isShopRoute(state.route)){state.route='home';sectionBackStack.length=0;}state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
+  epoch++;view++;sectionCache.clear();financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};resetShopSections();state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
   resetTrialRisk();courseData=null;courseLimitDraft=null;courseTrialDraft=null;courseLimitTouched={FREE:false,TRIAL_ACTIVE:false};courseAnalytics=null;courseAnalyticsToken++;courseAnalyticsLoading=false;courseSalesMetrics=null;courseSalesLoading=false;courseSalesError=false;courseSalesToken++;state.phase=phase;state.error=null;render();maskNativePasskeyView(false);
 }
 function releaseManagementMediaPreview(){if(managementMediaPreviewUrl){URL.revokeObjectURL(managementMediaPreviewUrl);managementMediaPreviewUrl=null;}}
@@ -290,11 +290,21 @@ let shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:nul
 // last section; switching never carries a drawer, back step or Shop read over.
 let shopSections={products:null,batches:null,demand:null},shopSectionToken=0;
 function resetShopSections(){shopSections={products:null,batches:null,demand:null};shopSectionToken++;}
-let workspaceContext='hsk',contextRoutes={hsk:'home',shop:'shopProducts'};
+// The chosen business is a place, not private data: a lock, an update or a lost
+// connection must not move the owner. The device keeps only this one word.
+const BUSINESS_KEY='hskai.admin.business';
+function lastBusiness(){try{return localStorage.getItem(BUSINESS_KEY)==='shop'?'shop':'hsk';}catch(_){return 'hsk';}}
+function rememberBusiness(){try{localStorage.setItem(BUSINESS_KEY,workspaceContext);}catch(_){/* storage is off: the choice lasts until the app closes */}}
+let workspaceContext=lastBusiness(),contextRoutes={hsk:'home',shop:'shopProducts'};
 const routes=[['home','home'],['stats','chart'],['users','users'],['payments','wallet'],['course','book'],['marketing','mega'],['system','settings']];
 const shopRoutes=[['shopProducts','bag'],['shopBatches','box'],['shopFinance','wallet'],['shopDemand','chart']];
 const shopRouteSection={shopProducts:'products',shopBatches:'orders',shopFinance:'finance',shopDemand:'demand'};
 function shopBridgeAvailable(){return !!(state.actor?.shop_available&&typeof state.actor.shop_origin==='string'&&state.actor.shop_origin.startsWith('https://'));}
+// After every sign-in: without a bridge the Shop cannot open, so HSK AI does.
+function settleBusiness(){
+  workspaceContext=lastBusiness()==='shop'&&shopBridgeAvailable()?'shop':'hsk';
+  if(!visibleRoutes().some(([key])=>key===state.route))state.route=workspaceContext==='shop'?contextRoutes.shop:'home';
+}
 function inShopContext(){return workspaceContext==='shop'&&shopBridgeAvailable();}
 function isShopRoute(route){return Object.prototype.hasOwnProperty.call(shopRouteSection,route);}
 function visibleRoutes(){return inShopContext()?shopRoutes:routes;}
@@ -317,7 +327,7 @@ async function switchContext(next){
   closeDrawer();sectionBackStack.length=0;
   // No Shop data survives a context change: the next visit reads it again.
   shopBridgeState.overview=null;shopBridgeState.pauses=null;shopBridgeState.error=false;resetShopSections();
-  workspaceContext=next;
+  workspaceContext=next;rememberBusiness();
   const remembered=contextRoutes[next];
   state.route=visibleRoutes().some(([key])=>key===remembered)?remembered:defaultRoute();
   state.cursor=null;state.previous=[];state.query='';state.segment='all';state.platforms=[];state.platformCriterion='presence';userFilterOpen=false;
@@ -1731,7 +1741,7 @@ async function load() {
 async function boot() {
   if(!navigator.onLine){clearPrivate('offline');return;}
   clearPrivate('loading');const current=epoch;
-  try {state.actor=await api('me',null,{method:'GET',publicAuth:true});if(current!==epoch)return;state.phase='ready';
+  try {state.actor=await api('me',null,{method:'GET',publicAuth:true});if(current!==epoch)return;state.phase='ready';settleBusiness();
     // Warm dashboard metrics and inbox independently after the biometric gate:
     // a slow unread query must never block the main dashboard from loading.
     // Never block the dashboard or raise a permission prompt during sign-in.

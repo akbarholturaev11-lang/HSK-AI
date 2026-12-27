@@ -313,6 +313,11 @@ existing atomic financial transaction.
   too; leaving the Shop drops Shop answers (S41). Nothing is written to disk or
   to the service worker. Course forms are not cached: they hold unsaved drafts.
 
+- The chosen business (HSK AI or the Shop) and its section survive a lock, a
+  lost connection and, for the business, a reopened or updated app. The device
+  stores that one word and nothing else; after sign-in a missing bridge opens
+  HSK AI.
+
 ## Public cache, text and accessibility
 
 - SW scope `/admin/` excludes `/admin.html`. A fixed GET-only, same-origin,

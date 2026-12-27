@@ -391,7 +391,8 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
             'settings/read','shop/bridge/assertion','subscription-prices/read','users/detail','users/payments'})
         # Memory only: cleared with the rest of the private state, never stored.
         self.assertIn('epoch++;view++;sectionCache.clear();',script)
-        self.assertNotIn('localStorage.setItem',script)
+        # The device keeps one word, the chosen business, and nothing else.
+        self.assertEqual(re.findall(r'localStorage\.setItem\(([^)]*)\)',script),['BUSINESS_KEY,workspaceContext'])
         self.assertNotIn('sessionStorage.setItem',script)
 
     async def test_worker_scope_version_and_public_cache_allowlist(self):
