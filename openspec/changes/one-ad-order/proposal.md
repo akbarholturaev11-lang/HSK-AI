@@ -38,7 +38,7 @@ None.
 
 - Server: `ad_placement_service.py`, `shop_recommendation_policy.py`, `shop_catalog_snapshot.py`, `miniapp_ads.py`, `android_features.py`, `pwa_marketing.py`; one nullable column on `course_ad_views`.
 - Web: `ads.js`, the lesson end in `course-v3.html`. Android: `MainActivity.kt`, `feature/ad`. Admin PWA: the place editor.
-- Telegram Mini App, iPhone PWA, Android Direct. Google Play gets the fixes for ordinary ads and no Shop card until its policy is checked. Desktop is frozen.
+- Telegram Mini App, iPhone PWA, Android Direct and Google Play. The Play rules were read on 2026-12-28 and the owner opened it: goods that are not digital do not use Google's billing (answer 9858738), a full screen is allowed at the end of a content section (12271244), and it must be closable within 15 seconds (9857753); ours closes at once. The video that gives a lesson back stays off Play. Desktop is frozen.
 
 ## Not included
 

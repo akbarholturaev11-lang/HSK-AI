@@ -120,7 +120,7 @@ class AdviceTests(unittest.IsolatedAsyncioTestCase):
     # ---- what comes
 
     async def test_every_host_gets_the_shop_first_with_the_learners_own_character(self):
-        for host in ("telegram", "pwa", "android"):
+        for host in ("telegram", "pwa", "android", "android_play"):
             with self.subTest(host=host):
                 answer = await self.ask(host)
                 offer = answer["offer"]
@@ -167,10 +167,9 @@ class AdviceTests(unittest.IsolatedAsyncioTestCase):
         self.assertIsNone(answer["offer"])
         self.assertEqual(5, (answer.get("ad") or answer["ads"][0])["id"])
 
-    async def test_an_older_app_and_google_play_get_an_ordinary_ad(self):
+    async def test_an_older_app_gets_an_ordinary_ad(self):
         for host in ("telegram", "pwa", "android"):
             await self.ordinary(host=host, offers=0)
-        await self.ordinary(host="android_play")
         await self.ordinary(place="screen_center")
 
     async def test_a_doubt_means_no_card(self):
