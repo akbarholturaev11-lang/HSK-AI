@@ -223,8 +223,6 @@ class PublishedTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as folder, patch.object(content, "ROOT", Path(folder)):
             series.parts.append(series.parts[0].model_copy(update={"n": 2, "video": ""}))
             (Path(folder) / "fire-mountain.json").write_text(series.model_dump_json(), encoding="utf-8")
-            content.published.cache_clear()
-            self.addCleanup(content.published.cache_clear)
             self.assertEqual(content.published(), ())
             self.assertEqual([part.n for one in content.published(True) for part in one.shown], [1])
             settings = SimpleNamespace(COURSE_STORIES_MEDIA_URL="https://media.test", COURSE_STORIES_ALLOWLIST="7")
@@ -248,17 +246,30 @@ class PublishedTests(unittest.TestCase):
                 patch.object(content, "load", slowly):
             for one in (film, short):
                 (Path(folder) / f"{one.id}.json").write_text(one.model_dump_json(), encoding="utf-8")
-            for cached in (content.published, content.names):
-                cached.cache_clear()
-                self.addCleanup(cached.cache_clear)
             with ThreadPoolExecutor(2) as both:  # the start of the server and a request that comes during it
                 learners, testers = both.map(content.published, (False, True))
             self.assertEqual(content.names(), {film.id: film.zh, short.id: film.zh})
             self.assertEqual(built, [film.id])
             self.assertEqual([[part.n for part in one.shown] for one in (*learners, *testers)], [[1], [1, 2]])
             for mine, theirs in zip(learners[0].parts, testers[0].parts, strict=True):
-                self.assertIs(mine.lines, theirs.lines)
-                self.assertIs(mine.words, theirs.words)
+                self.assertTrue(mine.lines is theirs.lines and mine.words is theirs.words, mine.n)
+
+    def test_a_file_that_was_repaired_is_read_again(self):
+        """An error is not kept, and one clearing forgets everything: the lists and the names."""
+        film = demo()
+        film.hidden = False
+        with tempfile.TemporaryDirectory() as folder, patch.object(content, "ROOT", Path(folder)):
+            file = Path(folder) / "fire-mountain.json"
+            file.write_text(film.model_dump_json()[:-9], encoding="utf-8")
+            for ask in (content.published, content.names):
+                self.assertRaises(ValueError, ask)
+            file.write_text(film.model_dump_json(), encoding="utf-8")
+            self.assertEqual((len(content.published()), len(content.published(True)), content.names()),
+                             (1, 1, {film.id: film.zh}))
+            film.zh, film.hidden = "新", True
+            file.write_text(film.model_dump_json(), encoding="utf-8")
+            content._library.cache_clear()
+            self.assertEqual((content.published(), content.published(True)[0].zh, content.names()), ((), "新", {film.id: "新"}))
 
     def test_the_same_film_is_there_once(self):
         """The four parts brought out first are the parts 4-7 of the whole film, so nobody meets a scene twice."""

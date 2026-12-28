@@ -12,6 +12,7 @@ import re
 from functools import lru_cache
 from pathlib import Path
 from threading import Lock
+from typing import NamedTuple
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -251,35 +252,43 @@ class _Name(BaseModel):
     replaced_by: str = ""
 
 
-def _name(path: Path) -> _Name:
-    return _Name.model_validate_json(path.read_text(encoding="utf-8"))
+class _Library(NamedTuple):
+    names: dict[str, str]
+    learners: tuple[Series, ...]
+    testers: tuple[Series, ...]
 
 
 @lru_cache(maxsize=1)
+def _library(folder: Path) -> _Library:
+    """All files, read once for everybody who asks: this is the only copy in memory, and the only cache of it."""
+    names, series = {}, []
+    for path in sorted(folder.glob("*.json")):
+        name = _Name.model_validate_json(path.read_text(encoding="utf-8"))
+        names[name.id] = name.zh
+        if not name.replaced_by:
+            series.append(load(path))
+    checked = [one.model_copy(update={"hidden": False, "parts": [
+        part.model_copy(update={"hidden": not part.video}) for part in one.parts]}) for one in series]
+    return _Library(names, tuple(one for one in series if one.shown), tuple(one for one in checked if one.shown))
+
+
+def _read() -> _Library:
+    with _READING:
+        return _library(ROOT)
+
+
 def names() -> dict[str, str]:
     """The Chinese name of every series, also of those that nobody gets any more."""
-    return {one.id: one.zh for one in map(_name, sorted(ROOT.glob("*.json")))}
+    return _read().names
 
 
-@lru_cache(maxsize=1)
-def _kept(folder: Path) -> tuple[Series, ...]:
-    """Every series that no longer edition replaced, built once: the lists of ``published`` share its texts."""
-    return tuple(load(path) for path in sorted(folder.glob("*.json")) if not _name(path).replaced_by)
-
-
-@lru_cache(maxsize=2)
 def published(preview: bool = False) -> tuple[Series, ...]:
     """Every series a learner may see. A file changes only with a release of the server.
 
     ``preview``: also the hidden parts that have their media, for the accounts that check them on a real phone.
     Both lists hold the same lines and words, which take megabytes: read them, never change them in place.
     """
-    with _READING:
-        series = _kept(ROOT)
-    if preview:
-        series = [one.model_copy(update={"hidden": False, "parts": [
-            part.model_copy(update={"hidden": not part.video}) for part in one.parts]}) for one in series]
-    return tuple(one for one in series if one.shown)
+    return _read().testers if preview else _read().learners
 
 
 def spoken(part: Part, word: str) -> list[str]:
