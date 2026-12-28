@@ -235,11 +235,16 @@ class AdviceTests(unittest.IsolatedAsyncioTestCase):
                 self.assertEqual(f"laklak:{NOTEBOOK}", offer["ref"])
                 self.assertEqual(200, (await self.tell(host, offer=offer["ref"]))[0], "each showing is recorded as usual")
         self.assertIsNone((await self.ask(place="screen_center"))["offer"])
-        # What it shows stays real: the country, the catalogue and the account's own mistakes.
-        quiet = {"offer": None, "ad": None, "again_at": None}
-        self.assertEqual(quiet, {key: (await self.ask(country="UZ"))[key] for key in quiet}, "and the phone asks again")
+        # One mistake is enough and the owner may be anywhere; what it shows stays real.
+        async with self.sessions() as session:
+            for row in (await session.scalars(select(CourseMistakeTarget).where(CourseMistakeTarget.zh != "你"))).all():
+                await session.delete(row)
+            await session.commit()
+        self.assertEqual("«你»da 4 marta adashdingiz", (await self.ask(country=None))["offer"]["scene"]["say"])
         await self.shop(product(NOTEBOOK, ["characters"]), age_hours=30)
-        self.assertIsNone((await self.ask())["offer"])
+        quiet = {"offer": None, "ad": None, "again_at": None}
+        answer = await self.ask()
+        self.assertEqual(quiet, {key: answer[key] for key in quiet}, "an old catalogue shows nothing, and the phone asks again")
 
     # ---- pauses and the record
 

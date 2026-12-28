@@ -84,8 +84,9 @@ def _facts(rows: list[CourseMistakeTarget], language: str) -> Facts:
                  words=tuple(words[:3]))
 
 
-async def difficulties(session, user, *, language: str, now: datetime) -> list[Difficulty]:
-    """The learner's repeated, still open difficulties, the largest first."""
+async def difficulties(session, user, *, language: str, now: datetime,
+                       least: tuple[int, int] = (REPEATED_THINGS, REPEATED_DAYS)) -> list[Difficulty]:
+    """The learner's repeated, still open difficulties, the largest first. ``least``: things, days."""
     rows = (await session.scalars(select(CourseMistakeTarget).where(
         CourseMistakeTarget.user_id == user.id, CourseMistakeTarget.status == "active",
         CourseMistakeTarget.last_seen_at >= now - timedelta(days=MISTAKE_DAYS),
@@ -97,7 +98,7 @@ async def difficulties(session, user, *, language: str, now: datetime) -> list[D
     found = []
     for category, kept in sorted(by_category.items(), key=lambda item: -len(item[1])):
         days = {aware(at).date() for row in kept for at in (row.first_seen_at, row.last_seen_at)}
-        if len(kept) >= REPEATED_THINGS and len(days) >= REPEATED_DAYS:
+        if len(kept) >= least[0] and len(days) >= least[1]:
             facts = _facts(kept, language)
             found += [Difficulty(skill, facts) for skill in SKILLS_OF.get(category, ())]
     return found
@@ -125,7 +126,7 @@ async def advise(session, user, settings_obj, *, language: str, place: str | Non
     policy = replace(policy, enabled=policy.enabled or trial)
     if not policy.enabled:
         return None
-    needs = await difficulties(session, user, language=language, now=now)
+    needs = await difficulties(session, user, language=language, now=now, **({"least": (1, 1)} if trial else {}))
     if not needs:
         return None
     snapshot = await load_snapshot(session)
@@ -158,7 +159,7 @@ async def advise(session, user, settings_obj, *, language: str, place: str | Non
     ).group_by(CourseAdView.offer_ref))).all()
     last = {} if trial else {ref.partition(":")[2]: aware(at) for ref, at in shown}
     decision = decide(
-        policy, now=now, country=place, snapshot=snapshot, candidate_refs=list(ready),
+        policy, now=now, country="TJ" if trial else place, snapshot=snapshot, candidate_refs=list(ready),
         account_created_at=aware(getattr(user, "created_at", None)),
         last_account_shown_at=max(last.values(), default=None), product_last_shown=last)
     offer = decision.offer
