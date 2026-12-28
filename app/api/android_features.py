@@ -815,10 +815,9 @@ def create_android_features_router(
                 # qurilmaga emas, Telegram akkauntga: telefonda ikkitasini
                 # ko'rgan odamda desktopda nol qoladi.
                 placements = AdPlacementService(session)
-                # Google Play shows no product until its policy is checked, whatever the app says.
+                # Google Play too: goods that are not digital, after a finished lesson, closable at once.
                 advice = shop_advice.asker(
-                    session, settings_obj, user, request, language=getattr(user, "language", None),
-                ) if channel == "direct" else None
+                    session, settings_obj, user, request, language=getattr(user, "language", None))
                 served = await placements.serve(user, placement=slot, client="android", advice=advice)
                 if placements.ads.media_backup_changed:
                     await session.commit()
