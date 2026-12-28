@@ -1583,3 +1583,11 @@ html.swipe-back-active,html.swipe-back-active body{overflow-x:hidden}
 }
 @keyframes skeleton-in{from{opacity:0}to{opacity:1}}
 @keyframes skeleton-pulse{50%{opacity:.5}}
+/* The Shop's own frame: links into its admin look like rows, pauses act in place. */
+a.management-row{text-decoration:none}
+.shop-page .shop-metrics{margin-bottom:0}
+.shop-pause-row .btn{flex:none;min-height:40px}
+.shop-sections,.shop-page{display:grid;gap:20px;align-content:start}
+:is(.shop-sections,.shop-page) .management-section{margin:0}
+:is(.shop-sections,.shop-page) .management-section>:is(h2,.source-note){margin:0 0 10px}
+.shop-page .shop-pauses{margin:0}

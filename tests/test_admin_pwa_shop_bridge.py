@@ -573,11 +573,13 @@ def test_frontend_gates_shop_section_behind_flag_and_uses_owner_bridge_contract(
     assert "/step-up/bridge" in app_js
 
 
-def test_frontend_shop_context_keeps_four_sections_and_seven_hsk_routes():
-    """S41/D27: one panel, two business contexts, no fifth Shop section."""
+def test_frontend_gives_each_business_its_own_sections():
+    """One panel, two equal businesses (openspec shop-workspace)."""
     app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
-    assert ("const shopRoutes=[['shopProducts','bag'],['shopBatches','box'],"
-            "['shopFinance','wallet'],['shopDemand','chart']];") in app_js
+    assert ("const shopRoutes=[['shopHome','home'],['shopProducts','bag'],['shopBatches','box'],"
+            "['shopFinance','wallet'],['shopDemand','chart'],['shopSettings','settings']];") in app_js
+    # No Shop control moves the owner to HSK AI; only the business name does.
+    assert app_js.count("switchContext(") == 2
     assert ("const routes=[['home','home'],['stats','chart'],['users','users'],['payments','wallet'],"
             "['course','book'],['marketing','mega'],['system','settings']];") in app_js
     assert "function visibleRoutes(){return inShopContext()?shopRoutes:routes;}" in app_js
