@@ -1,6 +1,6 @@
 {
   "format": 1,
-  "products": [],
+  "products": ["prd_Z0VM7T8nvJS7GmyEc8qPBg"],
   "skill": "characters",
   "say": {
     "uz": "«{char}»da {n} marta adashdingiz",
