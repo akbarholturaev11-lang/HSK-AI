@@ -318,6 +318,19 @@ existing atomic financial transaction.
   stores that one word and nothing else; after sign-in a missing bridge opens
   HSK AI.
 
+## The Shop's own frame — 2026-12-28
+
+- Tabs: Асосий, Маҳсулот, Буюртма, Молия, Яна. The gear, bell, search and More
+  belong to the open business; only the business name switches it. The learner
+  policy, which HSK AI owns, opens over the Shop.
+- Асосий starts with what only the owner can do; each row opens its place.
+- A section the panel does not have yet is a link to the Shop's own admin under
+  one line that says so. Finishing it removes the link.
+- A count, reason or task the panel has no name for is shown neutrally.
+- Stopping new orders or agents is one confirmation; starting again takes a
+  passkey bound to that exact change. An unclear result is shown as unclear and
+  the state is read again, never repeated.
+
 ## Public cache, text and accessibility
 
 - SW scope `/admin/` excludes `/admin.html`. A fixed GET-only, same-origin,

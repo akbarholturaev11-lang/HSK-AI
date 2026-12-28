@@ -7,7 +7,9 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
 ## 1. The panel stays in the Shop and shows the Shop
 
 - [ ] 1.1 [HSK] Keep the business through lock, reload, update and lost connection; release it with the header, skeleton and cache work. Verify: a browser test per event, then production files equal `main` and the owner's iPhone returns to the same section.
-- [ ] 1.2 [HSK] The Shop's own frame: overview that starts with what waits for the owner, settings with the two pauses, bell, search and a More list of every section. A section that is not ready opens the Shop's own admin and says so; an unknown value is shown neutrally, never hidden. Verify: no control in the Shop opens HSK AI unnamed.
+  Released 2026-12-28 in PR 540 (`134c5d02a`), production files equal `main`; open: the owner's iPhone.
+- [x] 1.2 [HSK] The Shop's own frame: overview that starts with what waits for the owner, settings with the two pauses, bell, search and a More list of every section. A section that is not ready opens the Shop's own admin and says so; an unknown value is shown neutrally, never hidden. Verify: no control in the Shop opens HSK AI unnamed.
+  Evidence 2026-12-28: `tests/e2e/admin_pwa_shop_browser.py`; against the real Shop Worker the panel stopped new orders and started them again with a passkey, the first owner action through the bridge. iPhone not tested.
 
 ## 2. Agents finish catalog work
 

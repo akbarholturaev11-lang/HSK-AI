@@ -104,7 +104,7 @@ async def check(output):
         app.include_router(factory(settings_obj=fixture.settings,session_factory=fixture.sessions))
     app.include_router(create_admin_pwa_shop_bridge_router(settings_obj=fixture.settings,session_factory=fixture.sessions))
     shop_calls=[];failures=[];broken={'batches':False};paused={'new_orders':True}
-    cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type',
+    cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type, Idempotency-Key, X-Step-Up-Receipt',
           'Access-Control-Allow-Methods':'GET, POST','Cache-Control':'private, no-store','Vary':'Origin'}
 
     async def shop(route):
@@ -131,6 +131,19 @@ async def check(output):
                 end=datetime.fromisoformat(unquote(params['periodEnd']).replace('Z','+00:00'))
                 assert sorted(params)==['periodEnd','periodStart'] and abs((end-start)-timedelta(days=30))<timedelta(seconds=5), params
                 payload=DEMAND
+            elif path=='/api/v1/owner/reports/alerts':
+                payload={'alerts':[{'id':'alt_1','title':'Каталог эскирди','summary':'2 та таклиф','state':'OPEN','revision':1,'createdAt':NOW.isoformat()}]}
+            elif path=='/api/v1/owner/support':
+                payload={'cases':[{'id':'sup_1','order_ref':'QA-1001','message':'Буюртмам қаерда?','status':'open','reply':None,
+                    'replied_at':None,'created_at':NOW.isoformat(),'revision':1,'channel':'web','customer_status':'active'}],'has_more':False,'open_count':1}
+            elif path=='/api/v1/owner/step-up/bridge':
+                assert json.loads(request.post_data)['assertion'].count('.')==2
+                payload={'receipt_id':'receipt-1','expires_at':(NOW+timedelta(minutes=2)).isoformat()}
+            elif path=='/api/v1/owner/pauses/new_orders':
+                body=json.loads(request.post_data);assert len(request.headers['idempotency-key'])==32
+                # Stopping is immediate; starting again carries the passkey receipt.
+                assert ('x-step-up-receipt' in request.headers)==(not body['active']) and body['expected_revision']==2, (body,request.headers)
+                paused['new_orders']=body['active'];payload={'scope':'new_orders','revision':3,**body}
             elif path=='/api/v1/owner/logistics/batches':
                 if broken['batches']:
                     await route.fulfill(status=503,headers={**cors,'Content-Type':'application/json'},body='{"error":"unavailable"}');return
@@ -196,15 +209,34 @@ async def check(output):
             await expect(page.locator('.sidebar .nav button')).to_have_count(7)
             assert not shop_calls, shop_calls
 
-            # Desktop: four Shop sections only, real counts, unknown never zero.
+            # Desktop: the Shop's own sections. Its overview starts with what waits
+            # for the owner, each row opening the place to act.
             await choose('shop')
-            await expect(page.locator('.sidebar .nav button')).to_have_count(4)
+            await expect(page.locator('.sidebar .nav button')).to_have_count(6)
             routes=await page.locator('.sidebar .nav button').evaluate_all('(b)=>b.map(x=>x.dataset.route)')
-            assert routes==['shopProducts','shopBatches','shopFinance','shopDemand'], routes
+            assert routes==['shopHome','shopProducts','shopBatches','shopFinance','shopDemand','shopSettings'], routes
+            await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopHome'))
+            duties=page.locator('.shop-duties .management-row')
+            await expect(duties).to_have_count(2)
+            await expect(duties.nth(0)).to_contain_text(await copy(page,'shopCount_payments_to_confirm'))
+            await expect(duties.nth(1)).to_contain_text(await copy(page,'shopProductQuestions'))
+            await expect(page.locator('.topbar [data-action=feedback] .top-icon-badge')).to_have_text('1')
+            await page.screenshot(path=str(output/'shop-home-1280.png'))
+            # The bell lists the Shop's own messages and alerts.
+            await page.locator('.topbar [data-action=feedback]').click()
+            await expect(page.locator('#drawerTitle')).to_have_text(await copy(page,'shopInboxTitle'))
+            await expect(page.locator('#drawerContent')).to_contain_text('Буюртмам қаерда?')
+            await expect(page.locator('#drawerContent')).to_contain_text('Каталог эскирди')
+            await expect(page.locator('#drawerContent [data-shop-admin=support]')).to_have_attribute('href',SHOP+'/admin/support')
+            await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
+            await duties.nth(1).click()
             await expect(page.locator('.sidebar .brand-title')).to_have_text(await copy(page,'contextShop'))
             await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopProducts'))
-            await expect(page.locator('.shop-metrics .metric')).to_have_count(6)
-            await expect(page.locator('.shop-metrics .metric-value')).to_have_text(['1','2','0','3','1','0'])
+            # The seventh has no name in the panel yet: shown neutrally, not dropped.
+            await expect(page.locator('.shop-metrics .metric')).to_have_count(7)
+            await expect(page.locator('.shop-metrics .metric-value')).to_have_text(['1','2','0','3','1','0','9'])
+            await expect(page.locator('.shop-metrics .metric').last).to_contain_text(await copy(page,'shopOtherCount'))
+            await expect(page.locator('.shop-queue-row')).to_contain_text(await copy(page,'shopKindJob'))
             await expect(page.locator('.shop-product-row')).to_have_count(2)
             await expect(page.locator('.shop-product-row').nth(1)).to_contain_text('Карточки HSK 2')
             await expect(page.locator('.shop-queue-row')).to_have_count(1)
@@ -253,9 +285,9 @@ async def check(output):
             await page.screenshot(path=str(output/'shop-demand-1280.png'),full_page=True)
 
             # S11.05a: Demand links to the parent-owned learner policy (default OFF).
+            # It opens over the Shop: the owner is not moved to HSK AI.
             await page.locator('[data-action=openShopPolicy]').click()
-            await expect(page.locator('.sidebar .nav button')).to_have_count(7)
-            await expect(page.locator('.sidebar .nav [data-route=marketing]')).to_have_class('active')
+            await expect(page.locator('.sidebar .nav [data-route=shopDemand]')).to_have_class('active')
             await expect(page.locator('#drawerTitle')).to_have_text(await copy(page,'shopRecommendations'))
             await expect(page.locator('#shopPolicyEnabled')).to_have_value('false')
             await expect(page.locator('#shopPolicyLaklak')).to_be_checked()
@@ -280,6 +312,28 @@ async def check(output):
                     BotSetting.key==SHOP_RECOMMENDATION_POLICY_KEY)))
             assert stored.enabled and stored.account_interval_days==5 and not stored.china_preorder_enabled, stored
             await expect(page.locator('#overlay')).to_have_count(0,timeout=6500)
+            await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopDemand'))
+
+            # The gear opens the Shop's settings. Stopping orders needs no Face ID,
+            # starting them again does.
+            await page.locator('.topbar [data-action=openSettings]').click()
+            await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopSettings'))
+            switch=page.locator('[data-shop-pause=new_orders]')
+            await expect(switch).to_have_text(await copy(page,'shopResume'))
+            await page.screenshot(path=str(output/'shop-settings-1280.png'))
+            await switch.click();await page.locator('[data-action=shopPauseConfirm]').click()
+            await wait_step_up(page);await finish_step_up(page)
+            await expect(page.locator('#drawerTitle')).to_have_text(await copy(page,'changesSaved'),timeout=15000)
+            await expect(switch).to_have_text(await copy(page,'shopStop'))
+            await expect(page.locator('.shop-pauses')).to_have_count(0)
+            await expect(page.locator('#overlay')).to_have_count(0,timeout=6500)
+            await switch.click();await page.locator('[data-action=shopPauseConfirm]').click()
+            await expect(switch).to_have_text(await copy(page,'shopResume'))
+            assert not await page.evaluate('!!window.stepUpWaiting')
+            await expect(page.locator('#overlay')).to_have_count(0,timeout=6500)
+
+            await choose('hsk')
+            await page.locator('.sidebar .nav [data-route=marketing]').click()
             await expect(page.locator('[data-marketing-kind=shop_recommendations]')).to_have_count(1)
 
             # A lesson back for a watched video: off by default, governed here.
@@ -323,7 +377,9 @@ async def check(output):
 
             # Section search stays inside the active context.
             await page.keyboard.press('Control+k')
-            await expect(page.locator('#sectionSearchResults [data-route]')).to_have_count(4)
+            await expect(page.locator('#sectionSearchResults [data-route]')).to_have_count(6)
+            await page.locator('#sectionSearchInput').fill('қайтариш')
+            await expect(page.locator('#sectionSearchResults [data-shop-admin]')).to_have_count(2)
             await page.keyboard.press('Escape')
             await expect(page.locator('#overlay')).to_have_count(0)
 
@@ -331,7 +387,7 @@ async def check(output):
             before=shop_calls.count('/api/v1/owner/overview')
             await choose('hsk')
             await expect(page.locator('.sidebar .nav button')).to_have_count(7)
-            # HSK AI remembers its own last section (Marketing, opened from Demand).
+            # HSK AI remembers its own last section.
             await expect(page.locator('.sidebar .nav [data-route=marketing]')).to_have_class('active')
             await expect(page.locator('.shop-page')).to_have_count(0)
             await choose('shop')
@@ -342,14 +398,14 @@ async def check(output):
             # Mobile: four Shop tabs plus More, which carries the same switch.
             await page.set_viewport_size({'width':390,'height':844})
             tabs=await page.locator('.mobile-tabs button').evaluate_all('(b)=>b.map(x=>x.dataset.route||x.dataset.action)')
-            assert tabs==['shopProducts','shopBatches','shopFinance','shopDemand','more'], tabs
+            assert tabs==['shopHome','shopProducts','shopBatches','shopFinance','more'], tabs
             await page.locator('.mobile-tabs [data-route=shopProducts]').click()
             await expect(page.locator('.shop-product-row')).to_have_count(2)
             assert await page.evaluate('document.documentElement.scrollWidth<=innerWidth')
             await page.screenshot(path=str(output/'shop-products-390.png'),full_page=True)
             # The owner stays in the Shop: leaving the app locks it and drops every
             # figure, and a new Face ID returns to the same section.
-            shop_tabs=['shopProducts','shopBatches','shopFinance','shopDemand','more']
+            shop_tabs=['shopHome','shopProducts','shopBatches','shopFinance','more']
             mobile_tabs=lambda:page.locator('.mobile-tabs button').evaluate_all('(b)=>b.map(x=>x.dataset.route||x.dataset.action)')
             set_hidden='''value=>{for(const [name,state] of [['hidden',value],['visibilityState',value?'hidden':'visible']])
                 Object.defineProperty(document,name,{configurable:true,get:()=>state});
@@ -364,7 +420,7 @@ async def check(output):
             assert await mobile_tabs()==shop_tabs, await mobile_tabs()
             # Reopened or updated: the business is kept, and it is the only word stored.
             await page.reload();await authenticate_fresh_launch(page)
-            await expect(page.locator('.shop-product-row')).to_have_count(2)
+            await expect(page.locator('.shop-duties .management-row')).to_have_count(2)
             assert await mobile_tabs()==shop_tabs, await mobile_tabs()
             assert await page.evaluate('JSON.stringify({...localStorage})')=='{"hskai.admin.business":"shop"}'
             # Without a bridge the Shop cannot open, so HSK AI does; it returns with it.
@@ -373,15 +429,25 @@ async def check(output):
             assert await mobile_tabs()==['home','stats','users','payments','more'], await mobile_tabs()
             fixture.settings.ADMIN_PWA_SHOP_BRIDGE_ENABLED=True
             await page.reload();await authenticate_fresh_launch(page)
-            await expect(page.locator('.shop-product-row')).to_have_count(2)
+            await expect(page.locator('.shop-duties .management-row')).to_have_count(2)
             failures.clear();errors.clear()
 
             await page.locator('.mobile-tabs [data-action=more]').click()
             sheet=page.locator('#drawerContent .context-dropdown')
             await sheet.locator('.brand-switch').click()
             await expect(sheet.locator('[role=menuitemradio]')).to_have_count(2)
-            await expect(page.locator('#drawerContent .more-sheet-list')).to_have_count(0)
             await page.screenshot(path=str(output/'shop-more-390.png'))
+            # More holds the rest of the Shop, finished here or in its own admin.
+            await sheet.locator('.brand-switch').click()
+            rest=page.locator('#drawerContent .more-sheet-list .management-row')
+            await expect(rest).to_have_count(3)
+            await rest.last.click()
+            await expect(page.locator('#drawerContent [data-shop-admin]')).to_have_count(20)
+            assert await page.evaluate("document.querySelector('#drawerContent').scrollWidth<=document.querySelector('#drawerContent').clientWidth")
+            await page.screenshot(path=str(output/'shop-sections-390.png'))
+            await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
+            await page.locator('.mobile-tabs [data-action=more]').click()
+            await sheet.locator('.brand-switch').click()
             await sheet.locator('[data-workspace-context=hsk]').click()
             await expect(page.locator('#overlay')).to_have_count(0)
             tabs=await page.locator('.mobile-tabs button').evaluate_all('(b)=>b.map(x=>x.dataset.route||x.dataset.action)')

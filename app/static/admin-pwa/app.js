@@ -136,7 +136,7 @@ function clearPrivate(phase) {
   stopApprovalWatch();stopInboxRefresh();
   cancelAdvancedAnalytics();cancelStatisticsDownload();feedbackLoadId++;
   feedbackStats.data=null;feedbackStats.loading=false;feedbackStats.error=false;
-  epoch++;view++;sectionCache.clear();financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};resetShopSections();state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
+  epoch++;view++;sectionCache.clear();financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};shopAlerts=null;shopPauseChange=null;resetShopSections();state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
   resetTrialRisk();courseData=null;courseLimitDraft=null;courseTrialDraft=null;courseLimitTouched={FREE:false,TRIAL_ACTIVE:false};courseAnalytics=null;courseAnalyticsToken++;courseAnalyticsLoading=false;courseSalesMetrics=null;courseSalesLoading=false;courseSalesError=false;courseSalesToken++;state.phase=phase;state.error=null;render();maskNativePasskeyView(false);
 }
 function releaseManagementMediaPreview(){if(managementMediaPreviewUrl){URL.revokeObjectURL(managementMediaPreviewUrl);managementMediaPreviewUrl=null;}}
@@ -295,10 +295,16 @@ function resetShopSections(){shopSections={products:null,batches:null,demand:nul
 const BUSINESS_KEY='hskai.admin.business';
 function lastBusiness(){try{return localStorage.getItem(BUSINESS_KEY)==='shop'?'shop':'hsk';}catch(_){return 'hsk';}}
 function rememberBusiness(){try{localStorage.setItem(BUSINESS_KEY,workspaceContext);}catch(_){/* storage is off: the choice lasts until the app closes */}}
-let workspaceContext=lastBusiness(),contextRoutes={hsk:'home',shop:'shopProducts'};
+let workspaceContext=lastBusiness(),contextRoutes={hsk:'home',shop:'shopHome'};
 const routes=[['home','home'],['stats','chart'],['users','users'],['payments','wallet'],['course','book'],['marketing','mega'],['system','settings']];
-const shopRoutes=[['shopProducts','bag'],['shopBatches','box'],['shopFinance','wallet'],['shopDemand','chart']];
-const shopRouteSection={shopProducts:'products',shopBatches:'orders',shopFinance:'finance',shopDemand:'demand'};
+const shopRoutes=[['shopHome','home'],['shopProducts','bag'],['shopBatches','box'],['shopFinance','wallet'],['shopDemand','chart'],['shopSettings','settings']];
+const shopRouteSection={shopHome:null,shopProducts:'products',shopBatches:'orders',shopFinance:'finance',shopDemand:'demand',shopSettings:null};
+// Sections the panel does not have yet open the Shop's own admin, and say so.
+// Finishing one here removes it from this list (openspec shop-workspace).
+const shopAdminSections=[['shopProducts',['intake','catalog-jobs','media','product-codes','marketplace']],['shopBatches',['quotes','purchase','support','carriers','batches','returns']],
+  ['shopFinance',['payments','refunds','finance','finance-settings','receiving']],['shopOther',['marketing','recommendation-rules','alerts','settings']]];
+const shopAdminName=id=>t('shopAdmin_'+id.replaceAll('-','_'));
+const shopAdminLink=id=>`<a class="management-row" data-shop-admin="${id}" href="${esc(state.actor.shop_origin)}/admin/${id}" target="_blank" rel="noopener noreferrer"><span class="management-row-icon">${icon('link')}</span><strong>${esc(shopAdminName(id))}</strong>${icon('chevron')}</a>`;
 function shopBridgeAvailable(){return !!(state.actor?.shop_available&&typeof state.actor.shop_origin==='string'&&state.actor.shop_origin.startsWith('https://'));}
 // After every sign-in: without a bridge the Shop cannot open, so HSK AI does.
 function settleBusiness(){
@@ -308,7 +314,7 @@ function settleBusiness(){
 function inShopContext(){return workspaceContext==='shop'&&shopBridgeAvailable();}
 function isShopRoute(route){return Object.prototype.hasOwnProperty.call(shopRouteSection,route);}
 function visibleRoutes(){return inShopContext()?shopRoutes:routes;}
-function defaultRoute(){return inShopContext()?'shopProducts':'home';}
+function defaultRoute(){return inShopContext()?'shopHome':'home';}
 // Tapping the business name opens the HSK AI / HSK AI SHOP choice. A Shop
 // that is not connected stays visible as «not connected» and cannot be chosen.
 function brandSwitch(place){
@@ -338,9 +344,11 @@ function filterSectionSearch(){
   if(!state.actor||!input||!results||!empty)return;
   const query=input.value.trim().toLocaleLowerCase(adminUiLanguage);
   const matches=visibleRoutes().filter(([route])=>t(route).toLocaleLowerCase(adminUiLanguage).includes(query)||route.includes(query));
-  results.innerHTML=matches.map(([route,glyph])=>managementRow(t(route),`data-route="${route}"`,glyph)).join('');
-  results.hidden=!matches.length;
-  empty.textContent=matches.length?'':t('sectionSearchNoMatch');
+  const elsewhere=inShopContext()&&query?shopAdminSections.flatMap(([,ids])=>ids).filter(id=>shopAdminName(id).toLocaleLowerCase(adminUiLanguage).includes(query)):[];
+  results.innerHTML=matches.map(([route,glyph])=>managementRow(t(route),`data-route="${route}"`,glyph)).join('')+elsewhere.map(shopAdminLink).join('');
+  const found=matches.length+elsewhere.length;
+  results.hidden=!found;
+  empty.textContent=found?(elsewhere.length?t('shopAdminNote'):''):t('sectionSearchNoMatch');
 }
 function openSectionSearch(){
   if(!state.actor)return;
@@ -363,6 +371,11 @@ async function navigateSection(route){
     if(title){title.tabIndex=-1;title.focus({preventScroll:true});}
   }
 }
+// The bell counts what its own list holds: HSK AI messages, or the Shop's.
+function bellBadge(){
+  const count=inShopContext()?shopInboxCount():inboxUnread?.capped?'99+':inboxUnread?.unread_count;
+  return count?`<span class="top-icon-badge" aria-hidden="true">${esc(count)}</span>`:'';
+}
 function pushQuickButton(){
   if(!state.actor?.push_available||!pushReady||pushReady.epoch!==epoch||Notification.permission==='denied')return '';
   return `<button type="button" class="btn push-quick-enable" data-action="pushEnable" aria-label="${esc(t('pushEnable'))}" title="${esc(t('pushEnable'))}">${icon('bell')}<span>${esc(t('pushEnable'))}</span></button>`;
@@ -382,14 +395,14 @@ function render() {
   const navigation=currentRoutes.map(navButton).join('');
   // Penpot shell: every bottom tab carries its short name; the filters of Home
   // and Statistics are a second header row on phones and inline on desktop.
-  const tabLabel=route=>t({home:'navHome',stats:'navStats',users:'navUsers',shopDemand:'navShopDemand'}[route]||route);
+  const tabLabel=route=>t({home:'navHome',stats:'navStats',users:'navUsers',shopHome:'navHome',shopProducts:'navShopProducts',shopBatches:'navShopOrders',shopDemand:'navShopDemand'}[route]||route);
   const mobileNav=currentRoutes.slice(0,4).map(([route,glyph])=>`<button type="button" data-route="${route}" aria-label="${esc(t(route))}" title="${esc(t(route))}" class="${state.route===route?'active':''}" ${state.route===route?'aria-current="page"':''}>${icon(glyph)}<span>${esc(tabLabel(route))}</span></button>`).join('')
-    +`<button type="button" data-action="more" aria-label="${esc(t('more'))}" title="${esc(t('more'))}" class="${['course','marketing','system'].includes(state.route)?'active':''}" ${busy?'disabled':''}>${icon('dots')}<span>${esc(t('more'))}</span></button>`;
+    +`<button type="button" data-action="more" aria-label="${esc(t('more'))}" title="${esc(t('more'))}" class="${['course','marketing','system','shopDemand','shopSettings'].includes(state.route)?'active':''}" ${busy?'disabled':''}>${icon('dots')}<span>${esc(t('more'))}</span></button>`;
   const sideLink=(label,action,glyph)=>`<button type="button" class="side-link" data-action="${action}">${icon(glyph)}<span>${esc(t(label))}</span></button>`;
   const filtered=['home','stats'].includes(state.route);
   const inner=state.route==='marketing'&&state.marketingTab==='placements';
   const platformTool=state.route==='users'?`<button type="button" class="top-icon-btn header-platform-btn ${state.platforms.length?'is-active':''}" data-action="userPlatforms" aria-label="${esc(t('userPlatformsTitle'))}: ${esc(userPlatformSummary(state.platforms))}">${icon('devices')}${state.platforms.length?`<b>${state.platforms.length}</b>`:icon('down')}</button>`:'';
-  $('root').innerHTML=`<div class="app"><aside class="sidebar"><div class="brand"><div class="brand-logo"><img src="/admin/assets/icon.png" alt=""></div><div class="brand-text">${brandSwitch('side')}<div class="brand-sub">Бошқарув</div></div></div><p class="nav-cap">${esc(t('sections'))}</p><nav class="nav">${navigation}</nav><div class="side-foot"><p>${esc(t('directoryAccount'))} · ${state.actor.user_id}</p>${state.actor.mcp_available?sideLink('mcpConnections','mcpConnections','link'):''}${state.actor.push_available?sideLink('pushTitle','pushSettings','bell'):''}${sideLink('logout','logout','logout')}</div></aside><div class="workspace"><header class="topbar ${filtered?'has-filters':''}"><div class="topbar-context">${inner?`<button type="button" class="top-icon-btn page-back" data-action="sectionBack" aria-label="${esc(t('back'))}">${icon('back')}</button>`:''}<h1 class="page-title">${esc(t(state.route==='home'?'workspace':state.route))}</h1></div>${filtered?`<div class="topbar-filters">${filters()}</div>`:''}<div class="header-tools">${platformTool}${pushQuickButton()}<button type="button" class="top-icon-btn" data-action="sectionSearch" aria-label="${esc(t('sectionSearch'))}" title="${esc(t('sectionSearch'))}" aria-keyshortcuts="Control+K Meta+K">${icon('search')}</button><button class="top-icon-btn" data-action="feedback" aria-label="${esc(t('feedback'))}">${icon('bell')}${inboxUnread?.unread_count?`<span class="top-icon-badge" aria-hidden="true">${inboxUnread.capped?'99+':inboxUnread.unread_count}</span>`:''}</button><button type="button" class="top-icon-btn" data-action="openSettings" aria-label="${esc(t('system'))}" title="${esc(t('system'))}">${icon('settings')}</button></div></header><main class="main" id="content">${content()}</main></div></div><nav class="mobile-tabs" aria-label="${esc(t('sections'))}">${mobileNav}</nav>`;
+  $('root').innerHTML=`<div class="app"><aside class="sidebar"><div class="brand"><div class="brand-logo"><img src="/admin/assets/icon.png" alt=""></div><div class="brand-text">${brandSwitch('side')}<div class="brand-sub">Бошқарув</div></div></div><p class="nav-cap">${esc(t('sections'))}</p><nav class="nav">${navigation}</nav><div class="side-foot"><p>${esc(t('directoryAccount'))} · ${state.actor.user_id}</p>${state.actor.mcp_available?sideLink('mcpConnections','mcpConnections','link'):''}${state.actor.push_available?sideLink('pushTitle','pushSettings','bell'):''}${sideLink('logout','logout','logout')}</div></aside><div class="workspace"><header class="topbar ${filtered?'has-filters':''}"><div class="topbar-context">${inner?`<button type="button" class="top-icon-btn page-back" data-action="sectionBack" aria-label="${esc(t('back'))}">${icon('back')}</button>`:''}<h1 class="page-title">${esc(t(state.route==='home'?'workspace':state.route))}</h1></div>${filtered?`<div class="topbar-filters">${filters()}</div>`:''}<div class="header-tools">${platformTool}${pushQuickButton()}<button type="button" class="top-icon-btn" data-action="sectionSearch" aria-label="${esc(t('sectionSearch'))}" title="${esc(t('sectionSearch'))}" aria-keyshortcuts="Control+K Meta+K">${icon('search')}</button><button class="top-icon-btn" data-action="feedback" aria-label="${esc(t('feedback'))}">${icon('bell')}${bellBadge()}</button><button type="button" class="top-icon-btn" data-action="openSettings" aria-label="${esc(t('system'))}" title="${esc(t('system'))}">${icon('settings')}</button></div></header><main class="main" id="content">${content()}</main></div></div><nav class="mobile-tabs" aria-label="${esc(t('sections'))}">${mobileNav}</nav>`;
   $('root').inert=!!$('overlay');
 }
 const platformChoices=()=>[['overall',t('allPlatforms')],['android','Android'],['telegram','Telegram Mini App'],['macos','macOS'],['windows','Windows'],['iphone_pwa','iPhone PWA']];
@@ -1562,7 +1575,7 @@ async function shopBridgeApi(path,{method='GET',body=null,headers={}}={}){
   if(response.status===401){shopBridgeState.token=null;response=await run(true);}
   const data=await response.json().catch(()=>({}));
   if(currentEpoch!==epoch||!state.actor)throw new ApiError('stale',0);
-  if(!response.ok)throw new ApiError(data.error||'shop_bridge_error',response.status);
+  if(!response.ok)throw new ApiError(data.error?.code||'shop_bridge_error',response.status);
   return data;
 }
 async function shopBridgeStepUp(action,payloadHash){
@@ -1588,6 +1601,7 @@ async function loadShopData(force=false){
   // its own token, so the read that follows is never judged stale by itself.
   if(force){shopBridgeState.token=null;shopBridgeState.overview=null;resetShopSections();}
   const current=++view,authEpoch=epoch,route=state.route,token=++shopSectionToken;
+  if(route==='shopHome')void loadShopAlerts();
   const known=shopBridgeState.overview&&Date.now()-shopBridgeState.readAt<SECTION_CACHE_MS?shopBridgeState.overview:null;
   state.phase=known?'ready':'loading';state.error=null;shopBridgeState.error=false;
   const list=route==='shopProducts'?['products','/products']:route==='shopBatches'?['batches','/logistics/batches']:route==='shopDemand'?['demand',shopDemandPath()]:null;
@@ -1635,10 +1649,8 @@ function shopDemandPanel(){
 }
 function shopCountRows(section){
   const counts=section&&section.counts&&typeof section.counts==='object'?section.counts:{};
-  // Only reviewed count names are shown; an unlisted key is skipped rather
-  // than printed as a raw identifier.
-  return Object.keys(counts).filter(key=>adminCopy['shopCount_'+key]).map(key=>
-    courseMetric(adminCopy['shopCount_'+key],shopValue(counts[key]),'')).join('');
+  // A count the panel has no name for is shown neutrally, never dropped or raw.
+  return Object.keys(counts).map(key=>courseMetric(adminCopy['shopCount_'+key]||t('shopOtherCount'),shopValue(counts[key]),'')).join('');
 }
 function shopQueueRows(sectionId){
   const items=Array.isArray(shopBridgeState.overview?.queue?.items)?shopBridgeState.overview.queue.items.filter(item=>item.section===sectionId):[];
@@ -1646,7 +1658,7 @@ function shopQueueRows(sectionId){
   return `<div class="management-list">${items.map(item=>{
     const reason=adminCopy['shopReason_'+item.reason]||t('shopUnknown');
     const tone=item.reason==='effect_unknown'?'amber':item.reason==='blocked'?'red':'gray';
-    return `<div class="management-row shop-queue-row"><strong>${esc(adminCopy['shopKind_'+item.kind]||item.kind||'—')}<small>${esc(item.order_ref||item.target_kind||'')} · ${esc(date(item.created_at))}</small></strong><span class="pill ${tone}">${esc(reason)}</span></div>`;
+    return `<div class="management-row shop-queue-row"><strong>${esc(adminCopy['shopKind_'+item.kind]||t('shopKindJob'))}<small>${item.order_ref?esc(item.order_ref)+' · ':''}${esc(date(item.created_at))}</small></strong><span class="pill ${tone}">${esc(reason)}</span></div>`;
   }).join('')}</div>`;
 }
 // Only a stopped Shop is news: a running one needs no line in every section.
@@ -1678,9 +1690,88 @@ function shopListPanel(kind){
     return `<div class="management-row shop-batch-row"><strong>${esc(row.code||'—')}<small>${esc(row.carrier_name||'—')}${mode?` · ${esc(mode)}`:''}${row.locality_tj||row.locality_ru?` · ${esc(row.locality_tj||row.locality_ru)}`:''}</small></strong><span class="pill">${esc(phase)}</span></div>`;
   }).join('')}</div>`;
 }
+const shopCount=(section,key)=>{const value=(shopBridgeState.overview?.sections||[]).find(item=>item.section===section)?.counts?.[key];return Number.isInteger(value)?value:null;};
+// What only the owner can do, most urgent first. Routine work is not listed.
+const shopDuties=[['finance','payments_to_confirm','shopFinance','wallet'],['orders','to_purchase','shopBatches','box'],['finance','refunds_due','shopFinance','wallet'],
+  ['orders','to_quote','shopBatches','box'],['orders','support_open','','mega']];
+function shopHomeView(){
+  const asked=(shopBridgeState.overview?.queue?.items||[]).filter(item=>item.section==='products').length;
+  const row=(label,count,attributes,glyph)=>managementRow(label,attributes,glyph,String(count));
+  const duties=shopDuties.map(([section,key,route,glyph])=>{const count=shopCount(section,key);
+    return count?row(t('shopCount_'+key),count,route?`data-route="${route}"`:'data-action="feedback"',glyph):'';}).join('')+(asked?row(t('shopProductQuestions'),asked,'data-route="shopProducts"','bag'):'');
+  const figures=[['orders','open'],['orders','in_transit'],['products','products_published'],['products','products_draft']].map(([section,key])=>courseMetric(t('shopCount_'+key),shopValue(shopCount(section,key)),'')).join('');
+  return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section shop-duties"><h2>${esc(t('shopQueue'))}</h2>${duties?`<div class="management-list">${duties}</div>`:`<p class="source-note">${esc(t('shopQueueEmpty'))}</p>`}</section><div class="grid metrics shop-metrics">${figures}</div></div>`;
+}
+function shopAllSections(){
+  drawer('shopAllSections',`<div class="shop-sections"><p class="source-note">${esc(t('shopAdminNote'))}</p>${shopAdminSections.map(([title,ids])=>`<section class="management-section"><h2>${esc(t(title))}</h2><div class="management-list">${ids.map(shopAdminLink).join('')}</div></section>`).join('')}</div>`);
+  $('drawerFoot').hidden=true;
+}
+// Shop messages: alerts the Shop raised and buyers' open questions.
+let shopAlerts=null;
+const shopInboxCount=()=>(shopCount('orders','support_open')||0)+(shopAlerts?.length||0);
+async function loadShopAlerts(){
+  const at=epoch;
+  try{const data=await shopBridgeApi('/reports/alerts?state=OPEN');if(at!==epoch||!inShopContext())return;
+    shopAlerts=Array.isArray(data.alerts)?data.alerts:[];
+    const bell=document.querySelector('.topbar [data-action=feedback]');if(bell){bell.querySelector('.top-icon-badge')?.remove();bell.insertAdjacentHTML('beforeend',bellBadge());}
+  }catch(_){/* the bell keeps its last count; opening it reads again and reports a failure */}
+}
+async function shopInbox(){
+  closeDrawer();const current=drawerId,at=epoch;drawer('shopInboxTitle',statePanel('loading'));
+  const open=()=>current===drawerId&&at===epoch&&inShopContext();
+  try{
+    const [,messages]=await Promise.all([loadShopAlerts(),shopBridgeApi('/support?view=open')]);
+    if(!open()||!$('drawerContent'))return;
+    const alerts=(shopAlerts||[]).map(item=>`<div class="management-row"><strong>${esc(item.title)}<small>${esc(item.summary)} · ${esc(date(item.createdAt))}</small></strong></div>`).join('');
+    const cases=(messages.cases||[]).map(item=>`<div class="management-row"><strong>${esc(item.message)}<small>${item.order_ref?esc(item.order_ref)+' · ':''}${esc(date(item.created_at))}</small></strong></div>`).join('');
+    const group=(title,rows,link)=>`<section class="management-section"><h2>${esc(t(title))}</h2>${rows?`<div class="management-list">${rows}${link}</div>`:`<p class="source-note">${esc(t('empty'))}</p>`}</section>`;
+    $('drawerContent').innerHTML=`<div class="shop-page">${group('shopAdmin_support',cases,shopAdminLink('support'))}${group('shopAlertsTitle',alerts,shopAdminLink('alerts'))}</div>`;
+  }catch(error){if(open()&&$('drawerContent'))$('drawerContent').innerHTML=`<p class="alert" role="alert">${esc(t('shopSectionError'))}</p>`;}
+}
+// Settings: the two switches that stop the Shop, and where the rest lives.
+function shopSettingsView(){
+  const pauses=Array.isArray(shopBridgeState.pauses)?shopBridgeState.pauses:[];
+  const rows=['new_orders','automation'].map(scope=>{const item=pauses.find(pause=>pause.scope===scope);
+    return `<div class="management-row shop-pause-row"><strong>${esc(t('shopPause_'+scope))}<small>${esc(t(!item?'shopUnknown':item.active?'shopPaused':'shopWorking'))}</small></strong>${item
+      ?`<button type="button" class="btn ${item.active?'primary':''}" data-shop-pause="${scope}">${esc(t(item.active?'shopResume':'shopStop'))}</button>`:''}</div>`;}).join('');
+  return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section"><h2>${esc(t('shopPauseTitle'))}</h2><div class="management-list">${rows}</div></section><section class="management-section"><h2>${esc(t('shopOtherSettings'))}</h2><p class="source-note">${esc(t('shopAdminNote'))}</p><div class="management-list">${['finance-settings','receiving','settings'].map(shopAdminLink).join('')}</div></section></div>`;
+}
+let shopPauseChange=null;
+function shopPauseEditor(scope){
+  const item=(shopBridgeState.pauses||[]).find(pause=>pause.scope===scope);if(!item)return;
+  shopPauseChange={scope,active:!item.active,revision:item.revision,key:crypto.randomUUID().replaceAll('-','')};
+  drawer('shopPause_'+scope,`<p>${esc(t((item.active?'shopResumeText_':'shopStopText_')+scope))}</p>`,btn(item.active?'shopResume':'shopStop','shopPauseConfirm',item.active?'primary':'danger'),'sheet-drawer');
+}
+// The Shop checks the same hash of the action, its target and exact content.
+async function shopPayloadHash(action,target,body){
+  const ordered=value=>Array.isArray(value)?value.map(ordered):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,ordered(value[key])])):value;
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([action,target,ordered(body)])));
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+async function confirmShopPause(){
+  const change=shopPauseChange;if(!change||!inShopContext())return;
+  const current=drawerId,at=epoch,body={active:change.active,expected_revision:change.revision},headers={'Idempotency-Key':change.key};
+  const open=()=>current===drawerId&&at===epoch;
+  let sent=false;
+  try{
+    // Stopping is immediate. Starting again reopens new commitments: Face ID.
+    if(!change.active)headers['X-Step-Up-Receipt']=(await shopBridgeStepUp('shop.set_pause',await shopPayloadHash('shop.set_pause',change.scope,body))).receipt_id;
+    if(!open())return;
+    sent=true;await shopBridgeApi('/pauses/'+change.scope,{method:'POST',body,headers});
+    if(!open())return;
+    shopPauseChange=null;shopBridgeState.overview=null;showSavedAndDismiss();await loadShopData();
+  }catch(error){
+    if(!open()||error.message==='stale')return;
+    if(!sent){showNotice(errorKey(error));return;}
+    shopPauseChange=null;shopBridgeState.overview=null;
+    drawer('shopPause_'+change.scope,statePanel(error.status===409?'changed':error.status>=400?'error':'shopUncertain'));await loadShopData();
+  }
+}
 function shopView(){
   if(!inShopContext())return statePanel('error','',true);
   if(shopBridgeState.error)return `<div class="management-page"><section class="management-section"><p class="alert" role="alert">${esc(t('shopBridgeError'))}</p>${btn('shopRefresh','shopRefresh','primary')}</section></div>`;
+  if(state.route==='shopHome')return shopHomeView();
+  if(state.route==='shopSettings')return shopSettingsView();
   const sectionId=shopRouteSection[state.route];
   const section=(shopBridgeState.overview?.sections||[]).find(item=>item.section===sectionId)||null;
   const counts=section?shopCountRows(section):'';
@@ -5411,10 +5502,13 @@ async function action(name) {
   if(name==='pushEnable'){await enablePush();return;}
   if(name==='mcpRevokeConfirm'){await revokeMcp();return;}
   if(name==='sectionSearch'){openSectionSearch();return;}
-  if(name==='feedback'){await inbox();return;}
+  if(name==='feedback'){if(inShopContext())await shopInbox();else await inbox();return;}
+  if(name==='shopAllSections'){shopAllSections();return;}
+  if(name==='shopPauseConfirm'){await confirmShopPause();return;}
   if(name==='approve'||name==='reject'){await prepareDecision(name);return;}
   if(name==='shopRefresh'){await loadShopData(true);return;}
-  if(name==='openShopPolicy'){contextRoutes.hsk='marketing';await switchContext('hsk');if(workspaceContext==='hsk'&&state.route==='marketing')await marketingEditor('shop_recommendations');return;}
+  // The policy belongs to HSK AI but is read and signed over the open Shop.
+  if(name==='openShopPolicy'){await marketingEditor('shop_recommendations');return;}
   if(name==='userPlatforms'){userPlatformSheet();return;}
   if(name==='applyUserPlatforms'){
     if($('userQuery'))state.query=$('userQuery').value;
@@ -5427,14 +5521,13 @@ async function action(name) {
     state.platforms=[];state.platformCriterion='presence';state.cursor=null;state.previous=[];await load();return;
   }
   if(name==='openSettings'){
-    // One admin panel: settings belong to the HSK AI context.
-    if(inShopContext()){contextRoutes.hsk='system';await switchContext('hsk');}
-    else if(state.route!=='system')await navigateSection('system');
+    const own=inShopContext()?'shopSettings':'system';
+    if(state.route!==own)await navigateSection(own);
     return;
   }
   if(name==='more'){
-    const moreList=inShopContext()?[]:['course','marketing','system'];
-    const sections=moreList.map(route=>managementRow(t(route),'data-route="'+route+'"',{course:'book',marketing:'mega',system:'settings'}[route])).join('');
+    const sections=visibleRoutes().slice(4).map(([route,glyph])=>managementRow(t(route),'data-route="'+route+'"',glyph)).join('')
+      +(inShopContext()?managementRow(t('shopAllSections'),'data-action="shopAllSections"','link'):'');
     const extras=(state.actor.mcp_available?btn('mcpConnections','mcpConnections'):'')+(state.actor.push_available?btn('pushTitle','pushSettings'):'');
     drawer('more',`<div class="more-sheet-content">${brandSwitch('sheet')}${sections?`<div class="more-sheet-list">${sections}</div>`:''}${extras?'<div class="more-sheet-extras">'+extras+'</div>':''}</div>`,btn('install','install')+btn('logout','logout'),'more-drawer');return;
   }
@@ -5747,6 +5840,7 @@ document.addEventListener('click',event=>{
     }
     else if(button.dataset.messageTab){updateMessageLanguage(button.dataset.messageTab);}
     else if(button.dataset.discountTab){switchDiscountTab(button.dataset.discountTab);}
+    else if(button.dataset.shopPause){shopPauseEditor(button.dataset.shopPause);}
     else if(button.dataset.workspaceContext){await switchContext(button.dataset.workspaceContext);}
     else if(button.dataset.route){await navigateSection(button.dataset.route);}
     else if(button.dataset.campaignList){await campaignList(button.dataset.campaignList,Number(button.dataset.before)||null);}
