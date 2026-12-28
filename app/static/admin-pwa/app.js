@@ -136,15 +136,29 @@ function clearPrivate(phase) {
   stopApprovalWatch();stopInboxRefresh();
   cancelAdvancedAnalytics();cancelStatisticsDownload();feedbackLoadId++;
   feedbackStats.data=null;feedbackStats.loading=false;feedbackStats.error=false;
-  epoch++;view++;financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,me:null,overview:null,pauses:null,error:false};resetShopSections();workspaceContext='hsk';contextRoutes={hsk:'home',shop:'shopProducts'};if(isShopRoute(state.route)){state.route='home';sectionBackStack.length=0;}state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
+  epoch++;view++;sectionCache.clear();financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};resetShopSections();state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
   resetTrialRisk();courseData=null;courseLimitDraft=null;courseTrialDraft=null;courseLimitTouched={FREE:false,TRIAL_ACTIVE:false};courseAnalytics=null;courseAnalyticsToken++;courseAnalyticsLoading=false;courseSalesMetrics=null;courseSalesLoading=false;courseSalesError=false;courseSalesToken++;state.phase=phase;state.error=null;render();maskNativePasskeyView(false);
 }
 function releaseManagementMediaPreview(){if(managementMediaPreviewUrl){URL.revokeObjectURL(managementMediaPreviewUrl);managementMediaPreviewUrl=null;}}
+// Last verified answers of this signed-in page: a section opened again shows
+// them at once and reads again behind them. Memory only: nothing is written to
+// disk or to the service worker, and clearPrivate() drops it with the rest.
+const SECTION_CACHE_MS=5*60*1000,sectionCache=new Map();
+const cachedSection=key=>{const hit=sectionCache.get(key);return hit&&Date.now()-hit.at<SECTION_CACHE_MS?hit.data:null;};
+function rememberSection(key,data){
+  sectionCache.delete(key);sectionCache.set(key,{at:Date.now(),data});
+  while(sectionCache.size>24)sectionCache.delete(sectionCache.keys().next().value);
+}
+const sameAnswer=(a,b,ignored=[])=>{const plain=value=>JSON.stringify(value,(key,item)=>ignored.includes(key)?undefined:item);return plain(a)===plain(b);};
+// Anything not known to be a read may have changed the data, so it empties the
+// cache. A new endpoint is therefore safe until it is listed here.
+const readOnlyPath=/^(?:me|analytics|users\/(?:search|detail|payments)|payments\/(?:list|inspect-review)|inbox\/(?:list|unread-count|feedback-detail)|feedback\/categories|lava\/catalog|messages\/preview|push\/list|auth\/passkeys\/list|mcp\/authorizations|shop\/bridge\/assertion|hsk30\/analytics|[a-z0-9-]+\/read)$/;
 const apiTransportErrors=new WeakSet();
 async function api(path, body, {publicAuth=false, method='POST',rawBody=null,extraHeaders={},timeoutMs=15000,requestSignal=null}={}) {
   const current=epoch, control=new AbortController(), timer=setTimeout(()=>control.abort(),timeoutMs);
   const abortExternal=()=>control.abort();
   if(requestSignal?.aborted)control.abort();else requestSignal?.addEventListener('abort',abortExternal,{once:true});
+  const changes=!readOnlyPath.test(path);if(changes)sectionCache.clear();
   try {
     const headers=method==='POST'?{'Content-Type':rawBody?rawBody.type:'application/json',...extraHeaders}:extraHeaders;
     const request={method,credentials:'same-origin',cache:'no-store',redirect:'error',
@@ -181,7 +195,7 @@ async function api(path, body, {publicAuth=false, method='POST',rawBody=null,ext
   } catch(error) {
     if (epoch!==current) throw new ApiError('stale',0);
     throw error;
-  } finally { clearTimeout(timer);requestSignal?.removeEventListener('abort',abortExternal); }
+  } finally {if(changes)sectionCache.clear(); clearTimeout(timer);requestSignal?.removeEventListener('abort',abortExternal); }
 }
 let noticeTimer=null;
 function clearNotice(){clearTimeout(noticeTimer);noticeTimer=null;$('notice')?.classList.remove('show');}
@@ -270,17 +284,27 @@ function auth() {
   }
   return `<main class="auth-wrap"><section class="auth-panel"><div class="brand-logo"><img src="/admin/assets/icon.png" alt=""></div><p class="auth-brand">HSK AI</p>${state.error?`<p class="alert" role="alert">${esc(t(state.error))}</p>`:''}${content}</section></main>`;
 }
-let shopBridgeState={token:null,expiresAt:0,origin:null,me:null,overview:null,pauses:null,error:false};
+let shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};
 // S41/D27: two business contexts in one panel. HSK AI keeps its seven routes;
 // HSK AI SHOP shows exactly its four sections. Each context remembers its own
 // last section; switching never carries a drawer, back step or Shop read over.
 let shopSections={products:null,batches:null,demand:null},shopSectionToken=0;
 function resetShopSections(){shopSections={products:null,batches:null,demand:null};shopSectionToken++;}
-let workspaceContext='hsk',contextRoutes={hsk:'home',shop:'shopProducts'};
+// The chosen business is a place, not private data: a lock, an update or a lost
+// connection must not move the owner. The device keeps only this one word.
+const BUSINESS_KEY='hskai.admin.business';
+function lastBusiness(){try{return localStorage.getItem(BUSINESS_KEY)==='shop'?'shop':'hsk';}catch(_){return 'hsk';}}
+function rememberBusiness(){try{localStorage.setItem(BUSINESS_KEY,workspaceContext);}catch(_){/* storage is off: the choice lasts until the app closes */}}
+let workspaceContext=lastBusiness(),contextRoutes={hsk:'home',shop:'shopProducts'};
 const routes=[['home','home'],['stats','chart'],['users','users'],['payments','wallet'],['course','book'],['marketing','mega'],['system','settings']];
 const shopRoutes=[['shopProducts','bag'],['shopBatches','box'],['shopFinance','wallet'],['shopDemand','chart']];
 const shopRouteSection={shopProducts:'products',shopBatches:'orders',shopFinance:'finance',shopDemand:'demand'};
 function shopBridgeAvailable(){return !!(state.actor?.shop_available&&typeof state.actor.shop_origin==='string'&&state.actor.shop_origin.startsWith('https://'));}
+// After every sign-in: without a bridge the Shop cannot open, so HSK AI does.
+function settleBusiness(){
+  workspaceContext=lastBusiness()==='shop'&&shopBridgeAvailable()?'shop':'hsk';
+  if(!visibleRoutes().some(([key])=>key===state.route))state.route=workspaceContext==='shop'?contextRoutes.shop:'home';
+}
 function inShopContext(){return workspaceContext==='shop'&&shopBridgeAvailable();}
 function isShopRoute(route){return Object.prototype.hasOwnProperty.call(shopRouteSection,route);}
 function visibleRoutes(){return inShopContext()?shopRoutes:routes;}
@@ -302,8 +326,8 @@ async function switchContext(next){
   cancelStatisticsDownload();feedbackLoadId++;feedbackStats.data=null;feedbackStats.loading=false;
   closeDrawer();sectionBackStack.length=0;
   // No Shop data survives a context change: the next visit reads it again.
-  shopBridgeState.me=null;shopBridgeState.overview=null;shopBridgeState.pauses=null;shopBridgeState.error=false;resetShopSections();
-  workspaceContext=next;
+  shopBridgeState.overview=null;shopBridgeState.pauses=null;shopBridgeState.error=false;resetShopSections();
+  workspaceContext=next;rememberBusiness();
   const remembered=contextRoutes[next];
   state.route=visibleRoutes().some(([key])=>key===remembered)?remembered:defaultRoute();
   state.cursor=null;state.previous=[];state.query='';state.segment='all';state.platforms=[];state.platformCriterion='presence';userFilterOpen=false;
@@ -408,7 +432,25 @@ function toggleActionMenu(button,last=false){
 function filterSelect(id,label,value,options){
   return `<label class="compact-filter" for="${id}"><span>${esc(t(label))}</span><select id="${id}">${options.map(([key,text])=>`<option value="${key}" ${value===key?'selected':''}>${esc(t(text))}</option>`).join('')}</select></label>`;
 }
-function statePanel(key, hint='', retry=false) { return `<section class="state-panel"><h2>${esc(t(key))}</h2>${hint?`<p>${esc(t(hint))}</p>`:''}${retry?btn('retry','reload','primary'):''}</section>`; }
+// Placeholders with the geometry of the screen they stand for, so nothing
+// jumps when the answer arrives. Screen readers get one status, not shapes.
+function skeleton(kind='panel'){
+  const bar=size=>`<i class="sk sk-${size}"></i>`,times=(count,html)=>html.repeat(count);
+  const figure=`<div class="sk-card">${bar('half')}${bar('figure')}</div>`;
+  const row=`<div class="sk-row"><span>${bar('half')}${bar('third')}</span>${bar('pill')}</div>`;
+  const card=`<div class="sk-card">${bar('title')}${bar('full')}${bar('half')}</div>`;
+  const rows=count=>`<div class="sk-rows">${times(count,row)}</div>`;
+  const shapes={
+    home:`<div class="grid metrics home-metrics">${times(4,figure)}</div>${rows(1)}`,
+    shop:`<div class="grid metrics shop-metrics">${times(4,figure)}</div>${bar('title')}${rows(2)}`,
+    cards:times(2,card),list:rows(6),rows:rows(3),
+    panel:`${bar('title')}${bar('full')}${bar('half')}${rows(3)}`,
+  };
+  return `<section class="skeleton" role="status" data-skeleton="${esc(kind)}"><span class="screen-reader">${esc(t('loading'))}</span><div class="sk-shapes" aria-hidden="true">${shapes[kind]||shapes.panel}</div></section>`;
+}
+// A change being saved is not a page being read: it keeps its words.
+const savingPanel=()=>`<section class="state-panel" role="status"><h2>${esc(t('loading'))}</h2></section>`;
+function statePanel(key, hint='', retry=false) { if(key==='loading')return skeleton(); return `<section class="state-panel"><h2>${esc(t(key))}</h2>${hint?`<p>${esc(t(hint))}</p>`:''}${retry?btn('retry','reload','primary'):''}</section>`; }
 function metric(label,value,glyph='chart',reason=null) { return `<div class="metric"${reason?` data-state="${esc(reason)}"`:''}><div class="metric-top"><span>${esc(t(label))}</span><span class="metric-icon">${icon(glyph)}</span></div>${reason?`<div class="metric-value metric-state">${esc(t(stateLabels[reason]))}</div>`:`<div class="metric-value">${esc(value ?? '—')}</div>`}</div>`; }
 // Server metric states: a value outside its verified scope is never a number or zero.
 const stateLabels={no_data:'analyticsStateNoData',not_instrumented:'analyticsStateNotInstrumented',attribution_not_audited:'analyticsStateNotAudited',detail_limited:'analyticsStateDetailLimited',not_applicable:'analyticsStateNotApplicable'};
@@ -944,6 +986,7 @@ function userSummary(row){
   const info=fields.map(([key,value])=>'<span class="u-mini-field"><small>'+esc(t(key))+'</small><b>'+esc(value)+'</b></span>').join('');
   return {details,info,access:userAccessBadge(row)};
 }
+const waitingForSection=()=>state.phase==='loading';
 function usersView(){
   const rows=state.rows.map(row=>{
     const {details,access}=userSummary(row);
@@ -956,6 +999,7 @@ function usersView(){
   const search=`<form id="searchForm" class="data-toolbar user-search-toolbar"><label class="screen-reader" for="userQuery">${esc(t('search'))}</label><div class="user-search-box"><button type="submit" class="user-search-icon" aria-label="${esc(t('find'))}" title="${esc(t('find'))}">${icon('search')}</button><input id="userQuery" class="search-input" type="search" enterkeyhint="search" maxlength="80" value="${esc(state.query)}" placeholder="${esc(t('search'))}" autocomplete="off"></div><div class="user-filter-area"><button type="button" class="btn user-filter-icon ${state.segment!=='all'?'is-active':''}" data-user-filter-toggle aria-controls="userFilterPanel" aria-expanded="${userFilterOpen}" aria-label="${esc(t('filters'))}" title="${esc(t('filters'))}">${icon('filter')}<span>${esc(t('filters'))}</span>${state.segment!=='all'?'<i aria-hidden="true"></i>':''}</button><div id="userFilterPanel" class="user-filter-panel" ${userFilterOpen?'':'hidden'}><div class="user-filter-title"><strong>${esc(t('statusFilterTitle'))}</strong>${state.segment!=='all'?`<button type="button" data-user-segment="all" data-user-filter-reset>${esc(t('clearOptionalFilters'))}</button>`:''}<button type="button" class="top-icon-btn user-filter-close" data-user-filter-close aria-label="${esc(t('close'))}">${icon('close')}</button></div><div class="user-filter-choices">${USER_SEGMENTS.map(([segment,key])=>`<button type="button" class="user-filter-choice ${state.segment===segment?'active':''}" aria-pressed="${state.segment===segment}" data-user-segment="${segment}"><span class="choice-box" aria-hidden="true">${state.segment===segment?icon('check'):''}</span>${esc(t(key))}</button>`).join('')}</div><p class="source-note user-filter-note">${esc(t('userFilterAppliesNow'))}</p></div></div></form>${userPlatformRow()}`;
   const headers=['directoryAccount','directoryPeriod','language','level','directoryPlanShort','directoryActivity','entryPlatform','status'];
   const table='<div class="table-wrap user-table-wrap"><table class="data-table user-table directory-table"><thead><tr>'+headers.map(key=>'<th>'+esc(t(key))+'</th>').join('')+'<th aria-hidden="true"></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  if(waitingForSection())return search+skeleton('list');
   return search+(state.rows.length?table+`<div class="user-cards">${cards}</div><p class="source-note directory-note">${esc(t('entryPlatformNote'))}</p>`:usersEmptyPanel())+pager();
 }
 
@@ -980,7 +1024,7 @@ function paymentsView(){
   const field=(label,value)=>`<span class="u-mini-field"><small>${esc(t(label))}</small><b>${esc(value)}</b></span>`;
   const head=state.rows.map(row=>`<tr class="payment-row"><td><button type="button" class="directory-row-link" ${open(row)}><strong>${esc(row.name||'—')}</strong></button></td><td>${esc(userSelectedDuration(row.plan_type))}</td><td><strong>${esc(money(row.amount,row.currency))}</strong></td><td><strong>${esc(paymentMethodName(row.payment_method))}</strong></td><td><span class="pill ${paymentTone[row.status]||'gray'}">${esc(t(row.status))}</span></td><td>${esc(shortStamp(row.submitted_at))}</td><td><strong>${esc(paymentPlatform(row.source))}</strong></td><td class="row-chevron">${icon('chevron')}</td></tr>`).join('');
   const cards=state.rows.map(row=>`<button type="button" class="payment-card" ${open(row)}><span class="payment-card-top"><strong>${esc(row.name||'—')}</strong><b>${esc(money(row.amount,row.currency))}</b>${icon('chevron')}</span><span class="payment-card-fields">${field('paymentTariff',userSelectedDuration(row.plan_type))}${field('source',paymentMethodName(row.payment_method))}${field('paymentSent',shortStamp(row.submitted_at))}${field('platform',paymentPlatform(row.source))}</span></button>`).join('');
-  return `<div class="segment-chips payment-status-filters">${['pending','approved','rejected'].map(status=>`<button type="button" class="segment-chip ${state.status===status?'active':''}" aria-pressed="${state.status===status}" data-status="${status}">${esc(t(status))}</button>`).join('')}</div>${state.rows.length?`<div class="table-wrap payment-table-wrap"><table class="data-table payment-table directory-table"><thead><tr>${['directoryAccount','paymentTariff','amount','source','status','paymentSent','platform'].map(key=>`<th>${esc(t(key))}</th>`).join('')}<th aria-hidden="true"></th></tr></thead><tbody>${head}</tbody></table></div><div class="payment-cards">${cards}</div>`:statePanel('empty')}${pager()}`;
+  return `<div class="segment-chips payment-status-filters">${['pending','approved','rejected'].map(status=>`<button type="button" class="segment-chip ${state.status===status?'active':''}" aria-pressed="${state.status===status}" data-status="${status}">${esc(t(status))}</button>`).join('')}</div>${waitingForSection()?skeleton('list'):state.rows.length?`<div class="table-wrap payment-table-wrap"><table class="data-table payment-table directory-table"><thead><tr>${['directoryAccount','paymentTariff','amount','source','status','paymentSent','platform'].map(key=>`<th>${esc(t(key))}</th>`).join('')}<th aria-hidden="true"></th></tr></thead><tbody>${head}</tbody></table></div><div class="payment-cards">${cards}</div>`:statePanel('empty')}${waitingForSection()?'':pager()}`;
 }
 // Penpot «Тўлов тафсилотлари»: a read-only sheet for settled and provider rows.
 function openPaymentDetail(id){
@@ -1162,7 +1206,7 @@ let trialRiskOpen=false;
 function renderCourseView(){
   const tabs=[['tracks','tracks'],['access','access'],['trial','trial'],['experiment','experiment']];
   const tabBar=`<div class="subtabs page-tabs course-subtabs" role="tablist" aria-label="${esc(t('course'))}">${tabs.map(([id,key])=>`<button type="button" role="tab" aria-selected="${state.courseTab===id}" class="subtab ${state.courseTab===id?'active':''}" data-course-tab="${id}">${esc(cx(key))}</button>`).join('')}</div>`;
-  if(!courseData)return tabBar+statePanel('loading');
+  if(!courseData||waitingForSection())return tabBar+skeleton('cards');
   const h=courseData.hsk30,a=courseData.course_access,limits=courseData.limits;
   let body='';
   const card=(title,badge,inner)=>`<section class="panel course-card"><div class="course-card-top"><h2>${esc(title)}</h2>${badge}</div>${inner}</section>`;
@@ -1262,7 +1306,7 @@ async function prepareCourseLimits(trial=false){
   }
   if(!supportsPasskey()){showNotice('passkeyUnsupported');return;}
   const current=drawerId,at=epoch;
-  drawer(trial?'trialSaving':'limitSaving',statePanel('loading'));
+  drawer(trial?'trialSaving':'limitSaving',savingPanel());
   try{
     const prepared=await api('limits/prepare',change);
     if(current!==drawerId||at!==epoch||!state.actor)return;
@@ -1542,31 +1586,31 @@ async function loadShopData(force=false){
   if(!inShopContext()||!isShopRoute(state.route)){state.phase='ready';state.error='error';render();return;}
   // A forced refresh drops the cached bearer and lists before this read takes
   // its own token, so the read that follows is never judged stale by itself.
-  if(force){shopBridgeState.token=null;shopBridgeState.me=null;resetShopSections();}
+  if(force){shopBridgeState.token=null;shopBridgeState.overview=null;resetShopSections();}
   const current=++view,authEpoch=epoch,route=state.route,token=++shopSectionToken;
-  state.phase='loading';state.error=null;shopBridgeState.error=false;
-  render();
+  const known=shopBridgeState.overview&&Date.now()-shopBridgeState.readAt<SECTION_CACHE_MS?shopBridgeState.overview:null;
+  state.phase=known?'ready':'loading';state.error=null;shopBridgeState.error=false;
   const list=route==='shopProducts'?['products','/products']:route==='shopBatches'?['batches','/logistics/batches']:route==='shopDemand'?['demand',shopDemandPath()]:null;
-  if(list)shopSections[list[0]]={loading:true,error:false,data:null};
+  // The counts and the list read a moment ago stay on screen while both are read
+  // again; leaving the Shop still drops them (S41).
+  const kept=known&&list?shopSections[list[0]]?.data||null:null;
+  if(list)shopSections[list[0]]={loading:!kept,error:false,data:kept};
+  render();
   const stale=()=>current!==view||authEpoch!==epoch||!state.actor||token!==shopSectionToken||state.route!==route;
   // The section list loads beside the overview; its failure stays inside its
   // own panel and never hides the counts, queue or pauses that did load.
   const sectionRead=list?shopBridgeApi(list[1]).then(data=>{
-    if(!stale()){shopSections[list[0]]={loading:false,error:false,data};if(state.phase==='ready')render();}
+    if(!stale()){shopSections[list[0]]={loading:false,error:false,data};if(state.phase==='ready'&&!(kept&&sameAnswer(kept,data)))render();}
   },()=>{if(!stale()){shopSections[list[0]]={loading:false,error:true,data:null};if(state.phase==='ready')render();}}):null;
   try{
-    const [me,overview]=await Promise.all([
-      shopBridgeState.me?Promise.resolve(shopBridgeState.me):shopBridgeApi('/me'),
-      shopBridgeApi('/overview'),
-    ]);
+    const overview=await shopBridgeApi('/overview');
     if(stale())return;
-    shopBridgeState.me=me;
     shopBridgeState.overview=overview&&Array.isArray(overview.sections)?overview:null;
-    shopBridgeState.pauses=Array.isArray(overview?.pauses)?overview.pauses:[];
-    state.phase='ready';render();
+    shopBridgeState.pauses=Array.isArray(overview?.pauses)?overview.pauses:[];shopBridgeState.readAt=Date.now();
+    state.phase='ready';if(!known||!sameAnswer(known,overview,['generated_at','as_of','age_seconds']))render();
   }catch(error){
     if(stale())return;
-    shopBridgeState.error=true;state.phase='ready';render();
+    shopBridgeState.error=true;shopBridgeState.overview=null;state.phase='ready';render();
   }
   if(sectionRead)await sectionRead;
 }
@@ -1581,8 +1625,8 @@ function shopDemandPath(){
 }
 function shopDemandPanel(){
   const entry=shopSections.demand;
-  if(!entry||entry.loading)return `<p class="source-note" role="status">${esc(t('loading'))}</p>`;
-  if(entry.error)return `<p class="alert" role="alert">${esc(t('shopSectionError'))}</p>`;
+  if(!entry||entry.loading)return skeleton('rows');
+  if(entry.error)return shopListError();
   const funnel=entry.data&&typeof entry.data.funnel==='object'&&entry.data.funnel?entry.data.funnel:{};
   const rows=shopFunnelKeys.map(key=>courseMetric(t('shopFunnel_'+key),shopValue(funnel[key]),'')).join('');
   const unmet=entry.data?.unmetDemand;
@@ -1605,15 +1649,18 @@ function shopQueueRows(sectionId){
     return `<div class="management-row shop-queue-row"><strong>${esc(adminCopy['shopKind_'+item.kind]||item.kind||'—')}<small>${esc(item.order_ref||item.target_kind||'')} · ${esc(date(item.created_at))}</small></strong><span class="pill ${tone}">${esc(reason)}</span></div>`;
   }).join('')}</div>`;
 }
+// Only a stopped Shop is news: a running one needs no line in every section.
 function shopPauseStrip(){
-  const pauses=Array.isArray(shopBridgeState.pauses)?shopBridgeState.pauses:[];
-  if(!pauses.length)return '';
-  return `<div class="shop-pauses" role="status">${pauses.map(item=>`<span class="pill ${item.active?'red':'green'}">${esc(adminCopy['shopPause_'+item.scope]||t('shopPauses'))}: ${esc(t(item.active?'shopPaused':'shopActive'))}</span>`).join('')}</div>`;
+  const stopped=(Array.isArray(shopBridgeState.pauses)?shopBridgeState.pauses:[]).filter(item=>item.active);
+  if(!stopped.length)return '';
+  return `<div class="shop-pauses" role="status">${stopped.map(item=>`<span class="pill red">${esc(adminCopy['shopPause_'+item.scope]||t('shopPauses'))}: ${esc(t('shopPaused'))}</span>`).join('')}</div>`;
 }
+// Every section reads again when it opens, so the button appears only here.
+const shopListError=()=>`<p class="alert" role="alert">${esc(t('shopSectionError'))}</p>${btn('shopRefresh','shopRefresh')}`;
 function shopListPanel(kind){
   const entry=shopSections[kind];
-  if(!entry||entry.loading)return `<p class="source-note" role="status">${esc(t('loading'))}</p>`;
-  if(entry.error)return `<p class="alert" role="alert">${esc(t('shopSectionError'))}</p>`;
+  if(!entry||entry.loading)return skeleton('rows');
+  if(entry.error)return shopListError();
   if(kind==='products'){
     const rows=Array.isArray(entry.data?.products)?entry.data.products:[];
     if(!rows.length)return `<p class="source-note">${esc(t('empty'))}</p>`;
@@ -1636,37 +1683,68 @@ function shopView(){
   if(shopBridgeState.error)return `<div class="management-page"><section class="management-section"><p class="alert" role="alert">${esc(t('shopBridgeError'))}</p>${btn('shopRefresh','shopRefresh','primary')}</section></div>`;
   const sectionId=shopRouteSection[state.route];
   const section=(shopBridgeState.overview?.sections||[]).find(item=>item.section===sectionId)||null;
-  const me=shopBridgeState.me||{};
-  const head=`<div class="shop-context-head"><span class="source-note">${esc(t('shopOperator'))}: ${esc(me.display_name||'—')} · ${esc(t('shopSessionUntil'))}: ${esc(me.session_expires_at?date(me.session_expires_at):'—')}</span>${btn('shopRefresh','shopRefresh')}</div>`;
   const counts=section?shopCountRows(section):'';
   const availability=!section?`<p class="source-note">${esc(t('shopUnknown'))}</p>`:section.available?'':`<p class="source-note">${esc(t('shopSectionPending'))}</p>`;
   const list=state.route==='shopProducts'?'products':state.route==='shopBatches'?'batches':null;
   // S11.05a: Demand & Recommendations links to the parent-owned learner policy.
   const demand=state.route==='shopDemand'?`<section class="management-section"><h2>${esc(t('shopDemandFunnel'))}</h2>${shopDemandPanel()}</section><section class="management-section"><h2>${esc(t('shopRecommendations'))}</h2>${managementRow(t('shopRecommendationPolicy'),'data-action="openShopPolicy"','sliders')}</section>`:'';
-  return `<div class="management-page shop-page">${head}${shopPauseStrip()}${availability}${counts?`<div class="grid metrics shop-metrics">${counts}</div>`:''}<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(sectionId)}</section>${list?`<section class="management-section"><h2>${esc(t(list==='products'?'shopProductList':'shopBatchList'))}</h2>${shopListPanel(list)}</section>`:''}${demand}</div>`;
+  return `<div class="management-page shop-page">${shopPauseStrip()}${availability}${counts?`<div class="grid metrics shop-metrics">${counts}</div>`:''}<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(sectionId)}</section>${list?`<section class="management-section"><h2>${esc(t(list==='products'?'shopProductList':'shopBatchList'))}</h2>${shopListPanel(list)}</section>`:''}${demand}</div>`;
 }
-function content() { if(state.error) return statePanel(state.error,'',true);if(state.phase==='loading') return (state.route==='stats'?statsCategoryNav():'')+statePanel('loading');if(isShopRoute(state.route))return shopView();return ['course','system','marketing'].includes(state.route)?managementView():['home','stats'].includes(state.route)?statsView():state.route==='users'?usersView():financeView(); }
+// The section's own tabs, filters and search stay in place while it is read.
+function loadingView(){
+  if(state.route==='stats')return statsCategoryNav()+skeleton('cards');
+  if(state.route==='users')return usersView();
+  if(state.route==='payments')return financeView();
+  if(state.route==='course')return managementView();
+  return skeleton(state.route==='home'?'home':isShopRoute(state.route)?'shop':'cards');
+}
+function content() { if(state.error) return statePanel(state.error,'',true);if(state.phase==='loading') return loadingView();if(isShopRoute(state.route))return shopView();return ['course','system','marketing'].includes(state.route)?managementView():['home','stats'].includes(state.route)?statsView():state.route==='users'?usersView():financeView(); }
+function sectionRequest(){
+  if(['home','stats'].includes(state.route))return ['analytics',{section:state.route==='home'?'home':state.statsTab,period:state.period,platform:state.platform}];
+  if(state.route==='users')return ['users/search',{query:state.query,segment:state.segment,...(state.platforms.length?{platforms:state.platforms}:{}),...(state.platforms.length&&state.platformCriterion!=='presence'?{platform_criterion:state.platformCriterion}:{}),before_id:state.cursor,limit:30}];
+  return ['payments/list',{status:state.status,before_id:state.cursor,limit:30}];
+}
+function showSection(data){
+  if(['home','stats'].includes(state.route))state.stats=data;else{state.rows=data.items;state.next=data.next_before_id;}
+  state.phase='ready';state.error=null;
+}
+// An answer that arrives behind a visible screen must not close the menu the
+// owner has open or drop the text being typed.
+const menuOpen=()=>!!document.querySelector('#root .action-menu:not([hidden])');
+function renderKeepingInput(){
+  const active=document.activeElement,typing=active?.id&&$('root').contains(active)&&active.matches('input')?{id:active.id,value:active.value,at:active.selectionStart}:null;
+  render();
+  const field=typing&&$(typing.id);
+  if(field){field.value=typing.value;field.focus({preventScroll:true});try{field.setSelectionRange(typing.at,typing.at);}catch(_){/* not a text field */}}
+}
 async function load() {
   cancelAdvancedAnalytics();cancelStatisticsDownload();feedbackLoadId++;feedbackStats.loading=false;feedbackStats.data=null;
-  if(!state.actor) return;const current=++view, authEpoch=epoch;state.phase='loading';state.error=null;render();
+  if(!state.actor) return;
   if(isShopRoute(state.route)){await loadShopData();return;}
   if(state.route==='course'){await loadCourseData();return;}
+  const current=++view, authEpoch=epoch;state.error=null;
   resetTrialRisk();
   if(state.route==='marketing'&&state.marketingTab==='placements'){adPlacementsData=null;void loadAdPlacements();}
-   if(['system','marketing'].includes(state.route)||(state.route==='payments'&&state.financeTab!=='payments')){state.phase='ready';render();return;}
+  if(['system','marketing'].includes(state.route)||(state.route==='payments'&&state.financeTab!=='payments')){state.phase='ready';render();return;}
+  const [path,body]=sectionRequest(),key=path+JSON.stringify(body),known=cachedSection(key);
+  if(known)showSection(known);else state.phase='loading';
+  render();
+  const stale=()=>current!==view||authEpoch!==epoch||!state.actor;
   try {
-    const data=await api(['home','stats'].includes(state.route)?'analytics':state.route==='users'?'users/search':'payments/list',
-      ['home','stats'].includes(state.route)?{section:state.route==='home'?'home':state.statsTab,period:state.period,platform:state.platform}:state.route==='users'?{query:state.query,segment:state.segment,...(state.platforms.length?{platforms:state.platforms}:{}),...(state.platforms.length&&state.platformCriterion!=='presence'?{platform_criterion:state.platformCriterion}:{}),before_id:state.cursor,limit:30}:{status:state.status,before_id:state.cursor,limit:30});
-    if(current!==view||authEpoch!==epoch) return;
-    if(['home','stats'].includes(state.route)) state.stats=data; else {state.rows=data.items;state.next=data.next_before_id;}
-    state.phase='ready';render();
+    const data=await api(path,body);
+    if(stale())return;
+    rememberSection(key,data);
+    if(!known||!sameAnswer(known,data)){
+      while(known&&menuOpen()){await new Promise(resolve=>setTimeout(resolve,200));if(stale())return;}
+      showSection(data);renderKeepingInput();
+    }
     if(state.route==='stats'&&state.statsTab==='report'&&!feedbackStats.data&&!feedbackStats.loading)loadFeedbackStats();
-  } catch(error) {if(current!==view||authEpoch!==epoch||!state.actor) return;state.phase='ready';state.error='error';render();}
+  } catch(error) {if(stale())return;sectionCache.delete(key);state.phase='ready';state.error='error';render();}
 }
 async function boot() {
   if(!navigator.onLine){clearPrivate('offline');return;}
   clearPrivate('loading');const current=epoch;
-  try {state.actor=await api('me',null,{method:'GET',publicAuth:true});if(current!==epoch)return;state.phase='ready';
+  try {state.actor=await api('me',null,{method:'GET',publicAuth:true});if(current!==epoch)return;state.phase='ready';settleBusiness();
     // Warm dashboard metrics and inbox independently after the biometric gate:
     // a slow unread query must never block the main dashboard from loading.
     // Never block the dashboard or raise a permission prompt during sign-in.

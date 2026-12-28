@@ -943,11 +943,10 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await page.set_viewport_size({'width':1440,'height':1000})
         await page.locator('[data-action=platform]').click()
         await page.locator('[data-platform=iphone_pwa]').click()
-        await expect(page.locator('#content .state-panel')).to_be_visible()
-        # The pending panel also matches .state-panel. Wait for the actual
-        # platform result before opening a menu that settlement would replace.
-        loading_label=await page.evaluate('window.HSKAI_ADMIN_I18N.uz.loading')
-        await expect(page.locator('#content .state-panel h2',has_text=loading_label)).to_have_count(0)
+        # Wait for the actual platform result before opening a menu that
+        # settlement would replace.
+        await expect(page.locator('#content .skeleton')).to_have_count(0)
+        await expect(page.locator('#content .analytics-panel, #content .state-panel').first).to_be_visible()
         await expect(page.locator('.metric')).to_have_count(0)
         await page.locator('[data-action=platform]').click()
         await page.locator('[data-platform=overall]').click()
@@ -1240,9 +1239,9 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         for language in ('uz',):
             labels=await page.evaluate(f"window.HSKAI_ADMIN_I18N.{language}")
             states={labels[key] for key in ('analyticsStateNoData','analyticsStateNotInstrumented','analyticsStateNotAudited','analyticsStateNotApplicable','analyticsStateDetailLimited')}
-            # The loading panel is also a .state-panel: wait for each read to settle, or
+            # Wait for each read to settle, or
             # its late render replaces the header and closes the next platform menu.
-            loading=page.locator('#content .state-panel h2').filter(has_text=labels['loading'])
+            loading=page.locator('#content .skeleton')
             for platform in ('android','telegram','iphone_pwa'):
                 await page.locator('[data-action=platform]').click()
                 await page.locator(f'[data-platform={platform}]').click()
