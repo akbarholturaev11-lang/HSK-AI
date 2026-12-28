@@ -11,6 +11,7 @@ from __future__ import annotations
 import re
 from functools import lru_cache
 from pathlib import Path
+from threading import Lock
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -31,6 +32,7 @@ CHECK_WORDS = range(3, 6)
 OPTIONS = 3
 PUNCTUATION = re.compile(r"[，。！？、：；…“”《》·—]+")
 NO_MEDIA = "media: no video, light copy or poster"
+_READING = Lock()  # a request right after a start waits for the reading that has begun, it does not begin its own
 MEDIA_NAME = re.compile(r"[a-z0-9-]+/\d+-[0-9a-f]{12}\.(mp4|webp)")
 
 
@@ -241,10 +243,28 @@ def everything() -> list[Series]:
     return [load(path) for path in sorted(ROOT.glob("*.json"))]
 
 
+class _Name(BaseModel):
+    """The few fields that stay known of a file nobody gets any more. The rest of it is never built."""
+
+    id: str
+    zh: str
+    replaced_by: str = ""
+
+
+def _name(path: Path) -> _Name:
+    return _Name.model_validate_json(path.read_text(encoding="utf-8"))
+
+
 @lru_cache(maxsize=1)
 def names() -> dict[str, str]:
     """The Chinese name of every series, also of those that nobody gets any more."""
-    return {one.id: one.zh for one in everything()}
+    return {one.id: one.zh for one in map(_name, sorted(ROOT.glob("*.json")))}
+
+
+@lru_cache(maxsize=1)
+def _kept(folder: Path) -> tuple[Series, ...]:
+    """Every series that no longer edition replaced, built once: the lists of ``published`` share its texts."""
+    return tuple(load(path) for path in sorted(folder.glob("*.json")) if not _name(path).replaced_by)
 
 
 @lru_cache(maxsize=2)
@@ -252,8 +272,10 @@ def published(preview: bool = False) -> tuple[Series, ...]:
     """Every series a learner may see. A file changes only with a release of the server.
 
     ``preview``: also the hidden parts that have their media, for the accounts that check them on a real phone.
+    Both lists hold the same lines and words, which take megabytes: read them, never change them in place.
     """
-    series = [one for one in everything() if not one.replaced_by]
+    with _READING:
+        series = _kept(ROOT)
     if preview:
         series = [one.model_copy(update={"hidden": False, "parts": [
             part.model_copy(update={"hidden": not part.video}) for part in one.parts]}) for one in series]

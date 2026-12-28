@@ -6,7 +6,9 @@ import re
 import shutil
 import subprocess
 import tempfile
+import time
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
@@ -227,6 +229,36 @@ class PublishedTests(unittest.TestCase):
             self.assertEqual([part.n for one in content.published(True) for part in one.shown], [1])
             settings = SimpleNamespace(COURSE_STORIES_MEDIA_URL="https://media.test", COURSE_STORIES_ALLOWLIST="7")
             self.assertEqual([course_training_hub.series(settings, SimpleNamespace(id=uid)) for uid in (7, 8)], [1, 0])
+
+    def test_the_texts_are_in_memory_once(self):
+        """They take megabytes: neither the accounts that check hidden parts nor Admin bring a second copy, and nobody
+        builds a film that was replaced. What the learners see stays closed to them after the others have looked."""
+        film = demo()
+        film.hidden = False
+        film.parts.append(film.parts[0].model_copy(update={"n": 2, "hidden": True}))
+        short = film.model_copy(update={"id": "fire-short", "replaced_by": film.id})
+        load, built = content.load, []
+
+        def slowly(path):
+            built.append(path.stem)
+            time.sleep(0.05)
+            return load(path)
+
+        with tempfile.TemporaryDirectory() as folder, patch.object(content, "ROOT", Path(folder)), \
+                patch.object(content, "load", slowly):
+            for one in (film, short):
+                (Path(folder) / f"{one.id}.json").write_text(one.model_dump_json(), encoding="utf-8")
+            for cached in (content.published, content.names):
+                cached.cache_clear()
+                self.addCleanup(cached.cache_clear)
+            with ThreadPoolExecutor(2) as both:  # the start of the server and a request that comes during it
+                learners, testers = both.map(content.published, (False, True))
+            self.assertEqual(content.names(), {film.id: film.zh, short.id: film.zh})
+            self.assertEqual(built, [film.id])
+            self.assertEqual([[part.n for part in one.shown] for one in (*learners, *testers)], [[1], [1, 2]])
+            for mine, theirs in zip(learners[0].parts, testers[0].parts, strict=True):
+                self.assertIs(mine.lines, theirs.lines)
+                self.assertIs(mine.words, theirs.words)
 
     def test_the_same_film_is_there_once(self):
         """The four parts brought out first are the parts 4-7 of the whole film, so nobody meets a scene twice."""
