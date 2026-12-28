@@ -1016,6 +1016,31 @@ REFERENCE_LINK_LABELS = {
 # Web releases are identified by source revision rather than an invented app version.
 PUBLIC_RELEASES = (
     {
+        "id": "android-1-7-39-lenta-trenirovka",
+        "date": "2026-12-28",
+        "kind": "major",
+        "version": "1.7.39",
+        "platform": "Android",
+        "source_url": "https://hskai.app/api/v3/apps/public-status",
+        "copy": {
+            "uz": {
+                "title": "Android ilovasida endi Lenta va Trenirovka bor",
+                "summary": "1.7.39 versiyasida xitoycha seriallar va hamma mashqlar alohida bo‘limga chiqdi.",
+                "body": "Lentada qisqa videolarni iyeroglif, pinyin va tarjimasi bilan ko‘rasiz: so‘zni bosib tinglash yoki lug‘atga saqlash mumkin. Trenirovkada AI bilan suhbat, lug‘at, HSK testi, iyeroglif tanish, talaffuz va xatolar bir joyda. Kurs yo‘lida darslar orasida mashq, video va AI suhbati qadamlari paydo bo‘ldi. 1.7.39 hskai.app’dagi rasmiy yuklab olish sahifasidan beriladi; Google Play’da yangilanish Google tekshiruvidan keyin chiqadi.",
+            },
+            "ru": {
+                "title": "В приложении для Android появились Лента и Тренировка",
+                "summary": "В версии 1.7.39 китайские сериалы и вся практика вынесены в отдельные разделы.",
+                "body": "В Ленте короткие видео идут с иероглифами, пиньинем и переводом: слово можно нажать, послушать и сохранить в словарь. В Тренировке собраны разговор с AI, словарь, тест HSK, распознавание иероглифов, произношение и работа над ошибками. На пути курса между уроками появились шаги: упражнение, видео и разговор с AI. Версия 1.7.39 доступна на официальной странице загрузки hskai.app; в Google Play обновление выйдет после проверки Google.",
+            },
+            "tg": {
+                "title": "Дар барномаи Android акнун Лента ва Тренировка ҳаст",
+                "summary": "Дар версияи 1.7.39 сериалҳои чинӣ ва ҳамаи машқҳо бахши алоҳида шуданд.",
+                "body": "Дар Лента видеоҳои кӯтоҳ бо иероглиф, пинйин ва тарҷума меоянд: калимаро пахш карда гӯш кардан ё ба луғат нигоҳ доштан мумкин аст. Дар Тренировка сӯҳбат бо AI, луғат, тести HSK, шинохти иероглиф, талаффуз ва кор бо хатоҳо дар як ҷо ҷамъ шудаанд. Дар роҳи курс байни дарсҳо қадамҳо пайдо шуданд: машқ, видео ва сӯҳбат бо AI. Версияи 1.7.39 дар саҳифаи расмии боргирии hskai.app дастрас аст; дар Google Play навсозӣ пас аз санҷиши Google мебарояд.",
+            },
+        },
+    },
+    {
         "id": "learn-in-computer-browser",
         "date": "2026-12-27",
         "kind": "major",
