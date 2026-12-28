@@ -1637,6 +1637,8 @@ async function loadShopData(force=false){
   const sectionRead=list?Promise.all([shopBridgeApi(list[1]),list[0]==='demand'?null:loadShopUi()]).then(([data])=>{
     if(!stale()){shopSections[list[0]]={loading:false,error:false,data};if(state.phase==='ready'&&!(kept&&sameAnswer(kept,data)))render();}
   },()=>{if(!stale()){shopSections[list[0]]={loading:false,error:true,data:null};if(state.phase==='ready')render();}}):null;
+  // Finance has no list of its own yet; its rate row opens a sheet from there.
+  if(route==='shopFinance')void loadShopUi().catch(()=>{});
   try{
     const overview=await shopBridgeApi('/overview');
     if(stale())return;
@@ -1704,9 +1706,10 @@ const shopDuties=[['finance','payments_to_confirm','shopFinance','wallet'],['ord
 function shopHomeView(){
   const asked=(shopBridgeState.overview?.queue?.items||[]).filter(item=>item.section==='products').length;
   const row=(label,count,attributes,glyph)=>managementRow(label,attributes,glyph,String(count));
-  // A quote that waits for the owner's yes opens here, without a list between.
+  // An order that waits for the owner's yes or purchase opens here, without a list between.
+  const listed=(shopSections.orders?.data?.items||[]),named={to_quote:listed.filter(item=>item.quote_prepared).length,to_purchase:listed.filter(item=>item.to_purchase).length};
   const prepared=shopUi&&shopSections.orders?.data?shopUi.waitingOrders(shopSections.orders.data):[];
-  const duties=prepared.join('')+shopDuties.map(([section,key,route,glyph])=>{const known=shopCount(section,key),count=known&&key==='to_quote'?known-prepared.length:known;
+  const duties=prepared.join('')+shopDuties.map(([section,key,route,glyph])=>{const known=shopCount(section,key),count=known&&prepared.length&&named[key]?known-named[key]:known;
     return count>0?row(t('shopCount_'+key),count,route?`data-route="${route}"`:'data-shop="letters"',glyph):'';}).join('')+(asked?row(t('shopProductQuestions'),asked,'data-route="shopProducts"','bag'):'');
   const figures=[['orders','open'],['orders','in_transit'],['products','products_published'],['products','products_draft']].map(([section,key])=>courseMetric(t('shopCount_'+key),shopValue(shopCount(section,key)),'')).join('');
   return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section shop-duties"><h2>${esc(t('shopQueue'))}</h2>${duties?`<div class="management-list">${duties}</div>`:`<p class="source-note">${esc(t('shopQueueEmpty'))}</p>`}</section><div class="grid metrics shop-metrics">${figures}</div></div>`;
@@ -1789,7 +1792,8 @@ function shopView(){
   const availability=!section?`<p class="source-note">${esc(t('shopUnknown'))}</p>`:section.available?'':`<p class="source-note">${esc(t('shopSectionPending'))}</p>`;
   // S11.05a: Demand & Recommendations links to the parent-owned learner policy.
   const demand=state.route==='shopDemand'?`<section class="management-section"><h2>${esc(t('shopDemandFunnel'))}</h2>${shopDemandPanel()}</section><section class="management-section"><h2>${esc(t('shopRecommendations'))}</h2>${managementRow(t('shopRecommendationPolicy'),'data-action="openShopPolicy"','sliders')}</section>`:'';
-  return `<div class="management-page shop-page">${shopPauseStrip()}${availability}${counts?`<div class="grid metrics shop-metrics">${counts}</div>`:''}<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(sectionId)}</section>${demand}</div>`;
+  const rate=state.route==='shopFinance'?`<section class="management-section"><div class="management-list">${managementRow(t('shopRate'),'data-shop="rate" data-arg="finance"','wallet')}</div></section>`:'';
+  return `<div class="management-page shop-page">${shopPauseStrip()}${availability}${counts?`<div class="grid metrics shop-metrics">${counts}</div>`:''}<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(sectionId)}</section>${rate}${demand}</div>`;
 }
 // The section's own tabs, filters and search stay in place while it is read.
 function loadingView(){

@@ -29,11 +29,15 @@ const words={
   laklakSales:'LakLak савдоси',sales:'Сотилган',returns:'Қайтган',gross:'Савдо',fees:'Комиссия',settled:'Ўтказилган',receivable:'Олишимиз керак',today:'Бугун',week:'Ҳафта',month:'Ой',allTime:'Барчаси',
   // orders
   requests:'Сўровлар',going:'Жараёнда',done:'Тугаган',noOrders:'Бу ерда буюртма йўқ.',letters:'Мижоз хатлари',returnsTitle:'Қайтаришлар',shipments:'Жўнатмалар',pieces:'дона',
-  request:'Мижоз сўрови',quote:'Нарх таклифи',goodsCost:'Маҳсулот нархи',freight:'Карго',freightDirect:'Мижоз каргога ўзи тўлайди',serviceFee:'Хизмат ҳақи',total:'Мижоз тўлайди',pickup:'Олиб кетиш жойи',
+  request:'Мижоз сўрови',quote:'Нарх таклифи',goodsCost:'Маҳсулот нархи',freight:'Карго',freightDirect:'Мижоз каргога ўзи тўлайди',serviceFee:'Хизмат ҳақи',total:'Мижоз тўлайди',totalPaid:'Мижоз тўлади',pickup:'Олиб кетиш жойи',
   quoteWaits:'Нарх ҳали тайёр эмас.',quoteWhere:'Нархни ҳозирча дўконнинг ўз панелида тайёрлайсиз.',rateMissing:'Валюта курси ёки карго нархи тасдиқланмаган, шунинг учун жами сумма чиқмади.',customerNotReady:'Нарх тайёр, лекин мижоз шартларни ҳали қабул қилмаган ёки манзили йўқ.',
   sendQuote:'Мижозга юбориш',quoteSent:'Нарх мижозга юборилди',reject:'Рад этиш',rejectAsk:'Сўров ёпилади. Мижоз буни буюртма саҳифасида кўради.',rejectReason:'Сабаби',notFound:'Топилмади',notOurs:'Бундай маҳсулот сотмаймиз',rejected:'Рад этилди',
   withdraw:'Таклифни қайтариб олиш',withdrawAsk:'Мижоз бу нархни қабул қила олмайди. Янги нарх юборишингиз мумкин.',withdrawn:'Таклиф қайтариб олинди',
-  buy:'Сотиб олиш',buyLimit:'Чегараси',bought:'Сотиб олинган нархи',openSeller:'Сотувчини очиш',validTill:'Муддати',
+  buy:'Сотиб олиш',buyLimit:'Кўпи билан',bought:'Сотиб олинган нархи',openSeller:'Сотувчини очиш',validTill:'Муддати',
+  recordPurchase:'Харидни ёзиш',supplierOrder:'Сотувчидаги буюртма рақами',paidSum:'Жами тўланган',boughtOn:'Сотиб олинган кун',purchaseProof:'Харид расми ёки чеки',purchaseRecorded:'Харид ёзилди',
+  purchaseUnclear:'Харид ўтгани аниқ эмас',purchaseHeld:'Аниқ бўлгунча қайта сотиб олиш ёпиқ',notBought:'Сотиб олинмади',purchaseOpen:'Сотиб олиш яна очиқ',badPurchase:'Рақам, сумма ва расмни киритинг.',
+  exact:'Аниқ тури',over:'Келишилгандан қиммат',unused:'Мижозга қайтариладиган фарқ',cancelAsked:'Мижоз бекор қилишни сўради. Сотиб олманг.',
+  rate:'Валюта курси',rateNow:'Ҳозирги курс',rateHint:'Хитой нархи шу курс билан ҳисобланади. Курс 3 кун амал қилади.',rateOf:'Нечи сомони',rateProof:'Курс кўринган расм',rateSaved:'Курс сақланди',noRate:'Курс киритилмаган.',yuan:'1 юан',dollar:'1 доллар',badRate:'Курс ва расмни киритинг.',
   parcels:'Қутилар',trackCode:'Трек рақами',carrier:'Карго',arrived:'Етиб келган',noShipments:'Жўнатма йўқ.',noParcels:'Қути йўқ.',warehouseReady:'Олиб кетишга тайёр',warehouseProof:'Омбор расми',giveBy:'Нима кўрсатиб олади',byPhone:'Телефон',byNamePhone:'Исм ва телефон',
   confirmReady:'Маҳсулот омборда ва олиб кетишга тайёр',handOver:'Мижозга топширилди',handoverProof:'Топшириш расми ёки имзоси',confirmHandover:'Маҳсулотни мижознинг ўзи олди',needProof:'Расмни танланг ва белгини қўйинг.',nothingToDo:'Ҳозир сиздан ҳеч нарса керак эмас.',deliveryElsewhere:'Карго билан етказиш келишуви дўконнинг ўз панелида.',
   noReturns:'Қайтариш йўқ.',where:'Маҳсулот қаерда',proof:'Далил',proofGiven:'Берилган',proofNone:'Йўқ',askProof:'Далил сўраш',asked:'Далил сўралди',reviewed:'Кўриб чиқилди',reviewProof:'Хулоса ҳужжати',confirmReview:'Далилни кўриб чиқдим',refundElsewhere:'Пулни қайтариш ҳозирча дўконнинг ўз панелида.',refunded:'Қайтарилган пул',
@@ -95,11 +99,13 @@ window.HSKAI_ADMIN_SHOP=ui=>{
 
   // A write keeps its key until the Shop has answered, so pressing the same
   // button after a lost answer finds the first result and does nothing twice.
+  // `exact` is for an action whose approval the Shop spends inside its own write:
+  // there the passkey covers the body as it is.
   async function write(path,body,approve=null){
     const id=path+JSON.stringify(body),key=attempts.get(id)||crypto.randomUUID().replaceAll('-','');
     attempts.set(id,key);
     const headers={'Idempotency-Key':key};
-    if(approve)headers['X-Step-Up-Receipt']=await ui.approve(approve.action,approve.target,{purpose:'panel_approval',operation_key:key,body});
+    if(approve)headers['X-Step-Up-Receipt']=await ui.approve(approve.action,approve.target,approve.exact?body:{purpose:'panel_approval',operation_key:key,body});
     try{const data=await ui.api(path,{method:'POST',body,headers});attempts.delete(id);return data;}
     catch(error){if(error.status>=400&&error.status<500)attempts.delete(id);throw error;}
   }
@@ -230,16 +236,19 @@ window.HSKAI_ADMIN_SHOP=ui=>{
   const early=['inquiry_submitted','quote_pending','quote_ready','expired'];
   function stage(order){
     if(order.quote_prepared)return ['Жавобингиз керак','amber'];
+    if(order.to_purchase)return order.procurement_state==='purchasing'?buying.exception:buying.ready_to_purchase;
     if(order.payment_state==='pending_verification')return ['Тўловни текширинг','amber'];
-    if(order.order_status==='active')return moving[order.logistics_state]??buying[order.procurement_state]??['Жараёнда','gray'];
+    if(order.order_status==='active')return moving[order.logistics_state]??(order.procurement_state==='purchased'?['Сотиб олинган','gray']:null)??buying[order.procurement_state]??['Жараёнда','gray'];
     return stages[order.order_status]??[w('unknown'),'gray'];
   }
   const short=text=>text.length>64?text.slice(0,62).trimEnd()+'…':text;
+  // The two moments an order waits for the owner alone.
+  const mine=order=>!!(order.quote_prepared||order.to_purchase);
   const orderRow=order=>{const [label,tone]=stage(order);return `<button type="button" class="management-row shop-order-row" data-shop="order" data-arg="${esc(order.order_ref)}"><strong>${esc(short(order.label||order.order_ref))}<small>${esc(`${order.quantity} ${w('pieces')} · ${date(order.created_at)}`)}</small></strong><span class="pill ${tone}">${esc(label)}</span></button>`;};
   function orderRows(){
     if(orderView==='done'&&!finished)return skeleton('rows');
     const shownOrders=orderView==='done'?finished:orders.filter(order=>early.includes(order.order_status)===(orderView==='requests'));
-    return list([...shownOrders].sort((a,b)=>Number(!!b.quote_prepared)-Number(!!a.quote_prepared)).map(orderRow),'noOrders');
+    return list([...shownOrders].sort((a,b)=>Number(mine(b))-Number(mine(a))).map(orderRow),'noOrders');
   }
   const viewChips=(verb,options,now)=>`<div class="segmented is-chips" role="group">${options.map(([key,label])=>`<button type="button" data-shop="${verb}" data-arg="${key}" class="${key===now?'active':''}" aria-pressed="${key===now}">${esc(w(label))}</button>`).join('')}</div>`;
   function orderList(data){
@@ -247,9 +256,13 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     return `${viewChips('orderView',[['requests','requests'],['going','going'],['done','done']],orderView)}<div id="shopOrderList">${orderRows()}</div>
       ${part('tools',`<div class="management-list">${row(w('letters'),'letters',{glyph:'mega'})}${row(w('returnsTitle'),'returns',{glyph:'shield'})}${row(w('shipments'),'shipments',{glyph:'box'})}</div>`)}`;
   }
-  const waitingOrders=data=>(Array.isArray(data?.items)?data.items:[]).filter(order=>order.quote_prepared).map(orderRow);
+  let rateBack=null;
+  const purchaseAt=()=>'/custom-commerce/purchases/'+encodeURIComponent(order.order.order_ref);
+  const dayOf=at=>{const day=new Date(at);return `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;};
+  const waitingOrders=data=>(Array.isArray(data?.items)?data.items:[]).filter(mine).map(orderRow);
   const line=(label,shownValue,strong=false)=>`<div class="shop-line${strong?' is-total':''}"><span>${esc(w(label))}</span><strong>${esc(shownValue)}</strong></div>`;
-  const inMoney=(amount,currency)=>!Number.isInteger(amount)?w('unknown'):currency==='TJS'?somoni(amount):`${amount/100} ${currency??''}`;
+  const signs={CNY:'¥',USD:'$',TJS:'сомони'};
+  const inMoney=(amount,currency)=>!Number.isInteger(amount)?w('unknown'):currency==='TJS'?somoni(amount):`${amount/100} ${signs[currency]??currency??''}`;
   const link=(label,href)=>/^https:\/\//.test(href??'')?`<a class="btn soft" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(w(label))}</a>`:'';
   async function readOrder(ref){
     const id=encodeURIComponent(ref),quotes='/custom-commerce/quotes/'+id;
@@ -261,17 +274,18 @@ window.HSKAI_ADMIN_SHOP=ui=>{
   }
   const showOrder=(ref,known=null)=>sheet(w('request'),()=>readOrder(ref),data=>{order=data;return orderSheet(data);},{look:'shop-order',known});
   function quotePart({issuance,draft,quoted,order:item}){
-    const route=issuance?.routes[0];
+    const route=issuance?.routes[0],paid=item.to_purchase||item.payment_state==='verified_paid';
     if(route)return part('quote',`${issuance.routes.length>1?choose('shopRoute','pickup',issuance.routes.map((one,index)=>[String(index),`${one.locality_tj} · ${one.pickup_point_name}`]),'0'):''}<div class="shop-lines">${line('goodsCost',somoni(route.supplier_tjs_minor))}${line('freight',route.freight_mode==='carrier_direct'?w('freightDirect'):somoni(route.freight_tjs_minor))}${line('serviceFee',somoni(draft?.service_fee_minor))}${line('total',somoni(draft?.tentative_total_minor),true)}</div>`);
-    if(quoted?.quote_status&&quoted.quote_status!=='superseded')return part('quote',`<div class="shop-lines">${line('serviceFee',somoni(quoted.service_fee_tjs_minor))}${line('total',somoni(quoted.total_minor),true)}${quoted.expires_at?line('validTill',date(quoted.expires_at)):''}</div>`);
+    if(quoted?.quote_status&&quoted.quote_status!=='superseded')return part('quote',`<div class="shop-lines">${line('serviceFee',somoni(quoted.service_fee_tjs_minor))}${line(paid?'totalPaid':'total',somoni(quoted.total_minor),true)}${quoted.expires_at&&!paid?line('validTill',date(quoted.expires_at)):''}</div>`);
     if(!early.includes(item.order_status))return '';
     const reason=issuance?.pricing_unconfirmed?'rateMissing':issuance?.source_review&&issuance.has_amounts?'customerNotReady':'';
-    return part('quote',`<p class="source-note">${esc(w(reason||'quoteWaits'))}${reason?'':' '+esc(w('quoteWhere'))}</p>${ui.adminLink('quotes')}`);
+    return part('quote',`<p class="source-note">${esc(w(reason||'quoteWaits'))}${reason?'':' '+esc(w('quoteWhere'))}</p>${reason==='rateMissing'?button('rate','rate','soft','order'):''}${ui.adminLink('quotes')}`);
   }
   function purchasePart(item){
     if(!item)return '';
-    return part('buy',`<div class="shop-lines">${line('from',item.supplier_platform||w('unknown'))}${line('variants',item.exact_variant_spec||w('unknown'))}${line('count',String(item.quantity??w('unknown')))}${item.approved_ceiling_minor===null?'':line('buyLimit',inMoney(item.approved_ceiling_minor,item.approved_currency))}${item.actual_cost_minor===null?'':line('bought',inMoney(item.actual_cost_minor,item.actual_currency))}</div>
-      ${item.attempt_status?`<p class="source-note">${esc(purchaseStates[item.attempt_status]??w('unknown'))}</p>`:''}${['confirmed_purchased','outcome_unknown'].includes(item.attempt_status)?'':link('openSeller',item.source_url)}`);
+    const limit=item.agreed_minor??item.approved_ceiling_minor,money=item.agreed_currency??item.approved_currency,done=item.attempt_status==='confirmed_purchased';
+    return part('buy',`<div class="shop-lines">${line('from',item.supplier_platform||w('unknown'))}${line('exact',item.exact_variant_spec||w('unknown'))}${line('count',String(item.quantity??w('unknown')))}${Number.isInteger(limit)?line('buyLimit',inMoney(limit,money)):''}${item.actual_cost_minor===null?'':line('bought',inMoney(item.actual_cost_minor,item.actual_currency),true)}${done&&item.price_discrepancy_minor>0?line('over',inMoney(item.price_discrepancy_minor,item.actual_currency)):''}${done&&item.unused_principal_owed_minor>0?line('unused',somoni(item.unused_principal_owed_minor)):''}</div>
+      ${item.cancel_asked&&!done?`<p class="alert" role="alert">${esc(w('cancelAsked'))}</p>`:item.attempt_status&&!done?`<p class="source-note">${esc(purchaseStates[item.attempt_status]??w('unknown'))}</p>`:''}${link('openSeller',item.source_url)}`);
   }
   function orderSheet(data){
     const {order:item,request,decision,issuance,purchase}=data,[label,tone]=stage(item),photos=request?.reference_photos??[];
@@ -280,7 +294,7 @@ window.HSKAI_ADMIN_SHOP=ui=>{
       ${photos.length?`<div class="shop-strip">${photos.map(id=>`<button type="button" class="shop-photo-card" data-shop="requestPhoto" data-arg="${esc(id)}" aria-label="${esc(w('photo'))}">${img(id,'is-large')}</button>`).join('')}</div>`:''}
       ${quotePart(data)}${purchasePart(purchase)}
       ${decision?.can_hold&&item.order_status==='quote_ready'?button('withdraw','withdraw'):''}${decision?.can_reject?button('reject','rejectOrder','danger'):''}${problem}`;
-    return {title:item.order_ref,body,foot:issuance?.routes.length?button('sendQuote','sendQuote','primary'):''};
+    return {title:item.order_ref,body,foot:issuance?.routes.length?button('sendQuote','sendQuote','primary'):purchase?.can_record?button('recordPurchase','recordPurchase','primary'):''};
   }
   const backToOrder=()=>showOrder(order.order.order_ref,order);
   async function orderDone(text){notice(w(text));await showOrder(order.order.order_ref);void ui.refresh();}
@@ -407,6 +421,37 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     unpublishNow:(_,control)=>run(control,async()=>{
       const {offer}=open.sale;await write('/offers/'+offer.id,{expected_revision:offer.revision,status:'UNPUBLISHED'},{action:'offer.set_status',target:offer.id});await done('unpublished');
     }),
+
+    // ---------------------------------------------------------- buying
+    recordPurchase:()=>{const item=order.purchase,held=item.attempt_status==='outcome_unknown';
+      form('recordPurchase',`<div class="shop-lines">${line('exact',item.exact_variant_spec||w('unknown'))}${line('count',`${item.quantity} ${w('pieces')}`)}${line('buyLimit',inMoney(item.agreed_minor,item.agreed_currency))}</div>
+        ${input('shopSupplierOrder','supplierOrder','','maxlength="120" autocomplete="off"')}${field('shopPaid',`${w('paidSum')}, ${signs[item.agreed_currency]??item.agreed_currency}`,'<input id="shopPaid" class="input" inputmode="decimal" autocomplete="off">')}
+        ${input('shopBoughtOn','boughtOn',dayOf(Date.now()),`type="date" max="${dayOf(Date.now())}"`)}${file('shopPurchaseDoc','purchaseProof',PHOTO_TYPES.join(','))}
+        ${held?button('notBought','notBought'):button('purchaseUnclear','holdPurchase')}`,'savePurchase','save','primary',backToOrder);},
+    savePurchase:(_,control)=>run(control,async()=>{
+      const item=order.purchase,paid=minor(value('shopPaid')),number=value('shopSupplierOrder'),chosen=$('shopPurchaseDoc')?.files?.[0],day=value('shopBoughtOn');
+      if(!paid||number.length<2||!chosen||!PHOTO_TYPES.includes(chosen.type)||chosen.size>MAX_PHOTO||!day)throw Object.assign(new Error('form'),{shopText:w('badPurchase')});
+      const evidence_ref=await upload('supplier_document',chosen,fileKey(chosen,'purchase'));
+      // Today means now; another day means its noon.
+      order.boughtAt??={};const purchased_at=order.boughtAt[day]??=day===dayOf(Date.now())?moment():new Date(day+'T12:00:00').toISOString();
+      const target=order.order.order_ref,body={result:'purchased',expected_order_revision:item.order_revision,supplier_order:number,paid_minor:paid,purchased_at,evidence_ref};
+      await write(purchaseAt(),body,{action:'order.record_purchase',target,exact:true});await orderDone('purchaseRecorded');}),
+    holdPurchase:(_,control)=>run(control,async()=>{await write(purchaseAt(),{result:'unknown',expected_order_revision:order.purchase.order_revision});await orderDone('purchaseHeld');}),
+    notBought:(_,control)=>run(control,async()=>{await write(purchaseAt(),{result:'not_purchased',expected_order_revision:order.purchase.order_revision});await orderDone('purchaseOpen');}),
+
+    // ---------------------------------------------------------- exchange rate
+    rate:arg=>{if(arg!==undefined)rateBack=arg==='order'?backToOrder:null;
+      return sheet(w('rate'),()=>ui.api('/finance/rates'),({rates})=>{
+        const shown=rates.map(item=>{const old=Date.parse(item.expires_at)<=Date.now();
+          return `<div class="management-row"><strong>${esc(w(item.currency==='CNY'?'yuan':'dollar'))}<small>${esc(`${old?w('expired'):w('until')}: ${date(item.expires_at)}`)}</small></strong><span class="pill ${old?'amber':'green'}">${esc(`${item.rate_micros/1e6} ${signs.TJS}`)}</span></div>`;});
+        return `${list(shown,'noRate')}<form class="shop-form">${pick('shopRateOf','currency',[['CNY','yuan'],['USD','dollar']],'CNY')}${input('shopRate','rateOf','','inputmode="decimal" autocomplete="off"')}${file('shopRateDoc','rateProof',PHOTO_TYPES.join(','))}<p class="source-note">${esc(w('rateHint'))}</p>${problem}</form>`;
+      },{back:rateBack,foot:button('save','saveRate','primary')});},
+    saveRate:(_,control)=>run(control,async()=>{
+      const text=value('shopRate').replace(',','.'),chosen=$('shopRateDoc')?.files?.[0],rate_micros=/^\d{1,3}(\.\d{1,6})?$/.test(text)?Math.round(Number(text)*1e6):0;
+      if(rate_micros<10000||!chosen||!PHOTO_TYPES.includes(chosen.type)||chosen.size>MAX_PHOTO)throw Object.assign(new Error('form'),{shopText:w('badRate')});
+      const evidence_ref=await upload('supplier_document',chosen,fileKey(chosen,'rate')),id='rate'+evidence_ref;
+      if(!attempts.has(id))attempts.set(id,moment());
+      await write('/finance/rates',{currency:value('shopRateOf'),rate_micros,evidence_ref,observed_at:attempts.get(id)});notice(w('rateSaved'));await verbs.rate();}),
 
     // ---------------------------------------------------------- photos
     photos:()=>sheet(w('photos'),()=>readProduct(open.id),data=>{open=data;
