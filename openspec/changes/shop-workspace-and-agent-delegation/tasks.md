@@ -1,0 +1,39 @@
+# Tasks
+
+`[HSK]` is HSK-AI-Bot, `[SHOP]` is HSK-AI-SHOP in its own branch and release,
+`[OWNER]` needs the owner. A checked box means verified evidence, not intent.
+Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
+
+## 1. The panel stays in the Shop and shows the Shop
+
+- [ ] 1.1 [HSK] Keep the business through lock, reload, update and lost connection; release it with the header, skeleton and cache work. Verify: a browser test per event, then production files equal `main` and the owner's iPhone returns to the same section.
+  Released 2026-12-28 in PR 540 (`134c5d02a`), production files equal `main`; open: the owner's iPhone.
+- [x] 1.2 [HSK] The Shop's own frame: overview that starts with what waits for the owner, settings with the two pauses, bell, search and a More list of every section. A section that is not ready opens the Shop's own admin and says so; an unknown value is shown neutrally, never hidden. Verify: no control in the Shop opens HSK AI unnamed.
+  Evidence 2026-12-28: `tests/e2e/admin_pwa_shop_browser.py`; against the real Shop Worker the panel stopped new orders and started them again with a passkey, the first owner action through the bridge. iPhone not tested.
+
+## 2. Agents finish catalog work
+
+- [ ] 2.1 [SHOP] Facts: TJ and RU texts, category and tags; China price calculated by the server; LakLak price and stock from the listing with a screenshot. Verify: refusal of banned claims, of a margin below the minimum and of every missing or old input.
+- [ ] 2.2 [SHOP] Photo rule, publication, daily limit, hold for large price changes, notice with removal. Verify: item 21, a 31 % change and an unlicensed supplier photo wait for the owner; removal hides the listing at once.
+- [ ] 2.3 [SHOP] One new right, «routine work», with a consent page that lists what it covers. Verify: an old approval is refused; pause and revocation stop a running agent.
+- [ ] 2.4 [OWNER] Approve once and take one real LakLak product from link to website. Verify: the owner sent one message with photo, link and channel, and did nothing else.
+
+## 3. Every Shop section, each finished once
+
+- [ ] 3.1 [SHOP] One guard for the owner who comes through the panel, used by routes and SQL, and a passkey receipt for money, limits, receiving accounts, publishing and removal. Open the refused actions with it. Verify: the probe of 2026-12-28 repeated; five denials per money action (no receipt, other content, second use, closed bridge, disabled operator).
+- [ ] 3.2 [HSK] Products: list, detail, variants, prices, stock, photos, video, codes, intake and agent tasks. Verify: a product with a photo is created from the phone.
+- [ ] 3.3 [HSK] Orders: requests, quotes, purchases, parcels, returns, customer messages. Verify: a prepared quote is accepted from the overview in two taps and one passkey.
+- [ ] 3.4 [HSK] Finance: receipts and bank confirmation, receiving accounts, refunds, ledger, work time, limits. Verify: exact amount and target before Face ID; an uncertain result is shown and never repeated by itself.
+- [ ] 3.5 [HSK] Demand, marketing, reports and alerts. Verify: every row of the parity table is done or a named exception, and no link to the Shop's own admin is left.
+
+## 4. The Shop works without the owner and without a chat
+
+- [ ] 4.1 [SHOP] Agents prepare orders under the same right: source, calculated quote, purchase task, tracking, without the customer's name, phone or address. Verify: a test order exposes none; sending, confirming, buying and refunding are refused.
+- [ ] 4.2 [SHOP] Scheduled turn: due source checks, daily, weekly and monthly report, alerts. Verify: works with AI unavailable, no repeat in one window. Turning the schedule on is the owner's step.
+- [ ] 4.3 [SHOP] Posts to the accounts the owner names, with price and stock checked again before posting. Verify: out of stock holds the post. Stays off until the accounts are named.
+- [ ] 4.4 [SHOP] A misspelled setting closes one feature and not the store; the operator guide works from a clean checkout. Verify: the store answers 200 with an unknown setting name.
+
+## 5. Acceptance
+
+- [ ] 5.1 [OWNER] One week of real use on the iPhone. Verify: the owner's actions per product and per order are written here next to the targets of 2.4 and 3.3.
+- [ ] 5.2 [HSK] Point S41 and D27 of `unified-admin-control-center` and the Shop's PLAN to the result; steady the two flaky tests met on the way (`owner_login`, Lenta limit window). Verify: `openspec validate`, 20 runs each.

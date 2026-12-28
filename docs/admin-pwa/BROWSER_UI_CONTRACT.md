@@ -298,6 +298,39 @@ receipt-view attestation. Security rests on server-owned snapshot validation,
 current authorization, signed per-operation consent, one-use proof and the
 existing atomic financial transaction.
 
+## Loading placeholders and section cache — 2026-12-28
+
+- The first read of a section shows placeholders with the geometry of that
+  screen (`skeleton(kind)`); its tabs, search and filters stay usable. Shapes
+  are `aria-hidden`; one `role=status` text names the wait. Saving keeps words.
+- Home, statistics, users, payments and the four Shop sections keep their last
+  answer for up to five minutes **in page memory**. Opening one again shows it at
+  once and always reads again behind it; the screen changes only if the answer
+  did. Typed text, focus and an open menu survive that change. A failed second
+  read shows the error, never unmarked old figures.
+- Any request outside the reviewed `readOnlyPath` list empties the cache before
+  and after it. `clearPrivate()` (sign-out, 401, offline, background) empties it
+  too; leaving the Shop drops Shop answers (S41). Nothing is written to disk or
+  to the service worker. Course forms are not cached: they hold unsaved drafts.
+
+- The chosen business (HSK AI or the Shop) and its section survive a lock, a
+  lost connection and, for the business, a reopened or updated app. The device
+  stores that one word and nothing else; after sign-in a missing bridge opens
+  HSK AI.
+
+## The Shop's own frame — 2026-12-28
+
+- Tabs: Асосий, Маҳсулот, Буюртма, Молия, Яна. The gear, bell, search and More
+  belong to the open business; only the business name switches it. The learner
+  policy, which HSK AI owns, opens over the Shop.
+- Асосий starts with what only the owner can do; each row opens its place.
+- A section the panel does not have yet is a link to the Shop's own admin under
+  one line that says so. Finishing it removes the link.
+- A count, reason or task the panel has no name for is shown neutrally.
+- Stopping new orders or agents is one confirmation; starting again takes a
+  passkey bound to that exact change. An unclear result is shown as unclear and
+  the state is read again, never repeated.
+
 ## Public cache, text and accessibility
 
 - SW scope `/admin/` excludes `/admin.html`. A fixed GET-only, same-origin,

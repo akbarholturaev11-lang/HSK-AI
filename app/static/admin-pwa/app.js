@@ -136,15 +136,29 @@ function clearPrivate(phase) {
   stopApprovalWatch();stopInboxRefresh();
   cancelAdvancedAnalytics();cancelStatisticsDownload();feedbackLoadId++;
   feedbackStats.data=null;feedbackStats.loading=false;feedbackStats.error=false;
-  epoch++;view++;financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,me:null,overview:null,pauses:null,error:false};resetShopSections();workspaceContext='hsk';contextRoutes={hsk:'home',shop:'shopProducts'};if(isShopRoute(state.route)){state.route='home';sectionBackStack.length=0;}state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
+  epoch++;view++;sectionCache.clear();financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};shopAlerts=null;shopPauseChange=null;resetShopSections();state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
   resetTrialRisk();courseData=null;courseLimitDraft=null;courseTrialDraft=null;courseLimitTouched={FREE:false,TRIAL_ACTIVE:false};courseAnalytics=null;courseAnalyticsToken++;courseAnalyticsLoading=false;courseSalesMetrics=null;courseSalesLoading=false;courseSalesError=false;courseSalesToken++;state.phase=phase;state.error=null;render();maskNativePasskeyView(false);
 }
 function releaseManagementMediaPreview(){if(managementMediaPreviewUrl){URL.revokeObjectURL(managementMediaPreviewUrl);managementMediaPreviewUrl=null;}}
+// Last verified answers of this signed-in page: a section opened again shows
+// them at once and reads again behind them. Memory only: nothing is written to
+// disk or to the service worker, and clearPrivate() drops it with the rest.
+const SECTION_CACHE_MS=5*60*1000,sectionCache=new Map();
+const cachedSection=key=>{const hit=sectionCache.get(key);return hit&&Date.now()-hit.at<SECTION_CACHE_MS?hit.data:null;};
+function rememberSection(key,data){
+  sectionCache.delete(key);sectionCache.set(key,{at:Date.now(),data});
+  while(sectionCache.size>24)sectionCache.delete(sectionCache.keys().next().value);
+}
+const sameAnswer=(a,b,ignored=[])=>{const plain=value=>JSON.stringify(value,(key,item)=>ignored.includes(key)?undefined:item);return plain(a)===plain(b);};
+// Anything not known to be a read may have changed the data, so it empties the
+// cache. A new endpoint is therefore safe until it is listed here.
+const readOnlyPath=/^(?:me|analytics|users\/(?:search|detail|payments)|payments\/(?:list|inspect-review)|inbox\/(?:list|unread-count|feedback-detail)|feedback\/categories|lava\/catalog|messages\/preview|push\/list|auth\/passkeys\/list|mcp\/authorizations|shop\/bridge\/assertion|hsk30\/analytics|[a-z0-9-]+\/read)$/;
 const apiTransportErrors=new WeakSet();
 async function api(path, body, {publicAuth=false, method='POST',rawBody=null,extraHeaders={},timeoutMs=15000,requestSignal=null}={}) {
   const current=epoch, control=new AbortController(), timer=setTimeout(()=>control.abort(),timeoutMs);
   const abortExternal=()=>control.abort();
   if(requestSignal?.aborted)control.abort();else requestSignal?.addEventListener('abort',abortExternal,{once:true});
+  const changes=!readOnlyPath.test(path);if(changes)sectionCache.clear();
   try {
     const headers=method==='POST'?{'Content-Type':rawBody?rawBody.type:'application/json',...extraHeaders}:extraHeaders;
     const request={method,credentials:'same-origin',cache:'no-store',redirect:'error',
@@ -181,7 +195,7 @@ async function api(path, body, {publicAuth=false, method='POST',rawBody=null,ext
   } catch(error) {
     if (epoch!==current) throw new ApiError('stale',0);
     throw error;
-  } finally { clearTimeout(timer);requestSignal?.removeEventListener('abort',abortExternal); }
+  } finally {if(changes)sectionCache.clear(); clearTimeout(timer);requestSignal?.removeEventListener('abort',abortExternal); }
 }
 let noticeTimer=null;
 function clearNotice(){clearTimeout(noticeTimer);noticeTimer=null;$('notice')?.classList.remove('show');}
@@ -270,21 +284,37 @@ function auth() {
   }
   return `<main class="auth-wrap"><section class="auth-panel"><div class="brand-logo"><img src="/admin/assets/icon.png" alt=""></div><p class="auth-brand">HSK AI</p>${state.error?`<p class="alert" role="alert">${esc(t(state.error))}</p>`:''}${content}</section></main>`;
 }
-let shopBridgeState={token:null,expiresAt:0,origin:null,me:null,overview:null,pauses:null,error:false};
+let shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};
 // S41/D27: two business contexts in one panel. HSK AI keeps its seven routes;
 // HSK AI SHOP shows exactly its four sections. Each context remembers its own
 // last section; switching never carries a drawer, back step or Shop read over.
 let shopSections={products:null,batches:null,demand:null},shopSectionToken=0;
 function resetShopSections(){shopSections={products:null,batches:null,demand:null};shopSectionToken++;}
-let workspaceContext='hsk',contextRoutes={hsk:'home',shop:'shopProducts'};
+// The chosen business is a place, not private data: a lock, an update or a lost
+// connection must not move the owner. The device keeps only this one word.
+const BUSINESS_KEY='hskai.admin.business';
+function lastBusiness(){try{return localStorage.getItem(BUSINESS_KEY)==='shop'?'shop':'hsk';}catch(_){return 'hsk';}}
+function rememberBusiness(){try{localStorage.setItem(BUSINESS_KEY,workspaceContext);}catch(_){/* storage is off: the choice lasts until the app closes */}}
+let workspaceContext=lastBusiness(),contextRoutes={hsk:'home',shop:'shopHome'};
 const routes=[['home','home'],['stats','chart'],['users','users'],['payments','wallet'],['course','book'],['marketing','mega'],['system','settings']];
-const shopRoutes=[['shopProducts','bag'],['shopBatches','box'],['shopFinance','wallet'],['shopDemand','chart']];
-const shopRouteSection={shopProducts:'products',shopBatches:'orders',shopFinance:'finance',shopDemand:'demand'};
+const shopRoutes=[['shopHome','home'],['shopProducts','bag'],['shopBatches','box'],['shopFinance','wallet'],['shopDemand','chart'],['shopSettings','settings']];
+const shopRouteSection={shopHome:null,shopProducts:'products',shopBatches:'orders',shopFinance:'finance',shopDemand:'demand',shopSettings:null};
+// Sections the panel does not have yet open the Shop's own admin, and say so.
+// Finishing one here removes it from this list (openspec shop-workspace).
+const shopAdminSections=[['shopProducts',['intake','catalog-jobs','media','product-codes','marketplace']],['shopBatches',['quotes','purchase','support','carriers','batches','returns']],
+  ['shopFinance',['payments','refunds','finance','finance-settings','receiving']],['shopOther',['marketing','recommendation-rules','alerts','settings']]];
+const shopAdminName=id=>t('shopAdmin_'+id.replaceAll('-','_'));
+const shopAdminLink=id=>`<a class="management-row" data-shop-admin="${id}" href="${esc(state.actor.shop_origin)}/admin/${id}" target="_blank" rel="noopener noreferrer"><span class="management-row-icon">${icon('link')}</span><strong>${esc(shopAdminName(id))}</strong>${icon('chevron')}</a>`;
 function shopBridgeAvailable(){return !!(state.actor?.shop_available&&typeof state.actor.shop_origin==='string'&&state.actor.shop_origin.startsWith('https://'));}
+// After every sign-in: without a bridge the Shop cannot open, so HSK AI does.
+function settleBusiness(){
+  workspaceContext=lastBusiness()==='shop'&&shopBridgeAvailable()?'shop':'hsk';
+  if(!visibleRoutes().some(([key])=>key===state.route))state.route=workspaceContext==='shop'?contextRoutes.shop:'home';
+}
 function inShopContext(){return workspaceContext==='shop'&&shopBridgeAvailable();}
 function isShopRoute(route){return Object.prototype.hasOwnProperty.call(shopRouteSection,route);}
 function visibleRoutes(){return inShopContext()?shopRoutes:routes;}
-function defaultRoute(){return inShopContext()?'shopProducts':'home';}
+function defaultRoute(){return inShopContext()?'shopHome':'home';}
 // Tapping the business name opens the HSK AI / HSK AI SHOP choice. A Shop
 // that is not connected stays visible as «not connected» and cannot be chosen.
 function brandSwitch(place){
@@ -302,8 +332,8 @@ async function switchContext(next){
   cancelStatisticsDownload();feedbackLoadId++;feedbackStats.data=null;feedbackStats.loading=false;
   closeDrawer();sectionBackStack.length=0;
   // No Shop data survives a context change: the next visit reads it again.
-  shopBridgeState.me=null;shopBridgeState.overview=null;shopBridgeState.pauses=null;shopBridgeState.error=false;resetShopSections();
-  workspaceContext=next;
+  shopBridgeState.overview=null;shopBridgeState.pauses=null;shopBridgeState.error=false;resetShopSections();
+  workspaceContext=next;rememberBusiness();
   const remembered=contextRoutes[next];
   state.route=visibleRoutes().some(([key])=>key===remembered)?remembered:defaultRoute();
   state.cursor=null;state.previous=[];state.query='';state.segment='all';state.platforms=[];state.platformCriterion='presence';userFilterOpen=false;
@@ -314,9 +344,11 @@ function filterSectionSearch(){
   if(!state.actor||!input||!results||!empty)return;
   const query=input.value.trim().toLocaleLowerCase(adminUiLanguage);
   const matches=visibleRoutes().filter(([route])=>t(route).toLocaleLowerCase(adminUiLanguage).includes(query)||route.includes(query));
-  results.innerHTML=matches.map(([route,glyph])=>managementRow(t(route),`data-route="${route}"`,glyph)).join('');
-  results.hidden=!matches.length;
-  empty.textContent=matches.length?'':t('sectionSearchNoMatch');
+  const elsewhere=inShopContext()&&query?shopAdminSections.flatMap(([,ids])=>ids).filter(id=>shopAdminName(id).toLocaleLowerCase(adminUiLanguage).includes(query)):[];
+  results.innerHTML=matches.map(([route,glyph])=>managementRow(t(route),`data-route="${route}"`,glyph)).join('')+elsewhere.map(shopAdminLink).join('');
+  const found=matches.length+elsewhere.length;
+  results.hidden=!found;
+  empty.textContent=found?(elsewhere.length?t('shopAdminNote'):''):t('sectionSearchNoMatch');
 }
 function openSectionSearch(){
   if(!state.actor)return;
@@ -339,6 +371,11 @@ async function navigateSection(route){
     if(title){title.tabIndex=-1;title.focus({preventScroll:true});}
   }
 }
+// The bell counts what its own list holds: HSK AI messages, or the Shop's.
+function bellBadge(){
+  const count=inShopContext()?shopInboxCount():inboxUnread?.capped?'99+':inboxUnread?.unread_count;
+  return count?`<span class="top-icon-badge" aria-hidden="true">${esc(count)}</span>`:'';
+}
 function pushQuickButton(){
   if(!state.actor?.push_available||!pushReady||pushReady.epoch!==epoch||Notification.permission==='denied')return '';
   return `<button type="button" class="btn push-quick-enable" data-action="pushEnable" aria-label="${esc(t('pushEnable'))}" title="${esc(t('pushEnable'))}">${icon('bell')}<span>${esc(t('pushEnable'))}</span></button>`;
@@ -358,14 +395,14 @@ function render() {
   const navigation=currentRoutes.map(navButton).join('');
   // Penpot shell: every bottom tab carries its short name; the filters of Home
   // and Statistics are a second header row on phones and inline on desktop.
-  const tabLabel=route=>t({home:'navHome',stats:'navStats',users:'navUsers'}[route]||route);
+  const tabLabel=route=>t({home:'navHome',stats:'navStats',users:'navUsers',shopHome:'navHome',shopProducts:'navShopProducts',shopBatches:'navShopOrders',shopDemand:'navShopDemand'}[route]||route);
   const mobileNav=currentRoutes.slice(0,4).map(([route,glyph])=>`<button type="button" data-route="${route}" aria-label="${esc(t(route))}" title="${esc(t(route))}" class="${state.route===route?'active':''}" ${state.route===route?'aria-current="page"':''}>${icon(glyph)}<span>${esc(tabLabel(route))}</span></button>`).join('')
-    +`<button type="button" data-action="more" aria-label="${esc(t('more'))}" title="${esc(t('more'))}" class="${['course','marketing','system'].includes(state.route)?'active':''}" ${busy?'disabled':''}>${icon('dots')}<span>${esc(t('more'))}</span></button>`;
+    +`<button type="button" data-action="more" aria-label="${esc(t('more'))}" title="${esc(t('more'))}" class="${['course','marketing','system','shopDemand','shopSettings'].includes(state.route)?'active':''}" ${busy?'disabled':''}>${icon('dots')}<span>${esc(t('more'))}</span></button>`;
   const sideLink=(label,action,glyph)=>`<button type="button" class="side-link" data-action="${action}">${icon(glyph)}<span>${esc(t(label))}</span></button>`;
   const filtered=['home','stats'].includes(state.route);
   const inner=state.route==='marketing'&&state.marketingTab==='placements';
   const platformTool=state.route==='users'?`<button type="button" class="top-icon-btn header-platform-btn ${state.platforms.length?'is-active':''}" data-action="userPlatforms" aria-label="${esc(t('userPlatformsTitle'))}: ${esc(userPlatformSummary(state.platforms))}">${icon('devices')}${state.platforms.length?`<b>${state.platforms.length}</b>`:icon('down')}</button>`:'';
-  $('root').innerHTML=`<div class="app"><aside class="sidebar"><div class="brand"><div class="brand-logo"><img src="/admin/assets/icon.png" alt=""></div><div class="brand-text">${brandSwitch('side')}<div class="brand-sub">Бошқарув</div></div></div><p class="nav-cap">${esc(t('sections'))}</p><nav class="nav">${navigation}</nav><div class="side-foot"><p>${esc(t('directoryAccount'))} · ${state.actor.user_id}</p>${state.actor.mcp_available?sideLink('mcpConnections','mcpConnections','link'):''}${state.actor.push_available?sideLink('pushTitle','pushSettings','bell'):''}${sideLink('logout','logout','logout')}</div></aside><div class="workspace"><header class="topbar ${filtered?'has-filters':''}"><div class="topbar-context">${inner?`<button type="button" class="top-icon-btn page-back" data-action="sectionBack" aria-label="${esc(t('back'))}">${icon('back')}</button>`:''}<h1 class="page-title">${esc(t(state.route==='home'?'workspace':state.route))}</h1></div>${filtered?`<div class="topbar-filters">${filters()}</div>`:''}<div class="header-tools">${platformTool}${pushQuickButton()}<button type="button" class="top-icon-btn" data-action="sectionSearch" aria-label="${esc(t('sectionSearch'))}" title="${esc(t('sectionSearch'))}" aria-keyshortcuts="Control+K Meta+K">${icon('search')}</button><button class="top-icon-btn" data-action="feedback" aria-label="${esc(t('feedback'))}">${icon('bell')}${inboxUnread?.unread_count?`<span class="top-icon-badge" aria-hidden="true">${inboxUnread.capped?'99+':inboxUnread.unread_count}</span>`:''}</button><button type="button" class="top-icon-btn" data-action="openSettings" aria-label="${esc(t('system'))}" title="${esc(t('system'))}">${icon('settings')}</button></div></header><main class="main" id="content">${content()}</main></div></div><nav class="mobile-tabs" aria-label="${esc(t('sections'))}">${mobileNav}</nav>`;
+  $('root').innerHTML=`<div class="app"><aside class="sidebar"><div class="brand"><div class="brand-logo"><img src="/admin/assets/icon.png" alt=""></div><div class="brand-text">${brandSwitch('side')}<div class="brand-sub">Бошқарув</div></div></div><p class="nav-cap">${esc(t('sections'))}</p><nav class="nav">${navigation}</nav><div class="side-foot"><p>${esc(t('directoryAccount'))} · ${state.actor.user_id}</p>${state.actor.mcp_available?sideLink('mcpConnections','mcpConnections','link'):''}${state.actor.push_available?sideLink('pushTitle','pushSettings','bell'):''}${sideLink('logout','logout','logout')}</div></aside><div class="workspace"><header class="topbar ${filtered?'has-filters':''}"><div class="topbar-context">${inner?`<button type="button" class="top-icon-btn page-back" data-action="sectionBack" aria-label="${esc(t('back'))}">${icon('back')}</button>`:''}<h1 class="page-title">${esc(t(state.route==='home'?'workspace':state.route))}</h1></div>${filtered?`<div class="topbar-filters">${filters()}</div>`:''}<div class="header-tools">${platformTool}${pushQuickButton()}<button type="button" class="top-icon-btn" data-action="sectionSearch" aria-label="${esc(t('sectionSearch'))}" title="${esc(t('sectionSearch'))}" aria-keyshortcuts="Control+K Meta+K">${icon('search')}</button><button class="top-icon-btn" data-action="feedback" aria-label="${esc(t('feedback'))}">${icon('bell')}${bellBadge()}</button><button type="button" class="top-icon-btn" data-action="openSettings" aria-label="${esc(t('system'))}" title="${esc(t('system'))}">${icon('settings')}</button></div></header><main class="main" id="content">${content()}</main></div></div><nav class="mobile-tabs" aria-label="${esc(t('sections'))}">${mobileNav}</nav>`;
   $('root').inert=!!$('overlay');
 }
 const platformChoices=()=>[['overall',t('allPlatforms')],['android','Android'],['telegram','Telegram Mini App'],['macos','macOS'],['windows','Windows'],['iphone_pwa','iPhone PWA']];
@@ -408,7 +445,25 @@ function toggleActionMenu(button,last=false){
 function filterSelect(id,label,value,options){
   return `<label class="compact-filter" for="${id}"><span>${esc(t(label))}</span><select id="${id}">${options.map(([key,text])=>`<option value="${key}" ${value===key?'selected':''}>${esc(t(text))}</option>`).join('')}</select></label>`;
 }
-function statePanel(key, hint='', retry=false) { return `<section class="state-panel"><h2>${esc(t(key))}</h2>${hint?`<p>${esc(t(hint))}</p>`:''}${retry?btn('retry','reload','primary'):''}</section>`; }
+// Placeholders with the geometry of the screen they stand for, so nothing
+// jumps when the answer arrives. Screen readers get one status, not shapes.
+function skeleton(kind='panel'){
+  const bar=size=>`<i class="sk sk-${size}"></i>`,times=(count,html)=>html.repeat(count);
+  const figure=`<div class="sk-card">${bar('half')}${bar('figure')}</div>`;
+  const row=`<div class="sk-row"><span>${bar('half')}${bar('third')}</span>${bar('pill')}</div>`;
+  const card=`<div class="sk-card">${bar('title')}${bar('full')}${bar('half')}</div>`;
+  const rows=count=>`<div class="sk-rows">${times(count,row)}</div>`;
+  const shapes={
+    home:`<div class="grid metrics home-metrics">${times(4,figure)}</div>${rows(1)}`,
+    shop:`<div class="grid metrics shop-metrics">${times(4,figure)}</div>${bar('title')}${rows(2)}`,
+    cards:times(2,card),list:rows(6),rows:rows(3),
+    panel:`${bar('title')}${bar('full')}${bar('half')}${rows(3)}`,
+  };
+  return `<section class="skeleton" role="status" data-skeleton="${esc(kind)}"><span class="screen-reader">${esc(t('loading'))}</span><div class="sk-shapes" aria-hidden="true">${shapes[kind]||shapes.panel}</div></section>`;
+}
+// A change being saved is not a page being read: it keeps its words.
+const savingPanel=()=>`<section class="state-panel" role="status"><h2>${esc(t('loading'))}</h2></section>`;
+function statePanel(key, hint='', retry=false) { if(key==='loading')return skeleton(); return `<section class="state-panel"><h2>${esc(t(key))}</h2>${hint?`<p>${esc(t(hint))}</p>`:''}${retry?btn('retry','reload','primary'):''}</section>`; }
 function metric(label,value,glyph='chart',reason=null) { return `<div class="metric"${reason?` data-state="${esc(reason)}"`:''}><div class="metric-top"><span>${esc(t(label))}</span><span class="metric-icon">${icon(glyph)}</span></div>${reason?`<div class="metric-value metric-state">${esc(t(stateLabels[reason]))}</div>`:`<div class="metric-value">${esc(value ?? '—')}</div>`}</div>`; }
 // Server metric states: a value outside its verified scope is never a number or zero.
 const stateLabels={no_data:'analyticsStateNoData',not_instrumented:'analyticsStateNotInstrumented',attribution_not_audited:'analyticsStateNotAudited',detail_limited:'analyticsStateDetailLimited',not_applicable:'analyticsStateNotApplicable'};
@@ -944,6 +999,7 @@ function userSummary(row){
   const info=fields.map(([key,value])=>'<span class="u-mini-field"><small>'+esc(t(key))+'</small><b>'+esc(value)+'</b></span>').join('');
   return {details,info,access:userAccessBadge(row)};
 }
+const waitingForSection=()=>state.phase==='loading';
 function usersView(){
   const rows=state.rows.map(row=>{
     const {details,access}=userSummary(row);
@@ -956,6 +1012,7 @@ function usersView(){
   const search=`<form id="searchForm" class="data-toolbar user-search-toolbar"><label class="screen-reader" for="userQuery">${esc(t('search'))}</label><div class="user-search-box"><button type="submit" class="user-search-icon" aria-label="${esc(t('find'))}" title="${esc(t('find'))}">${icon('search')}</button><input id="userQuery" class="search-input" type="search" enterkeyhint="search" maxlength="80" value="${esc(state.query)}" placeholder="${esc(t('search'))}" autocomplete="off"></div><div class="user-filter-area"><button type="button" class="btn user-filter-icon ${state.segment!=='all'?'is-active':''}" data-user-filter-toggle aria-controls="userFilterPanel" aria-expanded="${userFilterOpen}" aria-label="${esc(t('filters'))}" title="${esc(t('filters'))}">${icon('filter')}<span>${esc(t('filters'))}</span>${state.segment!=='all'?'<i aria-hidden="true"></i>':''}</button><div id="userFilterPanel" class="user-filter-panel" ${userFilterOpen?'':'hidden'}><div class="user-filter-title"><strong>${esc(t('statusFilterTitle'))}</strong>${state.segment!=='all'?`<button type="button" data-user-segment="all" data-user-filter-reset>${esc(t('clearOptionalFilters'))}</button>`:''}<button type="button" class="top-icon-btn user-filter-close" data-user-filter-close aria-label="${esc(t('close'))}">${icon('close')}</button></div><div class="user-filter-choices">${USER_SEGMENTS.map(([segment,key])=>`<button type="button" class="user-filter-choice ${state.segment===segment?'active':''}" aria-pressed="${state.segment===segment}" data-user-segment="${segment}"><span class="choice-box" aria-hidden="true">${state.segment===segment?icon('check'):''}</span>${esc(t(key))}</button>`).join('')}</div><p class="source-note user-filter-note">${esc(t('userFilterAppliesNow'))}</p></div></div></form>${userPlatformRow()}`;
   const headers=['directoryAccount','directoryPeriod','language','level','directoryPlanShort','directoryActivity','entryPlatform','status'];
   const table='<div class="table-wrap user-table-wrap"><table class="data-table user-table directory-table"><thead><tr>'+headers.map(key=>'<th>'+esc(t(key))+'</th>').join('')+'<th aria-hidden="true"></th></tr></thead><tbody>'+rows+'</tbody></table></div>';
+  if(waitingForSection())return search+skeleton('list');
   return search+(state.rows.length?table+`<div class="user-cards">${cards}</div><p class="source-note directory-note">${esc(t('entryPlatformNote'))}</p>`:usersEmptyPanel())+pager();
 }
 
@@ -980,7 +1037,7 @@ function paymentsView(){
   const field=(label,value)=>`<span class="u-mini-field"><small>${esc(t(label))}</small><b>${esc(value)}</b></span>`;
   const head=state.rows.map(row=>`<tr class="payment-row"><td><button type="button" class="directory-row-link" ${open(row)}><strong>${esc(row.name||'—')}</strong></button></td><td>${esc(userSelectedDuration(row.plan_type))}</td><td><strong>${esc(money(row.amount,row.currency))}</strong></td><td><strong>${esc(paymentMethodName(row.payment_method))}</strong></td><td><span class="pill ${paymentTone[row.status]||'gray'}">${esc(t(row.status))}</span></td><td>${esc(shortStamp(row.submitted_at))}</td><td><strong>${esc(paymentPlatform(row.source))}</strong></td><td class="row-chevron">${icon('chevron')}</td></tr>`).join('');
   const cards=state.rows.map(row=>`<button type="button" class="payment-card" ${open(row)}><span class="payment-card-top"><strong>${esc(row.name||'—')}</strong><b>${esc(money(row.amount,row.currency))}</b>${icon('chevron')}</span><span class="payment-card-fields">${field('paymentTariff',userSelectedDuration(row.plan_type))}${field('source',paymentMethodName(row.payment_method))}${field('paymentSent',shortStamp(row.submitted_at))}${field('platform',paymentPlatform(row.source))}</span></button>`).join('');
-  return `<div class="segment-chips payment-status-filters">${['pending','approved','rejected'].map(status=>`<button type="button" class="segment-chip ${state.status===status?'active':''}" aria-pressed="${state.status===status}" data-status="${status}">${esc(t(status))}</button>`).join('')}</div>${state.rows.length?`<div class="table-wrap payment-table-wrap"><table class="data-table payment-table directory-table"><thead><tr>${['directoryAccount','paymentTariff','amount','source','status','paymentSent','platform'].map(key=>`<th>${esc(t(key))}</th>`).join('')}<th aria-hidden="true"></th></tr></thead><tbody>${head}</tbody></table></div><div class="payment-cards">${cards}</div>`:statePanel('empty')}${pager()}`;
+  return `<div class="segment-chips payment-status-filters">${['pending','approved','rejected'].map(status=>`<button type="button" class="segment-chip ${state.status===status?'active':''}" aria-pressed="${state.status===status}" data-status="${status}">${esc(t(status))}</button>`).join('')}</div>${waitingForSection()?skeleton('list'):state.rows.length?`<div class="table-wrap payment-table-wrap"><table class="data-table payment-table directory-table"><thead><tr>${['directoryAccount','paymentTariff','amount','source','status','paymentSent','platform'].map(key=>`<th>${esc(t(key))}</th>`).join('')}<th aria-hidden="true"></th></tr></thead><tbody>${head}</tbody></table></div><div class="payment-cards">${cards}</div>`:statePanel('empty')}${waitingForSection()?'':pager()}`;
 }
 // Penpot «Тўлов тафсилотлари»: a read-only sheet for settled and provider rows.
 function openPaymentDetail(id){
@@ -1162,7 +1219,7 @@ let trialRiskOpen=false;
 function renderCourseView(){
   const tabs=[['tracks','tracks'],['access','access'],['trial','trial'],['experiment','experiment']];
   const tabBar=`<div class="subtabs page-tabs course-subtabs" role="tablist" aria-label="${esc(t('course'))}">${tabs.map(([id,key])=>`<button type="button" role="tab" aria-selected="${state.courseTab===id}" class="subtab ${state.courseTab===id?'active':''}" data-course-tab="${id}">${esc(cx(key))}</button>`).join('')}</div>`;
-  if(!courseData)return tabBar+statePanel('loading');
+  if(!courseData||waitingForSection())return tabBar+skeleton('cards');
   const h=courseData.hsk30,a=courseData.course_access,limits=courseData.limits;
   let body='';
   const card=(title,badge,inner)=>`<section class="panel course-card"><div class="course-card-top"><h2>${esc(title)}</h2>${badge}</div>${inner}</section>`;
@@ -1262,7 +1319,7 @@ async function prepareCourseLimits(trial=false){
   }
   if(!supportsPasskey()){showNotice('passkeyUnsupported');return;}
   const current=drawerId,at=epoch;
-  drawer(trial?'trialSaving':'limitSaving',statePanel('loading'));
+  drawer(trial?'trialSaving':'limitSaving',savingPanel());
   try{
     const prepared=await api('limits/prepare',change);
     if(current!==drawerId||at!==epoch||!state.actor)return;
@@ -1515,7 +1572,7 @@ async function shopBridgeApi(path,{method='GET',body=null,headers={}}={}){
   if(response.status===401){shopBridgeState.token=null;response=await run(true);}
   const data=await response.json().catch(()=>({}));
   if(currentEpoch!==epoch||!state.actor)throw new ApiError('stale',0);
-  if(!response.ok)throw new ApiError(data.error||'shop_bridge_error',response.status);
+  if(!response.ok)throw new ApiError(data.error?.code||'shop_bridge_error',response.status);
   return data;
 }
 async function shopBridgeStepUp(action,payloadHash){
@@ -1539,31 +1596,32 @@ async function loadShopData(force=false){
   if(!inShopContext()||!isShopRoute(state.route)){state.phase='ready';state.error='error';render();return;}
   // A forced refresh drops the cached bearer and lists before this read takes
   // its own token, so the read that follows is never judged stale by itself.
-  if(force){shopBridgeState.token=null;shopBridgeState.me=null;resetShopSections();}
+  if(force){shopBridgeState.token=null;shopBridgeState.overview=null;resetShopSections();}
   const current=++view,authEpoch=epoch,route=state.route,token=++shopSectionToken;
-  state.phase='loading';state.error=null;shopBridgeState.error=false;
-  render();
+  if(route==='shopHome')void loadShopAlerts();
+  const known=shopBridgeState.overview&&Date.now()-shopBridgeState.readAt<SECTION_CACHE_MS?shopBridgeState.overview:null;
+  state.phase=known?'ready':'loading';state.error=null;shopBridgeState.error=false;
   const list=route==='shopProducts'?['products','/products']:route==='shopBatches'?['batches','/logistics/batches']:route==='shopDemand'?['demand',shopDemandPath()]:null;
-  if(list)shopSections[list[0]]={loading:true,error:false,data:null};
+  // The counts and the list read a moment ago stay on screen while both are read
+  // again; leaving the Shop still drops them (S41).
+  const kept=known&&list?shopSections[list[0]]?.data||null:null;
+  if(list)shopSections[list[0]]={loading:!kept,error:false,data:kept};
+  render();
   const stale=()=>current!==view||authEpoch!==epoch||!state.actor||token!==shopSectionToken||state.route!==route;
   // The section list loads beside the overview; its failure stays inside its
   // own panel and never hides the counts, queue or pauses that did load.
   const sectionRead=list?shopBridgeApi(list[1]).then(data=>{
-    if(!stale()){shopSections[list[0]]={loading:false,error:false,data};if(state.phase==='ready')render();}
+    if(!stale()){shopSections[list[0]]={loading:false,error:false,data};if(state.phase==='ready'&&!(kept&&sameAnswer(kept,data)))render();}
   },()=>{if(!stale()){shopSections[list[0]]={loading:false,error:true,data:null};if(state.phase==='ready')render();}}):null;
   try{
-    const [me,overview]=await Promise.all([
-      shopBridgeState.me?Promise.resolve(shopBridgeState.me):shopBridgeApi('/me'),
-      shopBridgeApi('/overview'),
-    ]);
+    const overview=await shopBridgeApi('/overview');
     if(stale())return;
-    shopBridgeState.me=me;
     shopBridgeState.overview=overview&&Array.isArray(overview.sections)?overview:null;
-    shopBridgeState.pauses=Array.isArray(overview?.pauses)?overview.pauses:[];
-    state.phase='ready';render();
+    shopBridgeState.pauses=Array.isArray(overview?.pauses)?overview.pauses:[];shopBridgeState.readAt=Date.now();
+    state.phase='ready';if(!known||!sameAnswer(known,overview,['generated_at','as_of','age_seconds']))render();
   }catch(error){
     if(stale())return;
-    shopBridgeState.error=true;state.phase='ready';render();
+    shopBridgeState.error=true;shopBridgeState.overview=null;state.phase='ready';render();
   }
   if(sectionRead)await sectionRead;
 }
@@ -1578,8 +1636,8 @@ function shopDemandPath(){
 }
 function shopDemandPanel(){
   const entry=shopSections.demand;
-  if(!entry||entry.loading)return `<p class="source-note" role="status">${esc(t('loading'))}</p>`;
-  if(entry.error)return `<p class="alert" role="alert">${esc(t('shopSectionError'))}</p>`;
+  if(!entry||entry.loading)return skeleton('rows');
+  if(entry.error)return shopListError();
   const funnel=entry.data&&typeof entry.data.funnel==='object'&&entry.data.funnel?entry.data.funnel:{};
   const rows=shopFunnelKeys.map(key=>courseMetric(t('shopFunnel_'+key),shopValue(funnel[key]),'')).join('');
   const unmet=entry.data?.unmetDemand;
@@ -1588,10 +1646,8 @@ function shopDemandPanel(){
 }
 function shopCountRows(section){
   const counts=section&&section.counts&&typeof section.counts==='object'?section.counts:{};
-  // Only reviewed count names are shown; an unlisted key is skipped rather
-  // than printed as a raw identifier.
-  return Object.keys(counts).filter(key=>adminCopy['shopCount_'+key]).map(key=>
-    courseMetric(adminCopy['shopCount_'+key],shopValue(counts[key]),'')).join('');
+  // A count the panel has no name for is shown neutrally, never dropped or raw.
+  return Object.keys(counts).map(key=>courseMetric(adminCopy['shopCount_'+key]||t('shopOtherCount'),shopValue(counts[key]),'')).join('');
 }
 function shopQueueRows(sectionId){
   const items=Array.isArray(shopBridgeState.overview?.queue?.items)?shopBridgeState.overview.queue.items.filter(item=>item.section===sectionId):[];
@@ -1599,18 +1655,21 @@ function shopQueueRows(sectionId){
   return `<div class="management-list">${items.map(item=>{
     const reason=adminCopy['shopReason_'+item.reason]||t('shopUnknown');
     const tone=item.reason==='effect_unknown'?'amber':item.reason==='blocked'?'red':'gray';
-    return `<div class="management-row shop-queue-row"><strong>${esc(item.kind||'—')}<small>${esc(item.target_kind||'')} · ${esc(date(item.created_at))}</small></strong><span class="pill ${tone}">${esc(reason)}</span></div>`;
+    return `<div class="management-row shop-queue-row"><strong>${esc(adminCopy['shopKind_'+item.kind]||t('shopKindJob'))}<small>${item.order_ref?esc(item.order_ref)+' · ':''}${esc(date(item.created_at))}</small></strong><span class="pill ${tone}">${esc(reason)}</span></div>`;
   }).join('')}</div>`;
 }
+// Only a stopped Shop is news: a running one needs no line in every section.
 function shopPauseStrip(){
-  const pauses=Array.isArray(shopBridgeState.pauses)?shopBridgeState.pauses:[];
-  if(!pauses.length)return '';
-  return `<div class="shop-pauses" role="status">${pauses.map(item=>`<span class="pill ${item.active?'red':'green'}">${esc(adminCopy['shopPause_'+item.scope]||t('shopPauses'))}: ${esc(t(item.active?'shopPaused':'shopActive'))}</span>`).join('')}</div>`;
+  const stopped=(Array.isArray(shopBridgeState.pauses)?shopBridgeState.pauses:[]).filter(item=>item.active);
+  if(!stopped.length)return '';
+  return `<div class="shop-pauses" role="status">${stopped.map(item=>`<span class="pill red">${esc(adminCopy['shopPause_'+item.scope]||t('shopPauses'))}: ${esc(t('shopPaused'))}</span>`).join('')}</div>`;
 }
+// Every section reads again when it opens, so the button appears only here.
+const shopListError=()=>`<p class="alert" role="alert">${esc(t('shopSectionError'))}</p>${btn('shopRefresh','shopRefresh')}`;
 function shopListPanel(kind){
   const entry=shopSections[kind];
-  if(!entry||entry.loading)return `<p class="source-note" role="status">${esc(t('loading'))}</p>`;
-  if(entry.error)return `<p class="alert" role="alert">${esc(t('shopSectionError'))}</p>`;
+  if(!entry||entry.loading)return skeleton('rows');
+  if(entry.error)return shopListError();
   if(kind==='products'){
     const rows=Array.isArray(entry.data?.products)?entry.data.products:[];
     if(!rows.length)return `<p class="source-note">${esc(t('empty'))}</p>`;
@@ -1628,42 +1687,152 @@ function shopListPanel(kind){
     return `<div class="management-row shop-batch-row"><strong>${esc(row.code||'—')}<small>${esc(row.carrier_name||'—')}${mode?` · ${esc(mode)}`:''}${row.locality_tj||row.locality_ru?` · ${esc(row.locality_tj||row.locality_ru)}`:''}</small></strong><span class="pill">${esc(phase)}</span></div>`;
   }).join('')}</div>`;
 }
+const shopCount=(section,key)=>{const value=(shopBridgeState.overview?.sections||[]).find(item=>item.section===section)?.counts?.[key];return Number.isInteger(value)?value:null;};
+// What only the owner can do, most urgent first. Routine work is not listed.
+const shopDuties=[['finance','payments_to_confirm','shopFinance','wallet'],['orders','to_purchase','shopBatches','box'],['finance','refunds_due','shopFinance','wallet'],
+  ['orders','to_quote','shopBatches','box'],['orders','support_open','','mega']];
+function shopHomeView(){
+  const asked=(shopBridgeState.overview?.queue?.items||[]).filter(item=>item.section==='products').length;
+  const row=(label,count,attributes,glyph)=>managementRow(label,attributes,glyph,String(count));
+  const duties=shopDuties.map(([section,key,route,glyph])=>{const count=shopCount(section,key);
+    return count?row(t('shopCount_'+key),count,route?`data-route="${route}"`:'data-action="feedback"',glyph):'';}).join('')+(asked?row(t('shopProductQuestions'),asked,'data-route="shopProducts"','bag'):'');
+  const figures=[['orders','open'],['orders','in_transit'],['products','products_published'],['products','products_draft']].map(([section,key])=>courseMetric(t('shopCount_'+key),shopValue(shopCount(section,key)),'')).join('');
+  return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section shop-duties"><h2>${esc(t('shopQueue'))}</h2>${duties?`<div class="management-list">${duties}</div>`:`<p class="source-note">${esc(t('shopQueueEmpty'))}</p>`}</section><div class="grid metrics shop-metrics">${figures}</div></div>`;
+}
+function shopAllSections(){
+  drawer('shopAllSections',`<div class="shop-sections"><p class="source-note">${esc(t('shopAdminNote'))}</p>${shopAdminSections.map(([title,ids])=>`<section class="management-section"><h2>${esc(t(title))}</h2><div class="management-list">${ids.map(shopAdminLink).join('')}</div></section>`).join('')}</div>`);
+  $('drawerFoot').hidden=true;
+}
+// Shop messages: alerts the Shop raised and buyers' open questions.
+let shopAlerts=null;
+const shopInboxCount=()=>(shopCount('orders','support_open')||0)+(shopAlerts?.length||0);
+async function loadShopAlerts(){
+  const at=epoch;
+  try{const data=await shopBridgeApi('/reports/alerts?state=OPEN');if(at!==epoch||!inShopContext())return;
+    shopAlerts=Array.isArray(data.alerts)?data.alerts:[];
+    const bell=document.querySelector('.topbar [data-action=feedback]');if(bell){bell.querySelector('.top-icon-badge')?.remove();bell.insertAdjacentHTML('beforeend',bellBadge());}
+  }catch(_){/* the bell keeps its last count; opening it reads again and reports a failure */}
+}
+async function shopInbox(){
+  closeDrawer();const current=drawerId,at=epoch;drawer('shopInboxTitle',statePanel('loading'));
+  const open=()=>current===drawerId&&at===epoch&&inShopContext();
+  try{
+    const [,messages]=await Promise.all([loadShopAlerts(),shopBridgeApi('/support?view=open')]);
+    if(!open()||!$('drawerContent'))return;
+    const alerts=(shopAlerts||[]).map(item=>`<div class="management-row"><strong>${esc(item.title)}<small>${esc(item.summary)} · ${esc(date(item.createdAt))}</small></strong></div>`).join('');
+    const cases=(messages.cases||[]).map(item=>`<div class="management-row"><strong>${esc(item.message)}<small>${item.order_ref?esc(item.order_ref)+' · ':''}${esc(date(item.created_at))}</small></strong></div>`).join('');
+    const group=(title,rows,link)=>`<section class="management-section"><h2>${esc(t(title))}</h2>${rows?`<div class="management-list">${rows}${link}</div>`:`<p class="source-note">${esc(t('empty'))}</p>`}</section>`;
+    $('drawerContent').innerHTML=`<div class="shop-page">${group('shopAdmin_support',cases,shopAdminLink('support'))}${group('shopAlertsTitle',alerts,shopAdminLink('alerts'))}</div>`;
+  }catch(error){if(open()&&$('drawerContent'))$('drawerContent').innerHTML=`<p class="alert" role="alert">${esc(t('shopSectionError'))}</p>`;}
+}
+// Settings: the two switches that stop the Shop, and where the rest lives.
+function shopSettingsView(){
+  const pauses=Array.isArray(shopBridgeState.pauses)?shopBridgeState.pauses:[];
+  const rows=['new_orders','automation'].map(scope=>{const item=pauses.find(pause=>pause.scope===scope);
+    return `<div class="management-row shop-pause-row"><strong>${esc(t('shopPause_'+scope))}<small>${esc(t(!item?'shopUnknown':item.active?'shopPaused':'shopWorking'))}</small></strong>${item
+      ?`<button type="button" class="btn ${item.active?'primary':''}" data-shop-pause="${scope}">${esc(t(item.active?'shopResume':'shopStop'))}</button>`:''}</div>`;}).join('');
+  return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section"><h2>${esc(t('shopPauseTitle'))}</h2><div class="management-list">${rows}</div></section><section class="management-section"><h2>${esc(t('shopOtherSettings'))}</h2><p class="source-note">${esc(t('shopAdminNote'))}</p><div class="management-list">${['finance-settings','receiving','settings'].map(shopAdminLink).join('')}</div></section></div>`;
+}
+let shopPauseChange=null;
+function shopPauseEditor(scope){
+  const item=(shopBridgeState.pauses||[]).find(pause=>pause.scope===scope);if(!item)return;
+  shopPauseChange={scope,active:!item.active,revision:item.revision,key:crypto.randomUUID().replaceAll('-','')};
+  drawer('shopPause_'+scope,`<p>${esc(t((item.active?'shopResumeText_':'shopStopText_')+scope))}</p>`,btn(item.active?'shopResume':'shopStop','shopPauseConfirm',item.active?'primary':'danger'),'sheet-drawer');
+}
+// The Shop checks the same hash of the action, its target and exact content.
+async function shopPayloadHash(action,target,body){
+  const ordered=value=>Array.isArray(value)?value.map(ordered):value&&typeof value==='object'?Object.fromEntries(Object.keys(value).sort().map(key=>[key,ordered(value[key])])):value;
+  const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify([action,target,ordered(body)])));
+  return Array.from(new Uint8Array(digest),byte=>byte.toString(16).padStart(2,'0')).join('');
+}
+async function confirmShopPause(){
+  const change=shopPauseChange;if(!change||!inShopContext())return;
+  const current=drawerId,at=epoch,body={active:change.active,expected_revision:change.revision},headers={'Idempotency-Key':change.key};
+  const open=()=>current===drawerId&&at===epoch;
+  let sent=false;
+  try{
+    // Stopping is immediate. Starting again reopens new commitments: Face ID.
+    if(!change.active)headers['X-Step-Up-Receipt']=(await shopBridgeStepUp('shop.set_pause',await shopPayloadHash('shop.set_pause',change.scope,body))).receipt_id;
+    if(!open())return;
+    sent=true;await shopBridgeApi('/pauses/'+change.scope,{method:'POST',body,headers});
+    if(!open())return;
+    shopPauseChange=null;shopBridgeState.overview=null;showSavedAndDismiss();await loadShopData();
+  }catch(error){
+    if(!open()||error.message==='stale')return;
+    if(!sent){showNotice(errorKey(error));return;}
+    shopPauseChange=null;shopBridgeState.overview=null;
+    drawer('shopPause_'+change.scope,statePanel(error.status===409?'changed':error.status>=400?'error':'shopUncertain'));await loadShopData();
+  }
+}
 function shopView(){
   if(!inShopContext())return statePanel('error','',true);
   if(shopBridgeState.error)return `<div class="management-page"><section class="management-section"><p class="alert" role="alert">${esc(t('shopBridgeError'))}</p>${btn('shopRefresh','shopRefresh','primary')}</section></div>`;
+  if(state.route==='shopHome')return shopHomeView();
+  if(state.route==='shopSettings')return shopSettingsView();
   const sectionId=shopRouteSection[state.route];
   const section=(shopBridgeState.overview?.sections||[]).find(item=>item.section===sectionId)||null;
-  const me=shopBridgeState.me||{};
-  const head=`<div class="shop-context-head"><span class="source-note">${esc(t('shopOperator'))}: ${esc(me.display_name||'—')} · ${esc(t('shopSessionUntil'))}: ${esc(me.session_expires_at?date(me.session_expires_at):'—')}</span>${btn('shopRefresh','shopRefresh')}</div>`;
   const counts=section?shopCountRows(section):'';
   const availability=!section?`<p class="source-note">${esc(t('shopUnknown'))}</p>`:section.available?'':`<p class="source-note">${esc(t('shopSectionPending'))}</p>`;
   const list=state.route==='shopProducts'?'products':state.route==='shopBatches'?'batches':null;
   // S11.05a: Demand & Recommendations links to the parent-owned learner policy.
   const demand=state.route==='shopDemand'?`<section class="management-section"><h2>${esc(t('shopDemandFunnel'))}</h2>${shopDemandPanel()}</section><section class="management-section"><h2>${esc(t('shopRecommendations'))}</h2>${managementRow(t('shopRecommendationPolicy'),'data-action="openShopPolicy"','sliders')}</section>`:'';
-  return `<div class="management-page shop-page">${head}${shopPauseStrip()}${availability}${counts?`<div class="grid metrics shop-metrics">${counts}</div>`:''}<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(sectionId)}</section>${list?`<section class="management-section"><h2>${esc(t(list==='products'?'shopProductList':'shopBatchList'))}</h2>${shopListPanel(list)}</section>`:''}${demand}</div>`;
+  return `<div class="management-page shop-page">${shopPauseStrip()}${availability}${counts?`<div class="grid metrics shop-metrics">${counts}</div>`:''}<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(sectionId)}</section>${list?`<section class="management-section"><h2>${esc(t(list==='products'?'shopProductList':'shopBatchList'))}</h2>${shopListPanel(list)}</section>`:''}${demand}</div>`;
 }
-function content() { if(state.error) return statePanel(state.error,'',true);if(state.phase==='loading') return (state.route==='stats'?statsCategoryNav():'')+statePanel('loading');if(isShopRoute(state.route))return shopView();return ['course','system','marketing'].includes(state.route)?managementView():['home','stats'].includes(state.route)?statsView():state.route==='users'?usersView():financeView(); }
+// The section's own tabs, filters and search stay in place while it is read.
+function loadingView(){
+  if(state.route==='stats')return statsCategoryNav()+skeleton('cards');
+  if(state.route==='users')return usersView();
+  if(state.route==='payments')return financeView();
+  if(state.route==='course')return managementView();
+  return skeleton(state.route==='home'?'home':isShopRoute(state.route)?'shop':'cards');
+}
+function content() { if(state.error) return statePanel(state.error,'',true);if(state.phase==='loading') return loadingView();if(isShopRoute(state.route))return shopView();return ['course','system','marketing'].includes(state.route)?managementView():['home','stats'].includes(state.route)?statsView():state.route==='users'?usersView():financeView(); }
+function sectionRequest(){
+  if(['home','stats'].includes(state.route))return ['analytics',{section:state.route==='home'?'home':state.statsTab,period:state.period,platform:state.platform}];
+  if(state.route==='users')return ['users/search',{query:state.query,segment:state.segment,...(state.platforms.length?{platforms:state.platforms}:{}),...(state.platforms.length&&state.platformCriterion!=='presence'?{platform_criterion:state.platformCriterion}:{}),before_id:state.cursor,limit:30}];
+  return ['payments/list',{status:state.status,before_id:state.cursor,limit:30}];
+}
+function showSection(data){
+  if(['home','stats'].includes(state.route))state.stats=data;else{state.rows=data.items;state.next=data.next_before_id;}
+  state.phase='ready';state.error=null;
+}
+// An answer that arrives behind a visible screen must not close the menu the
+// owner has open or drop the text being typed.
+const menuOpen=()=>!!document.querySelector('#root .action-menu:not([hidden])');
+function renderKeepingInput(){
+  const active=document.activeElement,typing=active?.id&&$('root').contains(active)&&active.matches('input')?{id:active.id,value:active.value,at:active.selectionStart}:null;
+  render();
+  const field=typing&&$(typing.id);
+  if(field){field.value=typing.value;field.focus({preventScroll:true});try{field.setSelectionRange(typing.at,typing.at);}catch(_){/* not a text field */}}
+}
 async function load() {
   cancelAdvancedAnalytics();cancelStatisticsDownload();feedbackLoadId++;feedbackStats.loading=false;feedbackStats.data=null;
-  if(!state.actor) return;const current=++view, authEpoch=epoch;state.phase='loading';state.error=null;render();
+  if(!state.actor) return;
   if(isShopRoute(state.route)){await loadShopData();return;}
   if(state.route==='course'){await loadCourseData();return;}
+  const current=++view, authEpoch=epoch;state.error=null;
   resetTrialRisk();
   if(state.route==='marketing'&&state.marketingTab==='placements'){adPlacementsData=null;void loadAdPlacements();}
-   if(['system','marketing'].includes(state.route)||(state.route==='payments'&&state.financeTab!=='payments')){state.phase='ready';render();return;}
+  if(['system','marketing'].includes(state.route)||(state.route==='payments'&&state.financeTab!=='payments')){state.phase='ready';render();return;}
+  const [path,body]=sectionRequest(),key=path+JSON.stringify(body),known=cachedSection(key);
+  if(known)showSection(known);else state.phase='loading';
+  render();
+  const stale=()=>current!==view||authEpoch!==epoch||!state.actor;
   try {
-    const data=await api(['home','stats'].includes(state.route)?'analytics':state.route==='users'?'users/search':'payments/list',
-      ['home','stats'].includes(state.route)?{section:state.route==='home'?'home':state.statsTab,period:state.period,platform:state.platform}:state.route==='users'?{query:state.query,segment:state.segment,...(state.platforms.length?{platforms:state.platforms}:{}),...(state.platforms.length&&state.platformCriterion!=='presence'?{platform_criterion:state.platformCriterion}:{}),before_id:state.cursor,limit:30}:{status:state.status,before_id:state.cursor,limit:30});
-    if(current!==view||authEpoch!==epoch) return;
-    if(['home','stats'].includes(state.route)) state.stats=data; else {state.rows=data.items;state.next=data.next_before_id;}
-    state.phase='ready';render();
+    const data=await api(path,body);
+    if(stale())return;
+    rememberSection(key,data);
+    if(!known||!sameAnswer(known,data)){
+      while(known&&menuOpen()){await new Promise(resolve=>setTimeout(resolve,200));if(stale())return;}
+      showSection(data);renderKeepingInput();
+    }
     if(state.route==='stats'&&state.statsTab==='report'&&!feedbackStats.data&&!feedbackStats.loading)loadFeedbackStats();
-  } catch(error) {if(current!==view||authEpoch!==epoch||!state.actor) return;state.phase='ready';state.error='error';render();}
+  } catch(error) {if(stale())return;sectionCache.delete(key);state.phase='ready';state.error='error';render();}
 }
 async function boot() {
   if(!navigator.onLine){clearPrivate('offline');return;}
   clearPrivate('loading');const current=epoch;
-  try {state.actor=await api('me',null,{method:'GET',publicAuth:true});if(current!==epoch)return;state.phase='ready';
+  try {state.actor=await api('me',null,{method:'GET',publicAuth:true});if(current!==epoch)return;state.phase='ready';settleBusiness();
     // Warm dashboard metrics and inbox independently after the biometric gate:
     // a slow unread query must never block the main dashboard from loading.
     // Never block the dashboard or raise a permission prompt during sign-in.
@@ -5328,10 +5497,13 @@ async function action(name) {
   if(name==='pushEnable'){await enablePush();return;}
   if(name==='mcpRevokeConfirm'){await revokeMcp();return;}
   if(name==='sectionSearch'){openSectionSearch();return;}
-  if(name==='feedback'){await inbox();return;}
+  if(name==='feedback'){if(inShopContext())await shopInbox();else await inbox();return;}
+  if(name==='shopAllSections'){shopAllSections();return;}
+  if(name==='shopPauseConfirm'){await confirmShopPause();return;}
   if(name==='approve'||name==='reject'){await prepareDecision(name);return;}
   if(name==='shopRefresh'){await loadShopData(true);return;}
-  if(name==='openShopPolicy'){contextRoutes.hsk='marketing';await switchContext('hsk');if(workspaceContext==='hsk'&&state.route==='marketing')await marketingEditor('shop_recommendations');return;}
+  // The policy belongs to HSK AI but is read and signed over the open Shop.
+  if(name==='openShopPolicy'){await marketingEditor('shop_recommendations');return;}
   if(name==='userPlatforms'){userPlatformSheet();return;}
   if(name==='applyUserPlatforms'){
     if($('userQuery'))state.query=$('userQuery').value;
@@ -5344,14 +5516,13 @@ async function action(name) {
     state.platforms=[];state.platformCriterion='presence';state.cursor=null;state.previous=[];await load();return;
   }
   if(name==='openSettings'){
-    // One admin panel: settings belong to the HSK AI context.
-    if(inShopContext()){contextRoutes.hsk='system';await switchContext('hsk');}
-    else if(state.route!=='system')await navigateSection('system');
+    const own=inShopContext()?'shopSettings':'system';
+    if(state.route!==own)await navigateSection(own);
     return;
   }
   if(name==='more'){
-    const moreList=inShopContext()?[]:['course','marketing','system'];
-    const sections=moreList.map(route=>managementRow(t(route),'data-route="'+route+'"',{course:'book',marketing:'mega',system:'settings'}[route])).join('');
+    const sections=visibleRoutes().slice(4).map(([route,glyph])=>managementRow(t(route),'data-route="'+route+'"',glyph)).join('')
+      +(inShopContext()?managementRow(t('shopAllSections'),'data-action="shopAllSections"','link'):'');
     const extras=(state.actor.mcp_available?btn('mcpConnections','mcpConnections'):'')+(state.actor.push_available?btn('pushTitle','pushSettings'):'');
     drawer('more',`<div class="more-sheet-content">${brandSwitch('sheet')}${sections?`<div class="more-sheet-list">${sections}</div>`:''}${extras?'<div class="more-sheet-extras">'+extras+'</div>':''}</div>`,btn('install','install')+btn('logout','logout'),'more-drawer');return;
   }
@@ -5664,6 +5835,7 @@ document.addEventListener('click',event=>{
     }
     else if(button.dataset.messageTab){updateMessageLanguage(button.dataset.messageTab);}
     else if(button.dataset.discountTab){switchDiscountTab(button.dataset.discountTab);}
+    else if(button.dataset.shopPause){shopPauseEditor(button.dataset.shopPause);}
     else if(button.dataset.workspaceContext){await switchContext(button.dataset.workspaceContext);}
     else if(button.dataset.route){await navigateSection(button.dataset.route);}
     else if(button.dataset.campaignList){await campaignList(button.dataset.campaignList,Number(button.dataset.before)||null);}

@@ -943,11 +943,10 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         await page.set_viewport_size({'width':1440,'height':1000})
         await page.locator('[data-action=platform]').click()
         await page.locator('[data-platform=iphone_pwa]').click()
-        await expect(page.locator('#content .state-panel')).to_be_visible()
-        # The pending panel also matches .state-panel. Wait for the actual
-        # platform result before opening a menu that settlement would replace.
-        loading_label=await page.evaluate('window.HSKAI_ADMIN_I18N.uz.loading')
-        await expect(page.locator('#content .state-panel h2',has_text=loading_label)).to_have_count(0)
+        # Wait for the actual platform result before opening a menu that
+        # settlement would replace.
+        await expect(page.locator('#content .skeleton')).to_have_count(0)
+        await expect(page.locator('#content .analytics-panel, #content .state-panel').first).to_be_visible()
         await expect(page.locator('.metric')).to_have_count(0)
         await page.locator('[data-action=platform]').click()
         await page.locator('[data-platform=overall]').click()
@@ -1240,9 +1239,9 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
         for language in ('uz',):
             labels=await page.evaluate(f"window.HSKAI_ADMIN_I18N.{language}")
             states={labels[key] for key in ('analyticsStateNoData','analyticsStateNotInstrumented','analyticsStateNotAudited','analyticsStateNotApplicable','analyticsStateDetailLimited')}
-            # The loading panel is also a .state-panel: wait for each read to settle, or
+            # Wait for each read to settle, or
             # its late render replaces the header and closes the next platform menu.
-            loading=page.locator('#content .state-panel h2').filter(has_text=labels['loading'])
+            loading=page.locator('#content .skeleton')
             for platform in ('android','telegram','iphone_pwa'):
                 await page.locator('[data-action=platform]').click()
                 await page.locator(f'[data-platform={platform}]').click()
@@ -1621,8 +1620,8 @@ async def browser_checks(output, *, learning_loop_only=False, learning_loop_fina
 async def worker_checks(output):
     """Real loopback HTTP (secure-context localhost) SW; no auth bypass in app."""
     public=FastAPI()
-    public.include_router(create_admin_pwa_bootstrap_router(settings_obj=SimpleNamespace(
-        ADMIN_PWA_ENABLED=True,ADMIN_PWA_PUBLIC_ORIGIN=ORIGIN),session_factory=None))
+    settings=SimpleNamespace(ADMIN_PWA_ENABLED=True,ADMIN_PWA_PUBLIC_ORIGIN=ORIGIN)
+    public.include_router(create_admin_pwa_bootstrap_router(settings_obj=settings,session_factory=None))
     @public.api_route('/api/admin/v1/cache-probe',methods=['GET','POST'])
     async def probe():
         return JSONResponse({'synthetic_private':'must-never-cache'},headers={'Cache-Control':'no-store'})
@@ -1689,6 +1688,18 @@ async def worker_checks(output):
                 await page.locator('[data-action=update]').click()
             names=await page.evaluate('caches.keys()')
             assert len(names)==1 and names[0].startswith('hsk-admin-public-qa-update-'),names
+            # Connecting the Shop changes no file, only the CSP header cached with
+            # the shell: the installed PWA must be offered that new shell too.
+            cached_csp="caches.match('/admin/').then(r=>r.headers.get('content-security-policy'))"
+            assert "connect-src 'self';" in await page.evaluate(cached_csp)
+            settings.ADMIN_PWA_SHOP_BRIDGE_ENABLED=True
+            settings.ADMIN_PWA_SHOP_API_ORIGIN='https://shop.example.test'
+            settings.ADMIN_PWA_SHOP_BRIDGE_PRIVATE_KEY=base64.urlsafe_b64encode(bytes(range(32))).decode()
+            await page.evaluate('navigator.serviceWorker.getRegistration().then(r=>r.update())')
+            await expect(page.locator('[data-action=update]')).to_be_visible(timeout=10000)
+            async with page.expect_navigation():
+                await page.locator('[data-action=update]').click()
+            assert "connect-src 'self' https://shop.example.test;" in await page.evaluate(cached_csp)
             await browser.close()
         print('Service worker: installable manifest, narrow scope, public-only cache, offline shell, explicit update passed')
     finally:

@@ -984,6 +984,8 @@ app.include_router(create_admin_pwa_inbox_attachment_router(
     loader=lambda reference: download_receipt_image(bot, reference),
 ))
 app.include_router(create_admin_pwa_push_router(settings_obj=settings, session_factory=async_session_maker))
+# The two OAuth protocol paths are shared; dispatch exact Shop intent first.
+app.include_router(create_shop_customer_router(session_factory=async_session_maker, settings_obj=settings, shared_dispatch=True))
 app.include_router(create_admin_pwa_mcp_http_router(settings_obj=settings, session_factory=async_session_maker,
     statistics_reader=admin_pwa_statistics_reader))
 app.include_router(create_admin_pwa_mcp_consent_router(settings_obj=settings, session_factory=async_session_maker))
@@ -1185,7 +1187,7 @@ app.include_router(
 # Separate, default-OFF learner browser sessions; no legacy Mini App cookie bypass.
 app.include_router(create_pwa_auth_router(session_factory=async_session_maker, settings_obj=settings, bot=bot,
                                             lava_runtime_getter=lambda: lava_runtime))
-app.include_router(create_shop_customer_router(session_factory=async_session_maker, settings_obj=settings))
+app.include_router(create_shop_customer_router(session_factory=async_session_maker, settings_obj=settings, shared_dispatch=False))
 app.include_router(create_lava_router(runtime_getter=lambda: lava_runtime,
                                      session_factory=async_session_maker, settings_obj=settings))
 app.include_router(

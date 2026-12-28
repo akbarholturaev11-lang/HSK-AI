@@ -51,9 +51,7 @@ def drag(x0, x1, y=420, steps=8, dy=0):
 
 async def swipe(page, points, *, gap=40, end=True, selector=None):
     # A screen that is still loading deliberately refuses the gesture.
-    loading = await page.evaluate("HSKAI_ADMIN_I18N.uz.loading")
-    await expect(page.locator('#content .state-panel h2, #drawerContent .state-panel h2')
-                 .filter(has_text=loading)).to_have_count(0)
+    await expect(page.locator('#content .skeleton, #drawerContent .skeleton')).to_have_count(0)
     await page.wait_for_load_state('networkidle')
     await page.evaluate(TOUCH_JS, [points, gap, end, selector])
 
@@ -134,7 +132,7 @@ async def check(output):
 
             # Home, scrolled, then the Users tab with a filter, scrolled.
             await expect(title(page)).to_have_text(await copy(page, 'workspace'))
-            await expect(page.locator('#content .state-panel')).to_have_count(0)
+            await expect(page.locator('#content .state-panel, #content .skeleton')).to_have_count(0)
             await page.wait_for_load_state('networkidle')
             # The Penpot home fits one screen; open its actions to have a page to scroll.
             await page.locator('[data-action=homeActions]').click()
@@ -275,7 +273,7 @@ async def check(output):
             await page.wait_for_timeout(460)
             await page.locator('.mobile-tabs [data-route=home]').click()
             await expect(title(page)).to_have_text(await copy(page, 'workspace'))
-            await expect(page.locator('#content .state-panel')).to_have_count(0)
+            await expect(page.locator('#content .state-panel, #content .skeleton')).to_have_count(0)
             cohort = page.locator('[data-home-cohort=expiring_pro]')
             await cohort.scroll_into_view_if_needed()
             cohort_scroll = await page.evaluate('window.scrollY')
