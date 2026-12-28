@@ -19,7 +19,7 @@ from cryptography import x509
 from cryptography.hazmat.primitives import hashes, serialization
 from cryptography.hazmat.primitives.asymmetric import rsa
 from cryptography.x509.oid import NameOID
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from sqlalchemy import func, select
 
 from app.api.shop_customer_auth import create_shop_customer_router
@@ -54,8 +54,19 @@ class TestShopTelegramReturnBrowser(unittest.IsolatedAsyncioTestCase):
         self.settings.SHOP_CUSTOMER_REDIRECTS = [self.shop + "/api/v1/auth/callback"]
         app = FastAPI()
 
+        self.callback_started = asyncio.Event()
+        self.callback_disconnected = asyncio.Event()
+        self.resume_callback = asyncio.Event()
+        self.resume_callback.set()
+
         @app.get("/api/v1/auth/callback")
-        async def synthetic_shop_callback():
+        async def synthetic_shop_callback(request: Request):
+            self.callback_started.set()
+            while not self.resume_callback.is_set():
+                if await request.is_disconnected():
+                    self.callback_disconnected.set()
+                    break
+                await asyncio.sleep(0.02)
             return {"ok": True}
 
         app.include_router(create_shop_customer_router(session_factory=self.sessions, settings_obj=self.settings))
@@ -106,6 +117,7 @@ class TestShopTelegramReturnBrowser(unittest.IsolatedAsyncioTestCase):
             await page.goto(url)
         self.assertEqual((await returned.value).status, 409)
         await playwright.expect(page.locator("#status")).to_contain_text("не связан")
+        await playwright.expect(page.locator("#retry")).to_be_visible()
         await playwright.expect(page.locator("#retry")).to_have_attribute("href",self.shop + "/ru/auth")
         self.assertEqual(urlsplit(page.url).fragment, "")
         self.assertEqual([x["value"] == self.account for x in await context.cookies()
@@ -125,6 +137,7 @@ class TestShopTelegramReturnBrowser(unittest.IsolatedAsyncioTestCase):
             await other_page.goto(url)
         self.assertEqual((await returned.value).status,400)
         await playwright.expect(other_page.locator("#status")).to_contain_text("анҷом нашуд")
+        await playwright.expect(other_page.locator("#retry")).to_be_visible()
         self.assertEqual(urlsplit(other_page.url).fragment,"")
         await other.close()
         # A real browser code/session round trip, terminating at a local mock
@@ -141,6 +154,57 @@ class TestShopTelegramReturnBrowser(unittest.IsolatedAsyncioTestCase):
             self.assertIsNotNone((await db.get(CustomerLoginAttempt, attempt)).consumed_at)
             self.assertEqual(await db.scalar(select(func.count(CustomerAccountSession.token_hash))),2)
         await original.close()
+
+    async def test_slow_callback_has_no_competing_restart_navigation(self):
+        context = await self.browser_context()
+        url, _ = await self.start(context)
+        page = await context.new_page()
+        # Playwright waits for ongoing navigations before resolving a locator.
+        # Observe the old page itself, including its pending navigation state.
+        handoff_states = []
+        await page.expose_function("observeReturnStatus", lambda text, hidden: handoff_states.append((text, hidden)))
+        await page.add_init_script("""addEventListener('DOMContentLoaded', () => {
+          const s = document.querySelector('#status'), r = document.querySelector('#retry');
+          if (s && r) new MutationObserver(() => window.observeReturnStatus(
+            s.textContent, getComputedStyle(r).display === 'none'
+          )).observe(s, {childList:true, subtree:true, characterData:true});
+        });""")
+        posted, continue_post = asyncio.Event(), asyncio.Event()
+        async def hold_return(route):
+            if route.request.method == "POST":
+                posted.set()
+                await asyncio.wait_for(continue_post.wait(), 10)
+            await route.continue_()
+        await context.route(self.origin + "/oauth/telegram/return", hold_return)
+        self.resume_callback.clear()
+        try:
+            await page.goto(url, wait_until="domcontentloaded")
+            await asyncio.wait_for(posted.wait(), 10)
+            await playwright.expect(page.locator("#status")).to_have_text("Подтверждаем вход…")
+            await playwright.expect(page.get_by_role("link")).to_have_count(0)
+            continue_post.set()
+            await asyncio.wait_for(self.callback_started.wait(), 10)
+            # The previous document remains live while a genuine cross-origin
+            # HTTP callback is pending. A recovery link here cancels the callback.
+            self.assertIn(("Открываем Shop…", True), handoff_states)
+            self.resume_callback.set()
+            await page.wait_for_url(self.shop + "/api/v1/auth/callback?**")
+            await playwright.expect(page.locator("body")).to_contain_text('"ok":true')
+            self.assertFalse(self.callback_disconnected.is_set())
+        finally:
+            continue_post.set()
+            self.resume_callback.set()
+            await context.close()
+
+    async def test_without_javascript_a_clean_shop_restart_is_available(self):
+        context = await self.browser.new_context(ignore_https_errors=True,
+            java_script_enabled=False, locale="ru-RU")
+        page = await context.new_page()
+        await page.goto(self.origin + "/oauth/telegram/return")
+        link = page.get_by_role("link", name="Вернуться в Shop")
+        await playwright.expect(link).to_have_count(1)
+        await playwright.expect(link).to_have_attribute("href", self.shop + "/ru/auth")
+        await context.close()
 
     async def test_missing_fragment_and_network_error_never_leave_blank_page(self):
         context = await self.browser_context("uz-UZ")

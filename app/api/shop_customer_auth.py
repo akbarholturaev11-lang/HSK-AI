@@ -182,10 +182,13 @@ def create_shop_customer_router(*, session_factory, settings_obj, shared_dispatc
                     break
             except ValueError:
                 continue
-        link = f'<a id="retry" href="{escape(retry_url, quote=True)}">{escape(copy["back"])}</a>' if retry_url else ""
+        # The issuer document remains interactive until the Shop callback
+        # commits. Do not offer a competing navigation on a valid handoff.
+        link = f'<a id="retry" hidden href="{escape(retry_url, quote=True)}">{escape(copy["back"])}</a>' if retry_url else ""
+        noscript_link = f'<a href="{escape(retry_url, quote=True)}">{escape(copy["back"])}</a>' if retry_url else ""
         style = """body{font:16px system-ui,sans-serif;line-height:1.55;color:#20242b;
 background:#fff;margin:0;padding:28px}main{max-width:32rem;margin:8vh auto}
-h1{font-size:24px;line-height:1.25}a{display:inline-block;padding:12px 16px;
+h1{font-size:24px;line-height:1.25}a[hidden]{display:none}a{display:inline-block;padding:12px 16px;
 background:#1763ae;color:#fff;border-radius:8px;text-decoration:none;font-weight:600}"""
         script = """
 const status = document.getElementById('status');
@@ -209,6 +212,7 @@ function failure(reason) {
       });
       const result = await response.json();
       if (response.ok && typeof result.destination === 'string') {
+        status.textContent = messages.opening;
         location.replace(result.destination);
         return;
       }
@@ -227,8 +231,8 @@ function failure(reason) {
 <h1>{escape(copy["title"])}</h1><p id="status" role="status" aria-live="polite">{escape(copy["pending"])}</p>
 <div id="messages" hidden data-owner-mismatch="{escape(copy['owner_mismatch'], quote=True)}"
 data-owner-collision="{escape(copy['owner_collision'], quote=True)}"
-data-retry="{escape(copy['retry'], quote=True)}"></div>
-{link}<noscript><p>{escape(copy["retry"])}</p></noscript></main>
+data-retry="{escape(copy['retry'], quote=True)}" data-opening="{escape(copy['opening'], quote=True)}"></div>
+{link}<noscript><p>{escape(copy["retry"])}</p>{noscript_link}</noscript></main>
 <script>{script}</script></body></html>"""
         script_hash = base64.b64encode(hashlib.sha256(script.encode()).digest()).decode()
         style_hash = base64.b64encode(hashlib.sha256(style.encode()).digest()).decode()
