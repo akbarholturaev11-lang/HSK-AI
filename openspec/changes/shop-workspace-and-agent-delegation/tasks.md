@@ -9,13 +9,14 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
 - [ ] 1.1 [HSK] Keep the business through lock, reload, update and lost connection; release it with the header, skeleton and cache work. Verify: a browser test per event, then production files equal `main` and the owner's iPhone returns to the same section.
   Released 2026-12-28 in PR 540 (`134c5d02a`), production files equal `main`; open: the owner's iPhone.
 - [x] 1.2 [HSK] The Shop's own frame: overview that starts with what waits for the owner, settings with the two pauses, bell, search and a More list of every section. A section that is not ready opens the Shop's own admin and says so; an unknown value is shown neutrally, never hidden. Verify: no control in the Shop opens HSK AI unnamed.
-  Evidence 2026-12-28: `tests/e2e/admin_pwa_shop_browser.py`; against the real Shop Worker the panel stopped new orders and started them again with a passkey, the first owner action through the bridge. iPhone not tested.
+  Evidence 2026-12-28: `tests/e2e/admin_pwa_shop_browser.py`; against the real Shop Worker the panel stopped new orders and started them again with a passkey, the first owner action through the bridge. Released in PR 542 (`3c9ee5319`), production files equal `main`; open: the owner's iPhone.
 
 ## 2. Agents finish catalog work
 
-- [ ] 2.1 [SHOP] Facts: TJ and RU texts, category and tags; China price calculated by the server; LakLak price and stock from the listing with a screenshot. Verify: refusal of banned claims, of a margin below the minimum and of every missing or old input.
-- [ ] 2.2 [SHOP] Photo rule, publication, daily limit, hold for large price changes, notice with removal. Verify: item 21, a 31 % change and an unlicensed supplier photo wait for the owner; removal hides the listing at once.
-- [ ] 2.3 [SHOP] One new right, «routine work», with a consent page that lists what it covers. Verify: an old approval is refused; pause and revocation stop a running agent.
+- [x] 2.1 [SHOP] Facts: TJ and RU texts, category and tags; LakLak price and stock from the listing with a screenshot. Verify: refusal of banned claims and of every missing or old input. The China price moved to 3.4.
+- [x] 2.2 [SHOP] Photo rule, publication, daily limit, hold for large price changes, notice with removal. Verify: item 21, a 31 % change and an unlicensed supplier photo wait for the owner; removal hides the listing at once.
+- [x] 2.3 [SHOP] One new right, «routine work», with a consent page that lists what it covers. Verify: an old approval is refused; pause and revocation stop a running agent.
+  Evidence for 2.1-2.3, 2026-12-28: Shop branch `feat/agent-routine-work-20261228`, `backend/test/save-product.test.ts`; against the real Worker one `product_save` call took a product from a link to the public page. Not released yet.
 - [ ] 2.4 [OWNER] Approve once and take one real LakLak product from link to website. Verify: the owner sent one message with photo, link and channel, and did nothing else.
 
 ## 3. Every Shop section, each finished once
@@ -23,7 +24,7 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
 - [ ] 3.1 [SHOP] One guard for the owner who comes through the panel, used by routes and SQL, and a passkey receipt for money, limits, receiving accounts, publishing and removal. Open the refused actions with it. Verify: the probe of 2026-12-28 repeated; five denials per money action (no receipt, other content, second use, closed bridge, disabled operator).
 - [ ] 3.2 [HSK] Products: list, detail, variants, prices, stock, photos, video, codes, intake and agent tasks. Verify: a product with a photo is created from the phone.
 - [ ] 3.3 [HSK] Orders: requests, quotes, purchases, parcels, returns, customer messages. Verify: a prepared quote is accepted from the overview in two taps and one passkey.
-- [ ] 3.4 [HSK] Finance: receipts and bank confirmation, receiving accounts, refunds, ledger, work time, limits. Verify: exact amount and target before Face ID; an uncertain result is shown and never repeated by itself.
+- [ ] 3.4 [HSK] Finance: receipts and bank confirmation, receiving accounts, refunds, ledger, work time, limits. Verify: exact amount and target before Face ID; an uncertain result is shown and never repeated by itself. Entering the exchange rate opens the China price calculated by the server (moved from 2.1: until then nothing could use it, the China channel is closed). Verify: refusal of a margin below the minimum and of a missing or old cost, rate or freight.
 - [ ] 3.5 [HSK] Demand, marketing, reports and alerts. Verify: every row of the parity table is done or a named exception, and no link to the Shop's own admin is left.
 
 ## 4. The Shop works without the owner and without a chat
