@@ -131,6 +131,93 @@ PRODUCTS={'categories':[{'slug':'books','label_tj':'Китобҳо','label_ru':'
      'scope':'educational','status':'DRAFT','categories':[],'revision':1,'updated_at':NOW.isoformat(),
      'sku_count':0,'offer_count':0,'published_offer_count':0,'stale_offer_count':0,'pending_evidence_count':0},
 ]}
+ORDER,CB,CP,CASE='HSK-QA-1','cb_'+'c'*22,'cp_'+'d'*22,'cs_'+'e'*22
+ORDERS={'items':[
+    {'order_ref':ORDER,'label':'Чўткалар тўплами','quantity':2,'order_status':'inquiry_submitted','payment_state':'not_started','procurement_state':'not_started',
+     'logistics_state':'not_started','total_tjs_minor':None,'created_at':NOW.isoformat(),'quote_prepared':True},
+    {'order_ref':'HSK-QA-2','label':'Папка','quantity':1,'order_status':'active','payment_state':'verified_paid','procurement_state':'purchased',
+     'logistics_state':'arrived_tj','total_tjs_minor':5000,'created_at':NOW.isoformat(),'quote_prepared':False}],'has_more':False}
+ROUTE={'policy_version':1,'coverage_id':'clc_qa','coverage_revision':2,'carrier_version':3,'delivery_locality_id':'loc_dushanbe','locality_link_revision':4}
+ISSUE={'order_revision':5,'draft_revision':6,'quote_revision':0,'source_review':'csr_qa','has_amounts':True,'pricing_unconfirmed':False,'routes':[{**ROUTE,
+    'pickup_point_name':'Омбор','locality_tj':'Душанбе','locality_ru':'Душанбе','supplier_tjs_minor':12000,'freight_tjs_minor':2500,'freight_mode':'entrusted_agency_funds'}]}
+PARCEL={'parcel':{'code':'P-1','tracking_code':'YT1','arrived_at':NOW.isoformat(),'quantity':1,'has_evidence':True},'release':None,'delivery':None,'receipt':None,
+        'tracking_edit_revision':None}
+SUPPORT=[{'id':'sup_1','order_ref':'QA-1001','message':'Буюртмам қаерда?','status':'open','reply':None,'replied_at':None,
+          'created_at':NOW.isoformat(),'revision':1,'channel':'web','customer_status':'active'}]
+
+
+def order_answer(path,query,request,sent):
+    """The Shop's order endpoints; every write must carry exactly what the owner saw."""
+    quote='/api/v1/owner/custom-commerce/quotes/'+ORDER
+    if path=='/api/v1/owner/orders':
+        # A quote that was sent no longer waits for the owner.
+        return {**ORDERS,'items':[{**item,'quote_prepared':item['quote_prepared'] and 'quote' not in sent} for item in ORDERS['items']]} if query=='view=active' else {'items':[],'has_more':False}
+    if path=='/api/v1/owner/queue/custom-requests':return {'requests':[],'has_more':False}
+    if path=='/api/v1/owner/custom-commerce/quotes':return {'items':[]}
+    if path=='/api/v1/owner/custom-commerce/purchases':return {'items':[]}
+    if path==quote+'/draft':return {'draft':{'order_revision':5,'draft_revision':6,'shipping_estimate_minor':2500,'service_fee_minor':1500,'tentative_total_minor':16000,'expiry_hours':24}}
+    if path==quote+'/decision':return {'decision':{'order_revision':5,'quote_revision':0,'state':None,'can_hold':True,'can_reject':True,'can_edit_draft':True}}
+    if path==quote+'/issuance' and request.method=='GET':return {'issuance':{**ISSUE,'routes':[]} if 'quote' in sent else ISSUE}
+    if path==quote+'/issuance':
+        body=json.loads(request.post_data)
+        assert body=={'expected_order_revision':5,'expected_draft_revision':6,'expected_quote_revision':0,'source_review':'csr_qa',**ROUTE}, body
+        assert request.headers['x-step-up-receipt']=='receipt-1' and len(request.headers['idempotency-key'])==32
+        sent['quote']=body;return {'quote_revision':1}
+    parcel=f'/api/v1/owner/logistics/batches/{CB}'
+    if path==parcel:return {'batch':BATCHES['items'][0],'tracking_code':'TR-1','accepted_at':None,'dispatched_at':None,'arrived_at':NOW.isoformat(),'released_at':None,'cost':None,
+        'has_carrier_evidence':True,'parcels':[{'id':CP,'code':'P-1','order_ref':'HSK-QA-2','quantity':1,'custody':'released_to_warehouse','cost':None,'has_evidence':True}],'next_offset':None}
+    if path==f'{parcel}/parcels/{CP}':return {**PARCEL,**({} if 'given' in sent else {'handover_edits':{'release_revision':8,'parcel_revision':9}} if 'ready' in sent else {'pickup_edits':{'order_revision':7,'parcel_revision':9}})}
+    if path=='/api/v1/owner/evidence':
+        assert request.post_data_buffer and query in ('kind=delivery_proof','kind=supplier_document'), query
+        return {'id':'ev_'+'f'*22}
+    if path.endswith('/pickup-ready'):
+        body=json.loads(request.post_data);assert (body['expected_order_revision'],body['expected_parcel_revision'],body['id_mode'],body['evidence_ref'])==(7,9,'name_and_phone','ev_'+'f'*22), body
+        assert 'x-step-up-receipt' not in request.headers;sent['ready']=body;return {}
+    if path.endswith('/handover'):
+        body=json.loads(request.post_data);assert (body['expected_release_revision'],body['expected_parcel_revision'],body['confirmed_physical_handover_to_authorized_recipient'])==(8,9,True), body
+        sent['given']=body;return {}
+    if path=='/api/v1/owner/return-cases':return {'items':[{'case_ref':CASE,'order_ref':'HSK-QA-2','quantity':1,'reason_code':'defect_or_damaged','route':'post_receipt_return_review','custody_state':'received',
+        'status':'active','evidence_status':'provided','support_assisted':0,'contract_kind':'custom_agency','title_tj':'Папка','title_ru':'Папка','line_no':1,'verified_refunded_minor':None,'finance_link':0}],'next_offset':None}
+    if path==f'/api/v1/owner/return-cases/{CASE}/review':
+        if request.method=='GET':return {'case_review':{'revision':3,'status':'active','decision':sent.get('case')},'eligible':None,'destination':None}
+        body=json.loads(request.post_data);assert body=={'expected_revision':3,'decision':'needs_evidence'}, body
+        sent['case']='needs_evidence';return {'revision':4,'decision':'needs_evidence'}
+    if path=='/api/v1/owner/support':return {'cases':[] if 'letter' in sent else SUPPORT,'has_more':False,'open_count':0 if 'letter' in sent else 1}
+    if path=='/api/v1/owner/support/sup_1':
+        body=json.loads(request.post_data);assert body=={'expected_revision':1,'status':'resolved','reply':'Эртага етиб боради.'}, body
+        sent['letter']=body;return {'case':{**SUPPORT[0],'status':'resolved'}}
+    return None
+
+
+async def orders_flow(page,output):
+    """A parcel readied and handed over, proof asked for a return, then the prepared quote sent with Face ID."""
+    drawer=page.locator('.drawer');verb=lambda name:drawer.locator(f'[data-shop={name}]').first
+    proof={'name':'proof.jpg','mimeType':'image/jpeg','buffer':b'\xff\xd8\xff\xe0proof'}
+    await expect(page.locator('.shop-order-row')).to_have_count(1)
+    await page.locator('[data-shop=orderView][data-arg=going]').click()
+    await expect(page.locator('.shop-order-row')).to_contain_text('Папка')
+    await page.locator('.shop-page [data-shop=shipments]').click();await verb('shipment').click();await verb('parcel').click()
+    await verb('readyParcel').click();await verb('readyNow').click()
+    # Without the proof and the tick nothing is sent.
+    await expect(page.locator('#shopProblem')).to_be_visible()
+    await page.locator('#shopParcelDoc').set_input_files(proof);await drawer.locator('[data-segment-value=name_and_phone]').click();await page.locator('#shopSure').check()
+    await page.screenshot(path=str(output/'shop-parcel-ready-1280.png'))
+    await verb('readyNow').click();await verb('giveParcel').click()
+    await page.locator('#shopParcelDoc').set_input_files(proof);await page.locator('#shopSure').check();await verb('giveNow').click()
+    await expect(drawer).to_contain_text('Ҳозир сиздан ҳеч нарса керак эмас.')
+    await verb('back').click();await expect(page.locator('#drawerTitle')).to_have_text('B-0001');await page.locator('.drawer-close').click()
+    await page.locator('.shop-page [data-shop=returns]').click();await verb('returnCase').click()
+    await expect(verb('askProof')).to_be_visible();await page.screenshot(path=str(output/'shop-return-1280.png'));await verb('askProof').click()
+    await expect(drawer).to_contain_text('Далил сўралди');await page.locator('.drawer-close').click()
+    await page.locator('[data-shop=orderView][data-arg=requests]').click()
+    await page.locator('.shop-order-row').click()
+    await expect(drawer.locator('.shop-line.is-total')).to_contain_text('160 сомони')
+    await verb('sendQuote').click();await wait_step_up(page);await finish_step_up(page)
+    await expect(page.locator('#notice.show')).to_have_text('Нарх мижозга юборилди')
+    await expect(verb('sendQuote')).to_have_count(0)
+    await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
+
+
 BATCHES={'items':[{'id':'cb_'+'c'*22,'code':'B-0001','carrier_name':'QA Cargo','mode':'land',
                    'state':'dispatched','locality_tj':'Душанбе','locality_ru':'Душанбе'}],'next_offset':None}
 
@@ -151,7 +238,7 @@ async def check(output):
                     create_admin_pwa_marketing_router):
         app.include_router(factory(settings_obj=fixture.settings,session_factory=fixture.sessions))
     app.include_router(create_admin_pwa_shop_bridge_router(settings_obj=fixture.settings,session_factory=fixture.sessions))
-    shop_calls=[];failures=[];broken={'batches':False};paused={'new_orders':True};on_site={'live':True}
+    shop_calls=[];failures=[];broken={'orders':False};paused={'new_orders':True};on_site={'live':True};sent={}
     cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type, Idempotency-Key, X-Step-Up-Receipt',
           'Access-Control-Allow-Methods':'GET, POST','Cache-Control':'private, no-store','Vary':'Origin'}
 
@@ -193,9 +280,6 @@ async def check(output):
                 payload=DEMAND
             elif path=='/api/v1/owner/reports/alerts':
                 payload={'alerts':[{'id':'alt_1','title':'Каталог эскирди','summary':'2 та таклиф','state':'OPEN','revision':1,'createdAt':NOW.isoformat()}]}
-            elif path=='/api/v1/owner/support':
-                payload={'cases':[{'id':'sup_1','order_ref':'QA-1001','message':'Буюртмам қаерда?','status':'open','reply':None,
-                    'replied_at':None,'created_at':NOW.isoformat(),'revision':1,'channel':'web','customer_status':'active'}],'has_more':False,'open_count':1}
             elif path=='/api/v1/owner/step-up/bridge':
                 assert json.loads(request.post_data)['assertion'].count('.')==2
                 payload={'receipt_id':'receipt-1','expires_at':(NOW+timedelta(minutes=2)).isoformat()}
@@ -204,11 +288,12 @@ async def check(output):
                 # Stopping is immediate; starting again carries the passkey receipt.
                 assert ('x-step-up-receipt' in request.headers)==(not body['active']) and body['expected_revision']==2, (body,request.headers)
                 paused['new_orders']=body['active'];payload={'scope':'new_orders','revision':3,**body}
-            elif path=='/api/v1/owner/logistics/batches':
-                if broken['batches']:
+            elif path=='/api/v1/owner/logistics/batches':payload=BATCHES
+            elif path=='/api/v1/owner/orders' and broken['orders']:
                     await route.fulfill(status=503,headers={**cors,'Content-Type':'application/json'},body='{"error":"unavailable"}');return
-                payload=BATCHES
-            else:raise AssertionError(path)
+            else:
+                payload=order_answer(path,query,request,sent)
+                if payload is None:raise AssertionError(path)
         await route.fulfill(status=200,headers={**cors,'Content-Type':'application/json'},body=json.dumps(payload))
 
     async def serve(route):
@@ -277,9 +362,11 @@ async def check(output):
             assert routes==['shopHome','shopProducts','shopBatches','shopFinance','shopDemand','shopSettings'], routes
             await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopHome'))
             duties=page.locator('.shop-duties .management-row')
-            await expect(duties).to_have_count(2)
-            await expect(duties.nth(0)).to_contain_text(await copy(page,'shopCount_payments_to_confirm'))
-            await expect(duties.nth(1)).to_contain_text(await copy(page,'shopProductQuestions'))
+            # The quote that needs only the owner's yes stands first and opens itself.
+            await expect(duties).to_have_count(3)
+            await expect(duties.nth(0)).to_contain_text('Чўткалар тўплами')
+            await expect(duties.nth(1)).to_contain_text(await copy(page,'shopCount_payments_to_confirm'))
+            await expect(duties.nth(2)).to_contain_text(await copy(page,'shopProductQuestions'))
             await expect(page.locator('.topbar [data-action=feedback] .top-icon-badge')).to_have_text('1')
             await page.screenshot(path=str(output/'shop-home-1280.png'))
             # The bell lists the Shop's own messages and alerts.
@@ -287,9 +374,13 @@ async def check(output):
             await expect(page.locator('#drawerTitle')).to_have_text(await copy(page,'shopInboxTitle'))
             await expect(page.locator('#drawerContent')).to_contain_text('Буюртмам қаерда?')
             await expect(page.locator('#drawerContent')).to_contain_text('Каталог эскирди')
-            await expect(page.locator('#drawerContent [data-shop-admin=support]')).to_have_attribute('href',SHOP+'/admin/support')
+            # A letter opens and is answered in place.
+            await page.locator('#drawerContent [data-shop=letter]').click()
+            await page.locator('#shopAnswer').fill('Эртага етиб боради.')
+            await page.locator('.drawer [data-shop=sendAnswer]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('Очиқ хат йўқ.')
             await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
-            await duties.nth(1).click()
+            await duties.nth(2).click()
             await expect(page.locator('.sidebar .brand-title')).to_have_text(await copy(page,'contextShop'))
             await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopProducts'))
             await expect(page.locator('.shop-queue-row')).to_contain_text(await copy(page,'shopKindJob'))
@@ -306,24 +397,19 @@ async def check(output):
             await page.screenshot(path=str(output/'shop-products-1280.png'),full_page=True)
 
             await page.locator('.sidebar .nav [data-route=shopBatches]').click()
-            await expect(page.locator('.shop-batch-row')).to_have_count(1)
-            await expect(page.locator('.shop-batch-row .pill')).to_have_text(await copy(page,'shopBatch_dispatched'))
             unknown=await copy(page,'shopUnknown')
-            await expect(page.locator('.shop-metrics .metric-value')).to_have_text([unknown]*3)
-            await expect(page.locator('.shop-page')).to_contain_text(await copy(page,'shopSectionPending'))
-            await expect(page.locator('.shop-page')).to_contain_text(await copy(page,'shopQueueEmpty'))
+            await orders_flow(page,output)
 
-            # A failed section list keeps counts, queue and pauses visible.
-            broken['batches']=True
+            # A failed section list says so and keeps the pauses visible.
+            broken['orders']=True
             await page.locator('.sidebar .nav [data-route=shopBatches]').click()
             await expect(page.locator('.shop-page .alert')).to_have_text(await copy(page,'shopSectionError'))
-            await expect(page.locator('.shop-metrics .metric')).to_have_count(3)
             await expect(page.locator('.shop-pauses .pill')).to_have_count(1)
             # The refresh button exists only where a read failed. A working Shop
             # has no shared header: each section starts with its own figures.
-            broken['batches']=False;paused['new_orders']=False
+            broken['orders']=False;paused['new_orders']=False
             await page.locator('[data-action=shopRefresh]').click()
-            await expect(page.locator('.shop-batch-row')).to_have_count(1)
+            await expect(page.locator('.shop-order-row')).to_have_count(1)
             await expect(page.locator('.shop-page .alert,.shop-pauses,[data-action=shopRefresh]')).to_have_count(0)
             await page.locator('.sidebar .nav [data-route=shopProducts]').click()
             await expect(page.locator('.shop-product-row')).to_have_count(2)
@@ -422,7 +508,7 @@ async def check(output):
             await choose('shop')
             await page.locator('.sidebar .nav [data-route=shopFinance]').click()
             await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopFinance'))
-            await expect(page.locator('.shop-product-row,.shop-batch-row,.shop-funnel')).to_have_count(0)
+            await expect(page.locator('.shop-product-row,.shop-order-row,.shop-funnel')).to_have_count(0)
             # A receipt that waits for the owner reads as words, with its order.
             await expect(page.locator('.shop-metrics .metric-value')).to_have_text(['1','0'])
             receipt=page.locator('.shop-queue-row')
@@ -435,7 +521,9 @@ async def check(output):
             await page.keyboard.press('Control+k')
             await expect(page.locator('#sectionSearchResults [data-route]')).to_have_count(6)
             await page.locator('#sectionSearchInput').fill('қайтариш')
-            await expect(page.locator('#sectionSearchResults [data-shop-admin]')).to_have_count(2)
+            # Finished here and still in the Shop's own admin: both are found.
+            await expect(page.locator('#sectionSearchResults [data-shop=returns]')).to_have_count(1)
+            await expect(page.locator('#sectionSearchResults [data-shop-admin]')).to_have_count(1)
             await page.keyboard.press('Escape')
             await expect(page.locator('#overlay')).to_have_count(0)
 
@@ -467,12 +555,12 @@ async def check(output):
                 Object.defineProperty(document,name,{configurable:true,get:()=>state});
                 document.dispatchEvent(new Event('visibilitychange'));}'''
             await page.locator('.mobile-tabs [data-route=shopBatches]').click()
-            await expect(page.locator('.shop-batch-row')).to_have_count(1)
+            await expect(page.locator('.shop-order-row')).to_have_count(1)
             await page.evaluate(set_hidden,True)
-            await expect(page.locator('.shop-batch-row')).to_have_count(0)
+            await expect(page.locator('.shop-order-row')).to_have_count(0)
             await page.evaluate(set_hidden,False)
             await authenticate_fresh_launch(page)
-            await expect(page.locator('.shop-batch-row')).to_have_count(1)
+            await expect(page.locator('.shop-order-row')).to_have_count(1)
             assert await mobile_tabs()==shop_tabs, await mobile_tabs()
             # Reopened or updated: the business is kept, and it is the only word stored.
             await page.reload();await authenticate_fresh_launch(page)
@@ -498,7 +586,7 @@ async def check(output):
             rest=page.locator('#drawerContent .more-sheet-list .management-row')
             await expect(rest).to_have_count(3)
             await rest.last.click()
-            await expect(page.locator('#drawerContent [data-shop-admin]')).to_have_count(15)
+            await expect(page.locator('#drawerContent [data-shop-admin]')).to_have_count(12)
             assert await page.evaluate("document.querySelector('#drawerContent').scrollWidth<=document.querySelector('#drawerContent').clientWidth")
             await page.screenshot(path=str(output/'shop-sections-390.png'))
             await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)

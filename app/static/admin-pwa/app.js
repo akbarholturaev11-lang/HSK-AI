@@ -289,8 +289,8 @@ let shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:nul
 // S41/D27: two business contexts in one panel. HSK AI keeps its seven routes;
 // HSK AI SHOP shows exactly its four sections. Each context remembers its own
 // last section; switching never carries a drawer, back step or Shop read over.
-let shopSections={products:null,batches:null,demand:null},shopSectionToken=0;
-function resetShopSections(){shopSections={products:null,batches:null,demand:null};shopSectionToken++;}
+let shopSections={products:null,orders:null,demand:null},shopSectionToken=0;
+function resetShopSections(){shopSections={products:null,orders:null,demand:null};shopSectionToken++;}
 // The chosen business is a place, not private data: a lock, an update or a lost
 // connection must not move the owner. The device keeps only this one word.
 const BUSINESS_KEY='hskai.admin.business';
@@ -302,8 +302,10 @@ const shopRoutes=[['shopHome','home'],['shopProducts','bag'],['shopBatches','box
 const shopRouteSection={shopHome:null,shopProducts:'products',shopBatches:'orders',shopFinance:'finance',shopDemand:'demand',shopSettings:null};
 // Sections the panel does not have yet open the Shop's own admin, and say so.
 // Finishing one here removes it from this list (openspec shop-workspace).
-const shopAdminSections=[['shopBatches',['quotes','purchase','support','carriers','batches','returns']],
+const shopAdminSections=[['shopBatches',['quotes','carriers','batches']],
   ['shopFinance',['payments','refunds','finance','finance-settings','receiving']],['shopOther',['marketing','recommendation-rules','alerts','settings']]];
+// Finished here, inside a section: search still finds them by name.
+const shopInner=[['support','letters','mega'],['returns','returns','shield'],['intake','intake','link'],['catalog-jobs','tasks','clock'],['marketplace','laklakSales','chart']];
 const shopAdminName=id=>t('shopAdmin_'+id.replaceAll('-','_'));
 const shopAdminLink=id=>`<a class="management-row" data-shop-admin="${id}" href="${esc(state.actor.shop_origin)}/admin/${id}" target="_blank" rel="noopener noreferrer"><span class="management-row-icon">${icon('link')}</span><strong>${esc(shopAdminName(id))}</strong>${icon('chevron')}</a>`;
 function shopBridgeAvailable(){return !!(state.actor?.shop_available&&typeof state.actor.shop_origin==='string'&&state.actor.shop_origin.startsWith('https://'));}
@@ -346,8 +348,9 @@ function filterSectionSearch(){
   const query=input.value.trim().toLocaleLowerCase(adminUiLanguage);
   const matches=visibleRoutes().filter(([route])=>t(route).toLocaleLowerCase(adminUiLanguage).includes(query)||route.includes(query));
   const elsewhere=inShopContext()&&query?shopAdminSections.flatMap(([,ids])=>ids).filter(id=>shopAdminName(id).toLocaleLowerCase(adminUiLanguage).includes(query)):[];
-  results.innerHTML=matches.map(([route,glyph])=>managementRow(t(route),`data-route="${route}"`,glyph)).join('')+elsewhere.map(shopAdminLink).join('');
-  const found=matches.length+elsewhere.length;
+  const inner=inShopContext()&&query?shopInner.filter(([id])=>shopAdminName(id).toLocaleLowerCase(adminUiLanguage).includes(query)):[];
+  results.innerHTML=matches.map(([route,glyph])=>managementRow(t(route),`data-route="${route}"`,glyph)).join('')+inner.map(([id,verb,glyph])=>managementRow(shopAdminName(id),`data-shop="${verb}"`,glyph)).join('')+elsewhere.map(shopAdminLink).join('');
+  const found=matches.length+inner.length+elsewhere.length;
   results.hidden=!found;
   empty.textContent=found?(elsewhere.length?t('shopAdminNote'):''):t('sectionSearchNoMatch');
 }
@@ -1590,7 +1593,7 @@ function loadShopUi(){
     script.onload=()=>resolve(shopUi=window.HSKAI_ADMIN_SHOP({
       esc,icon,date,skeleton,segmented:segmentedSelect,drawer,close:closeDrawer,drawerId:()=>drawerId,back:step=>{drawerBack=step;},notice:showNoticeText,
       api:shopBridgeApi,approve:async(action,target,body)=>(await shopBridgeStepUp(action,await shopPayloadHash(action,target,body))).receipt_id,
-      origin:()=>state.actor?.shop_origin||'',active:()=>!!state.actor&&inShopContext(),refresh:()=>inShopContext()?loadShopData():null,
+      origin:()=>state.actor?.shop_origin||'',active:()=>!!state.actor&&inShopContext(),refresh:()=>inShopContext()?loadShopData():null,adminLink:id=>`<div class="management-list">${shopAdminLink(id)}</div>`,
     }));
     script.onerror=()=>{shopUiLoading=null;script.remove();reject(new ApiError('shop_bridge_error',0));};
     document.head.append(script);
@@ -1622,7 +1625,7 @@ async function loadShopData(force=false){
   if(route==='shopHome')void loadShopAlerts();
   const known=shopBridgeState.overview&&Date.now()-shopBridgeState.readAt<SECTION_CACHE_MS?shopBridgeState.overview:null;
   state.phase=known?'ready':'loading';state.error=null;shopBridgeState.error=false;
-  const list=route==='shopProducts'?['products','/products']:route==='shopBatches'?['batches','/logistics/batches']:route==='shopDemand'?['demand',shopDemandPath()]:null;
+  const list=route==='shopProducts'?['products','/products']:['shopBatches','shopHome'].includes(route)?['orders','/orders?view=active']:route==='shopDemand'?['demand',shopDemandPath()]:null;
   // The counts and the list read a moment ago stay on screen while both are read
   // again; leaving the Shop still drops them (S41).
   const kept=known&&list?shopSections[list[0]]?.data||null:null;
@@ -1631,7 +1634,7 @@ async function loadShopData(force=false){
   const stale=()=>current!==view||authEpoch!==epoch||!state.actor||token!==shopSectionToken||state.route!==route;
   // The section list loads beside the overview; its failure stays inside its
   // own panel and never hides the counts, queue or pauses that did load.
-  const sectionRead=list?Promise.all([shopBridgeApi(list[1]),list[0]==='products'?loadShopUi():null]).then(([data])=>{
+  const sectionRead=list?Promise.all([shopBridgeApi(list[1]),list[0]==='demand'?null:loadShopUi()]).then(([data])=>{
     if(!stale()){shopSections[list[0]]={loading:false,error:false,data};if(state.phase==='ready'&&!(kept&&sameAnswer(kept,data)))render();}
   },()=>{if(!stale()){shopSections[list[0]]={loading:false,error:true,data:null};if(state.phase==='ready')render();}}):null;
   try{
@@ -1692,14 +1695,7 @@ function shopListPanel(kind){
   const entry=shopSections[kind];
   if(!entry||entry.loading)return skeleton('rows');
   if(entry.error)return shopListError();
-  if(kind==='products')return shopUi.productList(entry.data);
-  const rows=Array.isArray(entry.data?.items)?entry.data.items:[];
-  if(!rows.length)return `<p class="source-note">${esc(t('empty'))}</p>`;
-  return `<div class="management-list">${rows.map(row=>{
-    const phase=adminCopy['shopBatch_'+row.state]||t('shopUnknown');
-    const mode=adminCopy['shopMode_'+row.mode]||'';
-    return `<div class="management-row shop-batch-row"><strong>${esc(row.code||'—')}<small>${esc(row.carrier_name||'—')}${mode?` · ${esc(mode)}`:''}${row.locality_tj||row.locality_ru?` · ${esc(row.locality_tj||row.locality_ru)}`:''}</small></strong><span class="pill">${esc(phase)}</span></div>`;
-  }).join('')}</div>`;
+  return kind==='products'?shopUi.productList(entry.data):shopUi.orderList(entry.data);
 }
 const shopCount=(section,key)=>{const value=(shopBridgeState.overview?.sections||[]).find(item=>item.section===section)?.counts?.[key];return Number.isInteger(value)?value:null;};
 // What only the owner can do, most urgent first. Routine work is not listed.
@@ -1708,8 +1704,10 @@ const shopDuties=[['finance','payments_to_confirm','shopFinance','wallet'],['ord
 function shopHomeView(){
   const asked=(shopBridgeState.overview?.queue?.items||[]).filter(item=>item.section==='products').length;
   const row=(label,count,attributes,glyph)=>managementRow(label,attributes,glyph,String(count));
-  const duties=shopDuties.map(([section,key,route,glyph])=>{const count=shopCount(section,key);
-    return count?row(t('shopCount_'+key),count,route?`data-route="${route}"`:'data-action="feedback"',glyph):'';}).join('')+(asked?row(t('shopProductQuestions'),asked,'data-route="shopProducts"','bag'):'');
+  // A quote that waits for the owner's yes opens here, without a list between.
+  const prepared=shopUi&&shopSections.orders?.data?shopUi.waitingOrders(shopSections.orders.data):[];
+  const duties=prepared.join('')+shopDuties.map(([section,key,route,glyph])=>{const known=shopCount(section,key),count=known&&key==='to_quote'?known-prepared.length:known;
+    return count>0?row(t('shopCount_'+key),count,route?`data-route="${route}"`:'data-shop="letters"',glyph):'';}).join('')+(asked?row(t('shopProductQuestions'),asked,'data-route="shopProducts"','bag'):'');
   const figures=[['orders','open'],['orders','in_transit'],['products','products_published'],['products','products_draft']].map(([section,key])=>courseMetric(t('shopCount_'+key),shopValue(shopCount(section,key)),'')).join('');
   return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section shop-duties"><h2>${esc(t('shopQueue'))}</h2>${duties?`<div class="management-list">${duties}</div>`:`<p class="source-note">${esc(t('shopQueueEmpty'))}</p>`}</section><div class="grid metrics shop-metrics">${figures}</div></div>`;
 }
@@ -1731,12 +1729,12 @@ async function shopInbox(){
   closeDrawer();const current=drawerId,at=epoch;drawer('shopInboxTitle',statePanel('loading'));
   const open=()=>current===drawerId&&at===epoch&&inShopContext();
   try{
-    const [,messages]=await Promise.all([loadShopAlerts(),shopBridgeApi('/support?view=open')]);
+    const [,messages]=await Promise.all([loadShopAlerts(),shopBridgeApi('/support?view=open'),loadShopUi()]);
     if(!open()||!$('drawerContent'))return;
     const alerts=(shopAlerts||[]).map(item=>`<div class="management-row"><strong>${esc(item.title)}<small>${esc(item.summary)} · ${esc(date(item.createdAt))}</small></strong></div>`).join('');
-    const cases=(messages.cases||[]).map(item=>`<div class="management-row"><strong>${esc(item.message)}<small>${item.order_ref?esc(item.order_ref)+' · ':''}${esc(date(item.created_at))}</small></strong></div>`).join('');
+    const cases=(messages.cases||[]).map(item=>managementRow(item.message,`data-shop="letter" data-arg="${esc(item.id)}"`,'mega',null,[item.order_ref,date(item.created_at)].filter(Boolean).join(' · '))).join('');
     const group=(title,rows,link)=>`<section class="management-section"><h2>${esc(t(title))}</h2>${rows?`<div class="management-list">${rows}${link}</div>`:`<p class="source-note">${esc(t('empty'))}</p>`}</section>`;
-    $('drawerContent').innerHTML=`<div class="shop-page">${group('shopAdmin_support',cases,shopAdminLink('support'))}${group('shopAlertsTitle',alerts,shopAdminLink('alerts'))}</div>`;
+    $('drawerContent').innerHTML=`<div class="shop-page">${group('shopAdmin_support',cases,'')}${group('shopAlertsTitle',alerts,shopAdminLink('alerts'))}</div>`;
   }catch(error){if(open()&&$('drawerContent'))$('drawerContent').innerHTML=`<p class="alert" role="alert">${esc(t('shopSectionError'))}</p>`;}
 }
 // Settings: the two switches that stop the Shop, and where the rest lives.
@@ -1783,15 +1781,15 @@ function shopView(){
   if(shopBridgeState.error)return `<div class="management-page"><section class="management-section"><p class="alert" role="alert">${esc(t('shopBridgeError'))}</p>${btn('shopRefresh','shopRefresh','primary')}</section></div>`;
   if(state.route==='shopHome')return shopHomeView();
   if(state.route==='shopSettings')return shopSettingsView();
-  if(state.route==='shopProducts')return `<div class="management-page shop-page">${shopPauseStrip()}${shopQueueItems('products').length?`<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows('products')}</section>`:''}${shopListPanel('products')}</div>`;
+  if(state.route==='shopProducts'||state.route==='shopBatches'){const kind=state.route==='shopProducts'?'products':'orders';
+    return `<div class="management-page shop-page">${shopPauseStrip()}${shopQueueItems(kind).length?`<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(kind)}</section>`:''}${shopListPanel(kind)}</div>`;}
   const sectionId=shopRouteSection[state.route];
   const section=(shopBridgeState.overview?.sections||[]).find(item=>item.section===sectionId)||null;
   const counts=section?shopCountRows(section):'';
   const availability=!section?`<p class="source-note">${esc(t('shopUnknown'))}</p>`:section.available?'':`<p class="source-note">${esc(t('shopSectionPending'))}</p>`;
-  const list=state.route==='shopProducts'?'products':state.route==='shopBatches'?'batches':null;
   // S11.05a: Demand & Recommendations links to the parent-owned learner policy.
   const demand=state.route==='shopDemand'?`<section class="management-section"><h2>${esc(t('shopDemandFunnel'))}</h2>${shopDemandPanel()}</section><section class="management-section"><h2>${esc(t('shopRecommendations'))}</h2>${managementRow(t('shopRecommendationPolicy'),'data-action="openShopPolicy"','sliders')}</section>`:'';
-  return `<div class="management-page shop-page">${shopPauseStrip()}${availability}${counts?`<div class="grid metrics shop-metrics">${counts}</div>`:''}<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(sectionId)}</section>${list?`<section class="management-section"><h2>${esc(t(list==='products'?'shopProductList':'shopBatchList'))}</h2>${shopListPanel(list)}</section>`:''}${demand}</div>`;
+  return `<div class="management-page shop-page">${shopPauseStrip()}${availability}${counts?`<div class="grid metrics shop-metrics">${counts}</div>`:''}<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(sectionId)}</section>${demand}</div>`;
 }
 // The section's own tabs, filters and search stay in place while it is read.
 function loadingView(){

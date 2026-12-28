@@ -27,6 +27,7 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
 - [ ] 3.2 [HSK] Products: list, detail, variants, prices, stock, photos, video, codes, intake and agent tasks. Verify: a product with a photo is created from the phone.
   Built 2026-12-28 in `shop.js`, after 3.1. Against the real Shop Worker the panel made a product with a phone photo, published it with a passkey and took it off; texts, stock intake and dispute, video, QR code, agent tasks and an intake were done too. The photo encoder ran in Safari's engine under the panel's CSP. Permanent test: `tests/e2e/admin_pwa_shop_browser.py`. Open: the owner's iPhone, a supplier's photo, the source check interval, printing a QR code.
 - [ ] 3.3 [HSK] Orders, the owner's part: requests with their photos, accepting or rejecting a prepared quote, what to buy, the list of parcels, handover to the customer, returns, customer messages. Verify: a prepared quote is accepted from the overview in two taps and one passkey.
+  Built 2026-12-29, needs the Shop's `feat/panel-orders-20261229` first. Against the real Shop Worker a prepared quote went from the overview to the customer in two taps and one passkey, was withdrawn, another request was refused, and a letter was answered. Parcel readiness, handover and proof for a return are tested with a fixed Shop only (`tests/e2e/admin_pwa_shop_browser.py`). Open: the owner's iPhone. Left where they were: the carrier delivery agreement and paying a refund (3.4).
 - [ ] 3.4 [HSK] Finance: receipts and bank confirmation, receiving accounts, refunds, ledger, work time, limits. Verify: exact amount and target before Face ID; an uncertain result is shown and never repeated by itself. Entering the exchange rate opens the China price calculated by the server (moved from 2.1: until then nothing could use it, the China channel is closed). Verify: refusal of a margin below the minimum and of a missing or old cost, rate or freight.
 - [ ] 3.5 [HSK] Alerts, demand and the rules of what is offered beside what. Verify: every row of the parity table is done, postponed below or a named exception, and only those two still open the Shop's own admin.
 
@@ -37,16 +38,25 @@ effort goes into what the owner will rarely open. Nothing is lost meanwhile: Mor
 «Барча бўлимлар» opens each of them in the Shop's own admin.
 
 - Quote builder: supplier source, cost, freight and the draft. An agent prepares it in 4.1; the owner sees the result in 3.3.
-- Purchase task, carriers, batches and tracking entry. An agent prepares it in 4.1; the owner keeps the list and the handover.
+- Purchase task, carriers, batches and tracking entry. An agent prepares it in 4.1; the owner keeps the list and the handover. Starting the search for a request belongs here too.
 - Marketing materials and posts. An agent does it in 4.3.
 - Making reports by hand. The schedule does it in 4.2; the owner reads alerts in the bell.
 
 4.1 therefore comes right after 3.3. A postponed screen is built only if the owner
 opened it more than twice in the week of 5.1.
 
+### Found on the way: a paid China order stops after the payment
+
+2026-12-29: the Shop has tested functions for the supplier source, the purchase and
+its result, the cargo batch and its parcels, and no route or tool calls them. So
+after a payment is confirmed nobody, owner or agent, can record the purchase or put
+it into a shipment. No order can reach that point today: the Shop does not take
+payment for goods from China until the contracts are reviewed. 4.1 must close it, and
+payment for China goods must not be opened before that.
+
 ## 4. The Shop works without the owner and without a chat
 
-- [ ] 4.1 [SHOP] Agents prepare orders under the same right: source, calculated quote, purchase task, tracking, without the customer's name, phone or address. Verify: a test order exposes none; sending, confirming, buying and refunding are refused.
+- [ ] 4.1 [SHOP] Agents prepare orders under the same right: source, calculated quote, purchase task, cargo batch and tracking, without the customer's name, phone or address. The owner records what was bought, for how much and with which proof, from the panel, with a passkey. Verify: a test order exposes none; sending, confirming, buying and refunding are refused.
 - [ ] 4.2 [SHOP] Scheduled turn: due source checks, daily, weekly and monthly report, alerts. Verify: works with AI unavailable, no repeat in one window. Turning the schedule on is the owner's step.
 - [ ] 4.3 [SHOP] Posts to the accounts the owner names, with price and stock checked again before posting. Verify: out of stock holds the post. Stays off until the accounts are named.
 - [ ] 4.4 [SHOP] A misspelled setting closes one feature and not the store; the operator guide works from a clean checkout. Verify: the store answers 200 with an unknown setting name.

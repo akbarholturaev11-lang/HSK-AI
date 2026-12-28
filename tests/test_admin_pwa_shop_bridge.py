@@ -597,9 +597,14 @@ def test_every_shop_control_does_something():
     verbs = set(re.findall(r"^    (\w+):(?:\(|arg=>|_=>)", shop_js.split("const verbs={", 1)[1], re.M))
     used = set(re.findall(r'data-shop="(\w+)"', shop_js))
     used |= set(re.findall(r"button\('\w+','(\w+)'", shop_js)) | set(re.findall(r"row\(w\('\w+'\),'(\w+)'", shop_js))
-    assert len(used) > 25 and used <= verbs, sorted(used - verbs)
+    # The shell opens Shop screens too: the bell, the overview and the search.
+    app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
+    inner = app_js.split("const shopInner=[", 1)[1].split("];", 1)[0]
+    used |= set(re.findall(r'data-shop="(\w+)"', app_js)) | set(re.findall(r"\['[\w-]+','(\w+)','\w+'\]", inner))
+    assert {"letter", "letters", "returns"} <= used
+    assert len(used) > 40 and used <= verbs, sorted(used - verbs)
     # What publishes or removes asks for a passkey bound to the exact content.
-    for action in ("offer.publish_website", "offer.set_status"):
+    for action in ("offer.publish_website", "offer.set_status", "order.issue_reviewed_quote"):
         assert f"action:'{action}'" in shop_js
 
 
