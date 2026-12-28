@@ -9,22 +9,40 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
 - [ ] 1.1 [HSK] Keep the business through lock, reload, update and lost connection; release it with the header, skeleton and cache work. Verify: a browser test per event, then production files equal `main` and the owner's iPhone returns to the same section.
   Released 2026-12-28 in PR 540 (`134c5d02a`), production files equal `main`; open: the owner's iPhone.
 - [x] 1.2 [HSK] The Shop's own frame: overview that starts with what waits for the owner, settings with the two pauses, bell, search and a More list of every section. A section that is not ready opens the Shop's own admin and says so; an unknown value is shown neutrally, never hidden. Verify: no control in the Shop opens HSK AI unnamed.
-  Evidence 2026-12-28: `tests/e2e/admin_pwa_shop_browser.py`; against the real Shop Worker the panel stopped new orders and started them again with a passkey, the first owner action through the bridge. iPhone not tested.
+  Evidence 2026-12-28: `tests/e2e/admin_pwa_shop_browser.py`; against the real Shop Worker the panel stopped new orders and started them again with a passkey, the first owner action through the bridge. Released in PR 542 (`3c9ee5319`), production files equal `main`; open: the owner's iPhone.
 
 ## 2. Agents finish catalog work
 
-- [ ] 2.1 [SHOP] Facts: TJ and RU texts, category and tags; China price calculated by the server; LakLak price and stock from the listing with a screenshot. Verify: refusal of banned claims, of a margin below the minimum and of every missing or old input.
-- [ ] 2.2 [SHOP] Photo rule, publication, daily limit, hold for large price changes, notice with removal. Verify: item 21, a 31 % change and an unlicensed supplier photo wait for the owner; removal hides the listing at once.
-- [ ] 2.3 [SHOP] One new right, «routine work», with a consent page that lists what it covers. Verify: an old approval is refused; pause and revocation stop a running agent.
-- [ ] 2.4 [OWNER] Approve once and take one real LakLak product from link to website. Verify: the owner sent one message with photo, link and channel, and did nothing else.
+- [x] 2.1 [SHOP] Facts: TJ and RU texts, category and tags; LakLak price and stock from the listing with a screenshot. Verify: refusal of banned claims and of every missing or old input. The China price moved to 3.4.
+- [x] 2.2 [SHOP] Photo rule, publication, daily limit, hold for large price changes, notice with removal. Verify: item 21, a 31 % change and an unlicensed supplier photo wait for the owner; removal hides the listing at once.
+- [x] 2.3 [SHOP] One new right, «routine work», with a consent page that lists what it covers. Verify: an old approval is refused; pause and revocation stop a running agent.
+  Evidence for 2.1-2.3, 2026-12-28: Shop branch `feat/agent-routine-work-20261228`, `backend/test/save-product.test.ts`; against the real Worker one `product_save` call took a product from a link to the public page. Released the same day in Shop PR 31 (`98b8cc0`); the live server offers the new right. Not tried with a real Claude or ChatGPT connection: that is 2.4.
+- [x] 2.4 [OWNER] Approve once and take one real LakLak product from link to website. Verify: the owner sent one message with photo, link and channel, and did nothing else.
+  Done 2026-12-28 with a real Claude connection: LakLak 78901 went live and was opened as a buyer. The owner also approved the seller's photo and saved the profit limits once; with the owner's own photo and limits already saved, neither is asked.
 
 ## 3. Every Shop section, each finished once
 
-- [ ] 3.1 [SHOP] One guard for the owner who comes through the panel, used by routes and SQL, and a passkey receipt for money, limits, receiving accounts, publishing and removal. Open the refused actions with it. Verify: the probe of 2026-12-28 repeated; five denials per money action (no receipt, other content, second use, closed bridge, disabled operator).
+- [x] 3.1 [SHOP] One guard for the owner who comes through the panel, used by routes and SQL, and a passkey receipt for money, limits, receiving accounts, publishing and removal. Open the refused actions with it. Verify: the probe of 2026-12-28 repeated; five denials per money action (no receipt, other content, second use, closed bridge, disabled operator).
+  Evidence 2026-12-28, Shop PR 37: `backend/test/owner-guard.test.ts` sends every owner read and write through the bridge and only agent connections refuse; the denials run for eleven actions. Bank entry, refund approval and refund transfer are taken through the bridge by `quote-checkout-agreement.test.ts` from the quote to the refund. A new owner write fails the test until it is sorted.
 - [ ] 3.2 [HSK] Products: list, detail, variants, prices, stock, photos, video, codes, intake and agent tasks. Verify: a product with a photo is created from the phone.
-- [ ] 3.3 [HSK] Orders: requests, quotes, purchases, parcels, returns, customer messages. Verify: a prepared quote is accepted from the overview in two taps and one passkey.
-- [ ] 3.4 [HSK] Finance: receipts and bank confirmation, receiving accounts, refunds, ledger, work time, limits. Verify: exact amount and target before Face ID; an uncertain result is shown and never repeated by itself.
-- [ ] 3.5 [HSK] Demand, marketing, reports and alerts. Verify: every row of the parity table is done or a named exception, and no link to the Shop's own admin is left.
+  Built 2026-12-28 in `shop.js`, after 3.1. Against the real Shop Worker the panel made a product with a phone photo, published it with a passkey and took it off; texts, stock intake and dispute, video, QR code, agent tasks and an intake were done too. The photo encoder ran in Safari's engine under the panel's CSP. Permanent test: `tests/e2e/admin_pwa_shop_browser.py`. Open: the owner's iPhone, a supplier's photo, the source check interval, printing a QR code.
+- [ ] 3.3 [HSK] Orders, the owner's part: requests with their photos, accepting or rejecting a prepared quote, what to buy, the list of parcels, handover to the customer, returns, customer messages. Verify: a prepared quote is accepted from the overview in two taps and one passkey.
+- [ ] 3.4 [HSK] Finance: receipts and bank confirmation, receiving accounts, refunds, ledger, work time, limits. Verify: exact amount and target before Face ID; an uncertain result is shown and never repeated by itself. Entering the exchange rate opens the China price calculated by the server (moved from 2.1: until then nothing could use it, the China channel is closed). Verify: refusal of a margin below the minimum and of a missing or old cost, rate or freight.
+- [ ] 3.5 [HSK] Alerts, demand and the rules of what is offered beside what. Verify: every row of the parity table is done, postponed below or a named exception, and only those two still open the Shop's own admin.
+
+### Postponed: screens an agent works in
+
+Owner, 2026-12-28: screens that an agent mostly works in are not built now, so no
+effort goes into what the owner will rarely open. Nothing is lost meanwhile: More →
+«Барча бўлимлар» opens each of them in the Shop's own admin.
+
+- Quote builder: supplier source, cost, freight and the draft. An agent prepares it in 4.1; the owner sees the result in 3.3.
+- Purchase task, carriers, batches and tracking entry. An agent prepares it in 4.1; the owner keeps the list and the handover.
+- Marketing materials and posts. An agent does it in 4.3.
+- Making reports by hand. The schedule does it in 4.2; the owner reads alerts in the bell.
+
+4.1 therefore comes right after 3.3. A postponed screen is built only if the owner
+opened it more than twice in the week of 5.1.
 
 ## 4. The Shop works without the owner and without a chat
 
@@ -35,5 +53,5 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
 
 ## 5. Acceptance
 
-- [ ] 5.1 [OWNER] One week of real use on the iPhone. Verify: the owner's actions per product and per order are written here next to the targets of 2.4 and 3.3.
+- [ ] 5.1 [OWNER] One week of real use on the iPhone. Verify: the owner's actions per product and per order are written here next to the targets of 2.4 and 3.3, and how often each postponed screen was opened.
 - [ ] 5.2 [HSK] Point S41 and D27 of `unified-admin-control-center` and the Shop's PLAN to the result; steady the two flaky tests met on the way (`owner_login`, Lenta limit window). Verify: `openspec validate`, 20 runs each.

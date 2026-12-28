@@ -20,7 +20,9 @@ logger = logging.getLogger(__name__)
 _ASSETS = Path(__file__).resolve().parents[1] / "static" / "admin-pwa"
 _PUBLIC_ASSETS = {"app.js": "text/javascript", "styles.css": "text/css",
                   "catalog.js": "text/javascript", "mcp-consent.js": "text/javascript",
-                  "mcp-consent.css": "text/css", "icon.png": "image/png", "icon-large.png": "image/png"}
+                  "mcp-consent.css": "text/css", "icon.png": "image/png", "icon-large.png": "image/png",
+                  "shop.js": "text/javascript", "webp-encoder.js": "text/javascript",
+                  "webp-encoder.wasm": "application/wasm"}
 _PAGE_CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; "
              "img-src 'self' blob:; media-src 'self' blob:; connect-src 'self'; manifest-src 'self'; "
              "worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'")
@@ -86,7 +88,9 @@ def create_admin_pwa_bootstrap_router(*, settings_obj: Any, session_factory: Cal
         from app.admin_api.pwa_shop_bridge import shop_bridge_origin
         shop_origin = shop_bridge_origin(settings_obj)
         page_csp = (
+            # The Shop's photo encoder is WebAssembly; scripts still come from here only.
             _PAGE_CSP.replace("connect-src 'self';", f"connect-src 'self' {shop_origin};", 1)
+            .replace("script-src 'self';", "script-src 'self' 'wasm-unsafe-eval';", 1)
             if shop_origin is not None else _PAGE_CSP
         )
         # Identical PUBLIC shell for every browser: no actor/account/secret is

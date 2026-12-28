@@ -1591,3 +1591,37 @@ a.management-row{text-decoration:none}
 :is(.shop-sections,.shop-page) .management-section{margin:0}
 :is(.shop-sections,.shop-page) .management-section>:is(h2,.source-note){margin:0 0 10px}
 .shop-page .shop-pauses{margin:0}
+/* HSK AI SHOP sections (shop.js) */
+.shop-tools{display:grid;grid-template-columns:1fr auto;gap:10px;align-items:center}
+.shop-tools .input{font-size:16px}
+.shop-photo{flex:none;display:grid;place-items:center;width:44px;height:44px;border-radius:10px;object-fit:cover;background:var(--raised);color:var(--muted);border:0;padding:0}
+.shop-photo svg{width:20px;height:20px}
+.shop-photo.is-large{width:104px;height:104px;border-radius:12px}
+.shop-photo.is-full{width:100%;height:auto;aspect-ratio:1;border-radius:14px;object-fit:contain}
+button.shop-photo:focus-visible{outline:2px solid var(--focus);outline-offset:2px}
+.shop-page button.shop-product-row{cursor:pointer}
+.shop-head,.shop-sale{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.shop-sale{margin-bottom:6px}
+.shop-sale strong{font-size:24px;font-weight:750}
+.shop-sale~.btn{margin-top:12px}
+.shop-strip,.shop-photos{display:flex;gap:10px;overflow-x:auto;scrollbar-width:none}
+.shop-photos{flex-wrap:wrap}
+.shop-photo-card{display:grid;gap:6px;justify-items:start;padding:0;border:0;background:transparent}
+.shop-left{padding:14px 16px;border-radius:12px;background:var(--amber-bg);color:var(--ink);font-size:13px;line-height:1.5}
+.shop-left ul{margin:6px 0 0;padding-left:18px}
+.shop-form{display:grid;gap:14px}
+.shop-form h3{margin:6px 0 0;font-size:14px}
+.shop-form .form-field{margin:0}
+.shop-form .input{font-size:16px}
+.shop-code{flex-wrap:wrap}
+.shop-source{flex-wrap:wrap}
+.shop-buttons{display:flex;flex-wrap:wrap;gap:8px;width:100%}
+.shop-video{display:grid;gap:10px}
+.shop-video video{width:100%;border-radius:12px;background:var(--side)}
+.shop-page>.segmented.is-chips{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+.shop-page>.segmented.is-chips button{flex:none;padding:0 13px}
+.shop-page a.btn{text-decoration:none}
+.shop-label{display:block;margin-bottom:6px;color:var(--muted);font-size:12px;font-weight:600}
+.shop-form .file-pick .shop-photo.is-full{max-height:240px;margin-bottom:8px}
+.shop-back{margin-left:-10px}
+.shop-back~h2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
