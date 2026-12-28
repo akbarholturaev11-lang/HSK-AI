@@ -80,6 +80,11 @@ the Shop's own settings.
    shared file between the repositories: the panel shows an unknown value
    neutrally, and the probe with sample data runs before each release.
 
+8. **Shop sections in their own file.** `shop.js` loads when the owner opens the Shop,
+   so HSK AI does not grow heavier. Safari cannot write WebP, so the panel serves the
+   encoder the Shop's admin already uses; only WebAssembly is added to the page policy,
+   and only while the bridge is on. × leaves a screen, the arrow goes one step back.
+
 ## Owner decisions
 
 Approved with this plan by the owner on 2026-12-28.

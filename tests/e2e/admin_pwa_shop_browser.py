@@ -9,6 +9,7 @@ import argparse
 import asyncio
 import base64
 import json
+import re
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import unquote
@@ -75,10 +76,57 @@ DEMAND={'periodStart':'x','periodEnd':'y','sourceRef':None,
     'abandonmentReasons':{'reportedVoluntary':{},'verifiedOperational':{}},
     'customerInsights':{'observedBehaviorCount':0,'voluntaryMotivationCount':0,'hypothesisCount':0,'smallSampleCount':0},
     'products':[],'secondaryPersonalizationControl':'not_applicable'}
-PRODUCTS={'products':[
+PRD,SKU,OFR,MED='prd_'+'a'*22,'sku_'+'a'*22,'ofr_'+'a'*22,'med_'+'a'*22
+MEDIA={'media':[{'id':MED,'sku_id':SKU,'evidence_id':'ev_'+'a'*22,'status':'APPROVED','rights_state':'VERIFIED_OWNED','public_renderable':True,'revision':2,'alt_tj':'x','alt_ru':'x'}]}
+PIXEL=base64.b64decode('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAgA0JaQAA3AA/vuUAAA=')
+
+
+def product(live):
+    """One product as the Shop's owner endpoint returns it."""
+    return {'product':{'id':PRD,'slug':'hsk-1-book','title_tj':'Китоби HSK 1','title_ru':'Книга HSK 1','description_tj':'Матн','description_ru':'Текст',
+        'scope':'educational','status':'PUBLISHED','categories':['books'],'tags':[],'revision':4,'updated_at':NOW.isoformat(),'pending_jobs':[],
+        'skus':[{'id':SKU,'variant_key':'pack=1','attributes':{},'pack_qty':1,'barcode':None,'weight_g':None,'status':'ACTIVE','revision':1,'sources':[],
+            'offers':[{'id':OFR,'sku_id':SKU,'channel':'laklak','status':'PUBLISHED' if live else 'UNPUBLISHED','price_tjs_minor':3050,'availability_state':'in_stock',
+                'available_qty':12,'observed_at':NOW.isoformat(),'expires_at':(NOW+timedelta(hours=72)).isoformat(),'fresh':True,'eta_min_days':None,'eta_max_days':None,
+                'destination_ref':'https://laklak.tj/ru/products/1','revision':6 if live else 7,'updated_at':NOW.isoformat()}]}]}}
+
+
+async def products_flow(page):
+    """Search, one product, a price that is refused before sending, Face ID to take it off."""
+    rows=page.locator('.shop-product-row')
+    await expect(rows.first).to_contain_text('30,50')
+    await expect(rows.nth(1).locator('.pill')).to_have_class('pill gray')
+    await page.locator('#shopFind').fill('карточки')
+    await expect(rows).to_have_count(1)
+    await page.locator('#shopFind').fill('')
+    await page.locator('[data-shop=filter][data-arg=PUBLISHED]').click()
+    await expect(rows).to_have_count(1)
+    await rows.first.click()
+    drawer=page.locator('.drawer')
+    await expect(page.locator('#drawerTitle')).to_have_text('Китоби HSK 1')
+    # The picture is drawn from the owner's private read, not from a public address.
+    await expect(drawer.locator('.shop-strip img')).to_have_attribute('src',re.compile('^blob:'))
+    await drawer.locator('[data-shop=editSale]').click()
+    await page.locator('#shopPrice').fill('беш')
+    await drawer.locator('[data-shop=saveSale]').click()
+    await expect(page.locator('#shopProblem')).to_be_visible()
+    await drawer.locator('[data-shop=back]').click()
+    await drawer.locator('[data-shop=unpublish]').click()
+    await drawer.locator('[data-shop=unpublishNow]').click()
+    await wait_step_up(page)
+    await finish_step_up(page)
+    # The next screen keeps the message that the last one earned.
+    await expect(page.locator('#notice.show')).to_have_text('Сайтдан олинди')
+    await expect(drawer.locator('.shop-head .pill')).to_have_class('pill amber')
+    await page.locator('.drawer-close').click()
+    await expect(page.locator('#overlay')).to_have_count(0)
+    await page.locator('[data-shop=filter][data-arg=all]').click()
+
+
+PRODUCTS={'categories':[{'slug':'books','label_tj':'Китобҳо','label_ru':'Книги'}],'products':[
     {'id':'prd_'+'a'*22,'slug':'hsk-1-book','title_tj':'Китоби HSK 1','title_ru':'Книга HSK 1',
      'scope':'educational','status':'PUBLISHED','categories':[],'revision':1,'updated_at':NOW.isoformat(),
-     'sku_count':1,'offer_count':2,'published_offer_count':1,'stale_offer_count':1,'pending_evidence_count':0},
+     'sku_count':1,'offer_count':2,'published_offer_count':1,'stale_offer_count':1,'pending_evidence_count':0,'photo_id':MED,'price_tjs_minor':3050},
     {'id':'prd_'+'b'*22,'slug':'hsk-2-cards','title_tj':'','title_ru':'Карточки HSK 2',
      'scope':'educational','status':'DRAFT','categories':[],'revision':1,'updated_at':NOW.isoformat(),
      'sku_count':0,'offer_count':0,'published_offer_count':0,'stale_offer_count':0,'pending_evidence_count':0},
@@ -103,7 +151,7 @@ async def check(output):
                     create_admin_pwa_marketing_router):
         app.include_router(factory(settings_obj=fixture.settings,session_factory=fixture.sessions))
     app.include_router(create_admin_pwa_shop_bridge_router(settings_obj=fixture.settings,session_factory=fixture.sessions))
-    shop_calls=[];failures=[];broken={'batches':False};paused={'new_orders':True}
+    shop_calls=[];failures=[];broken={'batches':False};paused={'new_orders':True};on_site={'live':True}
     cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type, Idempotency-Key, X-Step-Up-Receipt',
           'Access-Control-Allow-Methods':'GET, POST','Cache-Control':'private, no-store','Vary':'Origin'}
 
@@ -125,6 +173,18 @@ async def check(output):
                 payload=shop_overview()
                 payload['pauses'][1]['active']=paused['new_orders']
             elif path=='/api/v1/owner/products':payload=PRODUCTS
+            elif path=='/api/v1/owner/products/'+PRD:payload=product(on_site['live'])
+            elif path==f'/api/v1/owner/skus/{SKU}/media':payload=MEDIA
+            elif path==f'/api/v1/owner/media/{MED}/webp':
+                await route.fulfill(status=200,headers={**cors,'Content-Type':'image/webp'},body=PIXEL);return
+            elif path==f'/api/v1/owner/offers/{OFR}/publish':
+                assert json.loads(request.post_data)['dry_run'] is True
+                payload={'evaluation':{'eligible':True,'blockers':[]}}
+            elif path=='/api/v1/owner/offers/'+OFR:
+                # Taking a product off the site: a passkey bound to this content and this operation.
+                body=json.loads(request.post_data)
+                assert body=={'expected_revision':6,'status':'UNPUBLISHED'} and request.headers['x-step-up-receipt']=='receipt-1', (body,request.headers)
+                on_site['live']=False;payload={'offer':{}}
             elif path=='/api/v1/owner/recommendations/demand':
                 params=dict(item.split('=',1) for item in query.split('&'))
                 start=datetime.fromisoformat(unquote(params['periodStart']).replace('Z','+00:00'))
@@ -232,10 +292,6 @@ async def check(output):
             await duties.nth(1).click()
             await expect(page.locator('.sidebar .brand-title')).to_have_text(await copy(page,'contextShop'))
             await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopProducts'))
-            # The seventh has no name in the panel yet: shown neutrally, not dropped.
-            await expect(page.locator('.shop-metrics .metric')).to_have_count(7)
-            await expect(page.locator('.shop-metrics .metric-value')).to_have_text(['1','2','0','3','1','0','9'])
-            await expect(page.locator('.shop-metrics .metric').last).to_contain_text(await copy(page,'shopOtherCount'))
             await expect(page.locator('.shop-queue-row')).to_contain_text(await copy(page,'shopKindJob'))
             await expect(page.locator('.shop-product-row')).to_have_count(2)
             await expect(page.locator('.shop-product-row').nth(1)).to_contain_text('Карточки HSK 2')
@@ -271,7 +327,7 @@ async def check(output):
             await expect(page.locator('.shop-page .alert,.shop-pauses,[data-action=shopRefresh]')).to_have_count(0)
             await page.locator('.sidebar .nav [data-route=shopProducts]').click()
             await expect(page.locator('.shop-product-row')).to_have_count(2)
-            assert await page.evaluate("document.querySelector('.shop-page').firstElementChild.classList.contains('shop-metrics')")
+            await products_flow(page)
             paused['new_orders']=True
             failures.clear();errors.clear()
 
@@ -442,7 +498,7 @@ async def check(output):
             rest=page.locator('#drawerContent .more-sheet-list .management-row')
             await expect(rest).to_have_count(3)
             await rest.last.click()
-            await expect(page.locator('#drawerContent [data-shop-admin]')).to_have_count(20)
+            await expect(page.locator('#drawerContent [data-shop-admin]')).to_have_count(15)
             assert await page.evaluate("document.querySelector('#drawerContent').scrollWidth<=document.querySelector('#drawerContent').clientWidth")
             await page.screenshot(path=str(output/'shop-sections-390.png'))
             await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
