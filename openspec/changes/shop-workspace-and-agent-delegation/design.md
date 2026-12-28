@@ -85,6 +85,12 @@ the Shop's own settings.
    encoder the Shop's admin already uses; only WebAssembly is added to the page policy,
    and only while the bridge is on. × leaves a screen, the arrow goes one step back.
 
+9. **No panel screen for an agent's work.** Owner, 2026-12-28. The panel shows the
+   result and takes the owner's decision; preparing a quote, a purchase, tracking, a
+   post or a report has no screen of its own. The list and the condition for coming
+   back are in `tasks.md`, section 3. Until 4.1 to 4.3 are released that work is done
+   in the Shop's own admin, because an agent has no right to it yet.
+
 ## Owner decisions
 
 Approved with this plan by the owner on 2026-12-28.
