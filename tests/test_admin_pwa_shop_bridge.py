@@ -614,6 +614,8 @@ def test_a_purchase_needs_a_passkey_for_exactly_what_was_typed():
     # The Shop spends this approval inside its own write, so it covers the bare body.
     assert "{action:'order.record_purchase',target,exact:true}" in verb("savePurchase")
     assert "approve.exact?body:{purpose:'panel_approval',operation_key:key,body}" in shop_js
+    assert "{action:'checkout_terms.record',target:'shop-checkout-terms',exact:true}" in verb("saveTerms")
+    assert "{action:'checkout_terms.end',target:'shop-checkout-terms',exact:true}" in verb("endTermsNow")
     # Saying that it is unclear, and the rate, move no money and ask for nothing.
     for name in ("holdPurchase", "notBought", "saveRate"):
         assert "await write(" in verb(name) and "action:" not in verb(name), name

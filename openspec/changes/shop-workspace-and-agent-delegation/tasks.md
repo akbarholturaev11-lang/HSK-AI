@@ -29,7 +29,8 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
 - [ ] 3.3 [HSK] Orders, the owner's part: requests with their photos, accepting or rejecting a prepared quote, what to buy, the list of parcels, handover to the customer, returns, customer messages. Verify: a prepared quote is accepted from the overview in two taps and one passkey.
   Built 2026-12-29, needs the Shop's `feat/panel-orders-20261229` first. Against the real Shop Worker a prepared quote went from the overview to the customer in two taps and one passkey, was withdrawn, another request was refused, and a letter was answered. Parcel readiness, handover and proof for a return are tested with a fixed Shop only (`tests/e2e/admin_pwa_shop_browser.py`). Open: the owner's iPhone. Left where they were: the carrier delivery agreement and paying a refund (3.4).
 - [ ] 3.4 [HSK] Finance: receipts and bank confirmation, receiving accounts, refunds, ledger, work time, limits. Verify: exact amount and target before Face ID; an uncertain result is shown and never repeated by itself. Entering the exchange rate opens the China price calculated by the server (moved from 2.1: until then nothing could use it, the China channel is closed). Verify: refusal of a margin below the minimum and of a missing or old cost, rate or freight.
-  Built with 4.1, 2026-12-29: the exchange rate, in Finance, with a picture, for three days. The rest of 3.4 is open.
+  Built with 4.1, 2026-12-29: the exchange rate, in Finance, with a picture, for three days.
+  Built 2026-12-29: the contract terms, in Settings and from an order that waits for a price. Both languages, the reviewers' conclusion, the seller's document, a date and Face ID; new terms are a new version, and they can be ended. Tried in the real panel against the real local Shop. The rest of 3.4 is open.
 - [ ] 3.5 [HSK] Alerts, demand and the rules of what is offered beside what. Verify: every row of the parity table is done, postponed below or a named exception, and only those two still open the Shop's own admin.
 
 ### Postponed: screens an agent works in
@@ -60,8 +61,10 @@ opened no purchase, the order never became "bought" or "arrived", a recorded rat
 not have matched the quote's own check, and there was no place for a rate at all. Still
 missing, in the order an order meets it:
 
-1. A screen that records the reviewed contract terms. Without them no price from China
-   can be sent, so this is what keeps the China channel closed (3.4).
+1. The review itself. Without recorded terms no price from China can be sent, so this is
+   what keeps the China channel closed. The screen for them is built (3.4), and a draft
+   of the text with questions for the scholar and the lawyer is in the Shop's
+   `docs/handoff/china-order-terms-draft.md`. Only the owner can say that it is reviewed.
 2. A payment in parts or above the sum: the money is protected, and no purchase opens
    until the owner can decide on it (3.4).
 3. Paying back an unused difference, an extra payment or a return after the purchase (3.4).

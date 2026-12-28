@@ -142,6 +142,8 @@ ISSUE={'order_revision':5,'draft_revision':6,'quote_revision':0,'source_review':
     'pickup_point_name':'Омбор','locality_tj':'Душанбе','locality_ru':'Душанбе','supplier_tjs_minor':12000,'freight_tjs_minor':2500,'freight_mode':'entrusted_agency_funds'}]}
 PARCEL={'parcel':{'code':'P-1','tracking_code':'YT1','arrived_at':NOW.isoformat(),'quantity':1,'has_evidence':True},'release':None,'delivery':None,'receipt':None,
         'tracking_edit_revision':None}
+TERMS={'version':1,'state':'active','seller_legal_name':'QA seller','terms_tj':'Шартҳо','terms_ru':'Условия','payment_collection_approved':True,'entrusted_freight_approved':False,
+       'effective_at':NOW.isoformat(),'valid_until':'2099-01-01T00:00:00.000Z'}
 PURCHASE={'order_ref':ORDER,'task_status':'ready_to_purchase','contract_kind':'custom_agency','supplier_platform':'1688','exact_variant_spec':'Бамбук, 5 дона','quantity':2,
           'source_url':'https://detail.1688.com/offer/1.html','order_revision':9,'agreed_minor':8000,'agreed_currency':'CNY','cancel_asked':0,'price_discrepancy_minor':None,'unused_principal_owed_minor':None,
           'attempt_status':None,'approved_ceiling_minor':None,'approved_currency':None,'actual_cost_minor':None,'actual_currency':None,'purchased_at':None}
@@ -167,6 +169,13 @@ def order_answer(path,query,request,sent):
         assert body=={'result':'purchased','expected_order_revision':9,'supplier_order':'1688-77','paid_minor':7650,'evidence_ref':'ev_'+'f'*22} and at.endswith('Z'), body
         assert request.headers['x-step-up-receipt']=='receipt-1'
         sent['bought']=body;return {'state':'purchased','order_revision':10}
+    if path=='/api/v1/owner/checkout-terms':
+        if request.method=='GET':return {'terms':None if 'no_terms' in sent else {**TERMS,**sent.get('terms',{})}}
+        body=json.loads(request.post_data);until=body.pop('valid_until')
+        assert body=={'expected_version':1,'seller_legal_name':'QA seller','terms_tj':'Шартҳо','terms_ru':'Новые условия','review_evidence_ref':'ev_'+'f'*22,'seller_evidence_ref':'ev_'+'f'*22,
+            'payment_collection_approved':True,'entrusted_freight_approved':False,'reviewed_by_scholar_and_lawyer':True} and until.endswith('Z'), body
+        assert request.headers['x-step-up-receipt']=='receipt-1'
+        sent['terms']={'version':2,'terms_ru':'Новые условия'};return {'version':2}
     if path=='/api/v1/owner/finance/rates':
         if request.method=='GET':return {'rates':[sent['rate']] if 'rate' in sent else []}
         body=json.loads(request.post_data);assert (body['currency'],body['rate_micros'],body['evidence_ref'])==('CNY',1480000,'ev_'+'f'*22) and body['observed_at'].endswith('Z'), body
@@ -240,6 +249,21 @@ async def orders_flow(page,output):
     await expect(drawer.locator('.shop-line.is-total').last).to_contain_text('76.5 ¥');await expect(drawer.locator('a.btn')).to_have_count(0);await expect(verb('recordPurchase')).to_have_count(0)
     await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
     await page.locator('[data-shop=orderView][data-arg=going]').click();await expect(page.locator('.shop-order-row')).to_have_count(2)
+
+
+async def terms_flow(page,output):
+    """New contract terms: both documents, the review and Face ID; the old text is the starting point."""
+    drawer=page.locator('.drawer');verb=lambda name:drawer.locator(f'[data-shop={name}]').first
+    await page.locator('.shop-page [data-shop=terms]').click();await expect(drawer.locator('.shop-head .pill')).to_have_text('Амал қиляпти')
+    await verb('editTerms').click();await expect(page.locator('#shopTermsRu')).to_have_value('Условия');await page.locator('#shopTermsRu').fill('Новые условия')
+    for field in ('shopReviewDoc','shopSellerDoc'):await page.locator('#'+field).set_input_files({'name':field+'.pdf','mimeType':'application/pdf','buffer':b'%PDF-1.4 '+field.encode()})
+    await page.locator('#shopTermsUntil').fill('2098-01-01')
+    # Nobody but the owner says that the terms were reviewed.
+    await verb('saveTerms').click();await expect(page.locator('#shopProblem')).to_be_visible()
+    await page.locator('#shopSure').check();await page.screenshot(path=str(output/'shop-terms-1280.png'))
+    await verb('saveTerms').click();await wait_step_up(page);await finish_step_up(page)
+    await expect(page.locator('#notice.show')).to_have_text('Шартлар сақланди');await expect(drawer).to_contain_text('Новые условия')
+    await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
 
 
 async def rate_flow(page,output):
@@ -498,6 +522,7 @@ async def check(output):
             switch=page.locator('[data-shop-pause=new_orders]')
             await expect(switch).to_have_text(await copy(page,'shopResume'))
             await page.screenshot(path=str(output/'shop-settings-1280.png'))
+            await terms_flow(page,output)
             await switch.click();await page.locator('[data-action=shopPauseConfirm]').click()
             await wait_step_up(page);await finish_step_up(page)
             await expect(page.locator('#drawerTitle')).to_have_text(await copy(page,'changesSaved'),timeout=15000)
