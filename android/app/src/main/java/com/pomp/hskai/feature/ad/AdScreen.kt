@@ -128,7 +128,6 @@ private fun rememberAdPlayer(url: String, media: StoryMedia, onPlaying: (Boolean
             })
             setMediaItem(MediaItem.fromUri(url))
             playWhenReady = true
-            prepare()
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle

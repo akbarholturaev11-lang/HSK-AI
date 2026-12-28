@@ -1,6 +1,6 @@
 package com.pomp.hskai.feature.ad
 
-import android.view.ViewGroup
+import android.view.LayoutInflater
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -64,6 +64,7 @@ import androidx.compose.ui.window.DialogProperties
 import androidx.compose.ui.window.DialogWindowProvider
 import androidx.core.view.WindowCompat
 import androidx.media3.common.Player
+import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import com.pomp.hskai.R
 import com.pomp.hskai.core.design.components.FullScreenDialogInsets
@@ -105,13 +106,17 @@ internal fun FilmWindow(onBack: () -> Unit, darkBack: Boolean = true, content: @
 
 private const val SETTLE_FRAMES = 20
 
+/**
+ * The film, whole: nothing is cropped (owner, 2026-12-28). It is prepared here and not with its player:
+ * a decoder that starts before there is a place to draw keeps the picture black on some devices.
+ */
 @androidx.annotation.OptIn(androidx.media3.common.util.UnstableApi::class)
 @Composable
-internal fun FilmPicture(player: Player) = AndroidView(modifier = Modifier.fillMaxSize(), factory = { viewContext ->
-    PlayerView(viewContext).apply {
-        useController = false
-        layoutParams = ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+internal fun FilmPicture(player: Player) = AndroidView(modifier = Modifier.fillMaxSize(), factory = {
+    (LayoutInflater.from(it).inflate(R.layout.story_film, null) as PlayerView).apply {
+        resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
         setPlayer(player)
+        player.prepare()
     }
 })
 

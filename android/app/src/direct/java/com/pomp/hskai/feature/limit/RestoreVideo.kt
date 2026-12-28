@@ -143,7 +143,6 @@ internal fun RestoreVideo(
             })
             setMediaItem(MediaItem.fromUri(film.url))
             playWhenReady = true
-            prepare()
         }
     }
     val lifecycle = LocalLifecycleOwner.current.lifecycle
