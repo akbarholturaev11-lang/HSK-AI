@@ -160,9 +160,10 @@ jobs:
         run: |
           set -euo pipefail
           test -n "$POMP_ANDROID_KEY_PASSWORD" || { echo "::error::Missing signing key password"; exit 1; }
-          ./gradlew --no-daemon testPlayDebugUnitTest testDirectDebugUnitTest \
-            lintPlayDebug lintDirectDebug \
-            assembleDirectRelease assemblePlayRelease bundlePlayRelease
+          # One after another, as in the direct release: together they ran out of memory (2026-12-28).
+          ./gradlew --no-daemon testPlayDebugUnitTest testDirectDebugUnitTest lintPlayDebug lintDirectDebug
+          ./gradlew --no-daemon assembleDirectRelease
+          ./gradlew --no-daemon assemblePlayRelease bundlePlayRelease
 
       - name: Validate signatures, package identity, and Play permissions
         id: signed
