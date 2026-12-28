@@ -486,7 +486,9 @@ def test_fail_closed_when_disabled_or_misconfigured(enabled: bool, origin: str, 
 
         r_shell = client.get("/admin/")
         assert r_shell.status_code == 200
-        assert "connect-src 'self';" in r_shell.headers["content-security-policy"]
+        policy = r_shell.headers["content-security-policy"]
+        assert "connect-src 'self';" in policy
+        assert "script-src 'self';" in policy and "wasm" not in policy
     finally:
         session.close()
         engine.dispose()
@@ -507,7 +509,12 @@ def test_bootstrap_me_and_csp_expose_shop_origin_only_when_enabled():
 
         r_shell = client.get("/admin/")
         assert r_shell.status_code == 200
-        assert f"connect-src 'self' {SHOP_ORIGIN};" in r_shell.headers["content-security-policy"]
+        policy = r_shell.headers["content-security-policy"]
+        assert f"connect-src 'self' {SHOP_ORIGIN};" in policy
+        # The photo encoder is WebAssembly. Scripts still come from the panel
+        # only, and neither eval nor inline script is opened with it.
+        assert "script-src 'self' 'wasm-unsafe-eval';" in policy
+        assert "'unsafe-eval'" not in policy and "unsafe-inline" not in policy
     finally:
         session.close()
         engine.dispose()
@@ -561,6 +568,39 @@ def test_every_shop_count_and_queue_reason_has_an_owner_label():
     expected = [f"ui.admin_pwa.shop{group}_{name}" for group, names in
                 (("Count", counts), ("Reason", reasons), ("Kind", kinds)) for name in names]
     assert [key for key in expected if not flat.get(key, "").strip()] == []
+
+
+def test_shop_sections_load_only_with_the_shop():
+    """An owner who stays in HSK AI downloads none of the Shop's screens."""
+    client, _, _, session, engine = _build_env(bridge_enabled=True)
+    try:
+        assert "shop.js" not in client.get("/admin/").text
+        for name, media_type in (("shop.js", "text/javascript"), ("webp-encoder.js", "text/javascript"),
+                                 ("webp-encoder.wasm", "application/wasm")):
+            asset = client.get("/admin/assets/" + name)
+            assert asset.status_code == 200 and asset.headers["content-type"].startswith(media_type), name
+        # One version of the shell and of the sections, also after an update.
+        # The encoder is read only when a photo is added.
+        worker = client.get("/admin/sw.js").text
+        assert "'/admin/assets/shop.js'" in worker and "webp-encoder" not in worker
+    finally:
+        session.close()
+        engine.dispose()
+    app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
+    assert app_js.count("'/admin/assets/shop.js'") == 1
+    # A lock drops the Shop's pictures, forms and approvals too.
+    assert app_js.count("shopUi?.reset();") == 2
+
+
+def test_every_shop_control_does_something():
+    shop_js = Path("app/static/admin-pwa/shop.js").read_text(encoding="utf-8")
+    verbs = set(re.findall(r"^    (\w+):(?:\(|arg=>|_=>)", shop_js.split("const verbs={", 1)[1], re.M))
+    used = set(re.findall(r'data-shop="(\w+)"', shop_js))
+    used |= set(re.findall(r"button\('\w+','(\w+)'", shop_js)) | set(re.findall(r"row\(w\('\w+'\),'(\w+)'", shop_js))
+    assert len(used) > 25 and used <= verbs, sorted(used - verbs)
+    # What publishes or removes asks for a passkey bound to the exact content.
+    for action in ("offer.publish_website", "offer.set_status"):
+        assert f"action:'{action}'" in shop_js
 
 
 def test_frontend_gates_shop_section_behind_flag_and_uses_owner_bridge_contract():
