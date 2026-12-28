@@ -1625,3 +1625,12 @@ button.shop-photo:focus-visible{outline:2px solid var(--focus);outline-offset:2p
 .shop-form .file-pick .shop-photo.is-full{max-height:240px;margin-bottom:8px}
 .shop-back{margin-left:-10px}
 .shop-back~h2{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.shop-page button.shop-order-row{cursor:pointer}
+.shop-lines{border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
+.shop-line{display:flex;justify-content:space-between;gap:14px;padding:12px 16px;border-bottom:1px solid var(--line);font-size:13px;line-height:1.45}
+.shop-line:last-child{border-bottom:0}
+.shop-line span{color:var(--muted)}
+.shop-line strong{text-align:right;overflow-wrap:anywhere}
+.shop-line.is-total strong{font-size:18px}
+.shop-request{margin:0;font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
+.shop-lines+.btn{margin-top:12px}
