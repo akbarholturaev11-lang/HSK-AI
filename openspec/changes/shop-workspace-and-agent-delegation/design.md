@@ -31,7 +31,8 @@ backend, redesigning HSK AI's own sections, new Shop business rules.
 ## Parity table
 
 Owner endpoints of the Shop measured through the bridge on 2026-12-28: 57 reads
-and 67 writes. "Refused" counts the first gate only.
+and 67 writes (a few routes built from a template, such as alert decisions, are
+not counted). "Refused" counts the first gate only.
 
 | Section | Reads (refused) | Writes (refused) | In the panel then | Task |
 |---|---|---|---|---|
