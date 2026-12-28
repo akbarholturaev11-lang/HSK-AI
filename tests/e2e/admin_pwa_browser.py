@@ -1664,7 +1664,7 @@ async def worker_checks(output):
             }""")
             cached=await page.evaluate("""async()=>{const rows=[];for(const name of await caches.keys())for(const req of await (await caches.open(name)).keys())rows.push(new URL(req.url).pathname+new URL(req.url).search);return rows;}""")
             assert set(cached)=={'/admin/','/admin/assets/styles.css','/admin/assets/catalog.js',
-                '/admin/assets/app.js','/admin/assets/icon.png','/admin/assets/icon-large.png'},cached
+                '/admin/assets/app.js','/admin/assets/shop.js','/admin/assets/icon.png','/admin/assets/icon-large.png'},cached
             cdp=await context.new_cdp_session(page)
             install=await cdp.send('Page.getInstallabilityErrors')
             assert not install['installabilityErrors'],install

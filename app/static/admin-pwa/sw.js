@@ -1,7 +1,7 @@
 'use strict';
 const VERSION = '__SHELL_VERSION__';
 const CACHE = 'hsk-admin-public-' + VERSION;
-const PUBLIC = ['/admin/', '/admin/assets/styles.css', '/admin/assets/catalog.js', '/admin/assets/app.js', '/admin/assets/icon.png', '/admin/assets/icon-large.png'];
+const PUBLIC = ['/admin/', '/admin/assets/styles.css', '/admin/assets/catalog.js', '/admin/assets/app.js', '/admin/assets/shop.js', '/admin/assets/icon.png', '/admin/assets/icon-large.png'];
 self.addEventListener('install', event => {
   event.waitUntil(caches.open(CACHE).then(cache => cache.addAll(PUBLIC)));
 });

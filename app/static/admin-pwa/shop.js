@@ -1,0 +1,447 @@
+/* HSK AI SHOP sections of the Admin PWA. app.js loads this file when the owner
+   opens the Shop and gives it the shell's own tools, so nothing private leaves
+   either closure. Shop data stays in memory and goes with reset(). */
+(() => {
+'use strict';
+const words={
+  all:'Барчаси',live:'Сайтда',draft:'Қоралама',off:'Олинган',find:'Номидан қидириш',none:'Бундай маҳсулот йўқ.',empty:'Ҳали маҳсулот йўқ.',choose:'Файл танлаш',back:'Орқага',add:'Янги маҳсулот',
+  noPrice:'Нархсиз',noPhoto:'Расм йўқ',stale:'Текшириш керак',asks:'Жавоб кутади',tools:'Қўшимча',
+  photo:'Расм',addPhoto:'Расм қўшиш',titleTj:'Номи (тожикча)',titleRu:'Номи (русча)',textTj:'Тавсифи (тожикча)',textRu:'Тавсифи (русча)',category:'Бўлим',
+  laklakLink:'LakLak ҳаволаси',price:'Нархи, сомони',inStock:'Бор',outOfStock:'Тугаган',unknown:'Номаълум',quantity:'Нечта қолган (ихтиёрий)',availability:'Қолдиқ',
+  save:'Сақлаш',saving:'Сақланяпти…',photoBusy:'Расм тайёрланяпти…',saved:'Сақланди',required:'Иккала тилда номини ва бўлимни киритинг.',
+  badPrice:'Нархни тўғри киритинг.',badLink:'LakLak ҳаволасини киритинг.',badPhoto:'10 МБ гача JPG, PNG ёки WebP расм танланг.',
+  noSale:'Ҳали нарх киритилмаган.',addSale:'LakLak нархини киритиш',laklak:'LakLak',china:'Хитойдан',open:'LakLakʼда очиш',editPrice:'Нарх ва қолдиқ',
+  checkedAt:'Текширилган',until:'Амал қилади',expired:'Муддати ўтган',priceNote:'Сақласангиз, ҳозир текширилган деб ёзилади ва 3 кун амал қилади.',
+  ready:'Сайтга чиқаришга тайёр.',notReady:'Сайтга чиқариш учун қолди:',publish:'Сайтга чиқариш',unpublish:'Сайтдан олиш',onSite:'Сайтда кўриниб турибди',
+  unpublishAsk:'Харидорлар бу маҳсулотни кўрмай қолади. Маълумоти сақланади.',published:'Сайтга чиқди',unpublished:'Сайтдан олинди',seePage:'Сайтда кўриш',
+  texts:'Матн ва бўлим',photos:'Расмлар',video:'Видео',variants:'Турлари',stock:'Омбор',codes:'QR кодлар',sources:'Манбалар',tasks:'Агент вазифалари',
+  changed:'Маълумот ўзгарган экан, янгиси очилди.',failed:'Сақланмади. Қайта уриниб кўринг.',lost:'Натижа номаълум. Шу тугмани қайта босинг, амал икки марта бажарилмайди.',
+  cancelled:'Face ID тасдиқланмади.',loadFailed:'Очилмади.',retry:'Қайта очиш',paused:'Бу иш ҳозир тўхтатилган.',
+  approve:'Тасдиқлаш',mine:'Ўзимники',licensed:'Сотувчи рухсат берган',whose:'Расм кимники?',removePhoto:'Расмни олиб ташлаш',removed:'Олиб ташланди',approved:'Тасдиқланди',
+  waitingPhoto:'Тасдиқ кутяпти',hiddenPhoto:'Кўринмайди',noPhotos:'Расм йўқ. Расмсиз маҳсулот сайтга чиқмайди.',
+  addVideo:'Видео юклаш',noVideo:'Видео йўқ.',videoHint:'MP4, 5–120 сония.',videoWaiting:'Тасдиқ кутяпти',videoLive:'Сайтда',language:'Видео тили',level:'HSK даражаси',removeVideo:'Видеони олиб ташлаш',videoSending:'Видео юкланяпти…',
+  pack:'Тўпламда нечта',color:'Ранги',size:'Ўлчами',model:'Модели',edition:'Нашри',barcode:'Штрихкод',addVariant:'Янги тур',onlyVariant:'Битта тур',exists:'Бундай тур бор экан.',variantUnclear:'Аввалги турнинг ранги ёки ўлчами ёзилмаган, шунинг учун янгиси ундан ажралмайди. Алоҳида маҳсулот қилиб қўшинг.',
+  ownStock:'Ўз омборимизда',reserved:'Банд',damaged:'Шикастланган',frozen:'Баҳсли',noMoves:'Ҳали ҳаракат йўқ.',count:'Нечта',from:'Қаердан',receive:'Омборга қабул қилиш',unitCost:'Донасининг таннархи',currency:'Валюта',titleDoc:'Харид ҳужжати',custodyDoc:'Омбордаги расми',receivedAt:'Қабул қилинган вақт',confirmStock:'Маҳсулот бизники ва омборда турибди',freeze:'Баҳсли деб ажратиш',freezeLot:'Қайси партия',freezeDoc:'Далил расми',confirmFreeze:'Бу маҳсулот баҳсли, сотилмасин',freezeNeeds:'Партияни ва расмни танланг, белгини қўйинг.',fill:'Маълумот қўшиш',whichProduct:'Қайси маҳсулот',priceIn:'Нархи',basisNote:'Чегирмасиз оддий нархини ёзинг.',cargo:'Юк нархи, сомони',nothingNew:'Камида битта маълумот киритинг.',needDocs:'Иккала файлни, сонини ва таннархини киритинг, белгини қўйинг.',
+  newCode:'QR код яратиш',noCodes:'QR код йўқ.',codePaused:'Тўхтатилган',codeActive:'Ишлаяпти',pause:'Тўхтатиш',resume:'Ишга тушириш',copy:'Ҳаволани нусхалаш',copied:'Нусха олинди',printFront:'Олд томони',printBack:'Орқа томони',
+  noSources:'Манба йўқ.',watch:'Ўзи текширсин',every12:'12 соатда',every24:'Кунда',never:'Йўқ',checkNow:'Ҳозир текширишга бериш',queued:'Агентга берилди',
+  waiting:'Кутяпти',attention:'Хато',finished:'Тугаган',noTasks:'Вазифа йўқ.',untitled:'Янги маҳсулот',next:'Кейингиси',
+  intake:'Ҳавола билан маҳсулот бериш',intakeHint:'Ҳаволани беринг, қолганини агент тўлдиради.',intakeLink:'Маҳсулот ҳаволаси',intakeSent:'Агентга берилди',intakeOpen:'Чала маҳсулотлар',missing:'Етишмайди',noIntake:'Чала маҳсулот йўқ.',
+  laklakSales:'LakLak савдоси',sales:'Сотилган',returns:'Қайтган',gross:'Савдо',fees:'Комиссия',settled:'Ўтказилган',receivable:'Олишимиз керак',today:'Бугун',week:'Ҳафта',month:'Ой',allTime:'Барчаси',
+};
+const blockers={custom_scope:'Бу маҳсулот умумий каталогга кирмайди.',no_active_category:'Бўлим танланмаган.',prohibited_or_unlawful_goods:'Маҳсулот қоидаларга мос эмас.',
+  missing_localized_copy:'Тожикча ёки русча матн етишмайди.',unsupported_claim:'Тасдиқланмаган ваъда бор, матндан олинг.',sku_retired:'Бу тур ёпилган.',invalid_channel:'Савдо йўли мос эмас.',
+  missing_channel_destination:'LakLak ҳаволаси йўқ.',missing_verified_source_cost:'Манба нархи тасдиқланмаган.',missing_source_cost:'Манба нархи тасдиқланмаган.',not_available:'Маҳсулот тугаган ёки қолдиғи номаълум.',
+  stale_availability:'Нарх ва қолдиқни қайта текширинг.',missing_price:'Нарх йўқ.',missing_or_revoked_media_rights:'Тасдиқланган расм йўқ.',missing_landed_cost_basis:'Етказиш таннархи тасдиқланмаган.',
+  missing_margin_policy:'Фойда чегараси сақланмаган.',below_min_margin:'Нарх фойда чегарасидан паст.',invalid_price:'Нарх нотўғри.',price_policy_unwired:'Нарх текшируви ёпиқ.'};
+const videoErrors={not_mp4:'Файл MP4 эмас.',not_faststart:'Видео интернет учун тайёрланмаган. Телефонда қайта сақлаб юкланг.',video_codec:'Видео тури мос эмас (H.264 керак).',audio_codec:'Овоз тури мос эмас (AAC керак).',too_short:'Видео 5 сониядан қисқа.',too_long:'Видео 120 сониядан узун.'};
+const jobKinds={'catalog.intake':'Маҳсулот қабули','catalog.source_check':'Нархни текшириш',verify_source:'Манбани текшириш',check_price:'Нархни текшириш',review_media:'Расмни текшириш',publish_offer:'Сайтга чиқариш',marketing_publish:'Пост чиқариш'};
+const jobStates={QUEUED:'Навбатда',RUNNING:'Ишланяпти',RETRY_WAIT:'Қайта уринади',BLOCKED:'Тўхтаган',SUCCEEDED:'Бажарилди',FAILED:'Хато',CANCELLED:'Бекор қилинган'};
+const jobSteps={take_over:'Ўзим қиламан',hand_back:'Агентга қайтариш',unblock:'Давом эттириш',cancel:'Бекор қилиш',complete:'Бажарилди',done:'Амалга ошган',not_done:'Амалга ошмаган'};
+const missingFields={channel:'савдо йўли',product:'маҳсулот',pack_qty:'тўплам сони',evidence:'расм',source_url:'ҳавола',source_identity:'аниқ тур',non_discounted_price:'оддий нарх',currency:'валюта',availability:'қолдиқ',cargo_cost:'юк нархи'};
+const moves={intake:'Қабул қилинди',reserve:'Банд қилинди',release_reserve:'Банддан олинди',consume:'Берилди',return_restore:'Қайтди',freeze:'Баҳсли деб ажратилди'};
+const HOUR=3600000,PHOTO_TYPES=['image/jpeg','image/png','image/webp'],MAX_PHOTO=10*1024*1024,SIDE=1080;
+
+window.HSKAI_ADMIN_SHOP=ui=>{
+  const {esc,icon,date,skeleton}=ui,$=id=>document.getElementById(id);
+  const w=key=>words[key]??key;
+  let filter='all',query='',products=[],categories=[],open=null,made=null,jobs=[],jobsView='attention',drafts=[],draft=null,attempts=new Map(),pictures=new Map(),life=0;
+  const button=(label,verb,look='',arg='')=>`<button type="button" class="btn ${look}" data-shop="${verb}"${arg?` data-arg="${esc(arg)}"`:''}>${esc(w(label))}</button>`;
+  const row=(label,verb,{arg='',glyph='folder',note='',pill='',tone=''}={})=>`<button type="button" class="management-row" data-shop="${verb}"${arg?` data-arg="${esc(arg)}"`:''}><span class="management-row-icon">${icon(glyph)}</span><strong>${esc(label)}${note?`<small>${esc(note)}</small>`:''}</strong>${pill?`<span class="pill ${tone}">${esc(pill)}</span>`:''}${icon('chevron')}</button>`;
+  const list=(rows,empty)=>rows.length?`<div class="management-list">${rows.join('')}</div>`:`<p class="source-note">${esc(w(empty))}</p>`;
+  const part=(title,body)=>`<section class="management-section">${title?`<h2>${esc(w(title))}</h2>`:''}${body}</section>`;
+  const field=(id,label,control)=>`<div class="form-field"><label for="${id}">${esc(w(label))}</label>${control}</div>`;
+  const input=(id,label,value='',extra='')=>field(id,label,`<input id="${id}" class="input" value="${esc(value??'')}" ${extra}>`);
+  const area=(id,label,value='')=>field(id,label,`<textarea id="${id}" class="input" rows="4" maxlength="4000">${esc(value??'')}</textarea>`);
+  const pick=(id,label,options,value)=>field(id,label,ui.segmented(id,options.map(([key,text])=>[key,w(text)]),value));
+  const choose=(id,label,options,value='')=>field(id,label,`<select id="${id}" class="input">${options.map(([key,text])=>`<option value="${esc(key)}" ${key===value?'selected':''}>${esc(w(text))}</option>`).join('')}</select>`);
+  // The native input keeps its events; its face and the picture chosen are ours.
+  const file=(id,label,accept)=>`<div class="form-field"><span class="shop-label">${esc(w(label))}</span><div class="file-pick"><input id="${id}" class="file-input shop-file" type="file" accept="${accept}"><label class="btn soft" for="${id}">${esc(w('choose'))}</label></div></div>`;
+  function chosen(control){const picked=control.files?.[0],label=control.nextElementSibling;if(!picked)return;label.textContent=picked.name;
+    control.parentElement.querySelector('.shop-photo')?.remove();if(!picked.type.startsWith('image/'))return;
+    const view=document.createElement('img');view.className='shop-photo is-full';view.alt='';view.src=URL.createObjectURL(picked);view.onload=()=>URL.revokeObjectURL(view.src);control.parentElement.prepend(view);}
+  const problem='<p class="alert" id="shopProblem" role="alert" hidden></p>';
+  // Opening the next screen clears the shell's message, so it is shown there again.
+  let told='';
+  const notice=text=>{told=text;ui.notice(text);setTimeout(()=>{told='';},0);};
+  const say=text=>{const node=$('shopProblem');if(node){node.textContent=text;node.hidden=!text;if(text)node.scrollIntoView({block:'nearest'});}else if(text)notice(text);};
+  const value=id=>$(id)?.value.trim()??'';
+  const somoni=minor=>Number.isInteger(minor)?new Intl.NumberFormat('uz-Cyrl',{minimumFractionDigits:minor%100?2:0,maximumFractionDigits:2}).format(minor/100)+' сомони':w('noPrice');
+  const minor=text=>{const clean=text.replace(',','.').replace(/\s/g,'');return /^\d{1,6}(\.\d{1,2})?$/.test(clean)?Math.round(Number(clean)*100):null;};
+  const status={PUBLISHED:['live','green'],DRAFT:['draft','gray'],UNPUBLISHED:['off','amber']};
+  // A published product without a published price is not on the site.
+  const stateOf=(item,live)=>item.status==='PUBLISHED'&&!live?'UNPUBLISHED':item.status;
+  const name=item=>item.title_tj||item.title_ru||item.slug||w('untitled');
+
+  // A write keeps its key until the Shop has answered, so pressing the same
+  // button after a lost answer finds the first result and does nothing twice.
+  async function write(path,body,approve=null){
+    const id=path+JSON.stringify(body),key=attempts.get(id)||crypto.randomUUID().replaceAll('-','');
+    attempts.set(id,key);
+    const headers={'Idempotency-Key':key};
+    if(approve)headers['X-Step-Up-Receipt']=await ui.approve(approve.action,approve.target,{purpose:'panel_approval',operation_key:key,body});
+    try{const data=await ui.api(path,{method:'POST',body,headers});attempts.delete(id);return data;}
+    catch(error){if(error.status>=400&&error.status<500)attempts.delete(id);throw error;}
+  }
+  // The same file sent twice for the same purpose is one upload.
+  const fileKey=(chosen,purpose)=>{const id=chosen.name+chosen.size+chosen.lastModified+purpose;if(!attempts.has(id))attempts.set(id,crypto.randomUUID().replaceAll('-',''));return attempts.get(id);};
+  const upload=async(kind,blob,key)=>(await ui.api('/evidence?kind='+kind,{method:'POST',blob,headers:{'Idempotency-Key':key}})).id;
+  const why=error=>error?.name==='NotAllowedError'||error?.name==='AbortError'||error?.message==='step_up_required'?w('cancelled')
+    :error?.message==='paused'?w('paused'):error?.status>=400?w('failed'):error?.shopText||w('lost');
+
+  // One task at a time in a form: the button says what is happening, and a
+  // failure leaves everything the owner typed in place.
+  async function run(control,task){
+    if(!control||control.disabled)return;
+    const at=life,label=control.textContent,drawer=ui.drawerId();
+    const tell=text=>{if(control.isConnected)control.textContent=text;};
+    control.disabled=true;tell(w('saving'));say('');
+    try{await task(tell);}
+    catch(error){
+      if(at!==life||error?.message==='stale')return;
+      if(error?.status===409&&open){await showProduct(open.id,w('changed'));return;}
+      if(drawer===ui.drawerId())say(why(error));
+    }finally{if(control.isConnected){control.disabled=false;control.textContent=label;}}
+  }
+  // A sheet that reads before it can be drawn. Leaving it drops the answer.
+  // One step back has its own button; × still leaves for the section. What was
+  // read before stays on screen while it is read again.
+  let step=null;
+  function place(title,body,foot,back,look=''){
+    const kept=told;ui.close();ui.back(back);ui.drawer({text:title},body,foot,look);step=back;
+    if(kept)ui.notice(kept);
+    if(back)document.querySelector('.drawer-top')?.insertAdjacentHTML('afterbegin',`<button type="button" class="top-icon-btn shop-back" data-shop="back" aria-label="${esc(w('back'))}">${icon('back')}</button>`);
+  }
+  async function sheet(title,read,draw,{back=null,foot='',look='',known=null}={}){
+    place(title,`<div class="shop-page">${skeleton('rows')}</div>`,'',back,look);
+    const mine=ui.drawerId(),at=life;
+    const show=data=>{
+      const drawn=draw(data),body=$('drawerContent');
+      if(drawn.title)$('drawerTitle').textContent=drawn.title;
+      body.innerHTML=`<div class="shop-page">${drawn.body??drawn}</div>`;
+      const bottom=$('drawerFoot'),buttons=drawn.foot??foot;
+      if(bottom){bottom.innerHTML=buttons;bottom.hidden=!buttons;}
+      hydrate(body);
+    };
+    if(known)show(known);
+    try{
+      const data=await read();
+      if(mine!==ui.drawerId()||at!==life||known&&JSON.stringify(known)===JSON.stringify(data))return;
+      show(data);
+    }catch(error){
+      if(mine!==ui.drawerId()||at!==life||known||error?.message==='stale')return;
+      retry=()=>sheet(title,read,draw,{back,foot,look});
+      $('drawerContent').innerHTML=`<p class="alert" role="alert">${esc(w('loadFailed'))}</p>${button('retry','retry')}`;
+    }
+  }
+  let retry=null;
+
+  // Private pictures come with the owner's token, so the page draws them from
+  // memory; the same picture is read once.
+  async function picture(id){
+    if(!pictures.has(id)){
+      const read=id.startsWith('med_')?ui.api(`/media/${id}/webp`,{as:'blob'})
+        :ui.api(`/evidence/${id}/ticket`,{method:'POST',body:{}}).then(ticket=>ui.api('/evidence/content/'+ticket.token,{as:'blob'}));
+      const at=life;
+      pictures.set(id,read.then(blob=>{if(at!==life)throw new Error('stale');return {blob,url:URL.createObjectURL(blob)};}));
+      pictures.get(id).catch(()=>pictures.delete(id));
+    }
+    return pictures.get(id);
+  }
+  const img=(id,look='')=>id?`<img class="shop-photo ${look}" data-shop-photo="${esc(id)}" alt="">`:`<span class="shop-photo ${look}" aria-label="${esc(w('noPhoto'))}">${icon('bag')}</span>`;
+  function hydrate(root){
+    for(const node of root?.querySelectorAll('img[data-shop-photo]:not([src])')??[])
+      picture(node.dataset.shopPhoto).then(({url})=>{node.src=url;},()=>{node.classList.add('is-missing');});
+  }
+
+  // The picture a buyer sees is a square WebP. Safari cannot write WebP, so one
+  // small encoder is read when the first photo is added.
+  let encoder=null;
+  async function square(photo){
+    const image=await createImageBitmap(photo);
+    try{
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=SIDE;
+      const draw=canvas.getContext('2d');draw.fillStyle='white';draw.fillRect(0,0,SIDE,SIDE);draw.imageSmoothingQuality='high';
+      const scale=SIDE/Math.max(image.width,image.height),width=Math.round(image.width*scale),height=Math.round(image.height*scale);
+      draw.drawImage(image,Math.round((SIDE-width)/2),Math.round((SIDE-height)/2),width,height);
+      encoder??=import('/admin/assets/webp-encoder.js').then(({default:start})=>start({noInitialRun:true,locateFile:()=>'/admin/assets/webp-encoder.wasm'}));
+      encoder.catch(()=>{encoder=null;});
+      const bytes=(await encoder).encode(draw.getImageData(0,0,SIDE,SIDE).data,SIDE,SIDE,{quality:82,target_size:0,target_PSNR:0,method:4,sns_strength:50,
+        filter_strength:60,filter_sharpness:0,filter_type:1,partitions:0,segments:4,pass:1,show_compressed:0,preprocessing:0,autofilter:0,partition_limit:0,
+        alpha_compression:1,alpha_filtering:1,alpha_quality:100,lossless:0,exact:0,image_hint:0,emulate_jpeg_size:0,thread_level:0,low_memory:0,near_lossless:100,use_delta_palette:0,use_sharp_yuv:0});
+      if(!bytes)throw new Error('encode');
+      return new Blob([bytes],{type:'image/webp'});
+    }finally{image.close();}
+  }
+  const photoFile=id=>{const chosen=$(id)?.files?.[0]??null;if(chosen&&(!PHOTO_TYPES.includes(chosen.type)||!chosen.size||chosen.size>MAX_PHOTO))throw Object.assign(new Error('photo'),{shopText:w('badPhoto')});return chosen;};
+  // The owner's own photo: drawn, sent and approved in one go.
+  async function ownPhoto(sku,chosen,titles,step){
+    step(w('photoBusy'));
+    const at=life,evidence=await upload('listing_capture',await square(chosen),fileKey(chosen,sku));
+    if(at!==life)throw new Error('stale');
+    const {media}=await write('/media',{sku_id:sku,evidence_id:evidence,rights_state:'VERIFIED_OWNED',alt_tj:titles.tj,alt_ru:titles.ru});
+    await write(`/media/${media.id}/review`,{expected_revision:media.revision,rights_state:'VERIFIED_OWNED',accuracy_state:'APPROVED',accuracy_blocker:null,alt_tj:titles.tj,alt_ru:titles.ru});
+  }
+
+  // ------------------------------------------------------------ the list
+  const shown=()=>products.filter(item=>(filter==='all'||stateOf(item,item.published_offer_count)===filter)&&(!query||`${item.title_tj} ${item.title_ru} ${item.slug}`.toLocaleLowerCase('ru').includes(query)));
+  function productRows(){
+    const rows=shown().map(item=>{
+      const [label,tone]=status[stateOf(item,item.published_offer_count)]??['unknown','gray'];
+      const note=[somoni(item.price_tjs_minor),item.stale_offer_count&&item.status==='PUBLISHED'?w('stale'):item.pending_evidence_count?w('asks'):''].filter(Boolean).join(' · ');
+      return `<button type="button" class="management-row shop-product-row" data-shop="product" data-arg="${esc(item.id)}">${img(item.photo_id)}<strong>${esc(name(item))}<small>${esc(note)}</small></strong><span class="pill ${tone}">${esc(w(label))}</span></button>`;
+    });
+    return list(rows,products.length?'none':'empty');
+  }
+  function productList(data){
+    products=Array.isArray(data?.products)?data.products:[];categories=Array.isArray(data?.categories)?data.categories:[];
+    const chips=[['all','all'],['PUBLISHED','live'],['DRAFT','draft'],['UNPUBLISHED','off']];
+    queueMicrotask(()=>hydrate($('shopProductList')));
+    return `<div class="shop-tools"><label class="screen-reader" for="shopFind">${esc(w('find'))}</label><input id="shopFind" class="input" type="search" autocomplete="off" placeholder="${esc(w('find'))}" value="${esc(query)}">${button('add','newProduct','primary')}</div>
+      <div class="segmented is-chips" role="group">${chips.map(([key,label])=>`<button type="button" data-shop="filter" data-arg="${key}" class="${key===filter?'active':''}" aria-pressed="${key===filter}">${esc(w(label))}</button>`).join('')}</div>
+      <div id="shopProductList">${productRows()}</div>
+      ${part('tools',`<div class="management-list">${row(w('intake'),'intake',{glyph:'link'})}${row(w('tasks'),'tasks',{glyph:'clock'})}${row(w('laklakSales'),'laklakSales',{glyph:'chart'})}</div>`)}`;
+  }
+  function redrawList(){const box=$('shopProductList');if(box){box.innerHTML=productRows();hydrate(box);}
+    document.querySelectorAll('[data-shop=filter]').forEach(chip=>{const on=chip.dataset.arg===filter;chip.classList.toggle('active',on);chip.setAttribute('aria-pressed',String(on));});}
+
+  // ------------------------------------------------------------ one product
+  const main=product=>product.skus.find(sku=>sku.status==='ACTIVE')??product.skus[0]??null;
+  const saleOf=product=>{for(const sku of product.skus)for(const offer of sku.offers)if(offer.channel==='laklak')return {sku,offer};return null;};
+  async function readProduct(id){
+    const {product}=await ui.api('/products/'+id),sale=saleOf(product);
+    const [media,check]=await Promise.all([
+      Promise.all(product.skus.map(sku=>ui.api(`/skus/${sku.id}/media`).then(data=>data.media))).then(all=>all.flat()),
+      sale&&sale.offer.status!=='PUBLISHED'?ui.api(`/offers/${sale.offer.id}/publish`,{method:'POST',headers:{'Idempotency-Key':crypto.randomUUID().replaceAll('-','')},
+        body:{expected_revision:sale.offer.revision,expected_product_revision:product.revision,expected_sku_revision:sale.sku.revision,dry_run:true,dispatch_social:false}})
+        .then(data=>data.evaluation,()=>null):null,
+    ]);
+    return {id,product,media,sale,check};
+  }
+  function showProduct(id,message='',known=null){
+    return sheet(name(products.find(item=>item.id===id)??{}),()=>readProduct(id),data=>{open=data;if(message){notice(message);message='';}return productSheet(data);},{look:'shop-product',known});
+  }
+  function saleCard({sale,product}){
+    if(!sale)return product.skus.length?part('laklak',`<p class="source-note">${esc(w('noSale'))}</p>${button('addSale','editSale','soft')}`):'';
+    const {offer}=sale,stock=offer.availability_state==='in_stock'?w('inStock')+(offer.available_qty===null?'':' · '+offer.available_qty):w(offer.availability_state==='out_of_stock'?'outOfStock':'unknown');
+    const age=offer.observed_at?`${w('checkedAt')}: ${date(offer.observed_at)} · ${offer.fresh?w('until')+': '+date(offer.expires_at):w('expired')}`:w('stale');
+    return part('laklak',`<div class="shop-sale"><strong>${esc(somoni(offer.price_tjs_minor))}</strong><span class="pill ${offer.availability_state==='in_stock'?'green':'amber'}">${esc(stock)}</span></div><p class="source-note">${esc(age)}</p>${button('editPrice','editSale','soft')}`);
+  }
+  function productSheet(data){
+    const {product,media,sale,check}=data,live=product.status==='PUBLISHED'&&product.skus.some(sku=>sku.offers.some(offer=>offer.status==='PUBLISHED')),[label,tone]=status[stateOf(product,live)]??['unknown','gray'];
+    const approved=media.filter(item=>item.public_renderable),waiting=media.filter(item=>item.status==='PENDING').length;
+    const left=live?`<p class="source-note">${esc(w('onSite'))}</p>`
+      :check?.eligible?`<p class="source-note">${esc(w('ready'))}</p>`
+      :`<div class="shop-left"><strong>${esc(w('notReady'))}</strong><ul>${(check?.blockers??[...(product.skus.length?[]:['sku_retired']),'missing_price']).map(code=>`<li>${esc(blockers[code]??code)}</li>`).join('')}</ul></div>`;
+    const china=product.skus.flatMap(sku=>sku.offers).find(offer=>offer.channel==='china');
+    const body=`<div class="shop-head"><span class="pill ${tone}">${esc(w(label))}</span>${live?`<a class="btn soft" href="${esc(ui.origin())}/p/${esc(product.slug)}" target="_blank" rel="noopener noreferrer">${esc(w('seePage'))}</a>`:''}</div>
+      <div class="shop-strip">${approved.map(item=>img(item.id,'is-large')).join('')}<button type="button" class="shop-photo is-large" data-shop="photos" aria-label="${esc(w('addPhoto'))}">${icon('plus')}</button></div>
+      ${left}${saleCard(data)}${china?part('china',`<div class="shop-sale"><strong>${esc(somoni(china.price_tjs_minor))}</strong></div>`):''}
+      <div class="management-list">${row(w('texts'),'texts',{glyph:'book'})}${row(w('photos'),'photos',{glyph:'folder',pill:waiting?String(waiting):'',tone:'amber'})}${row(w('video'),'video',{glyph:'device'})}
+        ${row(w('variants'),'variants',{glyph:'sliders',pill:String(product.skus.length)})}${row(w('stock'),'stock',{glyph:'box'})}${row(w('codes'),'codes',{glyph:'link'})}${row(w('sources'),'sources',{glyph:'search'})}</div>${problem}`;
+    return {title:name(product),body,foot:sale?.offer.status==='PUBLISHED'?button('unpublish','unpublish','danger'):check?.eligible?button('publish','publish','primary'):''};
+  }
+  const backToProduct=()=>{if(open)void showProduct(open.id,'',open.product?{id:open.id,product:open.product,media:open.media,sale:open.sale,check:open.check}:null);};
+  const form=(title,body,verb,label='save',look='primary',back=backToProduct)=>place(w(title),`<form class="shop-form">${body}${problem}</form>`,button(label,verb,look),back);
+  async function done(text){notice(w(text));await showProduct(open.id);void ui.refresh();}
+
+  const textFields=p=>input('shopTitleTj','titleTj',p?.title_tj,'maxlength="160"')+input('shopTitleRu','titleRu',p?.title_ru,'maxlength="160"')
+    +choose('shopCategory','category',[['','—'],...categories.map(item=>[item.slug,item.label_tj])],p?.categories?.[0]??'')
+    +area('shopTextTj','textTj',p?.description_tj)+area('shopTextRu','textRu',p?.description_ru);
+  const saleFields=offer=>input('shopLink','laklakLink',offer?.destination_ref,'type="url" inputmode="url" placeholder="https://laklak.tj/…"')
+    +input('shopPrice','price',Number.isInteger(offer?.price_tjs_minor)?String(offer.price_tjs_minor/100):'','inputmode="decimal"')
+    +pick('shopStock','availability',[['in_stock','inStock'],['out_of_stock','outOfStock']],offer?.availability_state==='out_of_stock'?'out_of_stock':'in_stock')
+    +input('shopQuantity','quantity',offer?.available_qty??'','inputmode="numeric"');
+  function readTexts(){
+    const body={title_tj:value('shopTitleTj'),title_ru:value('shopTitleRu'),category:value('shopCategory')};
+    if(!body.title_tj||!body.title_ru||!body.category)throw Object.assign(new Error('form'),{shopText:w('required')});
+    return body;
+  }
+  // What the owner writes down now is what the owner has just seen.
+  function readSale(){
+    const price=minor(value('shopPrice')),link=value('shopLink'),quantity=value('shopQuantity'),stock=value('shopStock');
+    if(price===null||price<1)throw Object.assign(new Error('form'),{shopText:w('badPrice')});
+    if(!/^https:\/\/([a-z0-9-]+\.)*laklak\.tj\//i.test(link))throw Object.assign(new Error('form'),{shopText:w('badLink')});
+    const seen=Date.now()-60000;
+    return {price_tjs_minor:price,destination_ref:link,availability_state:stock,available_qty:stock==='out_of_stock'?0:/^\d{1,6}$/.test(quantity)?Number(quantity):null,
+      observed_at:new Date(seen).toISOString(),expires_at:new Date(seen+72*HOUR).toISOString()};
+  }
+  async function saveSale(sku,offer,facts){
+    let target=offer;
+    if(!target){const {offer_id}=await write('/offers',{sku_id:sku,channel:'laklak'});target={id:offer_id,revision:1};}
+    await write('/offers/'+target.id,{expected_revision:target.revision,...facts});
+  }
+  const latin={а:'a',б:'b',в:'v',г:'g',ғ:'g',д:'d',е:'e',ё:'yo',ж:'j',з:'z',и:'i',ӣ:'i',й:'y',к:'k',қ:'q',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ӯ:'u',ф:'f',х:'kh',ҳ:'h',ц:'ts',ч:'ch',ҷ:'j',ш:'sh',щ:'sch',ы:'y',э:'e',ю:'yu',я:'ya'};
+  const slug=title=>(([...title.toLowerCase()].map(ch=>latin[ch]??ch).join('').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/,'')||'tovar')+'-'+crypto.randomUUID().slice(0,4));
+
+  const verbs={
+    filter:arg=>{filter=arg;redrawList();},
+    product:arg=>showProduct(arg),
+    retry:()=>retry?.(),
+    back:()=>step?.(),
+    newProduct:()=>{open=null;form('add',`${file('shopPhoto','photo',PHOTO_TYPES.join(','))}${textFields(null)}${saleFields(null)}<p class="source-note">${esc(w('priceNote'))}</p>`,'createProduct','save','primary',null);},
+    createProduct:(_,control)=>run(control,async step=>{
+      // Nothing is sent until the whole form is right.
+      const texts=readTexts(),photo=photoFile('shopPhoto'),facts=value('shopPrice')||value('shopLink')?readSale():null;
+      const titles={tj:texts.title_tj,ru:texts.title_ru};
+      if(made?.title!==texts.title_ru)made={title:texts.title_ru,slug:slug(texts.title_ru)};
+      const {product_id:id}=await write('/products',{slug:made.slug,title_tj:texts.title_tj,title_ru:texts.title_ru,categories:[texts.category],
+        ...(value('shopTextTj')?{description_tj:value('shopTextTj')}:{}),...(value('shopTextRu')?{description_ru:value('shopTextRu')}:{})});
+      open={id};made=null;
+      // The draft exists from here on. If a later step fails, the product opens
+      // and says what is left.
+      let outcome='saved';
+      try{
+        const {sku_id}=await write(`/products/${id}/variants`,{attributes:{},pack_qty:1});
+        if(facts)await saveSale(sku_id,null,facts);
+        if(photo)await ownPhoto(sku_id,photo,titles,step);
+      }catch(error){if(error?.message==='stale')throw error;outcome='failed';}
+      await done(outcome);
+    }),
+    texts:()=>form('texts',textFields(open.product),'saveTexts'),
+    saveTexts:(_,control)=>run(control,async()=>{
+      const texts=readTexts(),{product}=open;
+      await write('/products/'+product.id,{expected_revision:product.revision,title_tj:texts.title_tj,title_ru:texts.title_ru,description_tj:value('shopTextTj')||null,description_ru:value('shopTextRu')||null,
+        categories:[texts.category,...product.categories.slice(1).filter(item=>item!==texts.category)]});
+      await done('saved');
+    }),
+    editSale:()=>form('editPrice',saleFields(open.sale?.offer)+`<p class="source-note">${esc(w('priceNote'))}</p>`,'saveSale'),
+    saveSale:(_,control)=>run(control,async()=>{const facts=readSale();await saveSale(open.sale?.sku.id??main(open.product).id,open.sale?.offer??null,facts);await done('saved');}),
+    publish:(_,control)=>run(control,async()=>{
+      const {product,sale}=open,body={expected_revision:sale.offer.revision,expected_product_revision:product.revision,expected_sku_revision:sale.sku.revision,dispatch_social:false};
+      await write(`/offers/${sale.offer.id}/publish`,body,{action:'offer.publish_website',target:sale.offer.id});await done('published');
+    }),
+    unpublish:()=>form('unpublish',`<p>${esc(w('unpublishAsk'))}</p>`,'unpublishNow','unpublish','danger'),
+    unpublishNow:(_,control)=>run(control,async()=>{
+      const {offer}=open.sale;await write('/offers/'+offer.id,{expected_revision:offer.revision,status:'UNPUBLISHED'},{action:'offer.set_status',target:offer.id});await done('unpublished');
+    }),
+
+    // ---------------------------------------------------------- photos
+    photos:()=>sheet(w('photos'),()=>readProduct(open.id),data=>{open=data;
+      const kind=item=>item.public_renderable?['approved','green']:item.status==='PENDING'?['waitingPhoto','amber']:['hiddenPhoto','gray'];
+      const cards=data.media.filter(item=>item.status!=='RETIRED').map(item=>{const [label,tone]=kind(item);
+        return `<button type="button" class="shop-photo-card" data-shop="photo" data-arg="${esc(item.id)}">${img(item.public_renderable?item.id:item.evidence_id,'is-large')}<span class="pill ${tone}">${esc(w(label))}</span></button>`;});
+      return `${cards.length?`<div class="shop-photos">${cards.join('')}</div>`:`<p class="source-note">${esc(w('noPhotos'))}</p>`}${data.product.skus.length?`<form class="shop-form">${file('shopPhoto','addPhoto',PHOTO_TYPES.join(','))}</form>`:''}${problem}`;
+    },{back:backToProduct,foot:button('addPhoto','addPhoto','primary')}),
+    addPhoto:(_,control)=>run(control,async step=>{const photo=photoFile('shopPhoto');if(!photo)throw Object.assign(new Error('form'),{shopText:w('badPhoto')});
+      await ownPhoto(main(open.product).id,photo,{tj:open.product.title_tj,ru:open.product.title_ru},step);notice(w('saved'));await verbs.photos();void ui.refresh();}),
+    photo:arg=>{const item=open.media.find(one=>one.id===arg);if(!item)return;open.photo=item;
+      const live=item.public_renderable;
+      form('photo',`${img(live?item.id:item.evidence_id,'is-full')}${live?'':pick('shopRights','whose',[['VERIFIED_OWNED','mine'],['VERIFIED_SUPPLIER_LICENSE','licensed']],'VERIFIED_OWNED')}`,live?'hidePhoto':'approvePhoto',live?'removePhoto':'approve',live?'danger':'primary',()=>verbs.photos());
+      if(!live&&item.status==='PENDING')$('drawerFoot').insertAdjacentHTML('afterbegin',button('removePhoto','hidePhoto'));
+      hydrate($('drawerContent'));},
+    approvePhoto:(_,control)=>run(control,async step=>{const item=open.photo;step(w('photoBusy'));
+      const {blob:original}=await picture(item.evidence_id),key=attempts.get('square'+item.id)||crypto.randomUUID().replaceAll('-','');attempts.set('square'+item.id,key);
+      const square_evidence_id=await upload('listing_capture',await square(original),key);
+      await write(`/media/${item.id}/review`,{expected_revision:item.revision,rights_state:value('shopRights'),accuracy_state:'APPROVED',accuracy_blocker:null,alt_tj:item.alt_tj||open.product.title_tj,alt_ru:item.alt_ru||open.product.title_ru,square_evidence_id});
+      attempts.delete('square'+item.id);notice(w('approved'));await verbs.photos();void ui.refresh();}),
+    hidePhoto:(_,control)=>run(control,async()=>{const item=open.photo;
+      await write(`/media/${item.id}/review`,{expected_revision:item.revision,rights_state:item.rights_state,accuracy_state:'MISMATCHED',accuracy_blocker:'spec_mismatch'});notice(w('removed'));await verbs.photos();void ui.refresh();}),
+
+    // ---------------------------------------------------------- video
+    video:()=>sheet(w('video'),()=>ui.api(`/products/${open.id}/video`),data=>{open.video=data;
+      const card=(item,label,tone)=>item?`<div class="shop-video"><video controls playsinline preload="none" data-shop-video="${esc(item.id)}"></video><div class="shop-head"><span class="pill ${tone}">${esc(w(label))}</span><span class="source-note">${esc(item.duration_seconds)} с</span>${button('removeVideo','removeVideo','',item.id)}</div></div>`:'';
+      const review=data.waiting?pick('shopVideoRights','whose',[['VERIFIED_OWNED','mine'],['VERIFIED_SUPPLIER_LICENSE','licensed']],'VERIFIED_OWNED')
+        +pick('shopVideoLanguage','language',[['tj','TJ'],['ru','RU'],['uz','UZ']],data.waiting.languages[0]??'tj')
+        +choose('shopVideoLevel','level',[['','—'],...[1,2,3,4,5,6].map(level=>['hsk'+level,'HSK '+level])],data.learning_tags.find(tag=>/^hsk/.test(tag))??''):'';
+      queueMicrotask(()=>document.querySelectorAll('[data-shop-video]').forEach(node=>node.addEventListener('play',()=>{if(!node.src)void ui.api(`/videos/${node.dataset.shopVideo}/file`,{as:'blob'}).then(blob=>{node.src=URL.createObjectURL(blob);void node.play();},()=>notice(w('loadFailed')));},{once:true})));
+      return {body:`<form class="shop-form">${card(data.approved,'videoLive','green')}${card(data.waiting,'videoWaiting','amber')}${review}${data.approved||data.waiting?'':`<p class="source-note">${esc(w('noVideo'))}</p>`}
+        ${data.waiting?'':file('shopVideo','addVideo','video/mp4')+`<p class="form-hint">${esc(w('videoHint'))}</p>`}${problem}</form>`,foot:data.waiting?button('approve','approveVideo','primary'):button('addVideo','addVideo','primary')};
+    },{back:backToProduct}),
+    addVideo:(_,control)=>run(control,async step=>{const chosen=$('shopVideo')?.files?.[0];if(!chosen||chosen.type!=='video/mp4')throw Object.assign(new Error('form'),{shopText:videoErrors.not_mp4});
+      step(w('videoSending'));const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',await chosen.arrayBuffer()));
+      const answer=await ui.api(`/products/${open.id}/video`,{method:'POST',blob:chosen,headers:{'Idempotency-Key':crypto.randomUUID().replaceAll('-',''),'Content-Digest':`sha-256=:${btoa(String.fromCharCode(...digest))}:`}});
+      if(answer.rejected)throw Object.assign(new Error('video'),{shopText:videoErrors[answer.rejected]??w('failed')});
+      await verbs.video();}),
+    approveVideo:(_,control)=>run(control,async()=>{const {waiting,product_revision,learning_tags}=open.video,level=value('shopVideoLevel');
+      await write(`/videos/${waiting.id}/review`,{expected_revision:waiting.revision,expected_product_revision:product_revision,rights_state:value('shopVideoRights'),languages:[value('shopVideoLanguage')],
+        learning_tags:[...(level?[level]:[]),...learning_tags.filter(tag=>!/^hsk/.test(tag))]});notice(w('approved'));await verbs.video();}),
+    removeVideo:(arg,control)=>run(control,async()=>{const item=[open.video.approved,open.video.waiting].find(one=>one?.id===arg);await write(`/videos/${arg}/retire`,{expected_revision:item.revision});notice(w('removed'));await verbs.video();}),
+
+    // ---------------------------------------------------------- variants
+    variants:()=>{const title=sku=>Object.values(sku.attributes).join(' · ')||w('onlyVariant');
+      form('variants',list(open.product.skus.map(sku=>`<div class="management-row"><strong>${esc(title(sku))}<small>${esc(w('pack'))}: ${sku.pack_qty}${sku.barcode?' · '+esc(sku.barcode):''}</small></strong></div>`),'onlyVariant')
+        +`<h3>${esc(w('addVariant'))}</h3>`+['color','size','model','edition'].map(key=>input('shopVariant-'+key,key,'','maxlength="64"')).join('')+input('shopPack','pack','1','inputmode="numeric"')+input('shopBarcode','barcode','','inputmode="numeric" maxlength="14"'),'addVariant','addVariant');},
+    addVariant:(_,control)=>run(control,async()=>{const pack=Number(value('shopPack')),barcode=value('shopBarcode');
+      const attributes=Object.fromEntries(['color','size','model','edition'].map(key=>[key,value('shopVariant-'+key)]).filter(([,text])=>text));
+      const answer=await write(`/products/${open.id}/variants`,{attributes,pack_qty:pack,...(barcode?{barcode}:{})}).catch(error=>{throw error.status===409?Object.assign(new Error('variant'),{shopText:w('variantUnclear')}):error;});await done(answer.outcome==='matched'?'exists':'saved');}),
+
+    // ---------------------------------------------------------- own stock
+    stock:()=>sheet(w('stock'),()=>ui.api(`/skus/${main(open.product)?.id}/stock-ledger`),data=>{open.lots=data.freeze_candidates??[];
+      const counts=['sellable','reserved','damaged','disputed_frozen'].filter(key=>Number.isInteger(data.counts[key])).map(key=>`<div class="metric"><div class="metric-top">${esc(w({sellable:'ownStock',reserved:'reserved',damaged:'damaged',disputed_frozen:'frozen'}[key]))}</div><div class="metric-value">${data.counts[key]}</div></div>`).join('');
+      return `<div class="grid metrics shop-metrics">${counts}</div>${list(data.movements.map(item=>`<div class="management-row"><strong>${esc(date(item.occurred_at))}<small>${esc(moves[item.kind]??item.kind)}</small></strong><span class="pill">${item.qty}</span></div>`),'noMoves')}${open.lots.length?button('freeze','freeze','soft'):''}`;
+    },{back:backToProduct,foot:button('receive','receive','primary')}),
+    freeze:()=>form('freeze',choose('shopLot','freezeLot',open.lots.map(lot=>[lot.id,`${w('count')}: ${lot.quantity}`]))+file('shopFreezeDoc','freezeDoc',PHOTO_TYPES.join(','))+`<label class="management-check"><input type="checkbox" id="shopFreezeSure">${esc(w('confirmFreeze'))}</label>`,'freezeNow','freeze','danger',()=>verbs.stock()),
+    freezeNow:(_,control)=>run(control,async()=>{const lot=open.lots.find(item=>item.id===value('shopLot')),proof=photoFile('shopFreezeDoc');
+      if(!lot||!proof||!$('shopFreezeSure').checked)throw Object.assign(new Error('form'),{shopText:w('freezeNeeds')});
+      const evidence_ref=await upload('delivery_proof',proof,fileKey(proof,'freeze'));
+      await write(`/skus/${main(open.product).id}/stock-ledger/${lot.id}/freeze`,{expected_revision:lot.revision,evidence_ref,confirmed_disputed_custody:true});notice(w('saved'));await verbs.stock();}),
+    receive:()=>form('receive',file('shopTitleDoc','titleDoc',[...PHOTO_TYPES,'application/pdf'].join(','))+file('shopCustodyDoc','custodyDoc',[...PHOTO_TYPES,'application/pdf'].join(','))+input('shopReceived','count','','inputmode="numeric"')
+      +input('shopUnitCost','unitCost','','inputmode="decimal"')+pick('shopUnitCurrency','currency',[['TJS','TJS'],['CNY','CNY'],['USD','USD']],'TJS')+`<label class="management-check"><input type="checkbox" id="shopHave">${esc(w('confirmStock'))}</label>`,'receiveNow','receive','primary',()=>verbs.stock()),
+    receiveNow:(_,control)=>run(control,async()=>{const title=$('shopTitleDoc').files[0],custody=$('shopCustodyDoc').files[0],quantity=Number(value('shopReceived')),cost=minor(value('shopUnitCost'));
+      if(!title||!custody||!Number.isInteger(quantity)||quantity<1||!cost||!$('shopHave').checked)throw Object.assign(new Error('form'),{shopText:w('needDocs')});
+      const [title_evidence,custody_evidence]=await Promise.all([upload('supplier_document',title,fileKey(title,'title')),upload('delivery_proof',custody,fileKey(custody,'custody'))]);
+      await write(`/skus/${main(open.product).id}/stock-ledger/intake`,{title_evidence,custody_evidence,quantity,unit_cost_minor:cost,currency:value('shopUnitCurrency'),intake_at:new Date(Date.now()-60000).toISOString(),confirmed_shop_title_and_actual_sellable_custody:true});
+      notice(w('saved'));await verbs.stock();}),
+
+    // ---------------------------------------------------------- QR codes
+    codes:()=>sheet(w('codes'),()=>ui.api('/links?product='+open.id),data=>{open.links=data.links;
+      return list(data.links.map(link=>`<div class="management-row shop-code"><strong>/q/${esc(link.slug)}<small>${esc(w(link.state==='ACTIVE'?'codeActive':'codePaused'))}</small></strong><div class="shop-buttons">${button('copy','copyCode','soft',link.slug)}${link.productPrintAvailable?button('printFront','printCode','',link.id+':front')+button('printBack','printCode','',link.id+':back'):''}${button(link.state==='ACTIVE'?'pause':'resume','pauseCode','',link.id)}</div></div>`),'noCodes')+problem;
+    },{back:backToProduct,foot:button('newCode','newCode','primary')}),
+    newCode:(_,control)=>run(control,async()=>{await ui.api('/links',{method:'POST',body:{slug:open.product.slug.slice(0,40).replace(/-+$/,'')+'-'+crypto.randomUUID().slice(0,4),target_kind:'product',product_id:open.id,destination:'/p/'+open.product.slug}});notice(w('saved'));await verbs.codes();}),
+    copyCode:arg=>navigator.clipboard.writeText(`${ui.origin()}/q/${arg}`).then(()=>notice(w('copied')),()=>notice(`${ui.origin()}/q/${arg}`)),
+    printCode:(arg,control)=>run(control,async()=>{const [id,side]=arg.split(':'),url=URL.createObjectURL(await ui.api(`/links/${id}/product-print?product=${open.id}&side=${side}`,{as:'blob'}));
+      const link=document.createElement('a');link.href=url;link.download=`qr-${side}.svg`;link.click();setTimeout(()=>URL.revokeObjectURL(url),60000);}),
+    pauseCode:(arg,control)=>run(control,async()=>{const link=open.links.find(item=>item.id===arg);await ui.api('/links/'+arg,{method:'PATCH',body:{expected_revision:link.revision,state:link.state==='ACTIVE'?'PAUSED':'ACTIVE'}});await verbs.codes();}),
+
+    // ---------------------------------------------------------- supplier sources
+    sources:()=>{const all=open.product.skus.flatMap(sku=>sku.sources);
+      form('sources',list(all.map(item=>`<div class="management-row shop-source"><strong>${esc(item.provider)}<small>${esc(item.price_minor===null?w('noPrice'):(item.price_minor/100)+' '+(item.currency??''))} · ${esc(item.observed_at?date(item.observed_at):w('stale'))}</small></strong>${ui.segmented('shopWatch-'+item.id,[['0',w('never')],['24',w('every24')],['12',w('every12')]],'')}</div>`),'noSources'),'checkNow','checkNow',all.length?'primary':'soft');
+      if(!all.length)$('drawerFoot').hidden=true;
+      for(const item of all)$('shopWatch-'+item.id)?.addEventListener('change',event=>{const hours=Number(event.target.value)||null;
+        write(`/sources/${item.id}/monitor`,{expected_revision:item.revision,monitor_interval_hours:hours}).then(answer=>{item.revision=answer.revision??item.revision+1;notice(w('saved'));},error=>say(why(error)));});},
+    checkNow:(_,control)=>run(control,async()=>{for(const sku of open.product.skus)await write('/sources/schedule-checks',{sku_id:sku.id});notice(w('queued'));}),
+
+    // ---------------------------------------------------------- agent tasks and intake
+    tasks:(arg='attention')=>sheet(w('tasks'),()=>ui.api('/catalog/jobs?view='+arg),data=>{jobs=data.items;jobsView=arg;
+      const steps=item=>{const settled=['NONE','DONE'].includes(item.external_effect_state);if(['SUCCEEDED','CANCELLED'].includes(item.state))return [];
+        if(item.owner_holding)return settled?[...(item.kind==='catalog.intake'?[]:['complete']),'hand_back','cancel']:['done','not_done','hand_back'];
+        return ['take_over',...(settled&&item.state==='BLOCKED'?['unblock']:[]),...(settled&&item.state!=='FAILED'?['cancel']:[])];};
+      const tone={BLOCKED:'amber',FAILED:'red',SUCCEEDED:'green'};
+      return `<div class="segmented is-chips" role="group">${['attention','waiting','finished'].map(key=>`<button type="button" data-shop="tasks" data-arg="${key}" class="${key===arg?'active':''}" aria-pressed="${key===arg}">${esc(w(key))}</button>`).join('')}</div>
+        ${list(jobs.map(item=>`<div class="management-row shop-code"><strong>${esc(item.title_tj||item.title_ru||w('untitled'))}<small>${esc(jobKinds[item.kind]??item.kind)} · ${esc(date(item.updated_at))}</small></strong><span class="pill ${tone[item.state]??'gray'}">${esc(jobStates[item.state]??item.state)}</span>${steps(item).length?`<div class="shop-buttons">${steps(item).map(step=>`<button type="button" class="btn ${step==='cancel'?'danger':'soft'}" data-shop="taskStep" data-arg="${esc(item.id)}:${step}">${esc(jobSteps[step])}</button>`).join('')}</div>`:''}</div>`),'noTasks')}${problem}`;}),
+    taskStep:(arg,control)=>run(control,async()=>{const cut=arg.lastIndexOf(':'),item=jobs.find(one=>one.id===arg.slice(0,cut)),step=arg.slice(cut+1);
+      await write('/catalog/jobs/'+item.id,step==='done'||step==='not_done'?{action:'settle',effect:step==='done'?'DONE':'NONE',expected_revision:item.revision}:{action:step,expected_revision:item.revision});await verbs.tasks(jobsView);}),
+    intake:()=>sheet(w('intake'),()=>ui.api('/intake'),data=>{drafts=data.drafts;
+      const rows=data.drafts.filter(item=>!['SUCCEEDED','CANCELLED'].includes(item.state)).map(item=>row(item.source_url||w('untitled'),'fillIntake',{arg:item.job_id,glyph:'link',note:item.missing_fields.length?`${w('missing')}: ${item.missing_fields.map(key=>missingFields[key]??key).join(', ')}`:jobStates[item.state]??item.state}));
+      return `<form class="shop-form"><p class="source-note">${esc(w('intakeHint'))}</p>${input('shopIntakeLink','intakeLink','','type="url" inputmode="url" placeholder="https://"')}${pick('shopIntakeChannel','from',[['laklak','laklak'],['china','china']],'laklak')}${file('shopIntakePhoto','photo',PHOTO_TYPES.join(','))}${problem}</form>${part('intakeOpen',list(rows,'noIntake'))}`;
+    },{foot:button('save','sendIntake','primary')}),
+    sendIntake:(_,control)=>run(control,async()=>{const link=value('shopIntakeLink'),photo=photoFile('shopIntakePhoto');if(!/^https:\/\/\S+$/.test(link))throw Object.assign(new Error('form'),{shopText:w('intakeLink')});
+      const evidence_ids=photo?[await upload('listing_capture',photo,crypto.randomUUID().replaceAll('-',''))]:[];
+      await write('/intake',{source_url:link,channel:value('shopIntakeChannel'),...(evidence_ids.length?{evidence_ids}:{})});notice(w('intakeSent'));await verbs.intake();}),
+    fillIntake:arg=>{const item=drafts.find(one=>one.job_id===arg);if(!item)return;draft=item;
+      form('fill',`<p class="source-note">${esc(item.source_url??'')}</p>`+(item.product_id?'':choose('shopIntakeProduct','whichProduct',[['','—'],...products.map(one=>[one.id,name(one)])]))
+        +pick('shopIntakeFrom','from',[['laklak','laklak'],['china','china']],item.channel??'laklak')+input('shopIntakePack','pack',item.pack_qty??1,'inputmode="numeric"')
+        +input('shopIntakePrice','priceIn',item.price_minor===null?'':item.price_minor/100,'inputmode="decimal"')+pick('shopIntakeCurrency','currency',[['TJS','TJS'],['CNY','CNY']],item.currency==='CNY'?'CNY':'TJS')+`<p class="form-hint">${esc(w('basisNote'))}</p>`
+        +input('shopIntakeCargo','cargo',item.cargo_cost_minor===null?'':item.cargo_cost_minor/100,'inputmode="decimal"')
+        +pick('shopIntakeStock','availability',[['in_stock','inStock'],['out_of_stock','outOfStock']],item.availability_state==='out_of_stock'?'out_of_stock':'in_stock')+file('shopIntakeProof','photo',PHOTO_TYPES.join(',')),'saveIntake','save','primary',()=>verbs.intake());},
+    saveIntake:(_,control)=>run(control,async()=>{const price=value('shopIntakePrice'),cargo=value('shopIntakeCargo'),photo=photoFile('shopIntakeProof'),pack=Number(value('shopIntakePack'));
+      if(price&&!minor(price)||cargo&&minor(cargo)===null||!Number.isInteger(pack)||pack<1)throw Object.assign(new Error('form'),{shopText:w('badPrice')});
+      const evidence=photo?await upload('listing_capture',photo,fileKey(photo,'intake')):null,product=value('shopIntakeProduct');
+      await write(`/intake/${draft.job_id}/resume`,{expected_revision:draft.revision,channel:value('shopIntakeFrom'),pack_qty:pack,availability_state:value('shopIntakeStock'),observed_at:new Date(Date.now()-60000).toISOString(),
+        ...(price?{price_minor:minor(price),currency:value('shopIntakeCurrency'),price_basis:'normal_payable'}:{}),...(cargo?{cargo_cost_minor:minor(cargo)}:{}),...(product?{product_id:product}:{}),...(evidence?{evidence_ids:[...draft.evidence_ids,evidence]}:{})});
+      notice(w('saved'));await verbs.intake();void ui.refresh();}),
+    laklakSales:(arg='month')=>sheet(w('laklakSales'),()=>ui.api('/marketplace/laklak/summary'+(arg==='all'?'':'?period='+arg)),data=>{
+      const metric=(label,shown)=>`<div class="metric"><div class="metric-top">${esc(w(label))}</div><div class="metric-value">${esc(shown)}</div></div>`,money=amount=>amount===null?w('unknown'):somoni(amount);
+      return `<div class="segmented is-chips" role="group">${[['today','today'],['week','week'],['month','month'],['all','allTime']].map(([key,label])=>`<button type="button" data-shop="laklakSales" data-arg="${key}" class="${key===arg?'active':''}" aria-pressed="${key===arg}">${esc(w(label))}</button>`).join('')}</div>
+        <div class="grid metrics shop-metrics">${metric('sales',data.sale_count)}${metric('returns',data.return_count)}${metric('gross',money(data.gross_sales_minor))}${metric('fees',money(data.known_fees_minor))}${metric('settled',money(data.settlements_minor))}${arg==='all'?metric('receivable',money(data.receivable_minor)):''}</div>`;}),
+  };
+  document.addEventListener('click',event=>{const control=event.target.closest('[data-shop]');if(!control||control.disabled||!ui.active())return;void verbs[control.dataset.shop]?.(control.dataset.arg,control);});
+  document.addEventListener('change',event=>{if(event.target.matches('.shop-file')&&ui.active())chosen(event.target);});
+  document.addEventListener('submit',event=>{if(event.target.matches('.shop-form'))event.preventDefault();});
+  document.addEventListener('input',event=>{if(event.target.id==='shopFind'&&ui.active()){query=event.target.value.trim().toLocaleLowerCase('ru');redrawList();}});
+  return {
+    productList,
+    reset(){life++;for(const held of pictures.values())held.then(({url})=>URL.revokeObjectURL(url),()=>{});pictures=new Map();attempts=new Map();products=[];categories=[];open=null;made=null;jobs=[];drafts=[];draft=null;query='';filter='all';retry=null;},
+  };
+};
+})();

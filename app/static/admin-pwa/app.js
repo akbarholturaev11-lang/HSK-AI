@@ -136,7 +136,7 @@ function clearPrivate(phase) {
   stopApprovalWatch();stopInboxRefresh();
   cancelAdvancedAnalytics();cancelStatisticsDownload();feedbackLoadId++;
   feedbackStats.data=null;feedbackStats.loading=false;feedbackStats.error=false;
-  epoch++;view++;sectionCache.clear();financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};shopAlerts=null;shopPauseChange=null;resetShopSections();state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
+  epoch++;view++;sectionCache.clear();financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};shopAlerts=null;shopPauseChange=null;resetShopSections();shopUi?.reset();state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
   resetTrialRisk();courseData=null;courseLimitDraft=null;courseTrialDraft=null;courseLimitTouched={FREE:false,TRIAL_ACTIVE:false};courseAnalytics=null;courseAnalyticsToken++;courseAnalyticsLoading=false;courseSalesMetrics=null;courseSalesLoading=false;courseSalesError=false;courseSalesToken++;state.phase=phase;state.error=null;render();maskNativePasskeyView(false);
 }
 function releaseManagementMediaPreview(){if(managementMediaPreviewUrl){URL.revokeObjectURL(managementMediaPreviewUrl);managementMediaPreviewUrl=null;}}
@@ -199,7 +199,8 @@ async function api(path, body, {publicAuth=false, method='POST',rawBody=null,ext
 }
 let noticeTimer=null;
 function clearNotice(){clearTimeout(noticeTimer);noticeTimer=null;$('notice')?.classList.remove('show');}
-function showNotice(key) { clearNotice();$('notice').textContent=t(key);$('notice').classList.add('show');noticeTimer=setTimeout(clearNotice,6000); }
+function showNotice(key) { showNoticeText(t(key)); }
+function showNoticeText(text) { clearNotice();$('notice').textContent=text;$('notice').classList.add('show');noticeTimer=setTimeout(clearNotice,6000); }
 function errorKey(error) {
   if(error?.name==='NotAllowedError'||error?.name==='AbortError') return 'passkeyCancelled';
   if(error?.message==='payment_qr_required')return 'paymentQrMissing';
@@ -301,7 +302,7 @@ const shopRoutes=[['shopHome','home'],['shopProducts','bag'],['shopBatches','box
 const shopRouteSection={shopHome:null,shopProducts:'products',shopBatches:'orders',shopFinance:'finance',shopDemand:'demand',shopSettings:null};
 // Sections the panel does not have yet open the Shop's own admin, and say so.
 // Finishing one here removes it from this list (openspec shop-workspace).
-const shopAdminSections=[['shopProducts',['intake','catalog-jobs','media','product-codes','marketplace']],['shopBatches',['quotes','purchase','support','carriers','batches','returns']],
+const shopAdminSections=[['shopBatches',['quotes','purchase','support','carriers','batches','returns']],
   ['shopFinance',['payments','refunds','finance','finance-settings','receiving']],['shopOther',['marketing','recommendation-rules','alerts','settings']]];
 const shopAdminName=id=>t('shopAdmin_'+id.replaceAll('-','_'));
 const shopAdminLink=id=>`<a class="management-row" data-shop-admin="${id}" href="${esc(state.actor.shop_origin)}/admin/${id}" target="_blank" rel="noopener noreferrer"><span class="management-row-icon">${icon('link')}</span><strong>${esc(shopAdminName(id))}</strong>${icon('chevron')}</a>`;
@@ -332,7 +333,7 @@ async function switchContext(next){
   cancelStatisticsDownload();feedbackLoadId++;feedbackStats.data=null;feedbackStats.loading=false;
   closeDrawer();sectionBackStack.length=0;
   // No Shop data survives a context change: the next visit reads it again.
-  shopBridgeState.overview=null;shopBridgeState.pauses=null;shopBridgeState.error=false;resetShopSections();
+  shopBridgeState.overview=null;shopBridgeState.pauses=null;shopBridgeState.error=false;resetShopSections();shopUi?.reset();
   workspaceContext=next;rememberBusiness();
   const remembered=contextRoutes[next];
   state.route=visibleRoutes().some(([key])=>key===remembered)?remembered:defaultRoute();
@@ -1559,24 +1560,41 @@ async function exchangeShopBearer(){
   shopBridgeState.expiresAt=Date.parse(data.expires_at||'')||(Date.now()+14*60*1000);
   return shopBridgeState.token;
 }
-async function shopBridgeApi(path,{method='GET',body=null,headers={}}={}){
+async function shopBridgeApi(path,{method='GET',body=null,blob=null,as='json',headers={}}={}){
   const currentEpoch=epoch;
   const run=async force=>{
     const token=await ensureShopBearer(force);
     const origin=shopBridgeState.origin;
     const reqHeaders={Authorization:'Bearer '+token,...headers};
-    if(body!==null)reqHeaders['Content-Type']='application/json';
+    if(blob)reqHeaders['Content-Type']=blob.type;
+    else if(body!==null)reqHeaders['Content-Type']='application/json';
     return fetch(origin+'/api/v1/owner'+path,{
       method,mode:'cors',credentials:'omit',cache:'no-store',
-      headers:reqHeaders,body:body!==null?JSON.stringify(body):undefined,
+      headers:reqHeaders,body:blob||(body!==null?JSON.stringify(body):undefined),
     });
   };
   let response=await run(false);
   if(response.status===401){shopBridgeState.token=null;response=await run(true);}
-  const data=await response.json().catch(()=>({}));
+  const data=await (response.ok&&as==='blob'?response.blob():response.json().catch(()=>({})));
   if(currentEpoch!==epoch||!state.actor)throw new ApiError('stale',0);
   if(!response.ok)throw new ApiError(data.error?.code||'shop_bridge_error',response.status);
   return data;
+}
+// The Shop's own sections live in shop.js. An owner who stays in HSK AI never
+// downloads them; it gets the shell's tools here and exposes nothing global.
+let shopUi=null,shopUiLoading=null;
+function loadShopUi(){
+  if(shopUi)return Promise.resolve(shopUi);
+  return shopUiLoading??=new Promise((resolve,reject)=>{
+    const script=document.createElement('script');script.src='/admin/assets/shop.js';
+    script.onload=()=>resolve(shopUi=window.HSKAI_ADMIN_SHOP({
+      esc,icon,date,skeleton,segmented:segmentedSelect,drawer,close:closeDrawer,drawerId:()=>drawerId,back:step=>{drawerBack=step;},notice:showNoticeText,
+      api:shopBridgeApi,approve:async(action,target,body)=>(await shopBridgeStepUp(action,await shopPayloadHash(action,target,body))).receipt_id,
+      origin:()=>state.actor?.shop_origin||'',active:()=>!!state.actor&&inShopContext(),refresh:()=>inShopContext()?loadShopData():null,
+    }));
+    script.onerror=()=>{shopUiLoading=null;script.remove();reject(new ApiError('shop_bridge_error',0));};
+    document.head.append(script);
+  });
 }
 async function shopBridgeStepUp(action,payloadHash){
   if(!shopBridgeAvailable())throw new ApiError('shop_bridge_disabled',404);
@@ -1613,7 +1631,7 @@ async function loadShopData(force=false){
   const stale=()=>current!==view||authEpoch!==epoch||!state.actor||token!==shopSectionToken||state.route!==route;
   // The section list loads beside the overview; its failure stays inside its
   // own panel and never hides the counts, queue or pauses that did load.
-  const sectionRead=list?shopBridgeApi(list[1]).then(data=>{
+  const sectionRead=list?Promise.all([shopBridgeApi(list[1]),list[0]==='products'?loadShopUi():null]).then(([data])=>{
     if(!stale()){shopSections[list[0]]={loading:false,error:false,data};if(state.phase==='ready'&&!(kept&&sameAnswer(kept,data)))render();}
   },()=>{if(!stale()){shopSections[list[0]]={loading:false,error:true,data:null};if(state.phase==='ready')render();}}):null;
   try{
@@ -1652,8 +1670,9 @@ function shopCountRows(section){
   // A count the panel has no name for is shown neutrally, never dropped or raw.
   return Object.keys(counts).map(key=>courseMetric(adminCopy['shopCount_'+key]||t('shopOtherCount'),shopValue(counts[key]),'')).join('');
 }
+const shopQueueItems=sectionId=>Array.isArray(shopBridgeState.overview?.queue?.items)?shopBridgeState.overview.queue.items.filter(item=>item.section===sectionId):[];
 function shopQueueRows(sectionId){
-  const items=Array.isArray(shopBridgeState.overview?.queue?.items)?shopBridgeState.overview.queue.items.filter(item=>item.section===sectionId):[];
+  const items=shopQueueItems(sectionId);
   if(!items.length)return `<p class="source-note">${esc(t('shopQueueEmpty'))}</p>`;
   return `<div class="management-list">${items.map(item=>{
     const reason=adminCopy['shopReason_'+item.reason]||t('shopUnknown');
@@ -1673,15 +1692,7 @@ function shopListPanel(kind){
   const entry=shopSections[kind];
   if(!entry||entry.loading)return skeleton('rows');
   if(entry.error)return shopListError();
-  if(kind==='products'){
-    const rows=Array.isArray(entry.data?.products)?entry.data.products:[];
-    if(!rows.length)return `<p class="source-note">${esc(t('empty'))}</p>`;
-    return `<div class="management-list">${rows.map(row=>{
-      const tone=row.status==='PUBLISHED'?'green':row.status==='DRAFT'?'gray':'amber';
-      const status=adminCopy['shopStatus_'+row.status]||t('shopUnknown');
-      return `<div class="management-row shop-product-row"><strong>${esc(row.title_tj||row.title_ru||row.slug||'—')}<small>${esc(t('shopOffers'))}: ${esc(shopValue(row.published_offer_count))}/${esc(shopValue(row.offer_count))}${row.stale_offer_count?` · ${esc(t('shopCount_offers_stale'))}: ${esc(shopValue(row.stale_offer_count))}`:''}</small></strong><span class="pill ${tone}">${esc(status)}</span></div>`;
-    }).join('')}</div>`;
-  }
+  if(kind==='products')return shopUi.productList(entry.data);
   const rows=Array.isArray(entry.data?.items)?entry.data.items:[];
   if(!rows.length)return `<p class="source-note">${esc(t('empty'))}</p>`;
   return `<div class="management-list">${rows.map(row=>{
@@ -1772,6 +1783,7 @@ function shopView(){
   if(shopBridgeState.error)return `<div class="management-page"><section class="management-section"><p class="alert" role="alert">${esc(t('shopBridgeError'))}</p>${btn('shopRefresh','shopRefresh','primary')}</section></div>`;
   if(state.route==='shopHome')return shopHomeView();
   if(state.route==='shopSettings')return shopSettingsView();
+  if(state.route==='shopProducts')return `<div class="management-page shop-page">${shopPauseStrip()}${shopQueueItems('products').length?`<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows('products')}</section>`:''}${shopListPanel('products')}</div>`;
   const sectionId=shopRouteSection[state.route];
   const section=(shopBridgeState.overview?.sections||[]).find(item=>item.section===sectionId)||null;
   const counts=section?shopCountRows(section):'';

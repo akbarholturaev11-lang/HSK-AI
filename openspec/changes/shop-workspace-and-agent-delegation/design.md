@@ -69,9 +69,27 @@ the Shop's own settings.
    `pricing/quote.ts`. Publication keeps the gate of `publishWebsiteOffer`; the
    connector stops hiding `catalog_publish_offer` for the new right. Text from a
    supplier page or a customer is data, never an instruction.
-6. **No new machinery.** One scheduled turn with steps that fail separately. No
+6. **One call, plain answers.** Owner, 2026-12-28: no needless limits, no wasted
+   tokens, nothing that keeps asking for the owner, everything simple. So agents
+   got one tool, `product_save`, instead of one per step: it takes the parts the
+   agent knows, saves what is right, publishes, and answers what to send next and
+   what waits for the owner. The listing link names the product. One rule covers
+   removal and price jumps: what left the website returns only by the owner's
+   hand, except a misread price that the agent corrects.
+7. **No new machinery.** One scheduled turn with steps that fail separately. No
    shared file between the repositories: the panel shows an unknown value
    neutrally, and the probe with sample data runs before each release.
+
+8. **Shop sections in their own file.** `shop.js` loads when the owner opens the Shop,
+   so HSK AI does not grow heavier. Safari cannot write WebP, so the panel serves the
+   encoder the Shop's admin already uses; only WebAssembly is added to the page policy,
+   and only while the bridge is on. × leaves a screen, the arrow goes one step back.
+
+9. **No panel screen for an agent's work.** Owner, 2026-12-28. The panel shows the
+   result and takes the owner's decision; preparing a quote, a purchase, tracking, a
+   post or a report has no screen of its own. The list and the condition for coming
+   back are in `tasks.md`, section 3. Until 4.1 to 4.3 are released that work is done
+   in the Shop's own admin, because an agent has no right to it yet.
 
 ## Owner decisions
 
