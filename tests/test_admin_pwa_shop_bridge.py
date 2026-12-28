@@ -608,6 +608,21 @@ def test_every_shop_control_does_something():
         assert f"action:'{action}'" in shop_js
 
 
+def test_a_purchase_needs_a_passkey_for_exactly_what_was_typed():
+    shop_js = Path("app/static/admin-pwa/shop.js").read_text(encoding="utf-8")
+    verb = lambda name: re.search(rf"^    {name}:.*?(?=^    \w+:|^    // ---)", shop_js, re.M | re.S)[0]
+    # The Shop spends this approval inside its own write, so it covers the bare body.
+    assert "{action:'order.record_purchase',target,exact:true}" in verb("savePurchase")
+    assert "approve.exact?body:{purpose:'panel_approval',operation_key:key,body}" in shop_js
+    # Saying that it is unclear, and the rate, move no money and ask for nothing.
+    for name in ("holdPurchase", "notBought", "saveRate"):
+        assert "await write(" in verb(name) and "action:" not in verb(name), name
+    # A paid order stands on the home screen itself and is not counted twice.
+    app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
+    assert "to_purchase:listed.filter(item=>item.to_purchase).length" in app_js
+    assert "order.quote_prepared||order.to_purchase" in shop_js
+
+
 def test_frontend_gates_shop_section_behind_flag_and_uses_owner_bridge_contract():
     app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
     assert "function shopBridgeAvailable()" in app_js
