@@ -525,11 +525,14 @@ class AdPlacementService:
         qachongacha yana so'ramaslikni aytadi, shunda har ochilish serverga bormaydi.
         """
         placement = normalize_placement(placement)
+        advice = advice if placement == PLACEMENT_LESSON_END else None
+        # Sinov akkaunti: joy unga yopiq bo'lsa ham har darsdan keyin so'raydi.
+        trial = getattr(advice, "trial", False)
         rule, again_at = await self._gate(user, placement=placement, client=client)
-        answer = {"offer": None, "ads": [], "again_at": again_at.isoformat() if again_at else None}
-        if rule is None:
+        answer = {"offer": None, "ads": [], "again_at": again_at.isoformat() if again_at and not trial else None}
+        if rule is None and not trial:
             return answer
-        if advice is not None and placement == PLACEMENT_LESSON_END:
+        if advice is not None:
             try:
                 answer["offer"] = await advice()
             except Exception:  # noqa: BLE001 - a lesson never waits for a product
@@ -537,8 +540,8 @@ class AdPlacementService:
                 from app.services.monitoring.backend import report_server_failure
 
                 report_server_failure("course_ads", "server_exception", "shop_advice")
-            if answer["offer"] is not None:
-                return answer
+        if answer["offer"] is not None or rule is None:
+            return answer
         if rule.after_first_limit and not await self._reached_a_limit(user):
             return answer
         language = language or getattr(user, "language", None)

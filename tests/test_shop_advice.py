@@ -220,6 +220,27 @@ class AdviceTests(unittest.IsolatedAsyncioTestCase):
             with self.assertLogs("app.services.ad_placement_service", "ERROR"):
                 await self.ordinary()
 
+    async def test_a_listed_account_tries_it_after_every_lesson_and_nobody_else_does(self):
+        await self.policy(enabled=False)
+        async with self.sessions() as session:
+            learner = await session.get(User, 1)
+            learner.status, learner.payment_status, learner.end_date = "active", "approved", self.now + timedelta(days=900)
+            await session.commit()
+        self.settings.SHOP_ADVICE_TRIAL_IDS = "3, 11"
+        self.assertIsNone((await self.ask())["offer"], "another number is not this account")
+        self.settings.SHOP_ADVICE_TRIAL_IDS = "3, 1"
+        for host in ("telegram", "pwa", "android"):
+            with self.subTest(host=host):
+                offer = (await self.ask(host))["offer"]
+                self.assertEqual(f"laklak:{NOTEBOOK}", offer["ref"])
+                self.assertEqual(200, (await self.tell(host, offer=offer["ref"]))[0], "each showing is recorded as usual")
+        self.assertIsNone((await self.ask(place="screen_center"))["offer"])
+        # What it shows stays real: the country, the catalogue and the account's own mistakes.
+        quiet = {"offer": None, "ad": None, "again_at": None}
+        self.assertEqual(quiet, {key: (await self.ask(country="UZ"))[key] for key in quiet}, "and the phone asks again")
+        await self.shop(product(NOTEBOOK, ["characters"]), age_hours=30)
+        self.assertIsNone((await self.ask())["offer"])
+
     # ---- pauses and the record
 
     async def test_the_pauses_run_from_the_moment_it_is_seen_on_every_device(self):

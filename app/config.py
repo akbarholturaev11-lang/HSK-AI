@@ -357,6 +357,10 @@ class Settings(BaseSettings):
     # Trusted proxy header that carries the server-side IP country (e.g. a
     # CDN header). Blank means unknown country, so TJ-only features stay off.
     SHOP_P7_COUNTRY_HEADER: str = ""
+    # users.id of the accounts that try a product's screen for real after every
+    # lesson: with Pro, without the pauses and while the Shop policy is off. The
+    # catalogue, the country and the account's own mistakes stay real. Blank = nobody.
+    SHOP_ADVICE_TRIAL_IDS: str = ""
     # Optional Android FCM delivery. With a blank project ID, Telegram and the
     # Android WorkManager status fallback continue without Firebase.
     ANDROID_FCM_PROJECT_ID: str = ""

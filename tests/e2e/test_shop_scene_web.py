@@ -19,7 +19,7 @@ TITLES = {"uz": "Ieroglif yozish daftari, katakli", "ru": "Тетрадь для
 WORDS = {"uz": (("学习", "xuéxí", "o'qimoq"), ("时间", "shíjiān", "vaqt"), ("朋友", "péngyou", "do'st")),
          "ru": (("学习", "xuéxí", "учиться"), ("时间", "shíjiān", "время"), ("朋友", "péngyou", "друг")),
          "tj": (("学习", "xuéxí", "омӯхтан"), ("时间", "shíjiān", "вақт"), ("朋友", "péngyou", "дӯст"))}
-SCENES = ("writing-notebook", "blank-cards", "lcd-board")
+SCENES = ("writing-notebook", "square-notebooks", "blank-cards", "lcd-board")
 LEFT = "() => !document.querySelector('#shop-scene')"
 
 

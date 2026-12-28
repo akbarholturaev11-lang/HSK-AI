@@ -107,15 +107,22 @@ def price(minor: int) -> str:
     return str(minor // 100) if minor % 100 == 0 else f"{minor // 100},{minor % 100:02d}"
 
 
+def on_trial(settings_obj, user) -> bool:
+    """An account that looks at the screens after every lesson before learners see any (owner, 2026-12-28)."""
+    listed = str(getattr(settings_obj, "SHOP_ADVICE_TRIAL_IDS", "") or "").replace(" ", "").split(",")
+    return bool(getattr(user, "id", None)) and str(user.id) in listed
+
+
 async def advise(session, user, settings_obj, *, language: str, place: str | None,
                  now: datetime | None = None) -> dict[str, Any] | None:
     """The one product this learner is advised now, with its screen, or None."""
-    now = now or datetime.now(timezone.utc)
+    now, trial = now or datetime.now(timezone.utc), on_trial(settings_obj, user)
     bridge = p7_config(settings_obj)
-    if (bridge is None
-            or resolve_state(user, now=now) not in {EntitlementState.FREE, EntitlementState.EXPIRED}):
+    if bridge is None or (
+            not trial and resolve_state(user, now=now) not in {EntitlementState.FREE, EntitlementState.EXPIRED}):
         return None
     policy = ShopRecommendationPolicy.from_raw(await _setting(session, SHOP_RECOMMENDATION_POLICY_KEY))
+    policy = replace(policy, enabled=policy.enabled or trial)
     if not policy.enabled:
         return None
     needs = await difficulties(session, user, language=language, now=now)
@@ -149,7 +156,7 @@ async def advise(session, user, settings_obj, *, language: str, place: str | Non
         owner_clause(CourseAdView, user), CourseAdView.offer_ref.is_not(None),
         CourseAdView.created_at >= now - timedelta(days=LIMITS["product_repeat_days"][1]),
     ).group_by(CourseAdView.offer_ref))).all()
-    last = {ref.partition(":")[2]: aware(at) for ref, at in shown}
+    last = {} if trial else {ref.partition(":")[2]: aware(at) for ref, at in shown}
     decision = decide(
         policy, now=now, country=place, snapshot=snapshot, candidate_refs=list(ready),
         account_created_at=aware(getattr(user, "created_at", None)),
@@ -178,6 +185,7 @@ def asker(session, settings_obj, user, request, *, language: str | None):
         return await advise(session, user, settings_obj, language=spoken,
                             place=learner_place(request, settings_obj, user))
 
+    ask.trial = on_trial(settings_obj, user)
     return ask
 
 
