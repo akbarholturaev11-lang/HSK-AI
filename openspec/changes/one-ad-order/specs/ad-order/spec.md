@@ -56,7 +56,7 @@ The server SHALL name a product only for a skill in which the learner has repeat
 
 ### Requirement: Every product has its own screen
 
-A Shop card SHALL be a full window made for that one product. It SHALL show, from top to bottom: the learner's own repeated difficulty and the way out in the learner's language; the product at work on that difficulty; the Shop's photo, name and price with a button to its seller, a button to free practice while today's practice is open, and «Later», which closes at once. No other button SHALL close it.
+A Shop card SHALL be a full window made for that one product. It SHALL show, from top to bottom: the learner's own repeated difficulty and the way out in the learner's language; the product at work on that difficulty; the Shop's photo, name and price with one button to its seller, whose words are the same for every product and name no seller, and «Later», which closes at once. There SHALL be no third button.
 
 #### Scenario: Two learners, one product
 
@@ -77,16 +77,6 @@ A Shop card SHALL be a full window made for that one product. It SHALL show, fro
 
 - **WHEN** a product has no screen of its own, no photo, no price or no text in the learner's language
 - **THEN** it is not offered
-
-#### Scenario: Free practice
-
-- **WHEN** the learner chooses free practice
-- **THEN** practice of the same difficulty opens and nothing is bought
-
-#### Scenario: Today's practice is over
-
-- **WHEN** the free practice of the day is used
-- **THEN** only the seller's button and «Later» are there
 
 #### Scenario: A new product after the app was installed
 

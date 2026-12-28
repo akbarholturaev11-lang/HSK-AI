@@ -3993,7 +3993,7 @@
     },
     {
       "id": "course_ads",
-      "description": "Course ad viewing and conversion signals, one course_ad_views row for each thing a learner saw. An ordinary ad has ad_id; a product advised after a lesson (closed by the Shop policy until the owner opens it) has offer_ref. `action` keeps the one choice: link (the seller's page was opened) or practice. A video that gives one lesson back at a spent limit writes placement=limit_restore. Admin PWA shows views, opened links and, apart from the ads, the product screens for seven days by platform.",
+      "description": "Course ad viewing and conversion signals, one course_ad_views row for each thing a learner saw. An ordinary ad has ad_id; a product advised after a lesson (closed by the Shop policy until the owner opens it) has offer_ref. `action` is link when the seller's page was opened. A video that gives one lesson back at a spent limit writes placement=limit_restore. Admin PWA shows views, opened links and, apart from the ads, the product screens for seven days by platform.",
       "events": [
         {
           "store": "course_miniapp_events",
@@ -4019,11 +4019,11 @@
         },
         "telegram": {
           "status": "partial",
-          "reason": "Ad outcomes are recorded by Mini App ad handlers and course_ad_views rows carry client=miniapp (NXT-019); V10 does not expose a platform-scoped ad measure. The video that gives a lesson back (limit_restore, closed by default) writes its rows with client=miniapp. A product advised after a lesson and the page it opened (LakLak's or the Shop's) are recorded with offer_ref and action from the same client; the video's button names its seller."
+          "reason": "Ad outcomes are recorded by Mini App ad handlers and course_ad_views rows carry client=miniapp (NXT-019); V10 does not expose a platform-scoped ad measure. The video that gives a lesson back (limit_restore, closed by default) writes its rows with client=miniapp. A product advised after a lesson and the page it opened (LakLak's or the Shop's) are recorded with offer_ref and action from the same client; the video's button opens the product's own seller."
         },
         "iphone_pwa": {
           "status": "partial",
-          "reason": "Session-authenticated PWA ad routes write course_ad_views with client=pwa and Admin shows per-platform view counts (NXT-019); V10 does not expose a platform-scoped ad measure. The video that gives a lesson back (limit_restore, closed by default) writes its rows with client=pwa. A product advised after a lesson and the page it opened (LakLak's or the Shop's) are recorded with offer_ref and action from the same client; the video's button names its seller."
+          "reason": "Session-authenticated PWA ad routes write course_ad_views with client=pwa and Admin shows per-platform view counts (NXT-019); V10 does not expose a platform-scoped ad measure. The video that gives a lesson back (limit_restore, closed by default) writes its rows with client=pwa. A product advised after a lesson and the page it opened (LakLak's or the Shop's) are recorded with offer_ref and action from the same client; the video's button opens the product's own seller."
         },
         "macos": {
           "status": "not_instrumented",

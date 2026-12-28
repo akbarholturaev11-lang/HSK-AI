@@ -196,13 +196,12 @@
     element.setAttribute("aria-modal", "true");
     element.setAttribute("aria-labelledby", "ss-say");
     element.tabIndex = -1;
-    // No cross anywhere (owner, 2026-12-28): «Later» is the one way to close, and it is always there.
+    // Two buttons and no cross (owner, 2026-12-28): the product, and «Later», the one way to close.
     element.innerHTML = '<div class="ss-page"><h2 id="ss-say">' + esc(scene.say) + '</h2><p class="ss-tip">' + esc(scene.tip) + "</p>"
       + '<div class="ss-stage" aria-hidden="true"><div class="ss-art"></div><div class="ss-panda"></div></div>'
       + '<div class="ss-goods"><div class="ss-row"><img alt="" src="' + esc(offer.photo_url) + '"><div><b>' + esc(offer.title) + "</b><strong>"
       + words("shopAdvice.price").replace("{n}", esc(offer.price)) + "</strong>" + (offer.preorder ? "<small>" + words("shopAdvice.preorder") + "</small>" : "") + "</div></div>"
       + '<button type="button" class="ss-go">' + esc(offer.button) + '</button><div class="ss-more">'
-      + (offer.practice ? '<button type="button" class="ss-free">' + words("shopAdvice.practice") + "</button>" : "")
       + '<button type="button" class="ss-later">' + words("shopAdvice.later") + "</button></div></div></div>";
     [["--ss-top", scene.back[0]], ["--ss-end", scene.back[scene.back.length - 1]], ["--ss-ink", scene.ink], ["--ss-soft", scene.soft],
       ["--ss-go", scene.button[0]], ["--ss-edge", scene.button[1]]].forEach(function (pair) { element.style.setProperty(pair[0], pair[1]); });
@@ -237,7 +236,6 @@
     }
     open = { element: element, leave: leave };
     element.querySelector(".ss-go").onclick = function () { hooks.link(offer.link_url); leave("link"); }; // inside the tap, so a browser lets the page open
-    if (offer.practice) element.querySelector(".ss-free").onclick = function () { leave("practice"); };
     element.querySelector(".ss-later").onclick = function () { leave(null); };
     element.onkeydown = function (event) {
       if (event.key === "Escape") { event.preventDefault(); leave(null); return; }

@@ -2847,10 +2847,6 @@ private fun AppRoot(
                             media = app.storyMedia,
                             model = adViewModel,
                             onOpenLink = openSignedInExternal,
-                            onPractice = {
-                                practiceRequest = PracticeRequest.MISTAKES
-                                openPracticeTab(PracticeEntry.COURSE)
-                            },
                         )
                     }
                 } }

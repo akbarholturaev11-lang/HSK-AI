@@ -488,7 +488,7 @@
     "ui.admin_pwa.adPlacementTotal": "Жами",
     "ui.admin_pwa.adPlacementOpened": "Ҳаволани очди",
     "ui.admin_pwa.shopScreens": "Дўкон маслаҳатлари",
-    "ui.admin_pwa.shopScreensCounts": "{views} кўриш · {opened} та сотувчига ўтди · {practice} та машққа ўтди",
+    "ui.admin_pwa.shopScreensCounts": "{views} кўриш · {opened} та сотувчига ўтди",
     "ui.admin_pwa.back": "Орқага",
     "ui.admin_pwa.appSettings": "Илова созламалари",
     "ui.admin_pwa.statsDailyLearning": "Ҳар куни дарс ёки машқ қилган аккаунтлар",

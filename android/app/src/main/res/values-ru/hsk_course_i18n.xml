@@ -928,7 +928,6 @@
     <string name="hsk_course_sheet_close_label" formatted="false">Закрыть</string>
     <string name="hsk_course_sheet_dialog_label" formatted="false">Диалог HSK AI</string>
     <string name="hsk_course_shop_advice_later" formatted="false">Позже</string>
-    <string name="hsk_course_shop_advice_practice" formatted="false">Потренируюсь бесплатно</string>
     <string name="hsk_course_shop_advice_preorder" formatted="false">Под заказ</string>
     <string name="hsk_course_shop_advice_price" formatted="false">{n} сомони</string>
     <string name="hsk_course_stage" formatted="false">этап</string>

@@ -124,8 +124,8 @@ class AdviceTests(unittest.IsolatedAsyncioTestCase):
             with self.subTest(host=host):
                 answer = await self.ask(host)
                 offer = answer["offer"]
-                self.assertEqual((f"laklak:{NOTEBOOK}", f"{NOTEBOOK} uz", "25", PAGE[NOTEBOOK], "LakLak'da ko'rish", True), (
-                    offer["ref"], offer["title"], offer["price"], offer["link_url"], offer["button"], offer["practice"]))
+                self.assertEqual((f"laklak:{NOTEBOOK}", f"{NOTEBOOK} uz", "25", PAGE[NOTEBOOK], "Do'konda ko'rish"), (
+                    offer["ref"], offer["title"], offer["price"], offer["link_url"], offer["button"]))
                 self.assertEqual("«你»da 4 marta adashdingiz", offer["scene"]["say"])
                 self.assertFalse(answer.get("ad") or answer.get("ads"), "one thing at a time")
         self.assertEqual([], await self.views(), "nothing is counted before it is seen")
@@ -143,14 +143,12 @@ class AdviceTests(unittest.IsolatedAsyncioTestCase):
     async def test_the_button_opens_the_seller_of_the_product_and_nobody_else(self):
         mine = f"{bridge.SHOP_ORIGIN}/p/notebook"
         await self.policy(enabled=True, china_preorder_enabled=True)
-        for language, laklak, shop in (("uz", "LakLak'da ko'rish", "Do'konda ko'rish"),
-                                       ("ru", "Посмотреть на LakLak", "Посмотреть в магазине"),
-                                       ("tj", "Дидан дар LakLak", "Дидан дар мағоза")):
+        for language, button in (("uz", "Do'konda ko'rish"), ("ru", "Посмотреть в магазине"), ("tj", "Дидан дар мағоза")):
             async with self.sessions() as session:
                 (await session.get(User, 1)).language = language
                 await session.commit()
             for host in ("telegram", "pwa", "android"):
-                for source, url, button in (("laklak", PAGE[NOTEBOOK], laklak), ("china_preorder", mine, shop)):
+                for source, url in (("laklak", PAGE[NOTEBOOK]), ("china_preorder", mine)):
                     with self.subTest(language=language, host=host, source=source):
                         await self.shop(product(NOTEBOOK, ["characters"], source=source, url=url))
                         offer = (await self.ask(host))["offer"]
@@ -240,10 +238,10 @@ class AdviceTests(unittest.IsolatedAsyncioTestCase):
 
     async def test_the_answer_is_kept_once_and_only_for_its_owner(self):
         view = (await self.tell(offer=f"laklak:{NOTEBOOK}"))[1]["view_id"]
-        self.assertEqual((200, {"ok": True}), await self.tell(view_id=view, watched_seconds=9, action="practice"))
-        await self.tell(view_id=view, watched_seconds=2, action="link")
+        self.assertEqual((200, {"ok": True}), await self.tell(view_id=view, watched_seconds=9, action="link"))
+        await self.tell(view_id=view, watched_seconds=2, action="other")
         row = (await self.views())[0]
-        self.assertEqual((None, f"laklak:{NOTEBOOK}", "practice", 9, "pwa", "lesson_end"),
+        self.assertEqual((None, f"laklak:{NOTEBOOK}", "link", 9, "pwa", "lesson_end"),
                          (row.ad_id, row.offer_ref, row.action, row.watched_seconds, row.client, row.placement))
         async with self.sessions() as session:
             self.assertFalse(await shop_advice.record_answer(
@@ -269,7 +267,7 @@ class AdviceTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(200, (await self.tell(host, ad_id=5, watched_seconds=9, action=action))[0])
         async with self.sessions() as session:
             stats = (await AdPlacementService(session).view_stats())["placements"]
-        self.assertEqual({"views": 1, "completed": 1, "opened": 1, "practice": 0}, stats["shop"]["pwa"])
+        self.assertEqual({"views": 1, "completed": 1, "opened": 1}, stats["shop"]["pwa"])
         self.assertEqual({"views": 1, "completed": 1, "opened": 1}, stats["lesson_end"]["pwa"])
         self.assertEqual({"views": 1, "completed": 1, "opened": 0}, stats["lesson_end"]["miniapp"])
 

@@ -8,7 +8,7 @@ from urllib.parse import parse_qs, urlsplit
 import pytest
 
 from app.services import shop_scenes
-from app.services.shop_recommendation_policy import SnapshotOffer, seller_button
+from app.services.shop_recommendation_policy import product_button
 from tests.e2e.test_course_quests_web import browser  # noqa: F401
 from tests.e2e.test_early_days_web import HOSTS, LANGS, Early
 
@@ -23,12 +23,11 @@ SCENES = ("writing-notebook", "blank-cards", "lcd-board")
 LEFT = "() => !document.querySelector('#shop-scene')"
 
 
-def advice(scene="writing-notebook", *, lang="uz", source="laklak", practice=True):
+def advice(scene="writing-notebook", *, lang="uz", source="laklak"):
     facts = shop_scenes.Facts(char="你", count=4, words=WORDS[lang])
     drawn = shop_scenes.ready(shop_scenes.library()[scene], facts, language=lang)
-    offer = SnapshotOffer("p1", source, True, PAGES[source])
     return {"ref": f"{source}:p1", "title": TITLES[lang], "price": "18,50", "photo_url": PHOTO, "link_url": PAGES[source],
-            "button": seller_button(offer, lang), "preorder": source == "china_preorder", "practice": practice, "scene": drawn}
+            "button": product_button(lang), "preorder": source == "china_preorder", "scene": drawn}
 
 
 class Lesson(Early):
@@ -38,9 +37,8 @@ class Lesson(Early):
         self.offer, self.broken, self.again_at = offer, broken, again_at
         self.asks, self.views, self.pictures, self.diag = [], [], [], []
         super().__init__(browser, host, None, wait=False, **options)
-        self.page.evaluate("""() => { window.went = []; window.next = 0; window.practised = 0;
-          if (window.Telegram) Telegram.WebApp.openLink = u => went.push(u); window.open = u => went.push(u);
-          App.openMistakes = () => { practised++ }; }""")
+        self.page.evaluate("""() => { window.went = []; window.next = 0;
+          if (window.Telegram) Telegram.WebApp.openLink = u => went.push(u); window.open = u => went.push(u); }""")
 
     def serve(self, route):
         request, url = route.request, urlsplit(route.request.url)
@@ -73,12 +71,12 @@ class Lesson(Early):
         self.page.locator("#shop-scene").wait_for()
         return self.page
 
-    def after(self, *, action, went=(), practised=0):
+    def after(self, *, action, went=()):
         """The screen is gone, the lesson goes on once, and the choice was told with its view."""
         self.page.wait_for_function(LEFT)
         self.page.wait_for_function("() => next === 1")
         self.page.wait_for_timeout(200)
-        assert self.page.evaluate("[went, practised, next]") == [list(went), practised, 1]
+        assert self.page.evaluate("[went, next]") == [list(went), 1]
         shown, left = self.views
         assert (shown["offer"], shown["placement"], shown["lesson_order"], "action" in shown) == (self.offer["ref"], "lesson_end", 3, False)
         assert (left["view_id"], left.get("action"), "offer" in left, left["watched_seconds"] >= 0) == (41, action, False, True)
@@ -128,32 +126,24 @@ def test_the_three_zones_fit_every_phone_in_every_language(lesson, scene, lang, 
 def test_the_button_opens_the_products_own_seller(lesson, source):
     web = lesson(advice(source=source))
     page = web.opened()
-    assert web.text(".ss-go") == {"laklak": "LakLak'da ko'rish", "china_preorder": "Do'konda ko'rish"}[source]
+    assert web.text(".ss-go") == "Do'konda ko'rish", "one name for every seller"
     assert page.locator(".ss-row small").count() == (source == "china_preorder")
     page.locator(".ss-go").click()
     web.after(action="link", went=[PAGES[source]])
 
 
-def test_free_practice_opens_the_mistakes(lesson):
+def test_later_is_the_one_button_that_closes(lesson):
+    """No cross and no second way out: the product or «Later» (owner, 2026-12-28)."""
     web = lesson(advice())
-    web.opened().locator(".ss-free").click()
-    web.after(action="practice", practised=1)
-
-
-@pytest.mark.parametrize("practice", (True, False))
-def test_later_is_the_one_button_that_closes(lesson, practice):
-    """No cross: two buttons for one thing are one too many (owner, 2026-12-28)."""
-    web = lesson(advice(practice=practice))
     page = web.opened()
-    assert [n.strip() for n in page.locator("#shop-scene button").all_inner_texts()] == [
-        "LakLak'da ko'rish", *(["Bepul mashq qilaman"] if practice else []), "Keyinroq"]
+    assert [n.strip() for n in page.locator("#shop-scene button").all_inner_texts()] == ["Do'konda ko'rish", "Keyinroq"]
     page.locator(".ss-later").click()
     web.after(action=None)
 
 
 @pytest.mark.parametrize("how", ("NavBack.goBack()", "document.querySelector('#shop-scene').dispatchEvent(new KeyboardEvent('keydown', {key: 'Escape'}))"))
 def test_back_and_escape_close_it(lesson, how):
-    web = lesson(advice(practice=False))
+    web = lesson(advice())
     web.opened().evaluate(how)
     web.after(action=None)
 

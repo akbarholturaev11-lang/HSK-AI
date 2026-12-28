@@ -17,12 +17,10 @@ data class ShopOfferDto(
     @SerialName("title") val title: String = "",
     @SerialName("price") val price: String = "",
     @SerialName("photo_url") val photoUrl: String = "",
-    /** The product's page at its seller, LakLak or the Shop, and the button that names the place. */
+    /** The product's page at its seller, LakLak or the Shop, and the words of the button that opens it. */
     @SerialName("link_url") val linkUrl: String = "",
     @SerialName("button") val button: String = "",
     @SerialName("preorder") val preorder: Boolean = false,
-    /** Free practice of the same difficulty is open now. */
-    @SerialName("practice") val practice: Boolean = false,
     @SerialName("scene") val scene: ShopSceneDto = ShopSceneDto(),
 )
 

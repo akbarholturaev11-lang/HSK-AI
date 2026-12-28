@@ -928,7 +928,6 @@
     <string name="hsk_course_sheet_close_label" formatted="false">Пӯшидан</string>
     <string name="hsk_course_sheet_dialog_label" formatted="false">Муколамаи HSK AI</string>
     <string name="hsk_course_shop_advice_later" formatted="false">Баъдтар</string>
-    <string name="hsk_course_shop_advice_practice" formatted="false">Машқи бепул мекунам</string>
     <string name="hsk_course_shop_advice_preorder" formatted="false">Бо фармоиш</string>
     <string name="hsk_course_shop_advice_price" formatted="false">{n} сомонӣ</string>
     <string name="hsk_course_stage" formatted="false">зина</string>

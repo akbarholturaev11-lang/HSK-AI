@@ -160,18 +160,18 @@ _LAKLAK_PAGE = re.compile(r"https://laklak\.tj/(?:tg|ru|en)/products/[1-9][0-9]{
 def product_page(offer: SnapshotOffer, *, shop_origin: str) -> str | None:
     """Where every button of this product leads (owner, 2026-12-28): goods of LakLak straight to their
     page at LakLak, the Shop's own goods to their page in the Shop. None when the address is of the
-    other seller or of nobody: a button may not promise one shop and open another."""
+    other seller or of nobody: such a product has no button."""
     if offer.source == "laklak":
         return offer.url if _LAKLAK_PAGE.fullmatch(offer.url) else None
     parts = urlsplit(offer.url) if _valid_destination(offer.url) else None
     return offer.url if parts and f"https://{parts.netloc}" == shop_origin else None
 
 
-def seller_button(offer: SnapshotOffer, language: str) -> str:
-    """The words of that button, naming the place it opens."""
+def product_button(language: str) -> str:
+    """The words of that button: the same for every product, no seller is named (owner, 2026-12-28)."""
     from app.bot.generated.bot_i18n import bot_message
 
-    return bot_message("shopProduct.openLaklak" if offer.source == "laklak" else "shopProduct.openShop", language)
+    return bot_message("shopProduct.open", language)
 
 
 def snapshot_fresh(policy: ShopRecommendationPolicy, snapshot: CatalogSnapshot | None, *, now: datetime) -> bool:

@@ -80,6 +80,8 @@ CONTENT_ONLY = {
     "course_v3_data/course-streak.js",
     # The reminder asks draw inline SVG only; "point" is a Panda pose.
     "course_v3_data/iphone-pwa-optin.js",
+    # A product's screen draws inline SVG only; "transform" is an SVG attribute, "point" a Panda pose.
+    "course_v3_data/shop-scene.js",
     # Lenta draws its own inline SVG icons; "star", "wheel"... are its keys and events.
     "course_v3_data/course-stories.js",
 }

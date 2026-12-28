@@ -101,16 +101,16 @@ class AdViewModelTest {
         assertNull("the ordinary ad waits for its own turn", model.state.value.ad)
         assertTrue("nothing is counted before it is seen", phone.reports.isEmpty())
         model.onShown(); advanceTimeBy(3_100)
-        model.onLeave("practice")
+        model.onLeave("link")
         assertTrue("the screen closes in the same moment", model.state.value.finished)
         runCurrent()
         assertEquals(listOf("laklak:p1", null), phone.reports.map { it.offer })
         assertEquals(listOf(null, 41), phone.reports.map { it.viewId })
-        assertEquals("practice", phone.reports.last().action)
+        assertEquals("link", phone.reports.last().action)
         assertEquals(3, phone.reports.last().watchedSeconds)
     }
 
-    @Test fun `the cross works at once even while the first report is still on its way`() = check {
+    @Test fun `later works at once even while the first report is still on its way`() = check {
         val slow = CompletableDeferred<Unit>()
         val phone = Phone(AndroidAdListResponse(ok = true, offer = offer), view = slow)
         val model = phone.open(); runCurrent()

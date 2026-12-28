@@ -676,7 +676,6 @@ class AdPlacementService:
                     func.count(CourseAdView.id),
                     func.count(CourseAdView.id).filter(CourseAdView.completed.is_(True)),
                     func.count(CourseAdView.id).filter(CourseAdView.action == "link"),
-                    func.count(CourseAdView.id).filter(CourseAdView.action == "practice"),
                     of_shop,
                 )
                 .where(CourseAdView.created_at >= since)
@@ -688,9 +687,7 @@ class AdPlacementService:
             placement: {client: {"views": 0, "completed": 0, "opened": 0} for client in (*AD_CLIENTS, "unknown")}
             for placement in (*CREATIVE_PLACEMENTS, STATS_SHOP)
         }
-        for counts in totals[STATS_SHOP].values():
-            counts["practice"] = 0
-        for placement, client, views, completed, opened, practice, shop in rows:
+        for placement, client, views, completed, opened, shop in rows:
             placement = STATS_SHOP if shop else placement
             if placement not in totals:
                 continue
@@ -698,8 +695,6 @@ class AdPlacementService:
             counts["views"] += int(views or 0)
             counts["completed"] += int(completed or 0)
             counts["opened"] += int(opened or 0)
-            if shop:
-                counts["practice"] += int(practice or 0)
         return {"days": days, "placements": totals}
 
 

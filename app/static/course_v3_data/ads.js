@@ -30,7 +30,7 @@
      reklama olishi mumkin — u holda unga "obuna bo'ling" demaymiz. */
   /* `scene` — dars yakunida bitta tovar maslahatining ekranini ochadigan funksiya
      (shop-scene.js). U berilmagan sahifa serverdan tovar so'ramaydi. */
-  var CFG = {lang:"uz", initData:"", feature:"", level:"hsk1", slot:"", lessonOrder:0, paid:false, onSubscribe:null, onOffer:null, headers:null, scene:null, onPractice:null};
+  var CFG = {lang:"uz", initData:"", feature:"", level:"hsk1", slot:"", lessonOrder:0, paid:false, onSubscribe:null, onOffer:null, headers:null, scene:null};
   function isLessonEnd(){return CFG.slot==="lesson_end"}
 
   /* Darsdagi T() ad-* kalitlaridan olingan matnlar (3 til). */
@@ -383,7 +383,7 @@
   }
   /* Tovar maslahati: ko'ringani darhol, tanlovi yopilganda yoziladi. */
   function showScene(offer){
-    var close=CFG.onClose,practice=CFG.onPractice,seen=null;
+    var close=CFG.onClose,seen=null;
     var place={placement:"lesson_end",level:CFG.level||"hsk1",lesson_order:Number(CFG.lessonOrder)||0};
     return CFG.scene(offer,{
       may:function(){return !CFG.canShow||CFG.canShow()},
@@ -393,7 +393,6 @@
         appState.scene=false;
         seen.then(function(view){if(view&&view.view_id)report(Object.assign({view_id:view.view_id,watched_seconds:seconds},place,action?{action:action}:{}))});
         if(typeof close==="function")close();
-        if(action==="practice"&&typeof practice==="function")practice();
       }
     });
   }

@@ -111,7 +111,6 @@ fun ShopSceneWindow(
     onShown: () -> Unit,
     onBroken: () -> Unit,
     onOpen: () -> Unit,
-    onPractice: () -> Unit,
     onClose: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -129,7 +128,7 @@ fun ShopSceneWindow(
         while (time < offer.scene.seconds) withFrameNanos { time = (it - began) / 1_000_000_000f }
     }
     val dark = sceneColour(offer.scene.back.firstOrNull() ?: "#FFFFFF").luminance() < .3f
-    FilmWindow(onBack = onClose, darkBack = dark) { ShopSceneScreen(offer, ready, { time }, onOpen, onPractice, onClose) }
+    FilmWindow(onBack = onClose, darkBack = dark) { ShopSceneScreen(offer, ready, { time }, onOpen, onClose) }
 }
 
 @Composable
@@ -138,7 +137,6 @@ internal fun ShopSceneScreen(
     pictures: Map<String, ImageBitmap>,
     time: () -> Float,
     onOpen: () -> Unit,
-    onPractice: () -> Unit,
     onClose: () -> Unit,
 ) {
     val scene = offer.scene
@@ -159,7 +157,7 @@ internal fun ShopSceneScreen(
                 PandaCompanion(PANDAS[scene.panda] ?: PandaScene.Wave, cue = offer.ref,
                     modifier = Modifier.align(Alignment.BottomEnd).offset(x = (-4).dp, y = 10.dp).size(panda, panda * 1.1f))
             }
-            Goods(offer, pictures, button, deep, onOpen, onPractice, onClose)
+            Goods(offer, pictures, button, deep, onOpen, onClose)
         }
     }
 }
@@ -172,7 +170,6 @@ private fun Goods(
     button: Color,
     deep: Color,
     onOpen: () -> Unit,
-    onPractice: () -> Unit,
     onClose: () -> Unit,
 ) = Column(Modifier.padding(horizontal = 14.dp).padding(bottom = 12.dp).fillMaxWidth()
     .shadow(10.dp, RoundedCornerShape(26.dp)).background(Color.White, RoundedCornerShape(26.dp)).padding(14.dp)) {
@@ -195,19 +192,11 @@ private fun Goods(
             .heightIn(min = 52.dp).testTag("shop-open")) {
         Text(offer.button, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
     }
-    // No cross anywhere (owner, 2026-12-28): «Later» is the one way to close, and it is always there.
-    Row(Modifier.fillMaxWidth().padding(top = 4.dp), verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = if (offer.practice) Arrangement.SpaceBetween else Arrangement.Center) {
-        if (offer.practice) Choice(R.string.hsk_course_shop_advice_practice, "shop-practice", Modifier.weight(1f, fill = false), onPractice)
-        Choice(R.string.hsk_course_shop_advice_later, "shop-later", Modifier, onClose)
+    // Two buttons and no cross (owner, 2026-12-28): the product, and «Later», the one way to close.
+    TextButton(onClick = onClose, modifier = Modifier.align(Alignment.CenterHorizontally).padding(top = 4.dp).heightIn(min = 48.dp).testTag("shop-later")) {
+        Text(stringResource(R.string.hsk_course_shop_advice_later), color = GOODS_SOFT, fontSize = 16.sp, fontWeight = FontWeight.Bold)
     }
 }
-
-@Composable
-private fun Choice(text: Int, tag: String, modifier: Modifier, onClick: () -> Unit) =
-    TextButton(onClick = onClick, modifier = modifier.heightIn(min = 48.dp).testTag(tag)) {
-        Text(stringResource(text), color = GOODS_SOFT, fontSize = 16.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-    }
 
 /** Two lines of like length, never one word alone. */
 private val EVEN = TextStyle(lineBreak = LineBreak.Heading)

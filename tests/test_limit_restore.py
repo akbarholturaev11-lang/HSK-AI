@@ -189,7 +189,7 @@ class RestoreTests(unittest.IsolatedAsyncioTestCase):
         await self.put(SHOP_RECOMMENDATION_POLICY_KEY, {**DEFAULTS, "china_preorder_enabled": True})
         page = f"{bridge.SHOP_ORIGIN}/p/brush"
         for source, url, link, button in (
-                ("laklak", BRUSH, BRUSH, "LakLak'da ko'rish"), ("china_preorder", page, page, "Do'konda ko'rish"),
+                ("laklak", BRUSH, BRUSH, "Do'konda ko'rish"), ("china_preorder", page, page, "Do'konda ko'rish"),
                 ("laklak", page, None, None), ("china_preorder", BRUSH, None, None)):
             await self.shop(product("brush", url, ["hsk1"], source=source))
             async with self.sessions() as session:
@@ -340,7 +340,7 @@ class RestoreTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual((status, offer["door"]), (403, "lesson_limit"))
             self.assertEqual(offer["video"], {
                 "id": FIRST, "media_url": film("brush")["url"], "duration_seconds": 15, "link_url": BRUSH,
-                "button_text": "LakLak'da ko'rish"})
+                "button_text": "Do'konda ko'rish"})
             self.assertNotIn("video", (await refused(host))[1])  # an unknown place has no Shop
             self.assertEqual((await refused(host, **{"X-HSK-Time-Zone": "Asia/Dushanbe"}))[1]["video"], offer["video"])
         left = {"allowed": True, "error": None, "state": "FREE", "limit": 2, "remaining": 1, "reset_at": None}

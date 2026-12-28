@@ -47,7 +47,6 @@ fun AdScreen(
     media: StoryMedia,
     model: AdViewModel,
     onOpenLink: (String) -> Unit,
-    onPractice: () -> Unit,
 ) {
     val offer = state.offer
     if (state.unavailable || state.finished) return
@@ -55,7 +54,6 @@ fun AdScreen(
         ShopSceneWindow(
             offer = offer, onShown = model::onShown, onBroken = model::onBroken,
             onOpen = { model.onLeave("link"); onOpenLink(offer.linkUrl) },
-            onPractice = { model.onLeave("practice"); onPractice() },
             onClose = { model.onLeave() },
         )
         return

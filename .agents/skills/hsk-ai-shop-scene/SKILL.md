@@ -41,11 +41,11 @@ on the board. The learner has to see what they will do with it without reading.
 **3. The real card and the choice.** The Shop's own photo, name and price, then two buttons.
 
 - Photo, name and price come from the Shop's catalogue. Never type them into a screen, never invent them.
-- The first button opens the product's own seller and says which: «LakLak'da ko'rish» goes straight to its page at
-  laklak.tj, «Do'konda ko'rish» to its page in our Shop. The server writes the button and the address
-  (`product_page`, `seller_button`); a product with the address of the other seller is not shown.
-- «Bepul mashq qilaman» opens free practice of the same problem while today's practice is open. «Keyinroq» closes at
-  once and is always there. There is no cross: two buttons for one thing are one too many (owner, 2026-12-28).
+- «Do'konda ko'rish» opens the product's own seller: goods of LakLak straight at their page on laklak.tj, the Shop's
+  goods in our Shop. The words are the same for both and never name LakLak (owner, 2026-12-28). The server writes the
+  button and the address (`product_button`, `product_page`); a product with the address of the other seller is not shown.
+- «Keyinroq» closes at once and is always there. Nothing else stands beside it: no cross and no free practice, because
+  a learner could not tell two ways out apart (owner, 2026-12-28).
 
 ## 2. Which problem a product answers
 

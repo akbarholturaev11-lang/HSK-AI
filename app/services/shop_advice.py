@@ -32,7 +32,7 @@ from app.services.shop_recommendation_policy import (
     ShopRecommendationPolicy,
     decide,
     product_page,
-    seller_button,
+    product_button,
 )
 from app.services.shop_scenes import Facts, Loaded
 
@@ -42,7 +42,6 @@ logger = logging.getLogger(__name__)
 REPEATED_THINGS, REPEATED_DAYS = 3, 2
 #: The same card asked for again, by a retry or a second tap, is one view.
 SAME_VIEW = timedelta(minutes=10)
-ACTIONS = ("link", "practice")
 _MEANING_ENDS = re.compile(r"[;,/(（；，]")
 MAX_MEANING, MAX_WORD = 18, 4
 
@@ -161,7 +160,7 @@ async def advise(session, user, settings_obj, *, language: str, place: str | Non
     return {"ref": f"{offer.source}:{offer.product_ref}", "scene": ready[offer.product_ref],
             "title": offer.titles[language], "price": price(offer.price_tjs_minor), "photo_url": offer.photo_url,
             "link_url": pages[offer.source, offer.product_ref],
-            "button": seller_button(offer, language), "preorder": offer.source == "china_preorder"}
+            "button": product_button(language), "preorder": offer.source == "china_preorder"}
 
 
 def asker(session, settings_obj, user, request, *, language: str | None):
@@ -175,17 +174,9 @@ def asker(session, settings_obj, user, request, *, language: str | None):
         return None
 
     async def ask() -> dict[str, Any] | None:
-        from app.services.course_miniapp_access_service import CourseMiniAppAccessService
-        from app.services.course_today_service import PRACTICE_FEATURE
-
         spoken = language if language in shop_scenes.LANGUAGES else "tj"
-        found = await advise(session, user, settings_obj, language=spoken,
-                             place=learner_place(request, settings_obj, user))
-        if found is not None:
-            # «Free practice» is promised only while today's free practice is open.
-            status = await CourseMiniAppAccessService(session).daily_status(user, PRACTICE_FEATURE)
-            found["practice"] = bool(status.get("allowed"))
-        return found
+        return await advise(session, user, settings_obj, language=spoken,
+                            place=learner_place(request, settings_obj, user))
 
     return ask
 
@@ -211,14 +202,14 @@ async def record_shown(session, user, *, ref: str, placement: str, client: str, 
 
 
 async def record_answer(session, user, *, view_id: int, watched_seconds: int, action: str | None) -> bool:
-    """How long it was read and what was chosen. The first choice stays."""
+    """How long it was read and whether the product was opened. An opening stays."""
     view = await session.scalar(select(CourseAdView).where(
         CourseAdView.id == view_id, owner_clause(CourseAdView, user), CourseAdView.offer_ref.is_not(None)))
     if view is None:
         return False
     view.watched_seconds = max(int(view.watched_seconds or 0), max(0, min(int(watched_seconds or 0), 3600)))
     view.completed = True
-    if view.action is None and action in ACTIONS:
+    if action == "link":
         view.action = action
     await session.flush()
     return True

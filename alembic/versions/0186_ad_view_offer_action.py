@@ -2,8 +2,7 @@
 
 Two nullable columns on ``course_ad_views``: ``offer_ref`` names a Shop product
 shown on its own screen (a row without an ad), ``action`` is ``link`` when the
-learner opened the ad's or the product's address and ``practice`` when they chose
-free practice. Adding a nullable column without a default changes no row, and
+learner opened the ad's or the product's address. Adding a nullable column without a default changes no row, and
 ``lock_timeout`` makes it fail cleanly instead of queueing the learners behind a
 long transaction. The older code names neither column, so the instance still
 serving during a rolling deploy is not affected.

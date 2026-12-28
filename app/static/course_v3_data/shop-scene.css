@@ -21,7 +21,7 @@ html.ss-open,html.ss-open body{overflow:hidden!important}
 .ss-row small{font-size:14px;font-weight:700;color:#665d50}
 #shop-scene .ss-go{display:block;width:100%;min-height:52px;margin-top:14px;padding:10px 12px;border-radius:16px;background:var(--ss-go);box-shadow:0 4px 0 var(--ss-edge);color:#fff;font-size:17px;font-weight:800}
 #shop-scene .ss-go:active{transform:translateY(3px);box-shadow:0 1px 0 var(--ss-edge)}
-.ss-more{display:flex;justify-content:center;gap:4px;margin-top:8px}.ss-more:has(.ss-free){justify-content:space-between}
+.ss-more{display:flex;justify-content:center;gap:4px;margin-top:8px}
 .ss-more button{min-width:0;min-height:46px;padding:6px 10px;border-radius:14px;background:none;color:#665d50;font-size:16px;line-height:1.2;font-weight:700}
 @keyframes ssIn{from{opacity:0}}
 @media (max-height:620px){.ss-page h2{font-size:22px;margin-top:12px}.ss-tip{font-size:15px;margin-top:4px}.ss-row img{width:56px;height:56px}#shop-scene .ss-go{margin-top:10px}}

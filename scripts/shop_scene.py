@@ -19,6 +19,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 
+from app.bot.generated.bot_i18n import bot_message  # noqa: E402
 from app.services import shop_scenes  # noqa: E402
 
 STATIC = ROOT / "app/static"
@@ -54,9 +55,9 @@ def page(slug: str, language: str, *, char: str = "你", count: int = 4) -> str:
         text = text.replace(f"/shop-scenes/{item.rev}/{path.name}",
                             "data:image/webp;base64," + base64.b64encode(path.read_bytes()).decode())
     messages = json.loads((ROOT / f"localization/ui/{language}/course.json").read_text(encoding="utf-8"))["messages"]
-    words = {key: messages[key] for key in ("shopAdvice.practice", "shopAdvice.later", "shopAdvice.price", "shopAdvice.preorder")}
+    words = {key: messages[key] for key in ("shopAdvice.later", "shopAdvice.price", "shopAdvice.preorder")}
     offer = {"ref": "laklak:sample", "title": f"Sample: {slug}", "price": "25", "photo_url": PHOTO, "link_url": "https://example.com/",
-             "button": "LakLak", "preorder": False, "practice": True}
+             "button": bot_message("shopProduct.open", language), "preorder": False}
     script = lambda name: (STATIC / name).read_text(encoding="utf-8").replace("</script", "<\\/script")  # noqa: E731
     return f"""<!DOCTYPE html><html lang="{language}"><head><meta charset="utf-8"><title>{html.escape(slug)}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>body{{margin:0;font-family:system-ui}}
