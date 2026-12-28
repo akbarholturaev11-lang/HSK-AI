@@ -29,6 +29,7 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
 - [ ] 3.3 [HSK] Orders, the owner's part: requests with their photos, accepting or rejecting a prepared quote, what to buy, the list of parcels, handover to the customer, returns, customer messages. Verify: a prepared quote is accepted from the overview in two taps and one passkey.
   Built 2026-12-29, needs the Shop's `feat/panel-orders-20261229` first. Against the real Shop Worker a prepared quote went from the overview to the customer in two taps and one passkey, was withdrawn, another request was refused, and a letter was answered. Parcel readiness, handover and proof for a return are tested with a fixed Shop only (`tests/e2e/admin_pwa_shop_browser.py`). Open: the owner's iPhone. Left where they were: the carrier delivery agreement and paying a refund (3.4).
 - [ ] 3.4 [HSK] Finance: receipts and bank confirmation, receiving accounts, refunds, ledger, work time, limits. Verify: exact amount and target before Face ID; an uncertain result is shown and never repeated by itself. Entering the exchange rate opens the China price calculated by the server (moved from 2.1: until then nothing could use it, the China channel is closed). Verify: refusal of a margin below the minimum and of a missing or old cost, rate or freight.
+  Built with 4.1, 2026-12-29: the exchange rate, in Finance, with a picture, for three days. The rest of 3.4 is open.
 - [ ] 3.5 [HSK] Alerts, demand and the rules of what is offered beside what. Verify: every row of the parity table is done, postponed below or a named exception, and only those two still open the Shop's own admin.
 
 ### Postponed: screens an agent works in
@@ -54,9 +55,23 @@ it into a shipment. No order can reach that point today: the Shop does not take
 payment for goods from China until the contracts are reviewed. 4.1 must close it, and
 payment for China goods must not be opened before that.
 
+Closed by 4.1 on the same day. More was missing than first seen: a confirmed payment
+opened no purchase, the order never became "bought" or "arrived", a recorded rate would
+not have matched the quote's own check, and there was no place for a rate at all. Still
+missing, in the order an order meets it:
+
+1. A screen that records the reviewed contract terms. Without them no price from China
+   can be sent, so this is what keeps the China channel closed (3.4).
+2. A payment in parts or above the sum: the money is protected, and no purchase opens
+   until the owner can decide on it (3.4).
+3. Paying back an unused difference, an extra payment or a return after the purchase (3.4).
+4. Reminders to confirm receipt after 24 and 72 hours (4.2).
+5. The checkout for a China product chosen in the catalog. Not in this plan.
+
 ## 4. The Shop works without the owner and without a chat
 
 - [ ] 4.1 [SHOP] Agents prepare orders under the same right: source, calculated quote, purchase task, cargo batch and tracking, without the customer's name, phone or address. The owner records what was bought, for how much and with which proof, from the panel, with a passkey. Verify: a test order exposes none; sending, confirming, buying and refunding are refused.
+  Built 2026-12-29, not released. The confirmed payment opens the purchase in the same write; the owner records the result once, or says that it is unclear, and then buying again stays closed. Agents got `order_list`, `order_get` and `order_save`. Verified: the Shop's test takes an order from the request to the handover through the real routes, in twelve variants, refund and cancellation included (`quote-checkout-agreement.test.ts`, `order-work.test.ts`); on the real local Shop an agent prepared the price, the owner bought in the panel with a passkey, and the agent brought the parcel to the warehouse. Open: the owner's iPhone.
 - [ ] 4.2 [SHOP] Scheduled turn: due source checks, daily, weekly and monthly report, alerts. Verify: works with AI unavailable, no repeat in one window. Turning the schedule on is the owner's step.
 - [ ] 4.3 [SHOP] Posts to the accounts the owner names, with price and stock checked again before posting. Verify: out of stock holds the post. Stays off until the accounts are named.
 - [ ] 4.4 [SHOP] A misspelled setting closes one feature and not the store; the operator guide works from a clean checkout. Verify: the store answers 200 with an unknown setting name.

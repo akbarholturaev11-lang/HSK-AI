@@ -142,6 +142,9 @@ ISSUE={'order_revision':5,'draft_revision':6,'quote_revision':0,'source_review':
     'pickup_point_name':'Омбор','locality_tj':'Душанбе','locality_ru':'Душанбе','supplier_tjs_minor':12000,'freight_tjs_minor':2500,'freight_mode':'entrusted_agency_funds'}]}
 PARCEL={'parcel':{'code':'P-1','tracking_code':'YT1','arrived_at':NOW.isoformat(),'quantity':1,'has_evidence':True},'release':None,'delivery':None,'receipt':None,
         'tracking_edit_revision':None}
+PURCHASE={'order_ref':ORDER,'task_status':'ready_to_purchase','contract_kind':'custom_agency','supplier_platform':'1688','exact_variant_spec':'Бамбук, 5 дона','quantity':2,
+          'source_url':'https://detail.1688.com/offer/1.html','order_revision':9,'agreed_minor':8000,'agreed_currency':'CNY','cancel_asked':0,'price_discrepancy_minor':None,'unused_principal_owed_minor':None,
+          'attempt_status':None,'approved_ceiling_minor':None,'approved_currency':None,'actual_cost_minor':None,'actual_currency':None,'purchased_at':None}
 SUPPORT=[{'id':'sup_1','order_ref':'QA-1001','message':'Буюртмам қаерда?','status':'open','reply':None,'replied_at':None,
           'created_at':NOW.isoformat(),'revision':1,'channel':'web','customer_status':'active'}]
 
@@ -150,11 +153,24 @@ def order_answer(path,query,request,sent):
     """The Shop's order endpoints; every write must carry exactly what the owner saw."""
     quote='/api/v1/owner/custom-commerce/quotes/'+ORDER
     if path=='/api/v1/owner/orders':
-        # A quote that was sent no longer waits for the owner.
-        return {**ORDERS,'items':[{**item,'quote_prepared':item['quote_prepared'] and 'quote' not in sent} for item in ORDERS['items']]} if query=='view=active' else {'items':[],'has_more':False}
+        # A quote that was sent no longer waits for the owner; here the buyer pays it at once.
+        first=ORDERS['items'][0]
+        if 'quote' in sent:first={**first,'quote_prepared':False,'to_purchase':'bought' not in sent,**({'order_status':'active','payment_state':'verified_paid','procurement_state':'purchased'} if 'bought' in sent else {'order_status':'awaiting_payment'})}
+        return {**ORDERS,'items':[first,*ORDERS['items'][1:]]} if query=='view=active' else {'items':[],'has_more':False}
     if path=='/api/v1/owner/queue/custom-requests':return {'requests':[],'has_more':False}
     if path=='/api/v1/owner/custom-commerce/quotes':return {'items':[]}
-    if path=='/api/v1/owner/custom-commerce/purchases':return {'items':[]}
+    if path=='/api/v1/owner/custom-commerce/purchases':
+        done='bought' in sent
+        return {'items':[{**PURCHASE,'can_record':0 if done else 1,'source_url':None if done else PURCHASE['source_url'],**({'attempt_status':'confirmed_purchased','actual_cost_minor':7650,'actual_currency':'CNY'} if done else {})}] if 'quote' in sent else []}
+    if path=='/api/v1/owner/custom-commerce/purchases/'+ORDER:
+        body=json.loads(request.post_data);at=body.pop('purchased_at')
+        assert body=={'result':'purchased','expected_order_revision':9,'supplier_order':'1688-77','paid_minor':7650,'evidence_ref':'ev_'+'f'*22} and at.endswith('Z'), body
+        assert request.headers['x-step-up-receipt']=='receipt-1'
+        sent['bought']=body;return {'state':'purchased','order_revision':10}
+    if path=='/api/v1/owner/finance/rates':
+        if request.method=='GET':return {'rates':[sent['rate']] if 'rate' in sent else []}
+        body=json.loads(request.post_data);assert (body['currency'],body['rate_micros'],body['evidence_ref'])==('CNY',1480000,'ev_'+'f'*22) and body['observed_at'].endswith('Z'), body
+        sent['rate']={'currency':'CNY','rate_micros':1480000,'observed_at':body['observed_at'],'expires_at':'2099-01-01T00:00:00.000Z'};return {'id':'fx_1'}
     if path==quote+'/draft':return {'draft':{'order_revision':5,'draft_revision':6,'shipping_estimate_minor':2500,'service_fee_minor':1500,'tentative_total_minor':16000,'expiry_hours':24}}
     if path==quote+'/decision':return {'decision':{'order_revision':5,'quote_revision':0,'state':None,'can_hold':True,'can_reject':True,'can_edit_draft':True}}
     if path==quote+'/issuance' and request.method=='GET':return {'issuance':{**ISSUE,'routes':[]} if 'quote' in sent else ISSUE}
@@ -215,6 +231,25 @@ async def orders_flow(page,output):
     await verb('sendQuote').click();await wait_step_up(page);await finish_step_up(page)
     await expect(page.locator('#notice.show')).to_have_text('Нарх мижозга юборилди')
     await expect(verb('sendQuote')).to_have_count(0)
+    # The buyer paid: the exact link, and what was bought is written down once, with Face ID.
+    await expect(drawer.locator('a.btn')).to_have_attribute('href',PURCHASE['source_url'])
+    await verb('recordPurchase').click();await verb('savePurchase').click();await expect(page.locator('#shopProblem')).to_be_visible()
+    await page.locator('#shopSupplierOrder').fill('1688-77');await page.locator('#shopPaid').fill('76,5');await page.locator('#shopPurchaseDoc').set_input_files(proof)
+    await page.screenshot(path=str(output/'shop-purchase-1280.png'))
+    await verb('savePurchase').click();await wait_step_up(page);await finish_step_up(page)
+    await expect(drawer.locator('.shop-line.is-total').last).to_contain_text('76.5 ¥');await expect(drawer.locator('a.btn')).to_have_count(0);await expect(verb('recordPurchase')).to_have_count(0)
+    await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
+    await page.locator('[data-shop=orderView][data-arg=going]').click();await expect(page.locator('.shop-order-row')).to_have_count(2)
+
+
+async def rate_flow(page,output):
+    """The exchange rate is entered in Finance with a picture; it needs no Face ID."""
+    drawer=page.locator('.drawer')
+    await page.locator('.shop-page [data-shop=rate]').click();await drawer.locator('[data-shop=saveRate]').click()
+    await expect(page.locator('#shopProblem')).to_be_visible()
+    await page.locator('#shopRate').fill('1,48');await page.locator('#shopRateDoc').set_input_files({'name':'rate.jpg','mimeType':'image/jpeg','buffer':b'\xff\xd8\xff\xe0rate'})
+    await drawer.locator('[data-shop=saveRate]').click()
+    await expect(drawer.locator('.management-row .pill')).to_have_text('1.48 сомони');await page.screenshot(path=str(output/'shop-rate-1280.png'))
     await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
 
 
@@ -409,7 +444,7 @@ async def check(output):
             # has no shared header: each section starts with its own figures.
             broken['orders']=False;paused['new_orders']=False
             await page.locator('[data-action=shopRefresh]').click()
-            await expect(page.locator('.shop-order-row')).to_have_count(1)
+            await expect(page.locator('.shop-order-row')).to_have_count(2)
             await expect(page.locator('.shop-page .alert,.shop-pauses,[data-action=shopRefresh]')).to_have_count(0)
             await page.locator('.sidebar .nav [data-route=shopProducts]').click()
             await expect(page.locator('.shop-product-row')).to_have_count(2)
@@ -508,6 +543,7 @@ async def check(output):
             await choose('shop')
             await page.locator('.sidebar .nav [data-route=shopFinance]').click()
             await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopFinance'))
+            await rate_flow(page,output)
             await expect(page.locator('.shop-product-row,.shop-order-row,.shop-funnel')).to_have_count(0)
             # A receipt that waits for the owner reads as words, with its order.
             await expect(page.locator('.shop-metrics .metric-value')).to_have_text(['1','0'])
@@ -555,12 +591,14 @@ async def check(output):
                 Object.defineProperty(document,name,{configurable:true,get:()=>state});
                 document.dispatchEvent(new Event('visibilitychange'));}'''
             await page.locator('.mobile-tabs [data-route=shopBatches]').click()
-            await expect(page.locator('.shop-order-row')).to_have_count(1)
+            await page.locator('[data-shop=orderView][data-arg=going]').click()
+            await expect(page.locator('.shop-order-row')).to_have_count(2)
             await page.evaluate(set_hidden,True)
             await expect(page.locator('.shop-order-row')).to_have_count(0)
             await page.evaluate(set_hidden,False)
             await authenticate_fresh_launch(page)
-            await expect(page.locator('.shop-order-row')).to_have_count(1)
+            await page.locator('[data-shop=orderView][data-arg=going]').click()
+            await expect(page.locator('.shop-order-row')).to_have_count(2)
             assert await mobile_tabs()==shop_tabs, await mobile_tabs()
             # Reopened or updated: the business is kept, and it is the only word stored.
             await page.reload();await authenticate_fresh_launch(page)
