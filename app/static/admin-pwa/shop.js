@@ -27,6 +27,17 @@ const words={
   waiting:'Кутяпти',attention:'Хато',finished:'Тугаган',noTasks:'Вазифа йўқ.',untitled:'Янги маҳсулот',next:'Кейингиси',
   intake:'Ҳавола билан маҳсулот бериш',intakeHint:'Ҳаволани беринг, қолганини агент тўлдиради.',intakeLink:'Маҳсулот ҳаволаси',intakeSent:'Агентга берилди',intakeOpen:'Чала маҳсулотлар',missing:'Етишмайди',noIntake:'Чала маҳсулот йўқ.',
   laklakSales:'LakLak савдоси',sales:'Сотилган',returns:'Қайтган',gross:'Савдо',fees:'Комиссия',settled:'Ўтказилган',receivable:'Олишимиз керак',today:'Бугун',week:'Ҳафта',month:'Ой',allTime:'Барчаси',
+  // orders
+  requests:'Сўровлар',going:'Жараёнда',done:'Тугаган',noOrders:'Бу ерда буюртма йўқ.',letters:'Мижоз хатлари',returnsTitle:'Қайтаришлар',shipments:'Жўнатмалар',pieces:'дона',
+  request:'Мижоз сўрови',quote:'Нарх таклифи',goodsCost:'Маҳсулот нархи',freight:'Карго',freightDirect:'Мижоз каргога ўзи тўлайди',serviceFee:'Хизмат ҳақи',total:'Мижоз тўлайди',pickup:'Олиб кетиш жойи',
+  quoteWaits:'Нарх ҳали тайёр эмас.',quoteWhere:'Нархни ҳозирча дўконнинг ўз панелида тайёрлайсиз.',rateMissing:'Валюта курси ёки карго нархи тасдиқланмаган, шунинг учун жами сумма чиқмади.',customerNotReady:'Нарх тайёр, лекин мижоз шартларни ҳали қабул қилмаган ёки манзили йўқ.',
+  sendQuote:'Мижозга юбориш',quoteSent:'Нарх мижозга юборилди',reject:'Рад этиш',rejectAsk:'Сўров ёпилади. Мижоз буни буюртма саҳифасида кўради.',rejectReason:'Сабаби',notFound:'Топилмади',notOurs:'Бундай маҳсулот сотмаймиз',rejected:'Рад этилди',
+  withdraw:'Таклифни қайтариб олиш',withdrawAsk:'Мижоз бу нархни қабул қила олмайди. Янги нарх юборишингиз мумкин.',withdrawn:'Таклиф қайтариб олинди',
+  buy:'Сотиб олиш',buyLimit:'Чегараси',bought:'Сотиб олинган нархи',openSeller:'Сотувчини очиш',validTill:'Муддати',
+  parcels:'Қутилар',trackCode:'Трек рақами',carrier:'Карго',arrived:'Етиб келган',noShipments:'Жўнатма йўқ.',noParcels:'Қути йўқ.',warehouseReady:'Олиб кетишга тайёр',warehouseProof:'Омбор расми',giveBy:'Нима кўрсатиб олади',byPhone:'Телефон',byNamePhone:'Исм ва телефон',
+  confirmReady:'Маҳсулот омборда ва олиб кетишга тайёр',handOver:'Мижозга топширилди',handoverProof:'Топшириш расми ёки имзоси',confirmHandover:'Маҳсулотни мижознинг ўзи олди',needProof:'Расмни танланг ва белгини қўйинг.',nothingToDo:'Ҳозир сиздан ҳеч нарса керак эмас.',deliveryElsewhere:'Карго билан етказиш келишуви дўконнинг ўз панелида.',
+  noReturns:'Қайтариш йўқ.',where:'Маҳсулот қаерда',proof:'Далил',proofGiven:'Берилган',proofNone:'Йўқ',askProof:'Далил сўраш',asked:'Далил сўралди',reviewed:'Кўриб чиқилди',reviewProof:'Хулоса ҳужжати',confirmReview:'Далилни кўриб чиқдим',refundElsewhere:'Пулни қайтариш ҳозирча дўконнинг ўз панелида.',refunded:'Қайтарилган пул',
+  noLetters:'Очиқ хат йўқ.',answer:'Жавобингиз',sendAnswer:'Жавоб бериш',answered:'Жавоб юборилди',shortAnswer:'Жавоб ёзинг.',openLetters:'Очиқ',closedLetters:'Ёпилган',letterGone:'Бу хат аллақачон ёпилган.',
 };
 const blockers={custom_scope:'Бу маҳсулот умумий каталогга кирмайди.',no_active_category:'Бўлим танланмаган.',prohibited_or_unlawful_goods:'Маҳсулот қоидаларга мос эмас.',
   missing_localized_copy:'Тожикча ёки русча матн етишмайди.',unsupported_claim:'Тасдиқланмаган ваъда бор, матндан олинг.',sku_retired:'Бу тур ёпилган.',invalid_channel:'Савдо йўли мос эмас.',
@@ -38,13 +49,23 @@ const jobKinds={'catalog.intake':'Маҳсулот қабули','catalog.source
 const jobStates={QUEUED:'Навбатда',RUNNING:'Ишланяпти',RETRY_WAIT:'Қайта уринади',BLOCKED:'Тўхтаган',SUCCEEDED:'Бажарилди',FAILED:'Хато',CANCELLED:'Бекор қилинган'};
 const jobSteps={take_over:'Ўзим қиламан',hand_back:'Агентга қайтариш',unblock:'Давом эттириш',cancel:'Бекор қилиш',complete:'Бажарилди',done:'Амалга ошган',not_done:'Амалга ошмаган'};
 const missingFields={channel:'савдо йўли',product:'маҳсулот',pack_qty:'тўплам сони',evidence:'расм',source_url:'ҳавола',source_identity:'аниқ тур',non_discounted_price:'оддий нарх',currency:'валюта',availability:'қолдиқ',cargo_cost:'юк нархи'};
+// What the owner needs to know about an order, in one or two words.
+const stages={inquiry_submitted:['Нарх тайёрланяпти','gray'],quote_pending:['Нарх тайёрланяпти','gray'],quote_ready:['Мижоз жавоби кутиляпти','gray'],expired:['Муддати ўтган','gray'],awaiting_payment:['Тўлов кутиляпти','gray'],completed:['Тугаган','green'],cancelled:['Бекор қилинган','gray'],exception:['Текшириш керак','red']};
+const buying={ready_to_purchase:['Сотиб олинг','amber'],purchasing:['Сотиб олиняпти','gray'],exception:['Харидни текширинг','red']};
+const moving={cargo_accepted:['Каргода','gray'],in_transit:['Йўлда','gray'],arrived_tj:['Тожикистонда','amber'],ready_for_collection:['Олиб кетишга тайёр','amber'],delivery_requested:['Етказиш сўралган','gray'],out_for_delivery:['Етказиляпти','gray'],received:['Олинган','green'],exception:['Етказишни текширинг','red']};
+const purchaseStates={in_progress:'Жараёнда',outcome_unknown:'Натижа номаълум, қайта сотиб олманг',confirmed_purchased:'Сотиб олинган',failed_not_purchased:'Сотиб олинмади',cancelled_before_purchase:'Бекор қилинган'};
+const batchStates={booked:'Банд қилинган',accepted:'Қабул қилинган',dispatched:'Йўлда',arrived:'Етиб келган',released:'Омборга чиқарилган'};
+const custodyStates={booked:'Банд қилинган',supplier_warehouse:'Хитойдаги омборда',in_transit:'Йўлда',arrived_tj:'Тожикистонда',released_to_warehouse:'Омборда',handed_over:'Топширилган'};
+const returnReasons={cancel_before_purchase:'Хариддан олдин бекор қилиш',delay_or_non_delivery:'Кечиккан ёки етмаган',defect_or_damaged:'Нуқсон ёки шикаст',wrong_or_missing_item:'Нотўғри ёки етишмаган',other_lawful_remedy:'Бошқа сабаб'};
+const returnPlaces={pre_purchase:'Ҳали сотиб олинмаган',in_transit:'Йўлда',at_warehouse:'Омборда',received:'Мижозда'};
+const returnStates={active:['Кўриб чиқилмоқда','amber'],unknown_reconciling:['Ўтказма текшириляпти','red'],closed:['Ёпилган','gray'],refunded:['Қайтарилган','green']};
 const moves={intake:'Қабул қилинди',reserve:'Банд қилинди',release_reserve:'Банддан олинди',consume:'Берилди',return_restore:'Қайтди',freeze:'Баҳсли деб ажратилди'};
 const HOUR=3600000,PHOTO_TYPES=['image/jpeg','image/png','image/webp'],MAX_PHOTO=10*1024*1024,SIDE=1080;
 
 window.HSKAI_ADMIN_SHOP=ui=>{
   const {esc,icon,date,skeleton}=ui,$=id=>document.getElementById(id);
   const w=key=>words[key]??key;
-  let filter='all',query='',products=[],categories=[],open=null,made=null,jobs=[],jobsView='attention',drafts=[],draft=null,attempts=new Map(),pictures=new Map(),life=0;
+  let filter='all',query='',products=[],categories=[],open=null,made=null,jobs=[],jobsView='attention',drafts=[],draft=null,orders=[],finished=null,orderView='requests',order=null,shipment=null,parcel=null,returned=[],returnView='active',returnCase=null,letters=[],lettersView='open',letter=null,attempts=new Map(),pictures=new Map(),life=0;
   const button=(label,verb,look='',arg='')=>`<button type="button" class="btn ${look}" data-shop="${verb}"${arg?` data-arg="${esc(arg)}"`:''}>${esc(w(label))}</button>`;
   const row=(label,verb,{arg='',glyph='folder',note='',pill='',tone=''}={})=>`<button type="button" class="management-row" data-shop="${verb}"${arg?` data-arg="${esc(arg)}"`:''}><span class="management-row-icon">${icon(glyph)}</span><strong>${esc(label)}${note?`<small>${esc(note)}</small>`:''}</strong>${pill?`<span class="pill ${tone}">${esc(pill)}</span>`:''}${icon('chevron')}</button>`;
   const list=(rows,empty)=>rows.length?`<div class="management-list">${rows.join('')}</div>`:`<p class="source-note">${esc(w(empty))}</p>`;
@@ -98,20 +119,21 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     try{await task(tell);}
     catch(error){
       if(at!==life||error?.message==='stale')return;
-      if(error?.status===409&&open){await showProduct(open.id,w('changed'));return;}
+      if(error?.status===409&&reopen){notice(w('changed'));await reopen();return;}
       if(drawer===ui.drawerId())say(why(error));
     }finally{if(control.isConnected){control.disabled=false;control.textContent=label;}}
   }
   // A sheet that reads before it can be drawn. Leaving it drops the answer.
   // One step back has its own button; × still leaves for the section. What was
   // read before stays on screen while it is read again.
-  let step=null;
+  let step=null,reopen=null;
   function place(title,body,foot,back,look=''){
     const kept=told;ui.close();ui.back(back);ui.drawer({text:title},body,foot,look);step=back;
     if(kept)ui.notice(kept);
     if(back)document.querySelector('.drawer-top')?.insertAdjacentHTML('afterbegin',`<button type="button" class="top-icon-btn shop-back" data-shop="back" aria-label="${esc(w('back'))}">${icon('back')}</button>`);
   }
   async function sheet(title,read,draw,{back=null,foot='',look='',known=null}={}){
+    reopen=()=>sheet(title,read,draw,{back,foot,look});
     place(title,`<div class="shop-page">${skeleton('rows')}</div>`,'',back,look);
     const mine=ui.drawerId(),at=life;
     const show=data=>{
@@ -129,7 +151,7 @@ window.HSKAI_ADMIN_SHOP=ui=>{
       show(data);
     }catch(error){
       if(mine!==ui.drawerId()||at!==life||known||error?.message==='stale')return;
-      retry=()=>sheet(title,read,draw,{back,foot,look});
+      retry=reopen;
       $('drawerContent').innerHTML=`<p class="alert" role="alert">${esc(w('loadFailed'))}</p>${button('retry','retry')}`;
     }
   }
@@ -204,6 +226,65 @@ window.HSKAI_ADMIN_SHOP=ui=>{
   function redrawList(){const box=$('shopProductList');if(box){box.innerHTML=productRows();hydrate(box);}
     document.querySelectorAll('[data-shop=filter]').forEach(chip=>{const on=chip.dataset.arg===filter;chip.classList.toggle('active',on);chip.setAttribute('aria-pressed',String(on));});}
 
+  // ------------------------------------------------------------ orders
+  const early=['inquiry_submitted','quote_pending','quote_ready','expired'];
+  function stage(order){
+    if(order.quote_prepared)return ['Жавобингиз керак','amber'];
+    if(order.payment_state==='pending_verification')return ['Тўловни текширинг','amber'];
+    if(order.order_status==='active')return moving[order.logistics_state]??buying[order.procurement_state]??['Жараёнда','gray'];
+    return stages[order.order_status]??[w('unknown'),'gray'];
+  }
+  const short=text=>text.length>64?text.slice(0,62).trimEnd()+'…':text;
+  const orderRow=order=>{const [label,tone]=stage(order);return `<button type="button" class="management-row shop-order-row" data-shop="order" data-arg="${esc(order.order_ref)}"><strong>${esc(short(order.label||order.order_ref))}<small>${esc(`${order.quantity} ${w('pieces')} · ${date(order.created_at)}`)}</small></strong><span class="pill ${tone}">${esc(label)}</span></button>`;};
+  function orderRows(){
+    if(orderView==='done'&&!finished)return skeleton('rows');
+    const shownOrders=orderView==='done'?finished:orders.filter(order=>early.includes(order.order_status)===(orderView==='requests'));
+    return list([...shownOrders].sort((a,b)=>Number(!!b.quote_prepared)-Number(!!a.quote_prepared)).map(orderRow),'noOrders');
+  }
+  const viewChips=(verb,options,now)=>`<div class="segmented is-chips" role="group">${options.map(([key,label])=>`<button type="button" data-shop="${verb}" data-arg="${key}" class="${key===now?'active':''}" aria-pressed="${key===now}">${esc(w(label))}</button>`).join('')}</div>`;
+  function orderList(data){
+    orders=Array.isArray(data?.items)?data.items:[];
+    return `${viewChips('orderView',[['requests','requests'],['going','going'],['done','done']],orderView)}<div id="shopOrderList">${orderRows()}</div>
+      ${part('tools',`<div class="management-list">${row(w('letters'),'letters',{glyph:'mega'})}${row(w('returnsTitle'),'returns',{glyph:'shield'})}${row(w('shipments'),'shipments',{glyph:'box'})}</div>`)}`;
+  }
+  const waitingOrders=data=>(Array.isArray(data?.items)?data.items:[]).filter(order=>order.quote_prepared).map(orderRow);
+  const line=(label,shownValue,strong=false)=>`<div class="shop-line${strong?' is-total':''}"><span>${esc(w(label))}</span><strong>${esc(shownValue)}</strong></div>`;
+  const inMoney=(amount,currency)=>!Number.isInteger(amount)?w('unknown'):currency==='TJS'?somoni(amount):`${amount/100} ${currency??''}`;
+  const link=(label,href)=>/^https:\/\//.test(href??'')?`<a class="btn soft" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(w(label))}</a>`:'';
+  async function readOrder(ref){
+    const id=encodeURIComponent(ref),quotes='/custom-commerce/quotes/'+id;
+    const [current,past,queue,quoted,issuance,draft,decision,purchases]=await Promise.all([ui.api('/orders?view=active'),ui.api('/orders?view=history'),ui.api('/queue/custom-requests'),
+      ui.api('/custom-commerce/quotes?record='+id),ui.api(quotes+'/issuance'),ui.api(quotes+'/draft'),ui.api(quotes+'/decision').catch(error=>{if(error.status===404)return {decision:null};throw error;}),ui.api('/custom-commerce/purchases?record='+id)]);
+    const found=[...current.items,...past.items].find(item=>item.order_ref===ref);
+    if(!found)throw new Error('missing');
+    return {order:found,request:queue.requests.find(item=>item.public_ref===ref)??null,quoted:quoted.items[0]??null,issuance:issuance.issuance,draft:draft.draft,decision:decision.decision,purchase:purchases.items[0]??null};
+  }
+  const showOrder=(ref,known=null)=>sheet(w('request'),()=>readOrder(ref),data=>{order=data;return orderSheet(data);},{look:'shop-order',known});
+  function quotePart({issuance,draft,quoted,order:item}){
+    const route=issuance?.routes[0];
+    if(route)return part('quote',`${issuance.routes.length>1?choose('shopRoute','pickup',issuance.routes.map((one,index)=>[String(index),`${one.locality_tj} · ${one.pickup_point_name}`]),'0'):''}<div class="shop-lines">${line('goodsCost',somoni(route.supplier_tjs_minor))}${line('freight',route.freight_mode==='carrier_direct'?w('freightDirect'):somoni(route.freight_tjs_minor))}${line('serviceFee',somoni(draft?.service_fee_minor))}${line('total',somoni(draft?.tentative_total_minor),true)}</div>`);
+    if(quoted?.quote_status&&quoted.quote_status!=='superseded')return part('quote',`<div class="shop-lines">${line('serviceFee',somoni(quoted.service_fee_tjs_minor))}${line('total',somoni(quoted.total_minor),true)}${quoted.expires_at?line('validTill',date(quoted.expires_at)):''}</div>`);
+    if(!early.includes(item.order_status))return '';
+    const reason=issuance?.pricing_unconfirmed?'rateMissing':issuance?.source_review&&issuance.has_amounts?'customerNotReady':'';
+    return part('quote',`<p class="source-note">${esc(w(reason||'quoteWaits'))}${reason?'':' '+esc(w('quoteWhere'))}</p>${ui.adminLink('quotes')}`);
+  }
+  function purchasePart(item){
+    if(!item)return '';
+    return part('buy',`<div class="shop-lines">${line('from',item.supplier_platform||w('unknown'))}${line('variants',item.exact_variant_spec||w('unknown'))}${line('count',String(item.quantity??w('unknown')))}${item.approved_ceiling_minor===null?'':line('buyLimit',inMoney(item.approved_ceiling_minor,item.approved_currency))}${item.actual_cost_minor===null?'':line('bought',inMoney(item.actual_cost_minor,item.actual_currency))}</div>
+      ${item.attempt_status?`<p class="source-note">${esc(purchaseStates[item.attempt_status]??w('unknown'))}</p>`:''}${['confirmed_purchased','outcome_unknown'].includes(item.attempt_status)?'':link('openSeller',item.source_url)}`);
+  }
+  function orderSheet(data){
+    const {order:item,request,decision,issuance,purchase}=data,[label,tone]=stage(item),photos=request?.reference_photos??[];
+    const body=`<div class="shop-head"><span class="pill ${tone}">${esc(label)}</span></div>
+      <p class="shop-request">${esc(item.label||'')}</p><p class="source-note">${esc(`${item.quantity} ${w('pieces')} · ${date(item.created_at)}`)}</p>
+      ${photos.length?`<div class="shop-strip">${photos.map(id=>`<button type="button" class="shop-photo-card" data-shop="requestPhoto" data-arg="${esc(id)}" aria-label="${esc(w('photo'))}">${img(id,'is-large')}</button>`).join('')}</div>`:''}
+      ${quotePart(data)}${purchasePart(purchase)}
+      ${decision?.can_hold&&item.order_status==='quote_ready'?button('withdraw','withdraw'):''}${decision?.can_reject?button('reject','rejectOrder','danger'):''}${problem}`;
+    return {title:item.order_ref,body,foot:issuance?.routes.length?button('sendQuote','sendQuote','primary'):''};
+  }
+  const backToOrder=()=>showOrder(order.order.order_ref,order);
+  async function orderDone(text){notice(w(text));await showOrder(order.order.order_ref);void ui.refresh();}
+
   // ------------------------------------------------------------ one product
   const main=product=>product.skus.find(sku=>sku.status==='ACTIVE')??product.skus[0]??null;
   const saleOf=product=>{for(const sku of product.skus)for(const offer of sku.offers)if(offer.channel==='laklak')return {sku,offer};return null;};
@@ -270,6 +351,18 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     if(!target){const {offer_id}=await write('/offers',{sku_id:sku,channel:'laklak'});target={id:offer_id,revision:1};}
     await write('/offers/'+target.id,{expected_revision:target.revision,...facts});
   }
+  const sure=label=>`<label class="management-check"><input type="checkbox" id="shopSure">${esc(w(label))}</label>`;
+  const moment=()=>new Date(Date.now()-60000).toISOString();
+  async function parcelProof(kind='delivery_proof'){
+    const chosen=$('shopParcelDoc')?.files?.[0];
+    if(!chosen||!$('shopSure').checked||chosen.size>MAX_PHOTO)throw Object.assign(new Error('form'),{shopText:w('needProof')});
+    return upload(kind,chosen,fileKey(chosen,kind));
+  }
+  async function decide(decision,reason_code,text){
+    const {order:item,decision:now}=order;
+    await write(`/custom-commerce/quotes/${encodeURIComponent(item.order_ref)}/decision`,{expected_order_revision:now.order_revision,expected_quote_revision:now.quote_revision,decision,reason_code});
+    await orderDone(text);
+  }
   const latin={а:'a',б:'b',в:'v',г:'g',ғ:'g',д:'d',е:'e',ё:'yo',ж:'j',з:'z',и:'i',ӣ:'i',й:'y',к:'k',қ:'q',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ӯ:'u',ф:'f',х:'kh',ҳ:'h',ц:'ts',ч:'ch',ҷ:'j',ш:'sh',щ:'sch',ы:'y',э:'e',ю:'yu',я:'ya'};
   const slug=title=>(([...title.toLowerCase()].map(ch=>latin[ch]??ch).join('').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/,'')||'tovar')+'-'+crypto.randomUUID().slice(0,4));
 
@@ -278,7 +371,7 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     product:arg=>showProduct(arg),
     retry:()=>retry?.(),
     back:()=>step?.(),
-    newProduct:()=>{open=null;form('add',`${file('shopPhoto','photo',PHOTO_TYPES.join(','))}${textFields(null)}${saleFields(null)}<p class="source-note">${esc(w('priceNote'))}</p>`,'createProduct','save','primary',null);},
+    newProduct:()=>{open=null;reopen=null;form('add',`${file('shopPhoto','photo',PHOTO_TYPES.join(','))}${textFields(null)}${saleFields(null)}<p class="source-note">${esc(w('priceNote'))}</p>`,'createProduct','save','primary',null);},
     createProduct:(_,control)=>run(control,async step=>{
       // Nothing is sent until the whole form is right.
       const texts=readTexts(),photo=photoFile('shopPhoto'),facts=value('shopPrice')||value('shopLink')?readSale():null;
@@ -401,6 +494,60 @@ window.HSKAI_ADMIN_SHOP=ui=>{
         write(`/sources/${item.id}/monitor`,{expected_revision:item.revision,monitor_interval_hours:hours}).then(answer=>{item.revision=answer.revision??item.revision+1;notice(w('saved'));},error=>say(why(error)));});},
     checkNow:(_,control)=>run(control,async()=>{for(const sku of open.product.skus)await write('/sources/schedule-checks',{sku_id:sku.id});notice(w('queued'));}),
 
+    // ---------------------------------------------------------- orders
+    orderView:arg=>{orderView=arg;const box=$('shopOrderList');if(!box)return;box.innerHTML=orderRows();
+      document.querySelectorAll('[data-shop=orderView]').forEach(chip=>{const on=chip.dataset.arg===arg;chip.classList.toggle('active',on);chip.setAttribute('aria-pressed',String(on));});
+      if(arg==='done'){const at=life;void ui.api('/orders?view=history').then(data=>{if(at!==life)return;finished=data.items;if(orderView==='done'&&$('shopOrderList'))$('shopOrderList').innerHTML=orderRows();},()=>{if(at===life&&orderView==='done'&&$('shopOrderList'))$('shopOrderList').innerHTML=`<p class="alert" role="alert">${esc(w('loadFailed'))}</p>`;});}},
+    order:arg=>showOrder(arg),
+    requestPhoto:arg=>{place(w('photo'),`<div class="shop-page">${img(arg,'is-full')}</div>`,'',backToOrder);hydrate($('drawerContent'));},
+    sendQuote:(_,control)=>run(control,async()=>{const {issuance}=order,ref=order.order.order_ref,route=issuance.routes[Number(value('shopRoute')||0)];
+      await write(`/custom-commerce/quotes/${encodeURIComponent(ref)}/issuance`,{expected_order_revision:issuance.order_revision,expected_draft_revision:issuance.draft_revision,expected_quote_revision:issuance.quote_revision,source_review:issuance.source_review,
+        policy_version:route.policy_version,coverage_id:route.coverage_id,coverage_revision:route.coverage_revision,carrier_version:route.carrier_version,delivery_locality_id:route.delivery_locality_id,locality_link_revision:route.locality_link_revision},{action:'order.issue_reviewed_quote',target:ref});
+      await orderDone('quoteSent');}),
+    withdraw:()=>form('withdraw',`<p>${esc(w('withdrawAsk'))}</p>`,'withdrawNow','withdraw','danger',backToOrder),
+    withdrawNow:(_,control)=>run(control,()=>decide('hold','terms_unverified','withdrawn')),
+    rejectOrder:()=>form('reject',`<p>${esc(w('rejectAsk'))}</p>${pick('shopRejectReason','rejectReason',[['source_unavailable','notFound'],['unsupported_item','notOurs']],'source_unavailable')}`,'rejectNow','reject','danger',backToOrder),
+    rejectNow:(_,control)=>run(control,()=>decide('reject',value('shopRejectReason'),'rejected')),
+
+    // ---------------------------------------------------------- shipments
+    shipments:()=>sheet(w('shipments'),()=>ui.api('/logistics/batches'),data=>list(data.items.map(item=>row(item.code,'shipment',{arg:item.id,glyph:'box',note:[item.carrier_name,item.locality_tj].filter(Boolean).join(' · '),pill:batchStates[item.state]??w('unknown')})),'noShipments')),
+    shipment:arg=>sheet(w('shipments'),()=>ui.api('/logistics/batches/'+arg),data=>{shipment=arg;return {title:data.batch.code,body:`<div class="shop-lines">${line('carrier',data.batch.carrier_name||w('unknown'))}${line('trackCode',data.tracking_code||'—')}${line('arrived',data.arrived_at?date(data.arrived_at):'—')}</div>
+      ${part('parcels',list(data.parcels.map(item=>row(item.code,'parcel',{arg:item.id,glyph:'box',note:`${item.order_ref} · ${item.quantity} ${w('pieces')}`,pill:custodyStates[item.custody]??w('unknown')})),'noParcels'))}`};},{back:()=>verbs.shipments()}),
+    parcel:arg=>sheet(w('parcels'),()=>ui.api(`/logistics/batches/${shipment}/parcels/${arg}`),data=>{parcel={...data,id:arg};
+      const ready=!!data.pickup_edits,give=!!data.handover_edits;
+      return {title:data.parcel.code,body:`<div class="shop-lines">${line('trackCode',data.parcel.tracking_code||'—')}${line('count',String(data.parcel.quantity))}${line('arrived',data.parcel.arrived_at?date(data.parcel.arrived_at):'—')}${data.release?.warehouse_name?line('pickup',data.release.warehouse_name):''}</div>
+        ${data.reviewed_delivery?`<p class="source-note">${esc(w('deliveryElsewhere'))}</p>${ui.adminLink('batches')}`:ready||give?'':`<p class="source-note">${esc(w('nothingToDo'))}</p>`}`,foot:ready?button('warehouseReady','readyParcel','primary'):give?button('handOver','giveParcel','primary'):''};},{back:()=>verbs.shipment(shipment)}),
+    readyParcel:()=>form('warehouseReady',file('shopParcelDoc','warehouseProof',[...PHOTO_TYPES,'application/pdf'].join(','))+pick('shopIdMode','giveBy',[['phone_only','byPhone'],['name_and_phone','byNamePhone']],'phone_only')+sure('confirmReady'),'readyNow','warehouseReady','primary',()=>verbs.parcel(parcel.id)),
+    readyNow:(_,control)=>run(control,async()=>{const evidence_ref=await parcelProof();
+      await write(`/logistics/batches/${shipment}/parcels/${parcel.id}/pickup-ready`,{expected_parcel_revision:parcel.pickup_edits.parcel_revision,expected_order_revision:parcel.pickup_edits.order_revision,evidence_ref,id_mode:value('shopIdMode'),confirmed_carrier_warehouse_ready_and_identification_reviewed:true});
+      notice(w('saved'));await verbs.parcel(parcel.id);}),
+    giveParcel:()=>form('handOver',file('shopParcelDoc','handoverProof',[...PHOTO_TYPES,'application/pdf'].join(','))+sure('confirmHandover'),'giveNow','handOver','primary',()=>verbs.parcel(parcel.id)),
+    giveNow:(_,control)=>run(control,async()=>{const evidence_ref=await parcelProof();
+      await write(`/logistics/batches/${shipment}/parcels/${parcel.id}/handover`,{expected_release_revision:parcel.handover_edits.release_revision,expected_parcel_revision:parcel.handover_edits.parcel_revision,evidence_ref,occurred_at:moment(),confirmed_physical_handover_to_authorized_recipient:true});
+      notice(w('saved'));await verbs.parcel(parcel.id);}),
+
+    // ---------------------------------------------------------- returns
+    returns:(arg='active')=>sheet(w('returnsTitle'),()=>ui.api('/return-cases?view='+arg),data=>{returned=data.items;returnView=arg;
+      return `${viewChips('returns',[['active','going'],['history','done']],arg)}${list(returned.map(item=>{const [label,tone]=returnStates[item.status]??[w('unknown'),'gray'];return row(item.title_tj||item.title_ru||item.order_ref,'returnCase',{arg:item.case_ref,glyph:'shield',note:returnReasons[item.reason_code]??item.reason_code,pill:label,tone});}),'noReturns')}`;}),
+    returnCase:arg=>{const item=returned.find(one=>one.case_ref===arg);if(!item)return;
+      return sheet(w('returnsTitle'),()=>ui.api(`/return-cases/${arg}/review`),data=>{returnCase={...item,review:data.case_review};
+        const money=data.refund||data.destination||data.eligible;
+        return {title:item.order_ref,body:`<div class="shop-lines">${line('rejectReason',returnReasons[item.reason_code]??item.reason_code)}${line('count',String(item.quantity))}${line('where',returnPlaces[item.custody_state]??w('unknown'))}${line('proof',w(item.evidence_status==='provided'?'proofGiven':'proofNone'))}${item.verified_refunded_minor?line('refunded',somoni(item.verified_refunded_minor)):''}</div>
+          ${data.case_review.decision?`<p class="source-note">${esc(w(data.case_review.decision==='needs_evidence'?'asked':'reviewed'))}</p>`:''}${money&&data.case_review.status==='active'?`<p class="source-note">${esc(w('refundElsewhere'))}</p>${ui.adminLink('refunds')}`:''}
+          ${data.case_review.status==='active'&&data.case_review.decision!=='needs_evidence'?button('askProof','askProof'):''}${problem}`,foot:data.case_review.status==='active'?button('reviewed','reviewCase','primary'):''};},{back:()=>verbs.returns(returnView)});},
+    askProof:(_,control)=>run(control,async()=>{await write(`/return-cases/${returnCase.case_ref}/review`,{expected_revision:returnCase.review.revision,decision:'needs_evidence'});notice(w('asked'));await verbs.returnCase(returnCase.case_ref);}),
+    reviewCase:()=>form('reviewed',file('shopParcelDoc','reviewProof',[...PHOTO_TYPES,'application/pdf'].join(','))+sure('confirmReview'),'reviewNow','reviewed','primary',()=>verbs.returnCase(returnCase.case_ref)),
+    reviewNow:(_,control)=>run(control,async()=>{const evidence_ref=await parcelProof('supplier_document');await write(`/return-cases/${returnCase.case_ref}/review`,{expected_revision:returnCase.review.revision,decision:'remedy_reviewed',evidence_ref,confirmed_case_evidence:true});notice(w('saved'));await verbs.returnCase(returnCase.case_ref);}),
+
+    // ---------------------------------------------------------- customers' letters
+    letters:(arg='open')=>sheet(w('letters'),()=>ui.api('/support?view='+arg),data=>{letters=data.cases;lettersView=arg;
+      return `${viewChips('letters',[['open','openLetters'],['resolved','closedLetters']],arg)}${list(letters.map(item=>row(short(item.message),'letter',{arg:item.id,glyph:'mega',note:[item.order_ref,date(item.created_at)].filter(Boolean).join(' · ')})),'noLetters')}`;}),
+    letter:arg=>sheet(w('letters'),async()=>letters.find(item=>item.id===arg)??(await ui.api('/support?view=open')).cases.find(item=>item.id===arg)??null,item=>{letter=item;if(!item)return `<p class="source-note">${esc(w('letterGone'))}</p>`;
+      return {body:`<p class="shop-request">${esc(item.message)}</p><p class="source-note">${esc([item.order_ref,date(item.created_at)].filter(Boolean).join(' · '))}</p>${item.reply?part('answer',`<p class="shop-request">${esc(item.reply)}</p>`):''}
+        ${item.status==='resolved'||item.customer_status==='deleted'?'':`<form class="shop-form">${field('shopAnswer','answer','<textarea id="shopAnswer" class="input" rows="5" maxlength="2000"></textarea>')}${problem}</form>`}`,foot:item.status==='resolved'||item.customer_status==='deleted'?'':button('sendAnswer','sendAnswer','primary')};},{back:()=>verbs.letters(lettersView)}),
+    sendAnswer:(_,control)=>run(control,async()=>{const reply=value('shopAnswer');if(reply.length<2)throw Object.assign(new Error('form'),{shopText:w('shortAnswer')});
+      await write('/support/'+letter.id,{expected_revision:letter.revision,status:'resolved',reply});letters=letters.filter(item=>item.id!==letter.id);notice(w('answered'));await verbs.letters('open');void ui.refresh();}),
+
     // ---------------------------------------------------------- agent tasks and intake
     tasks:(arg='attention')=>sheet(w('tasks'),()=>ui.api('/catalog/jobs?view='+arg),data=>{jobs=data.items;jobsView=arg;
       const steps=item=>{const settled=['NONE','DONE'].includes(item.external_effect_state);if(['SUCCEEDED','CANCELLED'].includes(item.state))return [];
@@ -436,12 +583,12 @@ window.HSKAI_ADMIN_SHOP=ui=>{
         <div class="grid metrics shop-metrics">${metric('sales',data.sale_count)}${metric('returns',data.return_count)}${metric('gross',money(data.gross_sales_minor))}${metric('fees',money(data.known_fees_minor))}${metric('settled',money(data.settlements_minor))}${arg==='all'?metric('receivable',money(data.receivable_minor)):''}</div>`;}),
   };
   document.addEventListener('click',event=>{const control=event.target.closest('[data-shop]');if(!control||control.disabled||!ui.active())return;void verbs[control.dataset.shop]?.(control.dataset.arg,control);});
-  document.addEventListener('change',event=>{if(event.target.matches('.shop-file')&&ui.active())chosen(event.target);});
+  document.addEventListener('change',event=>{if(!ui.active()||!event.target.closest?.('.shop-form'))return;say('');if(event.target.matches('.shop-file'))chosen(event.target);});
   document.addEventListener('submit',event=>{if(event.target.matches('.shop-form'))event.preventDefault();});
   document.addEventListener('input',event=>{if(event.target.id==='shopFind'&&ui.active()){query=event.target.value.trim().toLocaleLowerCase('ru');redrawList();}});
   return {
-    productList,
-    reset(){life++;for(const held of pictures.values())held.then(({url})=>URL.revokeObjectURL(url),()=>{});pictures=new Map();attempts=new Map();products=[];categories=[];open=null;made=null;jobs=[];drafts=[];draft=null;query='';filter='all';retry=null;},
+    productList,orderList,waitingOrders,
+    reset(){life++;for(const held of pictures.values())held.then(({url})=>URL.revokeObjectURL(url),()=>{});pictures=new Map();attempts=new Map();products=[];categories=[];open=null;made=null;jobs=[];drafts=[];draft=null;orders=[];finished=null;orderView='requests';order=null;shipment=null;parcel=null;returned=[];returnCase=null;letters=[];letter=null;reopen=null;query='';filter='all';retry=null;},
   };
 };
 })();
