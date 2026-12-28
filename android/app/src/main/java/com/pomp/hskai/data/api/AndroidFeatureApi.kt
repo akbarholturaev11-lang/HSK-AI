@@ -289,6 +289,7 @@ interface AndroidFeatureApi {
         @Header("Authorization") authorization: String,
         @Query("slot") slot: String,
         @Query("channel") channel: String,
+        @Query("offers") offers: Int,
     ): Response<AndroidAdListResponse>
 
     @POST("api/v3/android/ad/view")

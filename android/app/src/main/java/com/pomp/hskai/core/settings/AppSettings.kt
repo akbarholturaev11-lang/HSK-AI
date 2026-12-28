@@ -243,7 +243,18 @@ class AppSettings(context: Context) : LessonResumeStore {
 
     /** Account-local product timing must not leak to the next login on this phone. */
     suspend fun clearAdsUnlockedAfterLimit() {
-        appContext.settingsDataStore.edit { it.remove(ADS_UNLOCKED_AFTER_LIMIT_KEY) }
+        appContext.settingsDataStore.edit {
+            it.remove(ADS_UNLOCKED_AFTER_LIMIT_KEY)
+            it.asMap().keys.filter { key -> key.name.startsWith(AD_QUIET_PREFIX) }.forEach { key -> it.remove(key) }
+        }
+    }
+
+    /** Until when the server has nothing for this place; the app does not ask it before. */
+    suspend fun adQuietUntil(placement: String): Long =
+        appContext.settingsDataStore.data.first()[longPreferencesKey(AD_QUIET_PREFIX + placement)] ?: 0L
+
+    suspend fun setAdQuietUntil(placement: String, until: Long) {
+        appContext.settingsDataStore.edit { it[longPreferencesKey(AD_QUIET_PREFIX + placement)] = until }
     }
 
     /**
@@ -495,6 +506,7 @@ class AppSettings(context: Context) : LessonResumeStore {
         val REMINDER_PERMISSION_TOLD_KEY = stringPreferencesKey("reminder_permission_told:v1")
         val ONBOARDING_OPTIN_KEY = stringPreferencesKey("onboarding_optin:v1")
         val ADS_UNLOCKED_AFTER_LIMIT_KEY = booleanPreferencesKey("ads_unlocked_after_limit:v1")
+        const val AD_QUIET_PREFIX = "ad_quiet_until:v1:"
         val PRO_EXPIRY_SEEN_KEY = stringSetPreferencesKey("pro_expiry_seen:v1")
         val PAYMENT_REGION_KEY = stringPreferencesKey("payment_region:v1")
         val SUBSCRIPTION_DISPLAY_CURRENCY_KEY = stringPreferencesKey("subscription_display_currency:v1")

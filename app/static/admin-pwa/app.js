@@ -1496,11 +1496,14 @@ function adPlacementsPage(){
     return `<button type="button" class="placement-card" data-ad-placement="${id}"><span class="placement-main"><strong>${esc(t(adPlacementLabels[id]))}</strong><small>${esc(note)}</small></span>${rule?`<span class="pill ${rule.enabled?'green':'gray'}">${esc(t(rule.enabled?'adPlacementActive':'adPlacementOff'))}</span>`:''}${icon('chevron')}</button>`;
   };
   const clients=[['miniapp','adPlacementMiniApp'],['pwa','adPlacementPwa'],['android','analyticsAndroid'],['desktop','adPlacementDesktop'],['unknown','analyticsUnknown']];
-  const count=(id,client)=>{const value=d?.stats?.placements?.[id]?.[client]?.views;return Number.isSafeInteger(value)&&value>=0?value:null;};
-  const total=id=>{const values=clients.map(([client])=>count(id,client));return values.some(value=>value===null)?null:values.reduce((a,b)=>a+b,0);};
+  const count=(id,client,kind='views')=>{const value=d?.stats?.placements?.[id]?.[client]?.[kind];return Number.isSafeInteger(value)&&value>=0?value:null;};
+  const total=(id,kind='views')=>{const values=clients.map(([client])=>count(id,client,kind));return values.some(value=>value===null)?null:values.reduce((a,b)=>a+b,0);};
   const cell=value=>`<td>${value===null?'—':esc(number(value))}</td>`;
-  const views=`<section class="panel placement-views"><div class="placement-views-top"><h2>${esc(t('adPlacementViews'))}</h2><span>${esc(t('adPlacementWeek'))}</span></div><table><thead><tr><th scope="col">${esc(t('platform'))}</th>${ids.map(id=>`<th scope="col">${esc(t(adPlacementLabels[id]))}</th>`).join('')}</tr></thead><tbody>${clients.map(([client,label])=>`<tr class="${client==='unknown'?'is-unknown':''}"><th scope="row">${esc(t(label))}</th>${ids.map(id=>cell(count(id,client))).join('')}</tr>`).join('')}</tbody><tfoot><tr><th scope="row">${esc(t('adPlacementTotal'))}</th>${ids.map(id=>cell(total(id))).join('')}</tr></tfoot></table></section>`;
-  return `<div class="placement-page"><h2 class="placement-title">${esc(t('adPlacements'))}</h2><p class="placement-note">${esc(t('adPlacementsNote'))}</p><div class="placement-grid">${ids.map(card).join('')}</div>${views}<button type="button" class="link-card" data-marketing-kind="limit_restore"><span><strong>${esc(t('limitRestore'))}</strong><small>${esc(t('adPlacementViews'))} · ${esc(t('weekly'))}: ${total('limit_restore')===null?'—':esc(number(total('limit_restore')))}</small></span>${icon('chevron')}</button></div>`;
+  const views=`<section class="panel placement-views"><div class="placement-views-top"><h2>${esc(t('adPlacementViews'))}</h2><span>${esc(t('adPlacementWeek'))}</span></div><table><thead><tr><th scope="col">${esc(t('platform'))}</th>${ids.map(id=>`<th scope="col">${esc(t(adPlacementLabels[id]))}</th>`).join('')}</tr></thead><tbody>${clients.map(([client,label])=>`<tr class="${client==='unknown'?'is-unknown':''}"><th scope="row">${esc(t(label))}</th>${ids.map(id=>cell(count(id,client))).join('')}</tr>`).join('')}</tbody><tfoot><tr><th scope="row">${esc(t('adPlacementTotal'))}</th>${ids.map(id=>cell(total(id))).join('')}</tr><tr><th scope="row">${esc(t('adPlacementOpened'))}</th>${ids.map(id=>cell(total(id,'opened'))).join('')}</tr></tfoot></table></section>`;
+  // A product's own screen is not an ordinary ad: its counts stand apart.
+  const told=kind=>{const value=total('shop',kind);return value===null?'—':number(value);};
+  const shop=shopBridgeAvailable()?`<button type="button" class="link-card" data-marketing-kind="shop_recommendations"><span><strong>${esc(t('shopScreens'))}</strong><small>${esc(t('weekly'))}: ${esc(t('shopScreensCounts').replace('{views}',told('views')).replace('{opened}',told('opened')))}</small></span>${icon('chevron')}</button>`:'';
+  return `<div class="placement-page"><h2 class="placement-title">${esc(t('adPlacements'))}</h2><p class="placement-note">${esc(t('adPlacementsNote'))}</p><div class="placement-grid">${ids.map(card).join('')}</div>${views}<button type="button" class="link-card" data-marketing-kind="limit_restore"><span><strong>${esc(t('limitRestore'))}</strong><small>${esc(t('adPlacementViews'))} · ${esc(t('weekly'))}: ${total('limit_restore')===null?'—':esc(number(total('limit_restore')))}</small></span>${icon('chevron')}</button>${shop}</div>`;
 }
 function managementView(){
   if(state.route==='course')return renderCourseView();
@@ -3608,9 +3611,10 @@ function adPlacementRule(draft){
   const daily=$('adPlacementDailyCap'),skip=$('adPlacementSkipAfter'),audience=$('adPlacementAudience')?.value;
   if(!daily?.validity.valid||!skip?.validity.valid||!Object.hasOwn(adPlacementAudiences,audience))return null;
   const clients=[...before.clients.filter(client=>client==='desktop'||scope.includes(client)),...scope.filter(client=>!before.clients.includes(client))];
-  const rule={enabled:$('adPlacementEnabled').checked,audience,daily_cap:Number(daily.value),skip_after_seconds:Number(skip.value),clients};
+  const rule={enabled:$('adPlacementEnabled').checked,audience,daily_cap:Number(daily.value),skip_after_seconds:Number(skip.value),clients,after_first_limit:$('adPlacementAfterLimit').checked};
   const globalOff=before.enabled&&!rule.enabled&&clients.length===before.clients.length&&
-    rule.audience===before.audience&&rule.daily_cap===before.daily_cap&&rule.skip_after_seconds===before.skip_after_seconds;
+    rule.audience===before.audience&&rule.daily_cap===before.daily_cap&&rule.skip_after_seconds===before.skip_after_seconds&&
+    rule.after_first_limit===(before.after_first_limit===true);
   return scope.length||globalOff?rule:null;
 }
 async function editAdPlacement(placement){
@@ -3636,6 +3640,7 @@ async function editAdPlacement(placement){
       <div class="placement-types"><small>${esc(t('adPlacementTypes'))}</small><p>${Object.values(courseAdTypeLabels).map(key=>esc(t(key))).join(', ')}</p></div>
       <fieldset class="placement-clients"><legend>${esc(t('statsTabPlatforms'))}</legend>${clients}<p class="alert" id="adPlacementScopeValidation" role="alert" hidden>${esc(t('adPlacementClientRequired'))}</p></fieldset>
       <div class="form-field"><label for="adPlacementAudience">${esc(t('adPlacementAudience'))}</label>${segmentedSelect('adPlacementAudience',Object.entries(adPlacementAudiences).map(([id,key])=>[id,t(key)]),rule.audience)}</div>
+      <label class="switch-row"><span>${esc(t('adPlacementAfterLimit'))}</span><input class="switch" id="adPlacementAfterLimit" type="checkbox" ${rule.after_first_limit===true?'checked':''}></label>
       <div class="management-form-pair">${field('adPlacementDailyCap','dailyLimit',rule.daily_cap,50,'adPlacementUnlimited')}${field('adPlacementSkipAfter','adPlacementSkip',rule.skip_after_seconds,60,'adPlacementImmediate')}</div>
     </form>`;
     drawer(label,fields,btn('saveChanges','managementPrepare','primary'));

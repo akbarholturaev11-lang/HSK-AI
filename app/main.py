@@ -2690,6 +2690,9 @@ async def course_v3_data_file(filename: str):
         # The Pro offer at a limit: loaded only when a refusal carries it.
         "hsk-pro-offer.js": "application/javascript",
         "hsk-pro-offer.css": "text/css",
+        # A product advised after a lesson: loaded only when the server names one.
+        "shop-scene.js": "application/javascript",
+        "shop-scene.css": "text/css",
         # The streak journey: loaded by course-v3.html only for learners who have it.
         "course-streak.js": "application/javascript",
         "course-streak.css": "text/css",
@@ -6011,7 +6014,9 @@ async def serve_course_ad_media(filename: str):
         ".png": "image/png",
         ".webp": "image/webp",
     }.get(ext, "application/octet-stream")
-    return FileResponse(path, media_type=media_type, headers={"Accept-Ranges": "bytes"})
+    # Every upload gets a name of its own, so a phone loads an ad once and then plays its own copy.
+    return FileResponse(path, media_type=media_type, headers={
+        "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @app.post("/api/miniapp/access")

@@ -175,8 +175,9 @@ class CourseAdClientTranslationWiringTests(unittest.TestCase):
     def test_android_and_ad_placement_render_localized_text(self):
         android = Path("app/api/android_features.py").read_text(encoding="utf-8")
         placement = Path("app/services/ad_placement_service.py").read_text(encoding="utf-8")
-        self.assertIn('service.payload(ad, language=getattr(user, "language", None))', android)
-        self.assertIn('candidates[index], language=language or getattr(user, "language", None)', placement)
+        # One answer for every transport; its text is checked in test_ad_placement_service.
+        self.assertIn('placements.serve(user, placement=slot, client="android", advice=advice)', android)
+        self.assertIn('self.ads.payload(ad, language=language)', placement)
 
     def test_admin_explains_tajik_source_and_one_click_translation(self):
         html = Path("app/static/admin.html").read_text(encoding="utf-8")

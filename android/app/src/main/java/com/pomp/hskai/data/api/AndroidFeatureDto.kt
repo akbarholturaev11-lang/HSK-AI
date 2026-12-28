@@ -307,6 +307,10 @@ data class AndroidBillingDto(
 data class AndroidAdListResponse(
     @SerialName("ok") val ok: Boolean = false,
     @SerialName("ads") val ads: List<AndroidAdDto> = emptyList(),
+    /** A Shop product on its own screen; it goes before every ordinary ad. */
+    @SerialName("offer") val offer: ShopOfferDto? = null,
+    /** Nothing can come before this moment, so the app does not ask until then. */
+    @SerialName("again_at") val againAt: String? = null,
     @SerialName("slot") val slot: String = "",
     /** Echoed back so a mismatch with the build is visible, not silent. */
     @SerialName("channel") val channel: String = "",
@@ -348,10 +352,15 @@ data class AndroidAdDto(
  */
 @Serializable
 data class AndroidAdViewRequest(
-    @SerialName("ad_id") val adId: Int,
-    @SerialName("watched_seconds") val watchedSeconds: Int,
+    @SerialName("ad_id") val adId: Int? = null,
+    @SerialName("watched_seconds") val watchedSeconds: Int = 0,
     @SerialName("placement") val placement: String,
     @SerialName("lesson_order") val lessonOrder: Int = 0,
+    /** "link" when the address was opened, "practice" when free practice was chosen. */
+    @SerialName("action") val action: String? = null,
+    /** A product's screen: its name when it is shown, then the number it got when it is left. */
+    @SerialName("offer") val offer: String? = null,
+    @SerialName("view_id") val viewId: Int? = null,
 )
 
 @Serializable
@@ -362,6 +371,7 @@ data class AndroidAdViewResponse(
      * it beyond the daily tally.
      */
     @SerialName("ok") val ok: Boolean = false,
+    @SerialName("view_id") val viewId: Int? = null,
     @SerialName("required_seconds") val requiredSeconds: Int = 0,
     @SerialName("watched_seconds") val watchedSeconds: Int = 0,
 )

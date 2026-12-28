@@ -12,6 +12,10 @@ from app.services.course_ad_service import (
 )
 
 COURSE_AD_MAX_UPLOAD_BYTES = 25 * 1024 * 1024
+#: The whole picture in its own shape: the shorter side is at most 720, nothing
+#: is cut off or padded, and both sides are even, as H.264 needs.
+_WHOLE_PICTURE = ("scale='if(gt(iw,ih),-2,trunc(min(720,iw)/2)*2)'"
+                  ":'if(gt(iw,ih),trunc(min(720,ih)/2)*2,-2)',format=yuv420p")
 
 
 class CourseAdVideoError(Exception):
@@ -43,10 +47,11 @@ def _transcode_course_ad_video(data: bytes, *, raw_ext: str, media_root: str,
                 ffmpeg, "-y", "-nostdin", "-hide_banner", "-loglevel", "error",
                 *input_options,
                 "-i", source_path, "-map", "0:v:0", "-map", "0:a?",
-                "-vf", "scale='min(720,iw)':-2:force_original_aspect_ratio=decrease,format=yuv420p",
+                "-vf", _WHOLE_PICTURE,
                 "-c:v", "libx264", *(["-threads", "2"] if safe_input else []), "-preset", "veryfast", "-profile:v", "main",
-                "-level", "3.1", "-c:a", "aac", "-b:a", "128k",
-                "-movflags", "+faststart", "-shortest", output_path,
+                "-level", "4.0", "-c:a", "aac", "-b:a", "128k",
+                # No "-shortest": a sound shorter than the video must not cut its end.
+                "-movflags", "+faststart", output_path,
             ],
             check=True,
             timeout=120,

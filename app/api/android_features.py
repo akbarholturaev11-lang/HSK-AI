@@ -83,13 +83,12 @@ from app.services.course_miniapp_practice_service import CourseMiniAppPracticeSe
 from app.services.course_mistake_service import CourseMistakeService
 from app.services.desktop_auth_service import DesktopAuthError, DesktopAuthService
 from app.services.desktop_subscription_service import DesktopSubscriptionError, DesktopSubscriptionService
-from app.services.entitlements.state import has_full_access, resolve_state
 from app.services.miniapp_hint_service import MiniAppHintService
 from app.services import mistake_drill_factory as drills
 from app.services import pro_offer
+from app.services import shop_advice
 from app.services.ad_placement_service import (
     AD_PLACEMENTS,
-    AUDIENCE_FREE_ONLY,
     AdPlacementService,
     normalize_placement as normalize_ad_placement,
 )
@@ -276,7 +275,11 @@ class AndroidAdViewRequest(BaseModel):
 
     model_config = ConfigDict(extra="ignore")
 
-    ad_id: int = Field(ge=1)
+    ad_id: int = Field(default=0, ge=0)
+    # A product's own screen reports itself when it is shown and, by the number it got, when it is left.
+    offer: str | None = Field(default=None, max_length=80)
+    view_id: int | None = Field(default=None, ge=1)
+    action: str | None = Field(default=None, max_length=16)
     watched_seconds: int = Field(default=0, ge=0, le=3600)
     feature: str = Field(default="", max_length=40)
     lesson_order: int = Field(default=0, ge=0, le=10_000)
@@ -812,35 +815,21 @@ def create_android_features_router(
                 # qurilmaga emas, Telegram akkauntga: telefonda ikkitasini
                 # ko'rgan odamda desktopda nol qoladi.
                 placements = AdPlacementService(session)
-                status = await placements.status(user, placement=slot, client="android")
-                if not status.get("enabled"):
-                    raise AndroidFeatureError("course_ad_not_found", status_code=404)
-                remaining = status.get("remaining")
-                if remaining is not None and remaining <= 0:
-                    raise AndroidFeatureError("course_ad_not_found", status_code=404)
-
-                rule = (await placements.get_settings()).rule(slot)
-                if rule.audience == AUDIENCE_FREE_ONLY and has_full_access(
-                    resolve_state(user)
-                ):
-                    raise AndroidFeatureError("course_ad_not_found", status_code=404)
-
-                service = placements.ads
-                ads = []
-                for ad in await placements.list_for_placement(
-                    slot, language=getattr(user, "language", None)
-                ):
-                    payload = service.payload(ad, language=getattr(user, "language", None))
-                    payload["placement"] = slot
-                    payload["skip_after_seconds"] = rule.skip_after_seconds
-                    ads.append(payload)
-                if service.media_backup_changed:
+                # Google Play shows no product until its policy is checked, whatever the app says.
+                advice = shop_advice.asker(
+                    session, settings_obj, user, request, language=getattr(user, "language", None),
+                ) if channel == "direct" else None
+                served = await placements.serve(user, placement=slot, client="android", advice=advice)
+                if placements.ads.media_backup_changed:
                     await session.commit()
-            ads = [ad for ad in ads if ad.get("ad_type") in allowed_types]
-            if not ads:
+            ads = [ad for ad in served["ads"] if ad.get("ad_type") in allowed_types]
+            # An app that names its format can read an empty answer, with the time until which it need not
+            # ask again. The apps before it take 404 for «no ad».
+            if not ads and served["offer"] is None and "offers" not in request.query_params:
                 raise AndroidFeatureError("course_ad_not_found", status_code=404)
             return JSONResponse(
-                content={"ok": True, "ads": ads, "slot": slot, "channel": channel},
+                content={"ok": True, "ads": ads, "offer": served["offer"], "again_at": served["again_at"],
+                         "slot": slot, "channel": channel},
                 headers={"Cache-Control": "no-store"},
             )
         except (DesktopAuthError, AndroidFeatureError) as exc:
@@ -873,6 +862,13 @@ def create_android_features_router(
             async with session_factory() as session:
                 user = await _user(session, request)
                 level = str(getattr(user, "level", None) or "hsk1").strip().lower()
+                card = await shop_advice.report(
+                    session, user, payload.model_dump(exclude_none=True) | {"level": level}, client="android")
+                if card is not None:
+                    if not card["ok"]:
+                        raise AndroidFeatureError("ad_not_found", status_code=404)
+                    await session.commit()
+                    return JSONResponse(content=card, headers={"Cache-Control": "no-store"})
                 result = await AdPlacementService(session).record_view(
                     user,
                     placement=placement,
@@ -881,6 +877,7 @@ def create_android_features_router(
                     level=level,
                     lesson_order=payload.lesson_order,
                     client="android",
+                    action=payload.action,
                 )
                 # `record_view` withholds "ok" for two different reasons: the
                 # ad is missing (an error) or it was not watched long enough

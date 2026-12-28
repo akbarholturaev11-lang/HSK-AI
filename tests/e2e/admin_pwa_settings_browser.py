@@ -1018,7 +1018,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     async with fixture.sessions() as db:
                         await AdPlacementService(db).save_settings(baseline)
                         db.add(CourseAdView(level="hsk1",lesson_order=1,placement="lesson_end",
-                                            client=None,completed=True))
+                                            client=None,completed=True,action="link"))
                         await db.commit()
                     initial_audits=await audit_count()
                     initial_options=len([path for path,_ in calls if path.endswith("step-up/options")])
@@ -1032,6 +1032,8 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         views=page.locator(".placement-views")
                         missing=views.get_by_role("row").filter(has_text="Номаълум")
                         await expect(missing.get_by_role("cell")).to_have_text(["1","0"])
+                        opened=views.get_by_role("row").filter(has_text="Ҳаволани очди")
+                        await expect(opened.get_by_role("cell")).to_have_text(["1","0"])
                         await expect(page.locator('[data-marketing-kind="limit_restore"] small')).to_have_text("Кўришлар · 7 кун: 0")
                         await page.screenshot(path=str(output/f"ad-placement-views-{width}.png"))
                         await page.locator(f'.placement-card[data-ad-placement="{placement}"]').click()
@@ -1047,6 +1049,12 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                         await toggle.uncheck()
                         await expect(save).to_be_enabled()
                         await toggle.check()
+                        await expect(save).to_be_disabled()
+                        after_limit=page.locator("#adPlacementAfterLimit")
+                        await expect(after_limit).not_to_be_checked()
+                        await after_limit.check()
+                        await expect(save).to_be_enabled()
+                        await after_limit.uncheck()
                         await expect(save).to_be_disabled()
                         desktop=page.locator('[data-ad-placement-client="desktop"]')
                         await expect(desktop).to_be_disabled()
@@ -1083,6 +1091,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                             await page.locator('[data-ad-placement-client="android"]').check()
                             await expect(page.locator("#adPlacementScopeValidation")).to_be_hidden()
                             await page.locator("#adPlacementSkipAfter").fill("6")
+                            await after_limit.check()
                         await expect(save).to_be_enabled()
                         await page.screenshot(path=str(output/f"ad-placement-editor-{width}.png"))
                         await prepare_and_save("uz",f"ad-placement-sign-{width}.png")
@@ -1093,7 +1102,7 @@ async def browser_checks(output, *, media_only=False, placement_only=False, tria
                     assert config["placements"]=={
                         "lesson_end":{**baseline["placements"]["lesson_end"],"daily_cap":2},
                         "screen_center":{**baseline["placements"]["screen_center"],
-                                         "clients":["android"],"skip_after_seconds":6},
+                                         "clients":["android"],"skip_after_seconds":6,"after_first_limit":True},
                     }
                     reads=sum(path=="/api/admin/v1/settings/read" and body=={"kind":"ad_placements"} for path,body in calls)
                     assert reads==6,reads  # per placement: page, editor, page again after the save

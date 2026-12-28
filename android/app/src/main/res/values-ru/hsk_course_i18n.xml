@@ -927,6 +927,9 @@
     <string name="hsk_course_say" formatted="false">Произнесите</string>
     <string name="hsk_course_sheet_close_label" formatted="false">Закрыть</string>
     <string name="hsk_course_sheet_dialog_label" formatted="false">Диалог HSK AI</string>
+    <string name="hsk_course_shop_advice_later" formatted="false">Позже</string>
+    <string name="hsk_course_shop_advice_preorder" formatted="false">Под заказ</string>
+    <string name="hsk_course_shop_advice_price" formatted="false">{n} сомони</string>
     <string name="hsk_course_stage" formatted="false">этап</string>
     <string name="hsk_course_stories_again" formatted="false">Пересмотреть прошлые части</string>
     <string name="hsk_course_stories_ai_failed" formatted="false">AI не ответил. Отправьте вопрос ещё раз.</string>

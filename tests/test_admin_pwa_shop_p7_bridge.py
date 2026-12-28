@@ -335,11 +335,13 @@ class CatalogSnapshotTests(P7DatabaseTests):
             await self.accept(snapshot_token(revision="r0", generated_at=int((NOW - timedelta(hours=2)).timestamp())))
         self.assertEqual(raised.exception.code, "snapshot_stale")
         newer = snapshot_token(revision="r2", generated_at=int((NOW - timedelta(minutes=1)).timestamp()),
-                               offers=[offer(video=VIDEO, titles={"ru": "Тетрадь", "tj": "Дафтар"}), offer("board", source="china_preorder", available=False)])
+                               offers=[offer(video=VIDEO, titles={"ru": "Тетрадь", "tj": "Дафтар"}, photo_url=f"{SHOP_ORIGIN}/i/a.webp", price_tjs_minor=2500), offer("board", source="china_preorder", available=False)])
         self.assertEqual((await self.accept(newer))["offers"], 2)
         async with self.sessions() as db:
             snapshot = await load_snapshot(db)
         self.assertEqual((snapshot.revision, len(snapshot.offers)), ("r2", 2))
+        # The photo and the price are optional: today's catalogue has neither.
+        self.assertEqual([(offer.photo_url, offer.price_tjs_minor) for offer in snapshot.offers], [(f"{SHOP_ORIGIN}/i/a.webp", 2500), (None, None)])
         self.assertEqual([offer.video and (offer.video.url, offer.video.languages) for offer in snapshot.offers],
                          [(VIDEO["url"], ("ru", "tj")), None])
         decision = decide(ShopRecommendationPolicy(enabled=True), now=NOW, country="TJ", snapshot=snapshot,
@@ -359,6 +361,9 @@ class CatalogSnapshotTests(P7DatabaseTests):
                      {"url": "https://other.example.test/v/a.mp4"}, {"url": "http://shop.example.test/v/a.mp4"},
                      {"duration_seconds": 4}, {"duration_seconds": 121}, {"languages": []}, {"languages": ["en"]},
                      {"extra": 1})),
+                 *((snapshot_token(offers=[offer(**change)]), "snapshot_invalid") for change in (
+                     {"photo_url": "https://other.example.test/a.webp"}, {"photo_url": "http://shop.example.test/a.webp"},
+                     {"price_tjs_minor": 0}, {"price_tjs_minor": "2500"}, {"price_tjs_minor": 25.5})),
                  (snapshot_token(generated_at=int((NOW + timedelta(hours=1)).timestamp())), "snapshot_invalid"),
                  ("x" * 300_000, "p7_token_invalid")]
         for token, code in cases:

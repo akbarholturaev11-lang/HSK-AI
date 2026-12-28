@@ -311,7 +311,7 @@ class EveryNameUsedInsideTheModuleExistsTests(unittest.TestCase):
 
 
 class AdFullscreenPlacementContractTests(unittest.TestCase):
-    """Darс yakunidagi reklama fullscreen, ekran markazi esa eski modal."""
+    """Ikkala joy bitta to'liq oyna: dars evaziga ko'riladigan rolik kabi (egasi, 2026-12-28)."""
 
     ANDROID_SCREEN = Path(
         "android/app/src/main/java/com/pomp/hskai/feature/ad/AdScreen.kt"
@@ -321,21 +321,20 @@ class AdFullscreenPlacementContractTests(unittest.TestCase):
     ).read_text(encoding="utf-8")
     COURSE = Path("app/static/course-v3.html").read_text(encoding="utf-8")
 
-    def test_miniapp_fullscreen_only_for_lesson_end(self):
-        self.assertIn('.caa-app.lesson-end{padding:0;', ADS)
-        self.assertIn('.caa-app.lesson-end .caa-app-card{width:100%;max-width:none;', ADS)
-        self.assertIn('.caa-app.lesson-end .caa-app-media{width:100%;flex:1', ADS)
-        self.assertIn('e.ov.classList.toggle("lesson-end",lessonEnd)', ADS)
+    def test_both_places_share_one_full_window(self):
+        self.assertIn(".caa-app{position:fixed;inset:0;", ADS)
+        self.assertNotIn("lesson-end", ADS)
         self.assertIn('showCenterAd(ad,"screen_center")', ADS)
         self.assertIn('showCenterAd(ad,"lesson_end")', ADS)
 
-    def test_reused_overlay_clears_fullscreen_state(self):
-        self.assertIn('appEls.ov.classList.remove("on","lesson-end")', ADS)
+    def test_pro_is_offered_only_at_the_end_of_a_lesson(self):
         self.assertIn('var lessonEnd=placement==="lesson_end"', ADS)
+        self.assertIn("e.sub.hidden=true;e.promo.hidden=true;", ADS)
 
     def test_close_timer_and_ctas_are_preserved(self):
         self.assertIn('var skip=Math.max(0,Math.min(60,Number(ad&&ad.skip_after_seconds)||0))', ADS)
-        self.assertIn('e.cta.textContent=String(ad.button_text||t.appCta)', ADS)
+        self.assertIn("e.cta.textContent=String(ad.button_text||", ADS)
+        self.assertIn("e.cta.hidden=!ad.link_url;", ADS)
         self.assertIn('e.sub.hidden=!!CFG.paid', ADS)
         self.assertIn('recordView(appState.ad,appState.placement||"screen_center"', ADS)
 
@@ -363,14 +362,19 @@ class AdFullscreenPlacementContractTests(unittest.TestCase):
         digest = git_blob_sha1(Path('app/static/course_v3_data/ads.js').read_bytes())[:12]
         self.assertRegex(self.COURSE, r'/course_v3_data/ads\.js\?v=\d{8}-' + digest)
 
-    def test_android_uses_fullscreen_for_lesson_end_only(self):
-        self.assertIn('val placement: String = "screen_center"', self.ANDROID_VM)
+    def test_android_shows_both_places_in_the_shared_window(self):
         self.assertIn('AdUiState(placement = placement)', self.ANDROID_VM)
-        self.assertIn('state.placement == AdViewModel.PLACEMENT_LESSON_END', self.ANDROID_SCREEN)
-        self.assertIn('fullScreen = true', self.ANDROID_SCREEN)
-        self.assertIn('HskGlassSurface(', self.ANDROID_SCREEN)
-        self.assertIn('.weight(1f)', self.ANDROID_SCREEN)
-        self.assertIn('.navigationBarsPadding()', self.ANDROID_SCREEN)
+        self.assertNotIn("PLACEMENT_LESSON_END", self.ANDROID_SCREEN)
+        self.assertEqual(2, self.ANDROID_SCREEN.count("FilmWindow(onBack = leave)"))
+        # The seconds count from the moment the ad is seen, and the cross alone ends it.
+        self.assertIn("fun onShown()", self.ANDROID_VM)
+        self.assertIn("val leave = { if (state.canContinue) model.onLeave() }", self.ANDROID_SCREEN)
+        # The external link exists only when the admin set one.
+        self.assertIn("val label = link?.let {", self.ANDROID_SCREEN)
+        # The video that gives a lesson back stands in the same window.
+        restore = Path("android/app/src/direct/java/com/pomp/hskai/feature/limit/RestoreVideo.kt").read_text(encoding="utf-8")
+        self.assertIn("FilmWindow(onBack = leave)", restore)
+
 
 
 class AdAudienceIsTheServersDecisionTests(unittest.TestCase):
@@ -424,6 +428,18 @@ class AdAudienceIsTheServersDecisionTests(unittest.TestCase):
             "flushPendingCenterAd();",
             self.COURSE[close : self.COURSE.index("openPaywall:function(", close)],
         )
+
+    def test_the_android_centre_ad_waits_for_the_windows_of_the_course_home(self):
+        """The behaviour is seen on an emulator; this keeps the order from being taken apart unnoticed."""
+        main = Path("android/app/src/main/java/com/pomp/hskai/MainActivity.kt").read_text(encoding="utf-8")
+        turn = main[main.index("val centerAdTurn = "):main.index("LaunchedEffect(centerAdTurn)")]
+        for needed in ("adsUnlockedAfterLimit", "courseState.map != null", "!courseState.isLoading",
+                       "!courseState.isRefreshing", "!homeWindowOpen", "adRequest == null"):
+            self.assertIn(needed, turn)
+        window = main[main.index("val homeWindow = "):main.index("DisposableEffect(homeWindow)")]
+        for needed in ("otherMoment", "earlyDue", "earlyDays", "openSheet", "optin?.sheet"):
+            self.assertIn(needed, window)
+        self.assertEqual(1, main.count("PLACEMENT_SCREEN_CENTER"))
 
 
 if __name__ == "__main__":

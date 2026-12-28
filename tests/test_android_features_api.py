@@ -36,6 +36,7 @@ from app.db.models.course_ad import CourseAdCreative
 from app.db.models.course_miniapp_event import CourseMiniAppEvent
 from app.db.models.subscription_entry_event import SubscriptionEntryEvent
 from app.db.models.user import User
+from app.services.ad_placement_service import AdPlacementService
 from app.services.course_ad_service import CourseAdService
 from app.services.course_miniapp_access_service import COURSE_AD_ATTEMPT_EVENT_NAME
 from app.services.desktop_auth_service import DesktopAuthService
@@ -765,6 +766,23 @@ class AndroidAdChannelTests(unittest.IsolatedAsyncioTestCase):
         exhausted = await ask()
         self.assertEqual(404, exhausted.status_code)
         self.assertEqual("course_ad_not_found", exhausted.json()["error"])
+
+    async def test_an_ad_for_another_platform_is_not_listed_and_the_turn_moves_on(self):
+        async with self.sessions() as session:
+            for ad in await session.scalars(select(CourseAdCreative)):
+                ad.target_clients = {"odiy": "pwa", "dars_yakuni": ""}.get(ad.ad_type)
+            await AdPlacementService(session).save_settings({"version": 2, "placements": {
+                place: {"daily_cap": 0} for place in ("lesson_end", "screen_center")}})
+            await session.commit()
+        token, firsts = await self._token(), []
+        for _ in range(3):
+            listed = (await self.client.get(
+                "/api/v3/android/ad?slot=screen_center&channel=direct",
+                headers={"Authorization": f"Bearer {token}"})).json()["ads"]
+            self.assertNotIn(1, [ad["id"] for ad in listed])
+            firsts.append(listed[0]["id"])
+            self.assertEqual(200, (await self._ad_view(token, ad_id=listed[0]["id"])).status_code)
+        self.assertEqual(3, len(set(firsts)), firsts)
 
     async def test_a_paid_learner_gets_no_screen_centre_ad(self):
         async with self.sessions() as session:

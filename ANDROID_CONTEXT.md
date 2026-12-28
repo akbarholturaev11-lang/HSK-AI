@@ -130,9 +130,6 @@ va push ruxsatlari, APK tarqatish va barcha tafsilotlar
 
 ### Qayta tekshirilishi kerak bo‘lgan tarixiy bandlar
 
-- Dars yakunidan keyingi reklama oynasida (`AdScreen`) tizim «orqaga»si hali
-  ilovani yopadi: oyna Kurs tabi ustida turadi, Kursda back esa chiqish.
-  Reklama mantig'iga ataylab tegilmagan (3.20).
 - Desktop (`desktop/ui/js/lesson.js`, `selectPair`) juftlik mashqini hali
   eski usulda baholaydi: bitta xato bosish kartani ochkosiz qoldiradi va
   mistake yozadi. Mini App va Android (3.20) bunday qilmaydi.
