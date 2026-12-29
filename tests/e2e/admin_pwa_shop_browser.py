@@ -440,7 +440,11 @@ async def check(output):
                 assert sorted(params)==['periodEnd','periodStart'] and abs((end-start)-timedelta(days=30))<timedelta(seconds=5), params
                 payload=DEMAND
             elif path=='/api/v1/owner/reports/alerts':
-                payload={'alerts':[{'id':'alt_1','title':'Каталог эскирди','summary':'2 та таклиф','state':'OPEN','revision':1,'createdAt':NOW.isoformat()}]}
+                payload={'alerts':[] if sent.get('alert') else [{'id':'alt_1','title':'Каталог эскирди','summary':'2 та таклиф','state':'OPEN','revision':1,
+                    'canonicalActionPath':'/admin/products?record='+PRD,'createdAt':NOW.isoformat()}]}
+            elif path=='/api/v1/owner/reports/alerts/alt_1/resolve':
+                assert json.loads(request.post_data)=={'expected_revision':1} and len(request.headers['idempotency-key'])==32
+                sent['alert']=True;payload={'state':'RESOLVED','revision':2}
             elif path=='/api/v1/owner/step-up/bridge':
                 assert json.loads(request.post_data)['assertion'].count('.')==2
                 payload={'receipt_id':'receipt-1','expires_at':(NOW+timedelta(minutes=2)).isoformat()}
@@ -531,13 +535,22 @@ async def check(output):
             await expect(duties.nth(1)).to_contain_text(await copy(page,'shopKind_payment_receipt_review'))
             await expect(duties.nth(1)).to_have_attribute('data-shop','payment')
             await expect(duties.nth(2)).to_contain_text(await copy(page,'shopProductQuestions'))
-            await expect(page.locator('.topbar [data-action=feedback] .top-icon-badge')).to_have_text('1')
+            await expect(page.locator('.topbar [data-action=feedback] .top-icon-badge')).to_have_text('2')
             await page.screenshot(path=str(output/'shop-home-1280.png'))
             # The bell lists the Shop's own messages and alerts.
             await page.locator('.topbar [data-action=feedback]').click()
             await expect(page.locator('#drawerTitle')).to_have_text(await copy(page,'shopInboxTitle'))
             await expect(page.locator('#drawerContent')).to_contain_text('Буюртмам қаерда?')
             await expect(page.locator('#drawerContent')).to_contain_text('Каталог эскирди')
+            # Money that waits is here too, and an alert opens, leads to its product and is settled.
+            await expect(page.locator('#drawerContent [data-shop=payment]')).to_have_count(1)
+            await page.locator('#drawerContent [data-shop=alert]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('2 та таклиф')
+            await expect(page.locator('.drawer [data-shop=product]')).to_have_attribute('data-arg',PRD)
+            await page.locator('.drawer [data-shop=settleAlert]').click();await expect(page.locator('#overlay')).to_have_count(0)
+            await page.locator('.topbar [data-action=feedback]').click()
+            await expect(page.locator('#drawerContent [data-shop=letter]')).to_have_count(1)
+            await expect(page.locator('#drawerContent [data-shop=alert]')).to_have_count(0)
             # A letter opens and is answered in place.
             await page.locator('#drawerContent [data-shop=letter]').click()
             await page.locator('#shopAnswer').fill('Эртага етиб боради.')
@@ -763,7 +776,7 @@ async def check(output):
             rest=page.locator('#drawerContent .more-sheet-list .management-row')
             await expect(rest).to_have_count(3)
             await rest.last.click()
-            await expect(page.locator('#drawerContent [data-shop-admin]')).to_have_count(7)
+            await expect(page.locator('#drawerContent [data-shop-admin]')).to_have_count(6)
             assert await page.evaluate("document.querySelector('#drawerContent').scrollWidth<=document.querySelector('#drawerContent').clientWidth")
             await page.screenshot(path=str(output/'shop-sections-390.png'))
             await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
