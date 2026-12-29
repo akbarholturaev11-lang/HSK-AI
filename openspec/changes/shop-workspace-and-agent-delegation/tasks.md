@@ -14,7 +14,8 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
 ## 2. Agents finish catalog work
 
 - [x] 2.1 [SHOP] Facts: TJ and RU texts, category and tags; LakLak price and stock from the listing with a screenshot. Verify: refusal of banned claims and of every missing or old input. The China price moved to 3.4.
-- [x] 2.2 [SHOP] Photo rule, publication, daily limit, hold for large price changes, notice with removal. Verify: item 21, a 31 % change and an unlicensed supplier photo wait for the owner; removal hides the listing at once.
+- [x] 2.2 [SHOP] Photo rule, publication, daily limit, hold for large price changes, notice with removal. Verify: item 21 and a 31 % change wait for the owner; removal hides the listing at once.
+  Changed 2026-12-29 at the owner's word: no photo waits for a hand approval. The first product from China had three of the seller's photos, and each needed one. Built on the Shop's `feat/notices-and-settings-20261229`.
 - [x] 2.3 [SHOP] One new right, «routine work», with a consent page that lists what it covers. Verify: an old approval is refused; pause and revocation stop a running agent.
   Evidence for 2.1-2.3, 2026-12-28: Shop branch `feat/agent-routine-work-20261228`, `backend/test/save-product.test.ts`; against the real Worker one `product_save` call took a product from a link to the public page. Released the same day in Shop PR 31 (`98b8cc0`); the live server offers the new right. Not tried with a real Claude or ChatGPT connection: that is 2.4.
 - [x] 2.4 [OWNER] Approve once and take one real LakLak product from link to website. Verify: the owner sent one message with photo, link and channel, and did nothing else.
@@ -39,6 +40,8 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
   Changed 2026-12-29 at the owner's word: the owner types no exchange rate. The Shop reads it from Alif, or Dushanbe City, hourly and right before a price is worked out, and a price keeps its rate. The panel shows the rate, the bank and the time; the form appears only when no bank has answered for a day. Shop branch `feat/bank-rates-20261229`, tried against the banks' real pages.
   Open: the owner's iPhone, a real bank document, and the key that binds a buyer's refund account, which the owner sets once in the Shop's Cloudflare settings (`SHOP_REFUND_DESTINATION_HMAC_KEY`). Without it an order cancelled before the purchase cannot be paid back; the panel says so. A payment that waits is not in the bell yet (3.5).
 - [ ] 3.5 [HSK] Alerts, demand and the rules of what is offered beside what. Verify: every row of the parity table is done, postponed below or a named exception, and only those two still open the Shop's own admin.
+  Built 2026-12-29. The bell counts payments and refunds that wait, letters and alerts; an alert opens, leads to its product and is settled in place. Demand reads the Shop's own totals of orders, prices and money: the old source was empty in production and showed zeros. In a real browser: `tests/e2e/admin_pwa_shop_browser.py`.
+  Not measured by the Shop yet, so not shown: visits of the site and views of a product. What is offered beside what is postponed below.
 
 ### Postponed: screens an agent works in
 
@@ -50,6 +53,7 @@ effort goes into what the owner will rarely open. Nothing is lost meanwhile: Mor
 - Purchase task, carriers, batches and tracking entry. An agent prepares it in 4.1; the owner keeps the list and the handover. Starting the search for a request belongs here too.
 - Marketing materials and posts. An agent does it in 4.3.
 - Making reports by hand. The schedule does it in 4.2; the owner reads alerts in the bell.
+- What is offered beside what. It needs two goods on sale and a paper for each pair; the Shop has none yet, and an agent that adds goods knows the pairs.
 
 4.1 therefore comes right after 3.3. A postponed screen is built only if the owner
 opened it more than twice in the week of 5.1.
@@ -86,8 +90,12 @@ missing, in the order an order meets it:
 - [ ] 4.1 [SHOP] Agents prepare orders under the same right: source, calculated quote, purchase task, cargo batch and tracking, without the customer's name, phone or address. The owner records what was bought, for how much and with which proof, from the panel, with a passkey. Verify: a test order exposes none; sending, confirming, buying and refunding are refused.
   Built and released 2026-12-29 (Shop PR 39, panel PR 552). The confirmed payment opens the purchase in the same write; the owner records the result once, or says that it is unclear, and then buying again stays closed. Agents got `order_list`, `order_get` and `order_save`. Verified: the Shop's test takes an order from the request to the handover through the real routes, in twelve variants, refund and cancellation included (`quote-checkout-agreement.test.ts`, `order-work.test.ts`); on the real local Shop an agent prepared the price, the owner bought in the panel with a passkey, and the agent brought the parcel to the warehouse. Open: the owner's iPhone.
 - [ ] 4.2 [SHOP] Scheduled turn: due source checks, daily, weekly and monthly report, alerts. Verify: works with AI unavailable, no repeat in one window. Turning the schedule on is the owner's step.
+  Built 2026-12-29 (Shop branch `feat/notices-and-settings-20261229`, panel branch `feat/shop-owner-notices-20261229`); the schedule has run since 2026-12-28. What waits is told in the owner's Telegram at once through HSK AI's bot: a request, a prepared price, a receipt, a cancellation, a question, an alert. In the morning a short account of the day, the week and the month, with the goods whose price is about to grow old. A buyer is reminded once after 24 hours to collect an order, the owner hears of it after 72 hours, and of a parcel that missed its day. Each is said once; nothing uses AI.
+  Found on the way and corrected: a buyer who signed in with Telegram could not connect the bot at all, and buyers' messages were switched off in production. Walked from the request to the opened price with the production settings, a pretend Telegram and a pretend HSK AI.
+  Left out: the queue of periodic price checks. No source asks for it, and `product_save` with a new screenshot replaced it.
 - [ ] 4.3 [SHOP] Posts to the accounts the owner names, with price and stock checked again before posting. Verify: out of stock holds the post. Stays off until the accounts are named.
-- [ ] 4.4 [SHOP] A misspelled setting closes one feature and not the store; the operator guide works from a clean checkout. Verify: the store answers 200 with an unknown setting name.
+- [x] 4.4 [SHOP] A misspelled setting closes one feature and not the store; the operator guide works from a clean checkout. Verify: the store answers 200 with an unknown setting name.
+  Built 2026-12-29: an unknown name is ignored, its feature stays closed and the hourly turn writes the name to the log. The commands of the guide ran in a clean copy without built files.
 
 ## 5. Acceptance
 

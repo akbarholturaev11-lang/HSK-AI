@@ -302,7 +302,7 @@ const shopRoutes=[['shopHome','home'],['shopProducts','bag'],['shopBatches','box
 const shopRouteSection={shopHome:null,shopProducts:'products',shopBatches:'orders',shopFinance:'finance',shopDemand:'demand',shopSettings:null};
 // Sections the panel does not have yet open the Shop's own admin, and say so.
 // Finishing one here removes it from this list (openspec shop-workspace).
-const shopAdminSections=[['shopBatches',['quotes','carriers','batches']],['shopOther',['marketing','recommendation-rules','alerts','settings']]];
+const shopAdminSections=[['shopBatches',['quotes','carriers','batches']],['shopOther',['marketing','recommendation-rules','settings']]];
 // Finished here, inside a section: search still finds them by name.
 const shopInner=[['support','letters','mega'],['returns','returns','shield'],['intake','intake','link'],['catalog-jobs','tasks','clock'],['marketplace','laklakSales','chart'],
   ['payments','payments','wallet'],['refunds','moneyBack','wallet'],['receiving','accounts','shield'],['finance-settings','limits','sliders'],['finance','ledger','chart']];
@@ -1652,23 +1652,22 @@ async function loadShopData(force=false){
   if(sectionRead)await sectionRead;
 }
 const shopValue=value=>Number.isInteger(value)?String(value):t('shopUnknown');
-// §11.5: aggregate projection only. The Shop owns the events; the parent reads
-// the last 30 days and stores nothing. A click is never shown as a sale.
+// §11.5: totals only, counted by the Shop from its own orders, prices and money.
+// What the Shop does not measure is not listed, so nothing reads as a zero.
 const shopDemandDays=30;
-const shopFunnelKeys=['visits','productViews','qrScans','externalClicks','requestsCreated','quotesIssued','checkoutStarted','fundsReceived','verifiedSales','fulfilled','refunded'];
+const shopFunnelKeys=[['visits','visits'],['qrScans','qrScans'],['requests','requestsCreated'],['quotes','quotesIssued'],['checkouts','checkoutStarted'],
+  ['fundsReceipts','fundsReceived'],['sales','verifiedSales'],['fulfilled','fulfilled'],['refundTransfers','refunded']];
 function shopDemandPath(){
-  const end=new Date(),start=new Date(end.getTime()-shopDemandDays*86400000);
-  return '/recommendations/demand?periodStart='+encodeURIComponent(start.toISOString())+'&periodEnd='+encodeURIComponent(end.toISOString());
+  // The Shop refuses a moment ahead of its own clock; a phone may run a little fast.
+  const end=new Date(Date.now()-120000),start=new Date(end.getTime()-shopDemandDays*86400000);
+  return '/analytics/funnel-sources?from='+encodeURIComponent(start.toISOString())+'&until='+encodeURIComponent(end.toISOString());
 }
 function shopDemandPanel(){
   const entry=shopSections.demand;
   if(!entry||entry.loading)return skeleton('rows');
   if(entry.error)return shopListError();
-  const funnel=entry.data&&typeof entry.data.funnel==='object'&&entry.data.funnel?entry.data.funnel:{};
-  const rows=shopFunnelKeys.map(key=>courseMetric(t('shopFunnel_'+key),shopValue(funnel[key]),'')).join('');
-  const unmet=entry.data?.unmetDemand;
-  const unmetText=unmet?.status==='observed'&&Number.isInteger(unmet.stockoutRequestsCount)?String(unmet.stockoutRequestsCount):t('shopUnknown');
-  return `<p class="source-note">${esc(t('shopDemandPeriod'))}</p><div class="grid metrics shop-metrics shop-funnel">${rows}${courseMetric(t('shopUnmetDemand'),unmetText,'')}</div>`;
+  const counts=entry.data&&typeof entry.data.counts==='object'&&entry.data.counts?entry.data.counts:{};
+  return `<p class="source-note">${esc(t('shopDemandPeriod'))}</p><div class="grid metrics shop-metrics shop-funnel">${shopFunnelKeys.map(([key,label])=>courseMetric(t('shopFunnel_'+label),shopValue(counts[key]),'')).join('')}</div>`;
 }
 function shopCountRows(section){
   const counts=section&&section.counts&&typeof section.counts==='object'?section.counts:{};
@@ -1718,9 +1717,10 @@ function shopAllSections(){
   drawer('shopAllSections',`<div class="shop-sections"><p class="source-note">${esc(t('shopAdminNote'))}</p>${shopAdminSections.map(([title,ids])=>`<section class="management-section"><h2>${esc(t(title))}</h2><div class="management-list">${ids.map(shopAdminLink).join('')}</div></section>`).join('')}</div>`);
   $('drawerFoot').hidden=true;
 }
-// Shop messages: alerts the Shop raised and buyers' open questions.
+// Shop messages: money that waits, buyers' open questions and alerts the Shop raised.
 let shopAlerts=null;
-const shopInboxCount=()=>(shopCount('orders','support_open')||0)+(shopAlerts?.length||0);
+const shopMoneyWaits=['payments_to_confirm','refunds_due'];
+const shopInboxCount=()=>shopMoneyWaits.reduce((sum,key)=>sum+(shopCount('finance',key)||0),0)+(shopCount('orders','support_open')||0)+(shopAlerts?.length||0);
 async function loadShopAlerts(){
   const at=epoch;
   try{const data=await shopBridgeApi('/reports/alerts?state=OPEN');if(at!==epoch||!inShopContext())return;
@@ -1734,10 +1734,12 @@ async function shopInbox(){
   try{
     const [,messages]=await Promise.all([loadShopAlerts(),shopBridgeApi('/support?view=open'),loadShopUi()]);
     if(!open()||!$('drawerContent'))return;
-    const alerts=(shopAlerts||[]).map(item=>`<div class="management-row"><strong>${esc(item.title)}<small>${esc(item.summary)} · ${esc(date(item.createdAt))}</small></strong></div>`).join('');
+    const alerts=(shopAlerts||[]).map(item=>managementRow(item.title,`data-shop="alert" data-arg="${esc(item.id)}"`,'bell',null,date(item.createdAt))).join('');
+    const money=shopMoneyWaits.map(key=>{const count=shopCount('finance',key),one=shopOneDebt(key,count);
+      return one?shopMoneyRow(one):count>0?managementRow(t('shopCount_'+key),'data-route="shopFinance"','wallet',String(count)):'';}).join('');
     const cases=(messages.cases||[]).map(item=>managementRow(item.message,`data-shop="letter" data-arg="${esc(item.id)}"`,'mega',null,[item.order_ref,date(item.created_at)].filter(Boolean).join(' · '))).join('');
-    const group=(title,rows,link)=>`<section class="management-section"><h2>${esc(t(title))}</h2>${rows?`<div class="management-list">${rows}${link}</div>`:`<p class="source-note">${esc(t('empty'))}</p>`}</section>`;
-    $('drawerContent').innerHTML=`<div class="shop-page">${group('shopAdmin_support',cases,'')}${group('shopAlertsTitle',alerts,shopAdminLink('alerts'))}</div>`;
+    const group=(title,rows)=>`<section class="management-section"><h2>${esc(t(title))}</h2>${rows?`<div class="management-list">${rows}</div>`:`<p class="source-note">${esc(t('empty'))}</p>`}</section>`;
+    $('drawerContent').innerHTML=`<div class="shop-page">${money?group('shopFinance',money):''}${group('shopAdmin_support',cases)}${group('shopAlertsTitle',alerts)}</div>`;
   }catch(error){if(open()&&$('drawerContent'))$('drawerContent').innerHTML=`<p class="alert" role="alert">${esc(t('shopSectionError'))}</p>`;}
 }
 // Settings: the two switches that stop the Shop, and where the rest lives.

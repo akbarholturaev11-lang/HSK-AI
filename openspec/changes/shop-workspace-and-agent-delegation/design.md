@@ -99,7 +99,7 @@ Approved with this plan by the owner on 2026-12-28.
 |---|---|---|
 | O1 | An agent publishes a listing that passes the checks without asking; the owner gets a notice with removal | 2.2 |
 | O2 | An agent records LakLak price and stock from the listing with a screenshot | 2.1 |
-| O3 | The owner's own photos are approved by the agent; supplier photos wait unless licensed | 2.2 |
+| O3 | The agent puts up every photo itself, the owner's own or the seller's; the record keeps its origin (owner, 2026-12-29; until then a supplier photo waited) | 2.2 |
 | O4 | At most 20 publications a day; a price that moved more than 30 % waits | 2.2 |
 | O5 | Posts stay off until the owner names the Instagram and Telegram accounts | 4.3 |
 

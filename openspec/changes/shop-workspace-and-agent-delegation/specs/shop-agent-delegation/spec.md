@@ -39,11 +39,11 @@ A China price SHALL be calculated by the server from a fresh verified cost, exch
 - **THEN** the new fact is saved with its screenshot and the website follows it
 
 ### Requirement: Photo approval by rule
-An agent SHALL be able to approve a photo that the owner supplied for that product, after confirming that it shows the exact item. A photo with any other origin SHALL wait for the owner unless a licence for it is on file.
+An agent SHALL put up a photo of the exact item itself, whether the owner supplied it or it comes from the seller's page (owner, 2026-12-29). The record MUST keep the origin the agent named, the picture MUST be a square WebP, and an agent MUST NOT approve a photo the owner blocked or change its recorded origin.
 
-#### Scenario: Supplier photo without a licence
-- **WHEN** the only photo comes from a supplier page and no licence is recorded
-- **THEN** it is not shown publicly and appears in one grouped list for the owner
+#### Scenario: Photo from the seller's page
+- **WHEN** the only photo comes from the seller's page
+- **THEN** the product goes live without the owner, the record says where the photo came from, and the owner's notice of the publication offers removal.
 
 ### Requirement: Orders are prepared, not decided
 An agent with the routine-work right SHALL be able to read what was ordered and prepare a quote, a purchase task and a tracking update. It MUST NOT see the customer's name, phone, address or payment proof, and MUST NOT send a quote, confirm money, buy or refund.
