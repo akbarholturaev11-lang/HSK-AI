@@ -62,7 +62,7 @@ async def tell_owner(session, token: Any, settings_obj: Any, *, bot, admin_ids) 
     fresh = [notice for notice in notices if notice.ref not in told]
     if not fresh:
         return {"status": "known"}
-    text = "🛍 <b>HSK AI SHOP</b>\n\n" + "\n".join(escape(notice.text) for notice in fresh)
+    text = "🛍 <b>HSK AI SHOP</b>\n\n" + "\n\n".join(escape(notice.text) for notice in fresh)
     sent = 0
     for admin_id in admin_ids:
         try:

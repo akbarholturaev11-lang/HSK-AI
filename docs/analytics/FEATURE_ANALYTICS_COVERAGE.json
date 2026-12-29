@@ -6395,6 +6395,10 @@
         "reason": "2026-12-21 (Unified Admin §11.6 parent half): server-to-server intake of the Shop's EdDSA-signed catalog snapshot; not a learner surface, no learner client or platform. The signature authenticates the Shop; refusals return a stable JSON error. OFF until SHOP_P7_* is valid."
       },
       {
+        "target": "/api/shop/p7/owner-notices",
+        "reason": "2026-12-29 (Shop S05.03a): server-to-server list of what waits for the Shop's owner, signed by the Shop like its catalog snapshot and passed once to the admins' Telegram by the bot. Not a learner surface, no learner client, platform, event or metric; refusals return a stable JSON error and the Shop tries again. tests/test_admin_pwa_shop_p7_bridge.py covers it."
+      },
+      {
         "target": "/api/v3/invite",
         "reason": "2026-12-24 (D44, learner zone, closed switch): the phone's UTC offset kept by this read passes through learner_zone.learner_offset; closed it comes back as it was. No new failure path; tests/test_learner_zone.py covers it. Previous review. 2026-12-22 (rating privacy): the learner rows drop other learners' Telegram and database ids and carry the signed challenge_ref Android already uses. Same reader, same authentication and error paths, no new event, metric or incident category; server monitoring of this route stays partial. tests/test_miniapp_rating_ids.py covers it."
       },

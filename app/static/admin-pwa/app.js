@@ -1652,23 +1652,22 @@ async function loadShopData(force=false){
   if(sectionRead)await sectionRead;
 }
 const shopValue=value=>Number.isInteger(value)?String(value):t('shopUnknown');
-// §11.5: aggregate projection only. The Shop owns the events; the parent reads
-// the last 30 days and stores nothing. A click is never shown as a sale.
+// §11.5: totals only, counted by the Shop from its own orders, prices and money.
+// What the Shop does not measure is not listed, so nothing reads as a zero.
 const shopDemandDays=30;
-const shopFunnelKeys=['visits','productViews','qrScans','externalClicks','requestsCreated','quotesIssued','checkoutStarted','fundsReceived','verifiedSales','fulfilled','refunded'];
+const shopFunnelKeys=[['visits','visits'],['qrScans','qrScans'],['requests','requestsCreated'],['quotes','quotesIssued'],['checkouts','checkoutStarted'],
+  ['fundsReceipts','fundsReceived'],['sales','verifiedSales'],['fulfilled','fulfilled'],['refundTransfers','refunded']];
 function shopDemandPath(){
-  const end=new Date(),start=new Date(end.getTime()-shopDemandDays*86400000);
-  return '/recommendations/demand?periodStart='+encodeURIComponent(start.toISOString())+'&periodEnd='+encodeURIComponent(end.toISOString());
+  // The Shop refuses a moment ahead of its own clock; a phone may run a little fast.
+  const end=new Date(Date.now()-120000),start=new Date(end.getTime()-shopDemandDays*86400000);
+  return '/analytics/funnel-sources?from='+encodeURIComponent(start.toISOString())+'&until='+encodeURIComponent(end.toISOString());
 }
 function shopDemandPanel(){
   const entry=shopSections.demand;
   if(!entry||entry.loading)return skeleton('rows');
   if(entry.error)return shopListError();
-  const funnel=entry.data&&typeof entry.data.funnel==='object'&&entry.data.funnel?entry.data.funnel:{};
-  const rows=shopFunnelKeys.map(key=>courseMetric(t('shopFunnel_'+key),shopValue(funnel[key]),'')).join('');
-  const unmet=entry.data?.unmetDemand;
-  const unmetText=unmet?.status==='observed'&&Number.isInteger(unmet.stockoutRequestsCount)?String(unmet.stockoutRequestsCount):t('shopUnknown');
-  return `<p class="source-note">${esc(t('shopDemandPeriod'))}</p><div class="grid metrics shop-metrics shop-funnel">${rows}${courseMetric(t('shopUnmetDemand'),unmetText,'')}</div>`;
+  const counts=entry.data&&typeof entry.data.counts==='object'&&entry.data.counts?entry.data.counts:{};
+  return `<p class="source-note">${esc(t('shopDemandPeriod'))}</p><div class="grid metrics shop-metrics shop-funnel">${shopFunnelKeys.map(([key,label])=>courseMetric(t('shopFunnel_'+label),shopValue(counts[key]),'')).join('')}</div>`;
 }
 function shopCountRows(section){
   const counts=section&&section.counts&&typeof section.counts==='object'?section.counts:{};

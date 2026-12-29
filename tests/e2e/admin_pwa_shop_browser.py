@@ -69,14 +69,9 @@ def shop_overview():
     }
 
 
-# Shop DemandDashboardEvidence shape; ``fulfilled`` is absent on purpose.
-DEMAND={'periodStart':'x','periodEnd':'y','sourceRef':None,
-    'funnel':{'visits':40,'productViews':25,'qrScans':3,'externalClicks':9,'requestsCreated':2,
-              'quotesIssued':1,'checkoutStarted':2,'fundsReceived':1,'verifiedSales':1,'refunded':0},
-    'unmetDemand':{'status':'unknown','stockoutRequestsCount':None,'note':'n'},
-    'abandonmentReasons':{'reportedVoluntary':{},'verifiedOperational':{}},
-    'customerInsights':{'observedBehaviorCount':0,'voluntaryMotivationCount':0,'hypothesisCount':0,'smallSampleCount':0},
-    'products':[],'secondaryPersonalizationControl':'not_applicable'}
+# The Shop's own totals; ``fulfilled`` is unknown on purpose.
+DEMAND={'from':'x','until':'y','level':'product','counts':{'visits':40,'qrScans':3,'requests':2,'quotes':1,'checkouts':2,
+    'fundsReceipts':1,'sales':1,'fulfilled':None,'refundTransfers':0,'productViews':None}}
 PRD,SKU,OFR,MED='prd_'+'a'*22,'sku_'+'a'*22,'ofr_'+'a'*22,'med_'+'a'*22
 MEDIA={'media':[{'id':MED,'sku_id':SKU,'evidence_id':'ev_'+'a'*22,'status':'APPROVED','rights_state':'VERIFIED_OWNED','public_renderable':True,'revision':2,'alt_tj':'x','alt_ru':'x'}]}
 PIXEL=base64.b64decode('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAgA0JaQAA3AA/vuUAAA=')
@@ -433,11 +428,11 @@ async def check(output):
                 body=json.loads(request.post_data)
                 assert body=={'expected_revision':6,'status':'UNPUBLISHED'} and request.headers['x-step-up-receipt']=='receipt-1', (body,request.headers)
                 on_site['live']=False;payload={'offer':{}}
-            elif path=='/api/v1/owner/recommendations/demand':
+            elif path=='/api/v1/owner/analytics/funnel-sources':
                 params=dict(item.split('=',1) for item in query.split('&'))
-                start=datetime.fromisoformat(unquote(params['periodStart']).replace('Z','+00:00'))
-                end=datetime.fromisoformat(unquote(params['periodEnd']).replace('Z','+00:00'))
-                assert sorted(params)==['periodEnd','periodStart'] and abs((end-start)-timedelta(days=30))<timedelta(seconds=5), params
+                start=datetime.fromisoformat(unquote(params['from']).replace('Z','+00:00'))
+                end=datetime.fromisoformat(unquote(params['until']).replace('Z','+00:00'))
+                assert sorted(params)==['from','until'] and end<datetime.now(timezone.utc) and abs((end-start)-timedelta(days=30))<timedelta(seconds=5), params
                 payload=DEMAND
             elif path=='/api/v1/owner/reports/alerts':
                 payload={'alerts':[] if sent.get('alert') else [{'id':'alt_1','title':'Каталог эскирди','summary':'2 та таклиф','state':'OPEN','revision':1,
@@ -598,8 +593,7 @@ async def check(output):
             await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopDemand'))
             # §11.5: the Shop's own 30-day funnel; a missing value is unknown, never zero.
             funnel=page.locator('.shop-funnel .metric-value')
-            await expect(funnel).to_have_count(12)
-            await expect(funnel).to_have_text(['40','25','3','9','2','1','2','1','1',unknown,'0',unknown])
+            await expect(funnel).to_have_text(['40','3','2','1','2','1','1',unknown,'0'])
             await expect(page.locator('.shop-page')).to_contain_text(await copy(page,'shopDemandPeriod'))
             await page.screenshot(path=str(output/'shop-demand-1280.png'),full_page=True)
 
