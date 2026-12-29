@@ -608,12 +608,35 @@ def test_every_shop_control_does_something():
         assert f"action:'{action}'" in shop_js
 
 
+def test_money_asks_for_a_passkey_in_the_form_the_shop_checks():
+    shop_js = Path("app/static/admin-pwa/shop.js").read_text(encoding="utf-8")
+    verb = lambda name: re.search(rf"^    {name}:.*?(?=^    \w+:|^    // ---)", shop_js, re.M | re.S)[0]
+    # `exact`: the Shop spends the approval in the write itself. `create`: the key is
+    # part of what is approved. Neither: the Shop checks it before the write.
+    for name, approval in {
+        "saveBank": "{action:'payment.reconcile_bank',target:paying.instruction_id,exact:true}",
+        "refuseReceiptNow": "{action:'payment.reject_receipt',target:item.id}",
+        "savePayback": "{action:'refund.record_payback',target:debt.id,create:true}",
+        "saveAccountCheck": "{action:'refunds.destination_review',target:case_ref}",
+        "approveRefund": "{action:'refund.approve_reviewed_return',target:case_ref,exact:true}",
+        # The whole account is compared by the Shop and stays out of the approval.
+        "saveTransfer": "{action:'refund.record_reviewed_transfer',target:refund.id,exact:true,covers}",
+        "saveAccount": "{action:'receiving.prepare_draft',target:'shop-receiving-draft',create:true}",
+        "openAccount": "{action:'receiving.activate_method',target:method.id,exact:true}",
+        "closeAccount": "{action:'receiving.deactivate_method',target:method.id}",
+        "saveLimits": "{action:'finance.settings_update',target:'shop-finance-settings',create:true}",
+    }.items():
+        assert approval in verb(name), name
+    # The owner's own hours move no money.
+    assert "action:" not in verb("saveWork")
+
+
 def test_a_purchase_needs_a_passkey_for_exactly_what_was_typed():
     shop_js = Path("app/static/admin-pwa/shop.js").read_text(encoding="utf-8")
     verb = lambda name: re.search(rf"^    {name}:.*?(?=^    \w+:|^    // ---)", shop_js, re.M | re.S)[0]
     # The Shop spends this approval inside its own write, so it covers the bare body.
     assert "{action:'order.record_purchase',target,exact:true}" in verb("savePurchase")
-    assert "approve.exact?body:{purpose:'panel_approval',operation_key:key,body}" in shop_js
+    assert "approve.exact?approve.covers??body:{purpose:approve.create?'guarded_create':'panel_approval',operation_key:key,body}" in shop_js
     assert "{action:'checkout_terms.record',target:'shop-checkout-terms',exact:true}" in verb("saveTerms")
     assert "{action:'checkout_terms.end',target:'shop-checkout-terms',exact:true}" in verb("endTermsNow")
     # Saying that it is unclear, and the rate, move no money and ask for nothing.

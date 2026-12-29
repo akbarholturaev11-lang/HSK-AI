@@ -19,6 +19,9 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
   Evidence for 2.1-2.3, 2026-12-28: Shop branch `feat/agent-routine-work-20261228`, `backend/test/save-product.test.ts`; against the real Worker one `product_save` call took a product from a link to the public page. Released the same day in Shop PR 31 (`98b8cc0`); the live server offers the new right. Not tried with a real Claude or ChatGPT connection: that is 2.4.
 - [x] 2.4 [OWNER] Approve once and take one real LakLak product from link to website. Verify: the owner sent one message with photo, link and channel, and did nothing else.
   Done 2026-12-28 with a real Claude connection: LakLak 78901 went live and was opened as a buyer. The owner also approved the seller's photo and saved the profit limits once; with the owner's own photo and limits already saved, neither is asked.
+- [ ] 2.5 [SHOP] Goods from China in the catalogue, bought for the customer and not sold in the Shop's name (owner decision 2026-12-29, the Shop's PLAN S01.03). One `product_save` with a `china` part: the seller's page, the yuan price, a screenshot. The server works out an approximate price; the card opens an order request, and the exact price, the fee and the terms come before payment. Verify: a buyer never sees the seller, a lost answer never makes a second order, the agent that quotes the order gets the seller's page.
+  Built 2026-12-29 on the Shop's `feat/china-catalog-order-20261229`. In a real browser against the real local Worker, Tajik at 390 px and Russian at 1280 px: product, choice, sign-in, a lost answer, one order, the agent's view of it.
+  Needed from the owner before the first goods: the yuan rate once in Finance. Before the first payment: the reviewed terms and a receiving account.
 
 ## 3. Every Shop section, each finished once
 
@@ -30,7 +33,10 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
   Built 2026-12-29, needs the Shop's `feat/panel-orders-20261229` first. Against the real Shop Worker a prepared quote went from the overview to the customer in two taps and one passkey, was withdrawn, another request was refused, and a letter was answered. Parcel readiness, handover and proof for a return are tested with a fixed Shop only (`tests/e2e/admin_pwa_shop_browser.py`). Open: the owner's iPhone. Left where they were: the carrier delivery agreement and paying a refund (3.4).
 - [ ] 3.4 [HSK] Finance: receipts and bank confirmation, receiving accounts, refunds, ledger, work time, limits. Verify: exact amount and target before Face ID; an uncertain result is shown and never repeated by itself. Entering the exchange rate opens the China price calculated by the server (moved from 2.1: until then nothing could use it, the China channel is closed). Verify: refusal of a margin below the minimum and of a missing or old cost, rate or freight.
   Built with 4.1, 2026-12-29: the exchange rate, in Finance, with a picture, for three days.
-  Built 2026-12-29: the contract terms, in Settings and from an order that waits for a price. Both languages, the reviewers' conclusion, the seller's document, a date and Face ID; new terms are a new version, and they can be ended. Tried in the real panel against the real local Shop. The rest of 3.4 is open.
+  Built 2026-12-29: the contract terms, in Settings and from an order that waits for a price. Both languages, the reviewers' conclusion, the seller's document, a date and Face ID; new terms are a new version, and they can be ended. Tried in the real panel against the real local Shop. Released the same day (Shop PR 40, panel PR 554).
+  Built 2026-12-29 and released with Shop PR 41 (migration `0100` applied first) and panel PR 557: the payment with the buyer's receipts and one bank entry, refusal of a receipt, receiving accounts, limits, money that goes back, the ledger and the owner's hours. In Finance the panel no longer links to the Shop's own admin. Before Face ID the screen says what the typed sum does. In the real panel against the real local Shop: limits and an account set from nothing, 100 of 135 entered, the buyer saw what was left, 40 more completed the order, the purchase opened and 5 went back with proof; a second order was cancelled after a part and paid back in full. The ledger ended at zero owed. The buyer's payment screen was put in order with it: one large sum, what has come, plain rows with copy buttons, one action, and the reason when the owner refuses a receipt. A lost answer is said to be uncertain and the second press repeats the same operation (`tests/e2e/admin_pwa_shop_browser.py`).
+  The margin check above no longer applies to goods from China: they are bought for the customer (task 2.5).
+  Open: the owner's iPhone, a real bank document, and the key that binds a buyer's refund account, which the owner sets once in the Shop's Cloudflare settings (`SHOP_REFUND_DESTINATION_HMAC_KEY`). Without it an order cancelled before the purchase cannot be paid back; the panel says so. A payment that waits is not in the bell yet (3.5).
 - [ ] 3.5 [HSK] Alerts, demand and the rules of what is offered beside what. Verify: every row of the parity table is done, postponed below or a named exception, and only those two still open the Shop's own admin.
 
 ### Postponed: screens an agent works in
@@ -65,16 +71,19 @@ missing, in the order an order meets it:
    what keeps the China channel closed. The screen for them is built (3.4), and a draft
    of the text with questions for the scholar and the lawyer is in the Shop's
    `docs/handoff/china-order-terms-draft.md`. Only the owner can say that it is reviewed.
-2. A payment in parts or above the sum: the money is protected, and no purchase opens
-   until the owner can decide on it (3.4).
-3. Paying back an unused difference, an extra payment or a return after the purchase (3.4).
+2. Closed with 3.4, 2026-12-29 (PLAN S08.02b). Parts that reach the sum before the price
+   expires complete the order, because the buyer accepted its exact terms; what is above
+   the sum is a separate debt to the buyer. Late money never opens a purchase.
+3. An extra payment, an unused difference and an order cancelled before the purchase are
+   paid back in 3.4. How much goes back after the purchase is not decided by code: the
+   reviewed terms decide it (PLAN S08.03a), so it waits for the scholar and the lawyer.
 4. Reminders to confirm receipt after 24 and 72 hours (4.2).
 5. The checkout for a China product chosen in the catalog. Not in this plan.
 
 ## 4. The Shop works without the owner and without a chat
 
 - [ ] 4.1 [SHOP] Agents prepare orders under the same right: source, calculated quote, purchase task, cargo batch and tracking, without the customer's name, phone or address. The owner records what was bought, for how much and with which proof, from the panel, with a passkey. Verify: a test order exposes none; sending, confirming, buying and refunding are refused.
-  Built 2026-12-29, not released. The confirmed payment opens the purchase in the same write; the owner records the result once, or says that it is unclear, and then buying again stays closed. Agents got `order_list`, `order_get` and `order_save`. Verified: the Shop's test takes an order from the request to the handover through the real routes, in twelve variants, refund and cancellation included (`quote-checkout-agreement.test.ts`, `order-work.test.ts`); on the real local Shop an agent prepared the price, the owner bought in the panel with a passkey, and the agent brought the parcel to the warehouse. Open: the owner's iPhone.
+  Built and released 2026-12-29 (Shop PR 39, panel PR 552). The confirmed payment opens the purchase in the same write; the owner records the result once, or says that it is unclear, and then buying again stays closed. Agents got `order_list`, `order_get` and `order_save`. Verified: the Shop's test takes an order from the request to the handover through the real routes, in twelve variants, refund and cancellation included (`quote-checkout-agreement.test.ts`, `order-work.test.ts`); on the real local Shop an agent prepared the price, the owner bought in the panel with a passkey, and the agent brought the parcel to the warehouse. Open: the owner's iPhone.
 - [ ] 4.2 [SHOP] Scheduled turn: due source checks, daily, weekly and monthly report, alerts. Verify: works with AI unavailable, no repeat in one window. Turning the schedule on is the owner's step.
 - [ ] 4.3 [SHOP] Posts to the accounts the owner names, with price and stock checked again before posting. Verify: out of stock holds the post. Stays off until the accounts are named.
 - [ ] 4.4 [SHOP] A misspelled setting closes one feature and not the store; the operator guide works from a clean checkout. Verify: the store answers 200 with an unknown setting name.

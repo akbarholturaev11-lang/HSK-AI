@@ -44,7 +44,24 @@ const words={
   termsNote:'Қабул қилинмаган нархлар қайта юборилади.',endTerms:'Шартларни тўхтатиш',endTermsAsk:'Хитой нархини юбориш ёпилади. Тўланган буюртмалар давом этади.',termsStopped:'Шартлар тўхтатилди',
   parcels:'Қутилар',trackCode:'Трек рақами',carrier:'Карго',arrived:'Етиб келган',noShipments:'Жўнатма йўқ.',noParcels:'Қути йўқ.',warehouseReady:'Олиб кетишга тайёр',warehouseProof:'Омбор расми',giveBy:'Нима кўрсатиб олади',byPhone:'Телефон',byNamePhone:'Исм ва телефон',
   confirmReady:'Маҳсулот омборда ва олиб кетишга тайёр',handOver:'Мижозга топширилди',handoverProof:'Топшириш расми ёки имзоси',confirmHandover:'Маҳсулотни мижознинг ўзи олди',needProof:'Расмни танланг ва белгини қўйинг.',nothingToDo:'Ҳозир сиздан ҳеч нарса керак эмас.',deliveryElsewhere:'Карго билан етказиш келишуви дўконнинг ўз панелида.',
-  noReturns:'Қайтариш йўқ.',where:'Маҳсулот қаерда',proof:'Далил',proofGiven:'Берилган',proofNone:'Йўқ',askProof:'Далил сўраш',asked:'Далил сўралди',reviewed:'Кўриб чиқилди',reviewProof:'Хулоса ҳужжати',confirmReview:'Далилни кўриб чиқдим',refundElsewhere:'Пулни қайтариш ҳозирча дўконнинг ўз панелида.',refunded:'Қайтарилган пул',
+  noReturns:'Қайтариш йўқ.',where:'Маҳсулот қаерда',proof:'Далил',proofGiven:'Берилган',proofNone:'Йўқ',askProof:'Далил сўраш',asked:'Далил сўралди',reviewed:'Кўриб чиқилди',reviewProof:'Хулоса ҳужжати',confirmReview:'Далилни кўриб чиқдим',refunded:'Қайтарилган пул',afterPurchase:'Хариддан кейин қанча қайтишини кўриб чиқилган шартнома шартлари белгилайди.',
+  // money
+  payments:'Тўловлар',payment:'Тўлов',noPayments:'Тўлов йўқ.',noPayment:'Мижоз тўлов саҳифасини ҳали очмаган.',due:'Тўлаши керак',came:'Банкда тасдиқланган',short:'Етишмайди',extra:'Ортиқча тушган',account:'Ҳисоб',
+  receipts:'Мижоз чеки',noReceipts:'Мижоз ҳали чек юбормаган.',openFile:'Файлни очиш',receiptNew:'Текширилмаган',receiptCounted:'Ҳисобга олинган',receiptRefused:'Рад этилган',noFile:'Файл очилмайди.',
+  refuseReceipt:'Чекни рад этиш',refuseReceiptAsk:'Мижоз чекни қайта юборади.',receiptGone:'Чек рад этилди',
+  bankSaw:'Пул тушганини ёзиш',bankProof:'Банк кўчирмаси',bankSum:'Тушган сумма, сомони',bankRef:'Банк амали рақами',cameAt:'Тушган вақти (Душанбе)',sawInBank:'Шу ҳисобга тушганини банкда ўзим кўрдим',paySaved:'Тўлов ёзилди',
+  badBank:'Кўчирма, сумма, рақам ва вақтни киритинг, белгини қўйинг.',badRef:'Амал рақами лотин ҳарфи ва сонлардан иборат.',bankDiffers:'Бу амал аввал ёзилган ёки вақти мос эмас.',
+  wholeSum:'Сумма тўлиқ, харид очилади.',stillShort:'етишмайди. Қолгани келгунча пул мижозники бўлиб туради.',extraBack:'ортиқча, уни мижозга қайтарасиз.',tooLate:'Муддатдан кейин тушган. Харид очилмайди, пул мижозга қайтарилади.',
+  moneyBack:'Пул қайтариш',cancelledOrder:'Бекор қилинган',nothingOwed:'Қайтариладиган пул йўқ.',extraPayment:'Ортиқча тўланган',unusedLeft:'Хариддан қолган',noAccountKey:'Мижоз ҳисобини қабул қилиш калити ўрнатилмаган. Усиз бекор қилинган буюртма пули қайтарилмайди.',
+  toReturn:'Қайтариладиган пул',stepAccount:'Мижоз ҳисобини кутяпти',stepCheck:'Ҳисобни текширинг',stepApprove:'Тасдиқланг',stepTransfer:'Ўтказиб, ёзинг',noMoneyCame:'Бу буюртмага пул тушмаган.',
+  checkHint:'Тўлиқ рақамни мижоздан сўранг.',approveHint:'Аввал тасдиқланг, кейин банкда ўтказинг.',transferHint:'Банкда ўтказганингиздан кейин ёзинг.',waitsAccount:'Мижоз пул қайтадиган ҳисобини ёзиши керак.',
+  checkAccount:'Ҳисобни текшириш',bankName:'Банк номи',fullAccount:'Тўлиқ ҳисоб ёки карта рақами',accountProof:'Ҳисоб эгаси кўринган расм',buyerAsked:'Мижоз айнан шу ҳисобни сўраган',accountDiffers:'Мижоз ёзган ҳисобга мос келмади.',accountChecked:'Ҳисоб текширилди',badAccount:'Банк, рақам ва расмни киритинг, белгини қўйинг.',
+  approveRefund:'Қайтаришни тасдиқлаш',refundApproved:'Тасдиқланди, энди банкда ўтказинг',recordTransfer:'Ўтказмани ёзиш',transferProof:'Ўтказма чеки',sentAt:'Ўтказилган вақти (Душанбе)',lastFour:'Мижоз ҳисобининг охирги 4 белгиси',iSent:'Пулни мижозга ўзим ўтказдим',refundSaved:'Қайтарилгани ёзилди',badTransfer:'Чек, рақам, вақт ва ҳисобни киритинг, белгини қўйинг.',transferDiffers:'Сумма, вақт ёки ҳисоб мос келмади.',
+  accounts:'Қабул ҳисоблари',noAccounts:'Ҳисоб йўқ. Ҳисобсиз Хитой тўлови очилмайди.',works:'Ишлаяпти',shut:'Ёпиқ',addAccount:'Ҳисоб қўшиш',owner:'Эгасининг номи',accountNumber:'Ҳисоб ёки карта рақами',accountHint:'Аввал ёпиқ қўшилади, кейин очасиз.',accountAdded:'Ҳисоб қўшилди',badMethod:'Банк, эгаси ва рақамни киритинг.',
+  openAccount:'Ҳисобни очиш',closeAccount:'Ҳисобни ёпиш',closeAccountAsk:'Янги тўловлар бу ҳисобга юборилмайди. Юборилган тўловларни кейин ҳам текширасиз.',bankPermit:'Банк рухсати ҳужжати',permitUntil:'Рухсат қайси кунгача',collectingOff:'Шартномада «Тўловни ўз ҳисобимга қабул қиламан» белгиланмаган, тўлов очилмайди.',permitHint:'Рухсат тугаса, тўлов очилмайди.',checkedNumber:'Банк ва рақамни текширдим',forShop:'Банк дўкон тўловларига рухсат берган',accountOpened:'Ҳисоб очилди',accountClosed:'Ҳисоб ёпилди',badPermit:'Ҳужжат, муддат ва икки белги керак.',nameDiffers:'Ҳисоб эгаси шартнома шартларидаги сотувчи билан бир хил бўлсин.',
+  limits:'Пул чегаралари',budget:'Бюджет, сомони',reserve:'Тегилмайдиган захира, сомони',minMargin:'Энг кам фойда, %',targetMargin:'Мақсад фойда, %',limitsHint:'Бюджет ва захирасиз Хитой тўлови очилмайди.',limitsSaved:'Чегаралар сақланди',badLimits:'Сонларни текширинг: энг кам фойда мақсаддан катта бўлмасин.',shortage:'Мажбуриятларни қоплашга пул етмаяпти.',
+  ledger:'Ҳисоб дафтари',noEntries:'Бу даврда ёзув йўқ.',days7:'7 кун',days30:'30 кун',days90:'90 кун',cashOnly:'Касса',debts:'Қарзлар',costs:'Харажат',more:'Яна',proofMissing:'Далил йўқ',
+  workTime:'Иш вақтим',workHours:'Шу ҳафта неча соат',hourValue:'Бир соат қиймати, сомони',weekCost:'Ҳафта қиймати',workHint:'Бу харажат эмас, фақат ўзингиз учун ҳисоб.',badHours:'Соатни 0 дан 168 гача ёзинг.',earlier:'Олдинги ҳафта',later:'Кейинги ҳафта',weekOf:'Ҳафта',
   noLetters:'Очиқ хат йўқ.',answer:'Жавобингиз',sendAnswer:'Жавоб бериш',answered:'Жавоб юборилди',shortAnswer:'Жавоб ёзинг.',openLetters:'Очиқ',closedLetters:'Ёпилган',letterGone:'Бу хат аллақачон ёпилган.',
 };
 const blockers={custom_scope:'Бу маҳсулот умумий каталогга кирмайди.',no_active_category:'Бўлим танланмаган.',prohibited_or_unlawful_goods:'Маҳсулот қоидаларга мос эмас.',
@@ -67,6 +84,10 @@ const custodyStates={booked:'Банд қилинган',supplier_warehouse:'Хи
 const returnReasons={cancel_before_purchase:'Хариддан олдин бекор қилиш',delay_or_non_delivery:'Кечиккан ёки етмаган',defect_or_damaged:'Нуқсон ёки шикаст',wrong_or_missing_item:'Нотўғри ёки етишмаган',other_lawful_remedy:'Бошқа сабаб'};
 const returnPlaces={pre_purchase:'Ҳали сотиб олинмаган',in_transit:'Йўлда',at_warehouse:'Омборда',received:'Мижозда'};
 const returnStates={active:['Кўриб чиқилмоқда','amber'],unknown_reconciling:['Ўтказма текшириляпти','red'],closed:['Ёпилган','gray'],refunded:['Қайтарилган','green']};
+const refusals={unreadable_image:'Расм ўқилмайди',amount_mismatch:'Сумма мос эмас',wrong_account:'Бошқа ҳисоб',missing_reference:'Амал рақами йўқ',duplicate_screenshot:'Такрор юборилган',not_found_in_bank_yet:'Банкда ҳали йўқ'};
+const payStates={awaiting_transfer:['Кутиляпти','gray'],receipt_submitted_pending_owner:['Чекни текширинг','amber'],verified_paid:['Тасдиқланган','green'],expired_unpaid:['Муддати ўтган','gray']};
+const refundSteps={account:'stepAccount',check:'stepCheck',approve:'stepApprove',transfer:'stepTransfer'};
+const entries={cash:'Касса',customer_advance_liability:'Мижоз бўнаги',agency_principal_liability:'Мижоз пули',agency_principal_expense:'Мижоз пулидан харажат',inventory:'Товар',receivable:'Олинадиган пул',recognized_revenue:'Тушум',agency_fee_revenue:'Хизмат ҳақи',cogs:'Таннарх',seller_freight_expense:'Карго харажати',operating_expense:'Иш харажати',refund_liability:'Қайтариладиган пул',supplier_recovery:'Сотувчи қайтаргани',informational:'Маълумот'};
 const moves={intake:'Қабул қилинди',reserve:'Банд қилинди',release_reserve:'Банддан олинди',consume:'Берилди',return_restore:'Қайтди',freeze:'Баҳсли деб ажратилди'};
 const HOUR=3600000,PHOTO_TYPES=['image/jpeg','image/png','image/webp'],MAX_PHOTO=10*1024*1024,SIDE=1080;
 
@@ -104,12 +125,13 @@ window.HSKAI_ADMIN_SHOP=ui=>{
   // A write keeps its key until the Shop has answered, so pressing the same
   // button after a lost answer finds the first result and does nothing twice.
   // `exact` is for an action whose approval the Shop spends inside its own write:
-  // there the passkey covers the body as it is.
+  // there the passkey covers the body as it is, or `covers` when a private field
+  // is only compared. `create` is for a new record: the key is part of what is approved.
   async function write(path,body,approve=null){
     const id=path+JSON.stringify(body),key=attempts.get(id)||crypto.randomUUID().replaceAll('-','');
     attempts.set(id,key);
     const headers={'Idempotency-Key':key};
-    if(approve)headers['X-Step-Up-Receipt']=await ui.approve(approve.action,approve.target,approve.exact?body:{purpose:'panel_approval',operation_key:key,body});
+    if(approve)headers['X-Step-Up-Receipt']=await ui.approve(approve.action,approve.target,approve.exact?approve.covers??body:{purpose:approve.create?'guarded_create':'panel_approval',operation_key:key,body});
     try{const data=await ui.api(path,{method:'POST',body,headers});attempts.delete(id);return data;}
     catch(error){if(error.status>=400&&error.status<500)attempts.delete(id);throw error;}
   }
@@ -260,7 +282,7 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     return `${viewChips('orderView',[['requests','requests'],['going','going'],['done','done']],orderView)}<div id="shopOrderList">${orderRows()}</div>
       ${part('tools',`<div class="management-list">${row(w('letters'),'letters',{glyph:'mega'})}${row(w('returnsTitle'),'returns',{glyph:'shield'})}${row(w('shipments'),'shipments',{glyph:'box'})}</div>`)}`;
   }
-  let rateBack=null,termsBack=null,contract=null;
+  let rateBack=null,termsBack=null,contract=null,paying=null,payBack=null,returnsBack=null,refundTo=null,methods=[],sellerTerms=null,limit=null,book=null,worked=null;
   const DOCS=['application/pdf',...PHOTO_TYPES],isDoc=picked=>!!picked&&DOCS.includes(picked.type)&&picked.size<=MAX_PHOTO;
   const tick=(id,label,on=false)=>`<label class="management-check"><input type="checkbox" id="${id}" ${on?'checked':''}>${esc(w(label))}</label>`;
   const purchaseAt=()=>'/custom-commerce/purchases/'+encodeURIComponent(order.order.order_ref);
@@ -282,7 +304,7 @@ window.HSKAI_ADMIN_SHOP=ui=>{
   function quotePart({issuance,draft,quoted,order:item,terms}){
     const route=issuance?.routes[0],paid=item.to_purchase||item.payment_state==='verified_paid';
     if(route)return part('quote',`${issuance.routes.length>1?choose('shopRoute','pickup',issuance.routes.map((one,index)=>[String(index),`${one.locality_tj} · ${one.pickup_point_name}`]),'0'):''}<div class="shop-lines">${line('goodsCost',somoni(route.supplier_tjs_minor))}${line('freight',route.freight_mode==='carrier_direct'?w('freightDirect'):somoni(route.freight_tjs_minor))}${line('serviceFee',somoni(draft?.service_fee_minor))}${line('total',somoni(draft?.tentative_total_minor),true)}</div>`);
-    if(quoted?.quote_status&&quoted.quote_status!=='superseded')return part('quote',`<div class="shop-lines">${line('serviceFee',somoni(quoted.service_fee_tjs_minor))}${line(paid?'totalPaid':'total',somoni(quoted.total_minor),true)}${quoted.expires_at&&!paid?line('validTill',date(quoted.expires_at)):''}</div>`);
+    if(quoted?.quote_status&&quoted.quote_status!=='superseded')return part('quote',`<div class="shop-lines">${line('serviceFee',somoni(quoted.service_fee_tjs_minor))}${line(paid?'totalPaid':'total',somoni(quoted.total_minor),true)}${quoted.expires_at&&!paid?line('validTill',date(quoted.expires_at)):''}</div>${quoted.quote_status==='accepted'?button('payment','payment','soft','order:'+item.order_ref):''}`);
     if(!early.includes(item.order_status))return '';
     // Without the reviewed terms nothing else about the price matters yet.
     if(terms?.state!=='active')return part('quote',`<p class="source-note">${esc(w('termsMissing'))}</p>${button('addTerms','terms','soft','order')}`);
@@ -387,6 +409,32 @@ window.HSKAI_ADMIN_SHOP=ui=>{
   }
   const latin={а:'a',б:'b',в:'v',г:'g',ғ:'g',д:'d',е:'e',ё:'yo',ж:'j',з:'z',и:'i',ӣ:'i',й:'y',к:'k',қ:'q',л:'l',м:'m',н:'n',о:'o',п:'p',р:'r',с:'s',т:'t',у:'u',ӯ:'u',ф:'f',х:'kh',ҳ:'h',ц:'ts',ч:'ch',ҷ:'j',ш:'sh',щ:'sch',ы:'y',э:'e',ю:'yu',я:'ya'};
   const slug=title=>(([...title.toLowerCase()].map(ch=>latin[ch]??ch).join('').replace(/[^a-z0-9]+/g,'-').replace(/^-+|-+$/g,'').slice(0,60).replace(/-+$/,'')||'tovar')+'-'+crypto.randomUUID().slice(0,4));
+
+  // What the owner sees in the bank is Dushanbe time, wherever the phone is.
+  const bankTime=at=>new Date(at+5*HOUR).toISOString().slice(0,16);
+  // The field knows minutes: the running minute means now, the same now on a second press.
+  const fromBank=text=>{if(!/^\d{4}-\d\d-\d\dT\d\d:\d\d$/.test(text))return null;
+    const start=Date.parse(text+':00+05:00'),id='minute'+text;
+    if(Date.now()-start>=0&&Date.now()-start<60000&&!attempts.has(id))attempts.set(id,new Date().toISOString());
+    return attempts.get(id)??new Date(start).toISOString();};
+  const bankRef=()=>{const text=value('shopBankRef');if(text&&!/^[A-Za-z0-9._ /:-]{4,120}$/.test(text))throw Object.assign(new Error('form'),{shopText:w('badRef')});return text;};
+  const bankFields=(proof,time)=>file('shopBankDoc',proof,DOCS.join(','))+input('shopBankRef','bankRef','','maxlength="120" autocomplete="off" autocapitalize="characters"')+input('shopBankTime',time,'',`type="datetime-local" max="${bankTime(Date.now())}"`);
+  // A refusal of what was typed keeps the form open and says what is wrong.
+  const unless=(text,task)=>task.catch(error=>{if(error?.message==='state_conflict')throw Object.assign(new Error('form'),{shopText:w(text)});throw error;});
+  const at=suffix=>'•••• '+suffix;
+  // What the Shop will do with this sum, before Face ID.
+  function forecast(){
+    const box=$('shopForecast');if(!box||!paying)return;
+    const amount=minor(value('shopBankSum')),time=fromBank(value('shopBankTime')),rest=paying.remaining_minor;
+    box.textContent=!amount?'':paying.refund_approved||!rest?`${somoni(amount)} ${w('extraBack')}`
+      :paying.payment_state==='expired_unpaid'||time&&Date.parse(time)>=Date.parse(paying.expires_at)?w('tooLate')
+      :amount<rest?`${somoni(rest-amount)} ${w('stillShort')}`:w('wholeSum')+(amount>rest?` ${somoni(amount-rest)} ${w('extraBack')}`:'');
+  }
+  const debtRow=item=>row(somoni(item.amount_minor),'payback',{arg:item.id,glyph:'wallet',note:`${w(item.kind==='extra_payment'?'extraPayment':'unusedLeft')} · ${item.order_ref}`});
+  const readMoneyBack=()=>ui.api('/custom-commerce/money-back');
+  const entryRow=item=>`<div class="management-row"><strong>${esc(entries[item.category]??w('unknown'))}<small>${esc(date(item.effective_at))}</small></strong><span class="shop-sum ${item.amount_minor<0?'is-out':''}">${esc(item.amount_minor===null?w('proofMissing'):(item.amount_minor>0?'+':'−')+somoni(Math.abs(item.amount_minor)))}</span></div>`;
+  const readLedger=(arg,offset=0)=>{const [days,filter]=arg.split(':');return ui.api(`/finance/shop-ledger?days=${days}&currency=TJS&filter=${filter}&offset=${offset}`);};
+  const percent=text=>/^\d{1,2}([.,]\d{1,2})?$/.test(text)?Math.round(Number(text.replace(',','.'))*100):null;
 
   const verbs={
     filter:arg=>{filter=arg;redrawList();},
@@ -604,15 +652,138 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     // ---------------------------------------------------------- returns
     returns:(arg='active')=>sheet(w('returnsTitle'),()=>ui.api('/return-cases?view='+arg),data=>{returned=data.items;returnView=arg;
       return `${viewChips('returns',[['active','going'],['history','done']],arg)}${list(returned.map(item=>{const [label,tone]=returnStates[item.status]??[w('unknown'),'gray'];return row(item.title_tj||item.title_ru||item.order_ref,'returnCase',{arg:item.case_ref,glyph:'shield',note:returnReasons[item.reason_code]??item.reason_code,pill:label,tone});}),'noReturns')}`;}),
-    returnCase:arg=>{const item=returned.find(one=>one.case_ref===arg);if(!item)return;
-      return sheet(w('returnsTitle'),()=>ui.api(`/return-cases/${arg}/review`),data=>{returnCase={...item,review:data.case_review};
-        const money=data.refund||data.destination||data.eligible;
-        return {title:item.order_ref,body:`<div class="shop-lines">${line('rejectReason',returnReasons[item.reason_code]??item.reason_code)}${line('count',String(item.quantity))}${line('where',returnPlaces[item.custody_state]??w('unknown'))}${line('proof',w(item.evidence_status==='provided'?'proofGiven':'proofNone'))}${item.verified_refunded_minor?line('refunded',somoni(item.verified_refunded_minor)):''}</div>
-          ${data.case_review.decision?`<p class="source-note">${esc(w(data.case_review.decision==='needs_evidence'?'asked':'reviewed'))}</p>`:''}${money&&data.case_review.status==='active'?`<p class="source-note">${esc(w('refundElsewhere'))}</p>${ui.adminLink('refunds')}`:''}
-          ${data.case_review.status==='active'&&data.case_review.decision!=='needs_evidence'?button('askProof','askProof'):''}${problem}`,foot:data.case_review.status==='active'?button('reviewed','reviewCase','primary'):''};},{back:()=>verbs.returns(returnView)});},
+    returnCase:(arg,control)=>{const ref=arg.replace('money:','');
+      if(control)returnsBack=arg===ref?()=>verbs.returns(returnView):()=>verbs.moneyBack();
+      return sheet(w('returnsTitle'),async()=>{
+        const pick=view=>ui.api('/return-cases?view='+view).then(({items})=>items.find(one=>one.case_ref===ref));
+        const [data,back,item]=await Promise.all([ui.api(`/return-cases/${ref}/review`),readMoneyBack(),returned.find(one=>one.case_ref===ref)??pick('active').then(found=>found??pick('history'))]);
+        if(!item)throw new Error('missing');
+        return {...item,...data,review:data.case_review,ready:back.accounts_ready,owed:back.cancelled.find(one=>one.case_ref===ref)??null};
+      },data=>{returnCase=data;const {review,refund,destination,eligible,owed}=data,open=review.status==='active',sum=refund?.amount_minor??eligible?.amount_minor??owed?.amount_minor,suffix=(refund??destination??eligible)?.account_suffix;
+        const facts=`<div class="shop-lines">${line('rejectReason',returnReasons[data.reason_code]??data.reason_code)}${line('count',String(data.quantity))}`;
+        // A buyer who cancelled before the purchase is only paid back.
+        if(data.route==='pre_purchase_cancellation'){
+          const paid=refund?.status==='verified_refund',step=paid||!owed?null:owed.step;
+          const hint=paid?'':!owed?'noMoneyCame':step==='account'?data.ready?'waitsAccount':'noAccountKey':{check:'checkHint',approve:'approveHint',transfer:'transferHint'}[step];
+          return {title:data.order_ref,body:`${facts}${suffix?line('account',at(suffix)):''}${sum?line(paid?'refunded':'toReturn',somoni(sum),true):''}</div>${hint?`<p class="source-note">${esc(w(hint))}</p>`:''}${problem}`,
+            foot:!open||paid?'':step==='check'&&destination?button('checkAccount','checkAccount','primary'):step==='approve'&&eligible?button('approveRefund','approveRefund','primary'):step==='transfer'&&refund?.can_record_transfer?button('recordTransfer','recordTransfer','primary'):''};
+        }
+        return {title:data.order_ref,body:`${facts}${line('where',returnPlaces[data.custody_state]??w('unknown'))}${line('proof',w(data.evidence_status==='provided'?'proofGiven':'proofNone'))}${data.verified_refunded_minor?line('refunded',somoni(data.verified_refunded_minor)):''}</div>
+          ${review.decision?`<p class="source-note">${esc(w(review.decision==='needs_evidence'?'asked':'reviewed'))}</p>`:''}${open?`<p class="source-note">${esc(w('afterPurchase'))}</p>`:''}
+          ${open&&review.decision!=='needs_evidence'?button('askProof','askProof'):''}${problem}`,foot:open?button('reviewed','reviewCase','primary'):''};},{back:returnsBack});},
     askProof:(_,control)=>run(control,async()=>{await write(`/return-cases/${returnCase.case_ref}/review`,{expected_revision:returnCase.review.revision,decision:'needs_evidence'});notice(w('asked'));await verbs.returnCase(returnCase.case_ref);}),
     reviewCase:()=>form('reviewed',file('shopParcelDoc','reviewProof',[...PHOTO_TYPES,'application/pdf'].join(','))+sure('confirmReview'),'reviewNow','reviewed','primary',()=>verbs.returnCase(returnCase.case_ref)),
     reviewNow:(_,control)=>run(control,async()=>{const evidence_ref=await parcelProof('supplier_document');await write(`/return-cases/${returnCase.case_ref}/review`,{expected_revision:returnCase.review.revision,decision:'remedy_reviewed',evidence_ref,confirmed_case_evidence:true});notice(w('saved'));await verbs.returnCase(returnCase.case_ref);}),
+
+    // ---------------------------------------------------------- payments
+    payments:()=>sheet(w('payments'),()=>ui.api('/custom-commerce/payments'),({items})=>list(items.map(item=>{
+      const part=item.verified_minor&&item.payment_state!=='verified_paid',[label,tone]=part?[w('short'),'amber']:payStates[item.payment_state]??[w('unknown'),'gray'];
+      return row(item.order_ref,'payment',{arg:'list:'+item.order_ref,glyph:'wallet',note:somoni(item.due_minor),pill:label,tone});}),'noPayments')),
+    payment:(arg,control)=>{const cut=arg.indexOf(':'),from=arg.slice(0,cut),ref=arg.slice(cut+1);
+      if(control)payBack=from==='order'?backToOrder:from==='list'?()=>verbs.payments():null;
+      return sheet(w('payment'),()=>ui.api('/custom-commerce/payments/'+encodeURIComponent(ref)).catch(error=>{if(error.status===404)return null;throw error;}),data=>{
+        if(!data){paying=null;return `<p class="source-note">${esc(w('noPayment'))}</p>`;}
+        paying={...data.payment,receipts:data.receipts};const {payment}=data;
+        const receipts=data.receipts.map(item=>{const waits=item.status==='pending_owner_verification',refused=refusals[item.reason_code];
+          const [label,tone]=waits?['receiptNew','amber']:item.status==='verified_credited'?['receiptCounted','green']:['receiptRefused','gray'];
+          return `<div class="shop-receipt">${item.evidence_id?item.content_type?.startsWith('image/')?img(item.evidence_id,'is-full'):button('openFile','openFile','soft',item.evidence_id):`<p class="source-note">${esc(w('noFile'))}</p>`}
+            <div class="shop-head"><span class="pill ${tone}">${esc(w(label))}</span><small>${esc([refused,date(item.submitted_at)].filter(Boolean).join(' · '))}</small></div>${waits?button('refuseReceipt','refuseReceipt','danger',item.id):''}</div>`;}).join('');
+        return {title:payment.order_ref,body:`${payment.title?`<p class="shop-request">${esc(payment.title)}</p>`:''}<div class="shop-lines">${line('due',somoni(payment.due_minor),true)}${payment.received_minor?line('came',somoni(payment.received_minor)):''}${payment.received_minor&&payment.remaining_minor?line('short',somoni(payment.remaining_minor)):''}${payment.extra_minor?line('extra',somoni(payment.extra_minor)):''}${line('account',`${payment.bank_name} ${at(payment.account_suffix)}`)}${payment.payment_state==='verified_paid'?'':line('validTill',date(payment.expires_at))}</div>
+          ${part('receipts',receipts||`<p class="source-note">${esc(w('noReceipts'))}</p>`)}${problem}`,foot:button('bankSaw','bankSaw',payment.remaining_minor&&!payment.refund_approved?'primary':'')};
+      },{back:payBack});},
+    openFile:(arg,control)=>run(control,async()=>{const {blob,url}=await picture(arg),link=document.createElement('a');link.href=url;link.download=`${arg}.${blob.type.split('/')[1]||'pdf'}`;link.click();}),
+    refuseReceipt:arg=>{paying.refusing=arg;form('refuseReceipt',`${choose('shopRefusal','rejectReason',Object.entries(refusals),'unreadable_image')}<p class="source-note">${esc(w('refuseReceiptAsk'))}</p>`,'refuseReceiptNow','refuseReceipt','danger',()=>verbs.payment('same:'+paying.order_ref));},
+    refuseReceiptNow:(_,control)=>run(control,async()=>{const item=paying.receipts.find(one=>one.id===paying.refusing);
+      await write(`/custom-commerce/payments/${encodeURIComponent(paying.order_ref)}/receipts/${item.id}/reject`,{expected_revision:item.revision,reason_code:value('shopRefusal')},{action:'payment.reject_receipt',target:item.id});
+      notice(w('receiptGone'));await verbs.payment('same:'+paying.order_ref);void ui.refresh();}),
+    bankSaw:()=>{const rest=paying.refund_approved?0:paying.remaining_minor;
+      form('bankSaw',`<div class="shop-lines">${line('account',`${paying.bank_name} ${at(paying.account_suffix)}`)}${line('due',somoni(paying.due_minor))}</div>
+        ${input('shopBankSum','bankSum',rest?String(rest/100):'','inputmode="decimal" autocomplete="off"')}${bankFields('bankProof','cameAt')}<p class="source-note" id="shopForecast" role="status"></p>${tick('shopSure','sawInBank')}`,'saveBank','approve','primary',()=>verbs.payment('same:'+paying.order_ref));forecast();},
+    saveBank:(_,control)=>run(control,async()=>{const amount_minor=minor(value('shopBankSum')),chosen=$('shopBankDoc')?.files?.[0],bank_reference=bankRef(),received_at=fromBank(value('shopBankTime'));
+      if(!amount_minor||!isDoc(chosen)||!bank_reference||!received_at||!$('shopSure').checked)throw Object.assign(new Error('form'),{shopText:w('badBank')});
+      if(Date.parse(received_at)>Date.now()||Date.parse(received_at)+60000<=Date.parse(paying.issued_at))throw Object.assign(new Error('form'),{shopText:w('bankDiffers')});
+      const statement_evidence=await upload('payment_receipt',chosen,fileKey(chosen,'bank')),waiting=paying.receipts.filter(item=>item.status==='pending_owner_verification');
+      // The oldest picture that waits is the one this money answers.
+      const body={expected_revision:paying.revision,statement_evidence,bank_reference,amount_minor,received_at:received_at<paying.issued_at?paying.issued_at:received_at,receiving_version:paying.receiving_version,account_suffix:paying.account_suffix,
+        actual_bank_entry_verified:true,...(waiting.length?{receipt_id:waiting.at(-1).id}:{})};
+      await unless('bankDiffers',write(`/custom-commerce/payments/${encodeURIComponent(paying.order_ref)}/bank-review`,body,{action:'payment.reconcile_bank',target:paying.instruction_id,exact:true}));
+      notice(w('paySaved'));await verbs.payment('same:'+paying.order_ref);void ui.refresh();}),
+
+    // ---------------------------------------------------------- money that goes back
+    moneyBack:()=>sheet(w('moneyBack'),readMoneyBack,data=>`${data.accounts_ready?'':`<p class="alert" role="alert">${esc(w('noAccountKey'))}</p>`}${list([...data.owed.map(debtRow),
+      ...data.cancelled.map(item=>row(somoni(item.amount_minor),'returnCase',{arg:'money:'+item.case_ref,glyph:'shield',note:`${w('cancelledOrder')} · ${item.order_ref}`,pill:w(refundSteps[item.step]??'unknown'),tone:item.step==='account'?'gray':'amber'}))],'nothingOwed')}`),
+    payback:arg=>sheet(w('moneyBack'),()=>readMoneyBack().then(({owed})=>owed.find(item=>item.id===arg)??null),item=>{paying={debt:item};
+      if(!item)return `<p class="source-note">${esc(w('nothingOwed'))}</p>`;
+      return {title:item.order_ref,body:`<div class="shop-lines">${line('rejectReason',w(item.kind==='extra_payment'?'extraPayment':'unusedLeft'))}${line('toReturn',somoni(item.amount_minor),true)}</div>
+        <form class="shop-form"><p class="source-note">${esc(w('transferHint'))}</p>${input('shopSuffix','lastFour','','maxlength="4" autocomplete="off"')}${bankFields('transferProof','sentAt')}${tick('shopSure','iSent')}${problem}</form>`,foot:button('recordTransfer','savePayback','primary')};},{back:()=>verbs.moneyBack()}),
+    savePayback:(_,control)=>run(control,async()=>{const {debt}=paying,chosen=$('shopBankDoc')?.files?.[0],bank_reference=bankRef(),paid_at=fromBank(value('shopBankTime')),account_suffix=value('shopSuffix');
+      if(!isDoc(chosen)||!bank_reference||!paid_at||!/^[A-Za-z0-9]{4}$/.test(account_suffix)||!$('shopSure').checked)throw Object.assign(new Error('form'),{shopText:w('badTransfer')});
+      const evidence_ref=await upload('payment_receipt',chosen,fileKey(chosen,'payback'));
+      await unless('transferDiffers',write('/custom-commerce/money-back/'+debt.id,{amount_minor:debt.amount_minor,account_suffix,bank_reference,paid_at,evidence_ref,confirmed_actual_outgoing_bank_transfer:true},{action:'refund.record_payback',target:debt.id,create:true}));
+      notice(w('refundSaved'));await verbs.moneyBack();void ui.refresh();}),
+    checkAccount:()=>form('checkAccount',`<div class="shop-lines">${line('account',at(returnCase.destination.account_suffix))}</div>${input('shopBank','bankName','','maxlength="80" autocomplete="off"')}${input('shopAccount','fullAccount','','maxlength="48" autocomplete="off"')}
+      ${file('shopBankDoc','accountProof',DOCS.join(','))}${tick('shopSure','buyerAsked')}`,'saveAccountCheck','checkAccount','primary',()=>verbs.returnCase(returnCase.case_ref)),
+    saveAccountCheck:(_,control)=>run(control,async()=>{const chosen=$('shopBankDoc')?.files?.[0],bank_name=value('shopBank'),bank_account=value('shopAccount'),{destination,case_ref}=returnCase;
+      if(!isDoc(chosen)||bank_name.length<2||!/^[A-Za-z0-9]{8,34}$/.test(bank_account.replace(/[ -]/g,''))||!$('shopSure').checked)throw Object.assign(new Error('form'),{shopText:w('badAccount')});
+      const bank_statement_proof=await upload('payment_receipt',chosen,fileKey(chosen,'account'));
+      await unless('accountDiffers',write(`/return-cases/${case_ref}/refund-destination-review`,{destination_version:destination.version,expected_revision:destination.revision,bank_statement_proof,confirmed_customer_requested_destination:true,bank_account,bank_name},{action:'refunds.destination_review',target:case_ref}));
+      // Typed once: the same account is needed again when the transfer is written down.
+      refundTo={case_ref,bank_name,bank_account};notice(w('accountChecked'));await verbs.returnCase(case_ref);}),
+    approveRefund:(_,control)=>run(control,async()=>{const {eligible,case_ref}=returnCase;
+      await write(`/return-cases/${case_ref}/refund-approval`,{expected_revision:eligible.case_revision,destination_version:eligible.destination_version,destination_revision:eligible.destination_revision,confirmed_customer_destination_and_whole_unused_deposit:true},{action:'refund.approve_reviewed_return',target:case_ref,exact:true});
+      notice(w('refundApproved'));await verbs.returnCase(case_ref);void ui.refresh();}),
+    recordTransfer:()=>{const {refund,case_ref}=returnCase,known=refundTo?.case_ref===case_ref?refundTo:null;
+      form('recordTransfer',`<div class="shop-lines">${line('account',at(refund.account_suffix))}${line('toReturn',somoni(refund.amount_minor),true)}</div>${input('shopBank','bankName',known?.bank_name,'maxlength="80" autocomplete="off"')}${input('shopAccount','fullAccount',known?.bank_account,'maxlength="48" autocomplete="off"')}
+        ${bankFields('transferProof','sentAt')}${tick('shopSure','iSent')}`,'saveTransfer','recordTransfer','primary',()=>verbs.returnCase(case_ref));},
+    saveTransfer:(_,control)=>run(control,async()=>{const {refund,case_ref}=returnCase,chosen=$('shopBankDoc')?.files?.[0],bank_reference=bankRef(),occurred_at=fromBank(value('shopBankTime')),bank_name=value('shopBank'),bank_account=value('shopAccount');
+      if(!isDoc(chosen)||!bank_reference||!occurred_at||bank_name.length<2||!/^[A-Za-z0-9]{8,34}$/.test(bank_account.replace(/[ -]/g,''))||!$('shopSure').checked)throw Object.assign(new Error('form'),{shopText:w('badTransfer')});
+      const statement_evidence=await upload('payment_receipt',chosen,fileKey(chosen,'refund'));
+      const covers={expected_revision:refund.revision,receiving_destination_version:refund.destination_version,statement_evidence,bank_reference,bank_amount_minor:refund.amount_minor,account_suffix:refund.account_suffix,occurred_at,confirmed_actual_outgoing_bank_transfer:true};
+      await unless('transferDiffers',write(`/return-cases/${case_ref}/refunds/${refund.id}/transfer`,{...covers,bank_account,bank_name},{action:'refund.record_reviewed_transfer',target:refund.id,exact:true,covers}));
+      refundTo=null;notice(w('refundSaved'));await verbs.returnCase(case_ref);void ui.refresh();}),
+
+    // ---------------------------------------------------------- receiving accounts
+    accounts:()=>sheet(w('accounts'),()=>Promise.all([ui.api('/receiving-methods?include=permit'),ui.api('/receiving-methods/activation-policy'),ui.api('/checkout-terms')]),([found,{policy},{terms}])=>{methods=found.methods;sellerTerms=policy;
+      
+      // A payment opens only while the bank's permission outlives the price.
+      return list(methods.map(item=>{const over=item.active&&Date.parse(item.permit_until)<=Date.now();
+        return row(item.bank_name,'accountState',{arg:item.id,glyph:'wallet',note:[item.account_or_card,item.active&&item.permit_until?`${w('until')}: ${date(item.permit_until)}`:''].filter(Boolean).join(' · '),pill:w(over?'expired':item.active?'works':'shut'),tone:over?'amber':item.active?'green':'gray'});}),'noAccounts')+(policy&&!terms?.payment_collection_approved?`<p class="alert" role="alert">${esc(w('collectingOff'))}</p>`:'');},{foot:button('addAccount','addAccount','primary')}),
+    addAccount:()=>form('addAccount',`${input('shopBank','bankName','','maxlength="120" autocomplete="off"')}${input('shopHolder','owner',sellerTerms?.seller_legal_name,'maxlength="160" autocomplete="off"')}${input('shopAccount','accountNumber','','maxlength="80" autocomplete="off"')}<p class="source-note">${esc(w('accountHint'))}</p>`,'saveAccount','save','primary',()=>verbs.accounts()),
+    saveAccount:(_,control)=>run(control,async()=>{const body={bank_name:value('shopBank'),recipient_name:value('shopHolder'),account_or_card:value('shopAccount')};
+      if(body.bank_name.length<2||body.recipient_name.length<2||!/^[A-Za-z0-9 .-]{8,80}$/.test(body.account_or_card))throw Object.assign(new Error('form'),{shopText:w('badMethod')});
+      await write('/receiving-methods/drafts',body,{action:'receiving.prepare_draft',target:'shop-receiving-draft',create:true});notice(w('accountAdded'));await verbs.accounts();}),
+    accountState:arg=>{const item=methods.find(one=>one.id===arg);if(!item)return;paying={method:item};
+      const back=()=>verbs.accounts(),head=`<div class="shop-lines">${line('account',`${item.bank_name} ${item.account_or_card}`)}</div>`;
+      if(item.active)return form('closeAccount',`${head}<p>${esc(w('closeAccountAsk'))}</p>`,'closeAccount','closeAccount','danger',back);
+      if(!sellerTerms)return place(w('openAccount'),`<div class="shop-page">${head}<p class="source-note">${esc(w('termsMissing'))}</p>${button('addTerms','terms','soft','settings')}</div>`,'',back);
+      form('openAccount',`${head}${file('shopPermit','bankPermit',DOCS.join(','))}${input('shopPermitUntil','permitUntil','',`type="date" min="${dayOf(Date.now()+24*HOUR)}" max="${dayOf(sellerTerms.valid_until)}"`)}<p class="source-note">${esc(w('permitHint'))}</p>${tick('shopSure','checkedNumber')}${tick('shopForShop','forShop')}`,'openAccount','openAccount','primary',back);},
+    openAccount:(_,control)=>run(control,async()=>{const {method}=paying,chosen=$('shopPermit')?.files?.[0],day=value('shopPermitUntil');
+      if(!isDoc(chosen)||!day||!$('shopSure').checked||!$('shopForShop').checked)throw Object.assign(new Error('form'),{shopText:w('badPermit')});
+      const bank_authorization_ref=await upload('supplier_document',chosen,fileKey(chosen,'permit')),end=Date.parse(day+'T23:59:00'),last=Date.parse(sellerTerms.valid_until);
+      await unless('nameDiffers',write(`/receiving-methods/${method.id}/state`,{state:'active',expected_revision:method.revision,policy_version:sellerTerms.version,bank_authorization_ref,authorization_valid_until:new Date(Math.min(end,last)).toISOString(),checked_exact_bank_and_account:true,approved_for_commercial_receipts:true},{action:'receiving.activate_method',target:method.id,exact:true}));
+      notice(w('accountOpened'));await verbs.accounts();}),
+    closeAccount:(_,control)=>run(control,async()=>{const {method}=paying;await write(`/receiving-methods/${method.id}/state`,{state:'inactive',expected_revision:method.revision},{action:'receiving.deactivate_method',target:method.id});notice(w('accountClosed'));await verbs.accounts();}),
+
+    // ---------------------------------------------------------- limits
+    limits:()=>sheet(w('limits'),()=>ui.api('/finance/settings?include=capacity'),data=>{limit=data.settings;const whole=amount=>Number.isInteger(amount)?String(amount/100):'';
+      return `${data.liquidity_shortage?`<p class="alert" role="alert">${esc(w('shortage'))}</p>`:''}<form class="shop-form">${input('shopBudget','budget',whole(limit?.budget_tjs_minor),'inputmode="decimal" autocomplete="off"')}${input('shopReserve','reserve',whole(limit?.protected_reserve_tjs_minor),'inputmode="decimal" autocomplete="off"')}
+        ${input('shopMinMargin','minMargin',whole(limit?.min_margin_bps),'inputmode="decimal" autocomplete="off"')}${input('shopTargetMargin','targetMargin',whole(limit?.target_margin_bps),'inputmode="decimal" autocomplete="off"')}<p class="source-note">${esc(w('limitsHint'))}</p>${problem}</form>`;},{foot:button('save','saveLimits','primary')}),
+    saveLimits:(_,control)=>run(control,async()=>{const budget=value('shopBudget'),reserve=value('shopReserve'),body={expected_version:limit?.version??0,budget_tjs_minor:budget?minor(budget):null,protected_reserve_tjs_minor:reserve?minor(reserve):null,min_margin_bps:percent(value('shopMinMargin')),target_margin_bps:percent(value('shopTargetMargin'))};
+      if(budget&&body.budget_tjs_minor===null||reserve&&body.protected_reserve_tjs_minor===null||body.min_margin_bps===null||body.target_margin_bps===null||body.min_margin_bps>body.target_margin_bps)throw Object.assign(new Error('form'),{shopText:w('badLimits')});
+      await write('/finance/settings',body,{action:'finance.settings_update',target:'shop-finance-settings',create:true});notice(w('limitsSaved'));await verbs.limits();}),
+
+    // ---------------------------------------------------------- ledger and the owner's own time
+    ledger:(arg='30:cash')=>sheet(w('ledger'),()=>readLedger(arg),data=>{book={arg,next:data.next_offset};const [days,filter]=arg.split(':');
+      return `${viewChips('ledger',['7','30','90'].map(key=>[`${key}:${filter}`,'days'+key]),arg)}${viewChips('ledger',[['cash','cashOnly'],['liability','debts'],['expense','costs'],['all','all']].map(([key,label])=>[`${days}:${key}`,label]),arg)}
+        <div id="shopEntries">${list(data.items.map(entryRow),'noEntries')}</div>${book.next===null?'':button('more','ledgerMore')}${problem}`;}),
+    ledgerMore:(_,control)=>run(control,async()=>{const data=await readLedger(book.arg,book.next);$('shopEntries')?.querySelector('.management-list')?.insertAdjacentHTML('beforeend',data.items.map(entryRow).join(''));book.next=data.next_offset;if(book.next===null)control.remove();}),
+    workTime:(arg='')=>sheet(w('workTime'),()=>ui.api('/finance/owner-work-time'+(arg?'?week='+arg:'')),data=>{worked=data;const move=days=>new Date(Date.parse(data.week_monday+'T00:00:00Z')+days*24*HOUR).toISOString().slice(0,10);
+      return `<div class="shop-lines">${line('weekOf',`${data.week_monday.split('-').reverse().slice(0,2).join('.')} – ${move(6).split('-').reverse().slice(0,2).join('.')}`)}${data.time_cost_tjs_minor===null?'':line('weekCost',somoni(data.time_cost_tjs_minor))}</div>
+        <form class="shop-form">${input('shopHours','workHours',data.worked_minutes===null?'':String(Math.round(data.worked_minutes/60*100)/100),'inputmode="decimal" autocomplete="off"')}${input('shopHourValue','hourValue',data.hourly_value_tjs_minor===null?'':String(data.hourly_value_tjs_minor/100),'inputmode="decimal" autocomplete="off"')}<p class="source-note">${esc(w('workHint'))}</p>${problem}</form>
+        <div class="shop-buttons">${button('earlier','workTime','soft',move(-7))}${data.week_monday<data.current_week?button('later','workTime','soft',move(7)):''}</div>`;},{foot:button('save','saveWork','primary')}),
+    saveWork:(_,control)=>run(control,async()=>{const text=value('shopHours').replace(',','.'),worth=value('shopHourValue'),worked_minutes=/^\d{1,3}(\.\d{1,2})?$/.test(text)?Math.round(Number(text)*60):-1,hourly_value_tjs_minor=worth?minor(worth):null;
+      if(worked_minutes<0||worked_minutes>10080||worth&&hourly_value_tjs_minor===null)throw Object.assign(new Error('form'),{shopText:w('badHours')});
+      await write('/finance/owner-work-time',{week_monday:worked.week_monday,expected_version:worked.version,worked_minutes,hourly_value_tjs_minor});notice(w('saved'));await verbs.workTime(worked.week_monday);}),
 
     // ---------------------------------------------------------- customers' letters
     letters:(arg='open')=>sheet(w('letters'),()=>ui.api('/support?view='+arg),data=>{letters=data.cases;lettersView=arg;
@@ -660,10 +831,10 @@ window.HSKAI_ADMIN_SHOP=ui=>{
   document.addEventListener('click',event=>{const control=event.target.closest('[data-shop]');if(!control||control.disabled||!ui.active())return;void verbs[control.dataset.shop]?.(control.dataset.arg,control);});
   document.addEventListener('change',event=>{if(!ui.active()||!event.target.closest?.('.shop-form'))return;say('');if(event.target.matches('.shop-file'))chosen(event.target);});
   document.addEventListener('submit',event=>{if(event.target.matches('.shop-form'))event.preventDefault();});
-  document.addEventListener('input',event=>{if(event.target.id==='shopFind'&&ui.active()){query=event.target.value.trim().toLocaleLowerCase('ru');redrawList();}});
+  document.addEventListener('input',event=>{if(event.target.id==='shopFind'&&ui.active()){query=event.target.value.trim().toLocaleLowerCase('ru');redrawList();}else if(['shopBankSum','shopBankTime'].includes(event.target.id))forecast();});
   return {
     productList,orderList,waitingOrders,
-    reset(){life++;for(const held of pictures.values())held.then(({url})=>URL.revokeObjectURL(url),()=>{});pictures=new Map();attempts=new Map();products=[];categories=[];open=null;made=null;jobs=[];drafts=[];draft=null;orders=[];finished=null;orderView='requests';order=null;shipment=null;parcel=null;returned=[];returnCase=null;letters=[];letter=null;reopen=null;query='';filter='all';retry=null;},
+    reset(){life++;for(const held of pictures.values())held.then(({url})=>URL.revokeObjectURL(url),()=>{});pictures=new Map();attempts=new Map();products=[];categories=[];open=null;made=null;jobs=[];drafts=[];draft=null;orders=[];finished=null;orderView='requests';order=null;shipment=null;parcel=null;returned=[];returnCase=null;letters=[];letter=null;reopen=null;paying=null;refundTo=null;methods=[];sellerTerms=null;limit=null;book=null;worked=null;query='';filter='all';retry=null;},
   };
 };
 })();

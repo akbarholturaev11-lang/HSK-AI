@@ -25,10 +25,11 @@ from sqlalchemy.pool import StaticPool
 from app.admin_api.pwa_marketing import create_admin_pwa_marketing_router
 from app.admin_api.pwa_shop_bridge import create_admin_pwa_shop_bridge_router
 from app.db.base import Base
+from app.db.models.admin_pwa_step_up import AdminPwaStepUp
 from app.db.models.bot_setting import BotSetting
 from app.services.limit_restore import LIMIT_RESTORE_KEY, LimitRestoreSettings
 from app.services.shop_recommendation_policy import SHOP_RECOMMENDATION_POLICY_KEY, ShopRecommendationPolicy
-from sqlalchemy import select
+from sqlalchemy import select, update
 from tests.e2e.admin_pwa_browser import (
     Fixture, ORIGIN, authenticate_fresh_launch, setup_fresh_login, wait_js,
     create_admin_pwa_bootstrap_router, create_admin_pwa_read_router,
@@ -151,6 +152,62 @@ SUPPORT=[{'id':'sup_1','order_ref':'QA-1001','message':'Буюртмам қае�
           'created_at':NOW.isoformat(),'revision':1,'channel':'web','customer_status':'active'}]
 
 
+BACK,ERL,RM='cs_'+'b'*22,'erl_'+'a'*16,'rm_'+'a'*22
+PAYMENT={'order_ref':'QA-1001','title':'Чўткалар тўплами','instruction_id':'pin_qa','revision':3,'receiving_version':2,'account_suffix':'3141','bank_name':'QA Bank','due_minor':13500,
+         'payment_state':'receipt_submitted_pending_owner','issued_at':'2026-01-01T00:00:00.000Z','expires_at':'2099-01-01T00:00:00.000Z','received_minor':0,'extra_minor':0,'remaining_minor':13500,'refund_approved':False}
+RECEIPT={'id':'prs_'+'a'*22,'revision':1,'status':'pending_owner_verification','submitted_at':NOW.isoformat(),'evidence_id':'ev_'+'d'*22,'content_type':'application/pdf','reason_code':None}
+
+
+def money_answer(path,query,request,sent):
+    """Finance: a passkey for the exact sum and target, and one key for one bank entry."""
+    path=path.removeprefix('/api/v1/owner');body=json.loads(request.post_data) if request.method=='POST' and path!='/evidence' else None
+    approved=lambda:request.headers['x-step-up-receipt']=='receipt-1' and len(request.headers['idempotency-key'])==32
+    if path=='/custom-commerce/payments/QA-1001':
+        paid='bank' in sent
+        return {'payment':{**PAYMENT,**({'payment_state':'verified_paid','revision':4,'received_minor':13500,'extra_minor':500,'remaining_minor':0} if paid else {})},
+                'receipts':[{**RECEIPT,**({'status':'verified_credited'} if paid else {})}],'entries':[]}
+    if path=='/custom-commerce/payments/QA-1001/bank-review':
+        at=body.pop('received_at')
+        assert body=={'expected_revision':3,'statement_evidence':'ev_'+'f'*22,'bank_reference':'QA-77','amount_minor':14000,'receiving_version':2,'account_suffix':'3141',
+            'actual_bank_entry_verified':True,'receipt_id':RECEIPT['id']} and at=='2026-06-01T05:30:00.000Z' and approved(), (body,at)
+        # The first answer is lost on the way: the second press must repeat the same operation.
+        tries=sent.setdefault('bank_keys',[]);tries.append(request.headers['idempotency-key'])
+        if len(tries)==1:return 'LOST'
+        assert tries[0]==tries[1], tries
+        sent['bank']=body;return {'status':'excess_overpaid','paid_amount_verified':True}
+    if path=='/custom-commerce/money-back':
+        return {'owed':[{'id':ERL,'kind':'extra_payment','order_ref':'QA-1001','amount_minor':500,'since':NOW.isoformat()}] if 'bank' in sent and 'payback' not in sent else [],
+                'cancelled':[] if 'refund' in sent else [{'case_ref':BACK,'order_ref':'QA-1002','amount_minor':7000,'since':NOW.isoformat(),'step':'transfer' if 'approved' in sent else 'approve'}],'accounts_ready':True}
+    if path=='/custom-commerce/money-back/'+ERL:
+        at=body.pop('paid_at');assert body=={'amount_minor':500,'account_suffix':'1141','bank_reference':'QA-BACK','evidence_ref':'ev_'+'f'*22,'confirmed_actual_outgoing_bank_transfer':True} and approved(), (body,at)
+        sent['payback']=body;return {'id':'bpb_1','order_ref':'QA-1001','amount_minor':500}
+    if path==f'/return-cases/{BACK}/review':
+        refund={'refund':{'id':'rfnd_1','amount_minor':7000,'status':'verified_refund' if 'refund' in sent else 'approved_pending','revision':1,'can_record_transfer':'refund' not in sent,'destination_version':1,'account_suffix':'1141'}}
+        return {'case_review':{'revision':2,'status':'active','decision':None},**(refund if 'approved' in sent else {'eligible':{'amount_minor':7000,'destination_version':1,'destination_revision':2,'account_suffix':'1141','case_revision':2},'destination':None})}
+    if path==f'/return-cases/{BACK}/refund-approval':
+        assert body=={'expected_revision':2,'destination_version':1,'destination_revision':2,'confirmed_customer_destination_and_whole_unused_deposit':True} and approved(), body
+        sent['approved']=body;return {'id':'rfnd_1','state':'approved_pending','paid':False}
+    if path==f'/return-cases/{BACK}/refunds/rfnd_1/transfer':
+        assert (body['bank_amount_minor'],body['account_suffix'],body['bank_account'],body['bank_reference'],body['expected_revision'])==(7000,'1141','8888777766661141','QA-REFUND',1) and approved(), body
+        sent['refund']=body;return {'id':'rfnd_1','state':'verified_refund','paid':True}
+    if path=='/receiving-methods':
+        assert query=='include=permit', query
+        return {'methods':[{'id':RM,'bank_name':'QA Bank','account_or_card':'•••• 3141','active':'account' in sent,'verified':'account' in sent,'version':1,'revision':1,'permit_until':'2098-01-01T00:00:00.000Z' if 'account' in sent else None}],'more':False}
+    if path=='/receiving-methods/activation-policy':return {'policy':{'version':1,'seller_legal_name':'QA seller','valid_until':'2099-01-01T00:00:00.000Z'}}
+    if path==f'/receiving-methods/{RM}/state':
+        until=body.pop('authorization_valid_until')
+        assert body=={'state':'active','expected_revision':1,'policy_version':1,'bank_authorization_ref':'ev_'+'f'*22,'checked_exact_bank_and_account':True,'approved_for_commercial_receipts':True} and until.startswith('2098-01-0') and approved(), (body,until)
+        sent['account']=body;return {'version':2,'revision':2,'active':True}
+    if path=='/finance/settings':
+        if request.method=='GET':return {'settings':{'version':4,'budget_tjs_minor':sent.get('limits',{}).get('budget_tjs_minor'),'protected_reserve_tjs_minor':None,'min_margin_bps':2000,'target_margin_bps':3000,'effective_at':NOW.isoformat()},'liquidity_shortage':None}
+        assert body=={'expected_version':4,'budget_tjs_minor':1000000,'protected_reserve_tjs_minor':10000,'min_margin_bps':2000,'target_margin_bps':3000} and approved(), body
+        sent['limits']=body;return {'version':5}
+    if path=='/finance/shop-ledger':
+        assert query.startswith('days=30&currency=TJS&filter=cash&offset='), query
+        first=query.endswith('=0');return {'items':[{'id':'led_1','category':'cash','entry_kind':'original','accounting_effect':'increase','effective_at':NOW.isoformat(),'cash_movement':1,'proof_available':1,'amount_minor':13500 if first else -500}],'currency':'TJS','next_offset':25 if first else None}
+    return None
+
+
 def order_answer(path,query,request,sent):
     """The Shop's order endpoints; every write must carry exactly what the owner saw."""
     quote='/api/v1/owner/custom-commerce/quotes/'+ORDER
@@ -193,7 +250,7 @@ def order_answer(path,query,request,sent):
         'has_carrier_evidence':True,'parcels':[{'id':CP,'code':'P-1','order_ref':'HSK-QA-2','quantity':1,'custody':'released_to_warehouse','cost':None,'has_evidence':True}],'next_offset':None}
     if path==f'{parcel}/parcels/{CP}':return {**PARCEL,**({} if 'given' in sent else {'handover_edits':{'release_revision':8,'parcel_revision':9}} if 'ready' in sent else {'pickup_edits':{'order_revision':7,'parcel_revision':9}})}
     if path=='/api/v1/owner/evidence':
-        assert request.post_data_buffer and query in ('kind=delivery_proof','kind=supplier_document'), query
+        assert request.post_data_buffer and query in ('kind=delivery_proof','kind=supplier_document','kind=payment_receipt'), query
         return {'id':'ev_'+'f'*22}
     if path.endswith('/pickup-ready'):
         body=json.loads(request.post_data);assert (body['expected_order_revision'],body['expected_parcel_revision'],body['id_mode'],body['evidence_ref'])==(7,9,'name_and_phone','ev_'+'f'*22), body
@@ -202,11 +259,15 @@ def order_answer(path,query,request,sent):
         body=json.loads(request.post_data);assert (body['expected_release_revision'],body['expected_parcel_revision'],body['confirmed_physical_handover_to_authorized_recipient'])==(8,9,True), body
         sent['given']=body;return {}
     if path=='/api/v1/owner/return-cases':return {'items':[{'case_ref':CASE,'order_ref':'HSK-QA-2','quantity':1,'reason_code':'defect_or_damaged','route':'post_receipt_return_review','custody_state':'received',
-        'status':'active','evidence_status':'provided','support_assisted':0,'contract_kind':'custom_agency','title_tj':'Папка','title_ru':'Папка','line_no':1,'verified_refunded_minor':None,'finance_link':0}],'next_offset':None}
+        'status':'active','evidence_status':'provided','support_assisted':0,'contract_kind':'custom_agency','title_tj':'Папка','title_ru':'Папка','line_no':1,'verified_refunded_minor':None,'finance_link':0},
+        {'case_ref':BACK,'order_ref':'QA-1002','quantity':1,'reason_code':'cancel_before_purchase','route':'pre_purchase_cancellation','custody_state':'pre_purchase','status':'active','evidence_status':'unavailable','support_assisted':1,
+         'contract_kind':'custom_agency','title_tj':'Қалам','title_ru':'Ручка','line_no':1,'verified_refunded_minor':None,'finance_link':1}],'next_offset':None}
     if path==f'/api/v1/owner/return-cases/{CASE}/review':
         if request.method=='GET':return {'case_review':{'revision':3,'status':'active','decision':sent.get('case')},'eligible':None,'destination':None}
         body=json.loads(request.post_data);assert body=={'expected_revision':3,'decision':'needs_evidence'}, body
         sent['case']='needs_evidence';return {'revision':4,'decision':'needs_evidence'}
+    money=money_answer(path,query,request,sent)
+    if money is not None:return money
     if path=='/api/v1/owner/support':return {'cases':[] if 'letter' in sent else SUPPORT,'has_more':False,'open_count':0 if 'letter' in sent else 1}
     if path=='/api/v1/owner/support/sup_1':
         body=json.loads(request.post_data);assert body=={'expected_revision':1,'status':'resolved','reply':'Эртага етиб боради.'}, body
@@ -275,6 +336,41 @@ async def rate_flow(page,output):
     await drawer.locator('[data-shop=saveRate]').click()
     await expect(drawer.locator('.management-row .pill')).to_have_text('1.48 сомони');await page.screenshot(path=str(output/'shop-rate-1280.png'))
     await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
+
+
+async def money_flow(page,output):
+    """A payment above the sum, its payback, a cancelled order paid back, an account opened and the limits."""
+    drawer=page.locator('.drawer');verb=lambda name:drawer.locator(f'[data-shop={name}]').first
+    pdf=lambda name:{'name':name+'.pdf','mimeType':'application/pdf','buffer':b'%PDF-1.4 '+name.encode()}
+    told=lambda text:expect(page.locator('#notice.show')).to_have_text(text)
+    async def face():await wait_step_up(page);await finish_step_up(page)
+    async def close():await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
+    await page.locator('.shop-duties [data-shop=payment]').click();await expect(drawer.locator('.shop-line.is-total')).to_contain_text('135 сомони')
+    await verb('bankSaw').click();await verb('saveBank').click();await expect(page.locator('#shopProblem')).to_be_visible()
+    # Before Face ID the screen says what this very sum will do.
+    await expect(page.locator('#shopForecast')).to_have_text('Сумма тўлиқ, харид очилади.')
+    await page.locator('#shopBankSum').fill('100');await expect(page.locator('#shopForecast')).to_contain_text('35 сомони етишмайди')
+    await page.locator('#shopBankSum').fill('140');await expect(page.locator('#shopForecast')).to_contain_text('5 сомони ортиқча')
+    await page.locator('#shopBankDoc').set_input_files(pdf('bank'));await page.locator('#shopBankRef').fill('QA-77');await page.locator('#shopBankTime').fill('2026-06-01T10:30');await page.locator('#shopSure').check()
+    await page.screenshot(path=str(output/'shop-bank-1280.png'))
+    await verb('saveBank').click();await face()
+    # The answer was lost: nothing repeats by itself and nothing typed is lost.
+    await expect(page.locator('#shopProblem')).to_contain_text('Натижа номаълум');await expect(page.locator('#shopBankRef')).to_have_value('QA-77')
+    await verb('saveBank').click();await face();await told('Тўлов ёзилди');await expect(drawer).to_contain_text('Ортиқча тушган');await close()
+    await page.locator('.shop-page [data-shop=moneyBack]').click();await expect(drawer.locator('.management-row')).to_have_count(2);await page.screenshot(path=str(output/'shop-money-back-1280.png'))
+    await verb('payback').click();await page.locator('#shopSuffix').fill('1141');await page.locator('#shopBankDoc').set_input_files(pdf('back'));await page.locator('#shopBankRef').fill('QA-BACK');await page.locator('#shopBankTime').fill('2026-06-02T10:30')
+    await verb('savePayback').click();await expect(page.locator('#shopProblem')).to_be_visible();await page.locator('#shopSure').check();await verb('savePayback').click();await face();await told('Қайтарилгани ёзилди')
+    await expect(drawer.locator('.management-row')).to_have_count(1);await verb('returnCase').click();await expect(drawer.locator('.shop-line.is-total')).to_contain_text('70 сомони')
+    await verb('approveRefund').click();await face();await verb('recordTransfer').click()
+    await page.locator('#shopBank').fill('QA Bank');await page.locator('#shopAccount').fill('8888777766661141');await page.locator('#shopBankDoc').set_input_files(pdf('refund'));await page.locator('#shopBankRef').fill('QA-REFUND');await page.locator('#shopBankTime').fill('2026-06-02T10:31');await page.locator('#shopSure').check()
+    await verb('saveTransfer').click();await face();await expect(drawer).to_contain_text('Қайтарилган пул')
+    await verb('back').click();await expect(drawer).to_contain_text('Қайтариладиган пул йўқ.');await close()
+    await page.locator('.shop-page [data-shop=accounts]').click();await verb('accountState').click();await verb('openAccount').click();await expect(page.locator('#shopProblem')).to_be_visible()
+    await page.locator('#shopPermit').set_input_files(pdf('permit'));await page.locator('#shopPermitUntil').fill('2098-01-01');await page.locator('#shopSure').check();await page.locator('#shopForShop').check()
+    await verb('openAccount').click();await face();await expect(drawer.locator('.management-row .pill')).to_have_text('Ишлаяпти');await close()
+    await page.locator('.shop-page [data-shop=limits]').click();await page.locator('#shopBudget').fill('10000');await page.locator('#shopReserve').fill('100');await page.locator('#shopTargetMargin').fill('10')
+    await verb('saveLimits').click();await expect(page.locator('#shopProblem')).to_be_visible();await page.locator('#shopTargetMargin').fill('30');await verb('saveLimits').click();await face();await told('Чегаралар сақланди');await close()
+    await page.locator('.shop-page [data-shop=ledger]').click();await verb('ledgerMore').click();await expect(drawer.locator('.shop-sum')).to_have_text(['+135 сомони','−5 сомони']);await expect(verb('ledgerMore')).to_have_count(0);await close()
 
 
 BATCHES={'items':[{'id':'cb_'+'c'*22,'code':'B-0001','carrier_name':'QA Cargo','mode':'land',
@@ -353,6 +449,7 @@ async def check(output):
             else:
                 payload=order_answer(path,query,request,sent)
                 if payload is None:raise AssertionError(path)
+                if payload=='LOST':await route.abort('connectionreset');return
         await route.fulfill(status=200,headers={**cors,'Content-Type':'application/json'},body=json.dumps(payload))
 
     async def serve(route):
@@ -424,7 +521,9 @@ async def check(output):
             # The quote that needs only the owner's yes stands first and opens itself.
             await expect(duties).to_have_count(3)
             await expect(duties.nth(0)).to_contain_text('Чўткалар тўплами')
-            await expect(duties.nth(1)).to_contain_text(await copy(page,'shopCount_payments_to_confirm'))
+            # The only payment that waits opens from here in one tap.
+            await expect(duties.nth(1)).to_contain_text(await copy(page,'shopKind_payment_receipt_review'))
+            await expect(duties.nth(1)).to_have_attribute('data-shop','payment')
             await expect(duties.nth(2)).to_contain_text(await copy(page,'shopProductQuestions'))
             await expect(page.locator('.topbar [data-action=feedback] .top-icon-badge')).to_have_text('1')
             await page.screenshot(path=str(output/'shop-home-1280.png'))
@@ -570,21 +669,30 @@ async def check(output):
             await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopFinance'))
             await rate_flow(page,output)
             await expect(page.locator('.shop-product-row,.shop-order-row,.shop-funnel')).to_have_count(0)
-            # A receipt that waits for the owner reads as words, with its order.
-            await expect(page.locator('.shop-metrics .metric-value')).to_have_text(['1','0'])
-            receipt=page.locator('.shop-queue-row')
+            # A receipt that waits for the owner reads as words, with its order, and opens the payment.
+            receipt=page.locator('.shop-duties .management-row')
             await expect(receipt).to_have_count(1)
             await expect(receipt).to_contain_text(await copy(page,'shopKind_payment_receipt_review'))
-            await expect(receipt).to_contain_text('QA-1001')
-            await expect(receipt.locator('.pill')).to_have_text(await copy(page,'shopReason_receipt_pending'))
+            await expect(receipt).to_contain_text('QA-1001 · '+await copy(page,'shopReason_receipt_pending'))
+            await expect(page.locator('.shop-page [data-shop=payments] .pill')).to_have_text('1')
+            await expect(page.locator('.shop-page [data-shop=moneyBack] .pill')).to_have_count(0)
+            await page.screenshot(path=str(output/'shop-finance-1280.png'))
+            # One sign-in may ask for ten passkeys in ten minutes; the walk so far has used them up.
+            async with fixture.sessions() as db:
+                await db.execute(update(AdminPwaStepUp).values(created_at=AdminPwaStepUp.created_at-timedelta(minutes=11)));await db.commit()
+            await money_flow(page,output)
+            # The one refused request is the answer lost on purpose.
+            assert all('ERR_CONNECTION_RESET' in text for text in errors), errors
+            errors.clear()
 
             # Section search stays inside the active context.
             await page.keyboard.press('Control+k')
             await expect(page.locator('#sectionSearchResults [data-route]')).to_have_count(6)
             await page.locator('#sectionSearchInput').fill('қайтариш')
-            # Finished here and still in the Shop's own admin: both are found.
+            # Money that goes back is finished here: nothing about it is left in the Shop's own admin.
             await expect(page.locator('#sectionSearchResults [data-shop=returns]')).to_have_count(1)
-            await expect(page.locator('#sectionSearchResults [data-shop-admin]')).to_have_count(1)
+            await expect(page.locator('#sectionSearchResults [data-shop=moneyBack]')).to_have_count(1)
+            await expect(page.locator('#sectionSearchResults [data-shop-admin]')).to_have_count(0)
             await page.keyboard.press('Escape')
             await expect(page.locator('#overlay')).to_have_count(0)
 
@@ -649,7 +757,7 @@ async def check(output):
             rest=page.locator('#drawerContent .more-sheet-list .management-row')
             await expect(rest).to_have_count(3)
             await rest.last.click()
-            await expect(page.locator('#drawerContent [data-shop-admin]')).to_have_count(12)
+            await expect(page.locator('#drawerContent [data-shop-admin]')).to_have_count(7)
             assert await page.evaluate("document.querySelector('#drawerContent').scrollWidth<=document.querySelector('#drawerContent').clientWidth")
             await page.screenshot(path=str(output/'shop-sections-390.png'))
             await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
