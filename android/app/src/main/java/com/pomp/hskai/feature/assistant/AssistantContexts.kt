@@ -218,14 +218,14 @@ fun dictionaryAssistantContext(state: DictionaryUiState): ScreenContext {
             }
             state.examples.forEach { appendLine("Example: ${it.hanzi} · ${it.pinyin} · ${it.translation}") }
             state.writing?.let {
-                appendLine("Handwriting practice: card ${it.at + 1}/${it.deck.size}, character ${it.card.task.char}, stroke ${it.card.index}/${it.card.task.outlines.size}")
+                appendLine("Handwriting practice: ${it.stage.name.lowercase()}, stroke ${it.strokeIndex}/${it.strokeCount}, mistakes ${it.totalMistakes}")
             }
         } else {
             appendLine("Dictionary search query: ${state.query}")
             appendLine("Visible results: ${state.words.take(8).joinToString(" | ") { "${it.hanzi} ${it.pinyin} ${it.meaning}" }}")
         }
     }
-    return ScreenContext("dictionary", word?.hanzi ?: "Ieroglif lug'ati", details.trim(), word?.hanzi.orEmpty(), revision = "${state.query}:${word?.hanzi}:${state.characterIndex}:${state.examples.size}:${state.writing?.at}")
+    return ScreenContext("dictionary", word?.hanzi ?: "Ieroglif lug'ati", details.trim(), word?.hanzi.orEmpty(), revision = "${state.query}:${word?.hanzi}:${state.characterIndex}:${state.examples.size}:${state.writing?.stage}")
 }
 
 fun voiceAssistantContext(state: VoiceUiState, level: String): ScreenContext {
