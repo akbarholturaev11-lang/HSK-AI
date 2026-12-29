@@ -5127,6 +5127,10 @@
     {
       "path": "app/api/miniapp_ads.py",
       "reason": "2026-12-28 (one-ad-order): the report of a view in the PWA checks that the ad is allowed there instead of choosing an ad again, so a view on a second device is counted and not refused. No new event or metric; course_ad_views, ad_shown and ad_skipped keep their meaning. tests/test_pwa_learning_parity.py covers it."
+    },
+    {
+      "path": "android/app/src/main/java/com/pomp/hskai/feature/assistant/AssistantContexts.kt",
+      "reason": "2026-12-29 (course-lesson-formats, the dictionary): the dictionary draws characters on the lesson's own cards, so the sentence that tells the assistant what is on the screen names the card, the character and the stroke instead of the old practice's round. No message, limit, event or metric changed. DictionaryWritingTest covers the state it reads."
     }
   ],
   "monitoring": {
