@@ -63,6 +63,7 @@ const words={
   ledger:'Ҳисоб дафтари',noEntries:'Бу даврда ёзув йўқ.',days7:'7 кун',days30:'30 кун',days90:'90 кун',cashOnly:'Касса',debts:'Қарзлар',costs:'Харажат',more:'Яна',proofMissing:'Далил йўқ',
   workTime:'Иш вақтим',workHours:'Шу ҳафта неча соат',hourValue:'Бир соат қиймати, сомони',weekCost:'Ҳафта қиймати',workHint:'Бу харажат эмас, фақат ўзингиз учун ҳисоб.',badHours:'Соатни 0 дан 168 гача ёзинг.',earlier:'Олдинги ҳафта',later:'Кейинги ҳафта',weekOf:'Ҳафта',
   noLetters:'Очиқ хат йўқ.',answer:'Жавобингиз',sendAnswer:'Жавоб бериш',answered:'Жавоб юборилди',shortAnswer:'Жавоб ёзинг.',openLetters:'Очиқ',closedLetters:'Ёпилган',letterGone:'Бу хат аллақачон ёпилган.',
+  alertTitle:'Огоҳлантириш',alertGone:'Бу масала ҳал бўлган.',toProduct:'Маҳсулотни очиш',settle:'Ҳал бўлди',settled:'Ҳал бўлди деб белгиланди',
 };
 const blockers={custom_scope:'Бу маҳсулот умумий каталогга кирмайди.',no_active_category:'Бўлим танланмаган.',prohibited_or_unlawful_goods:'Маҳсулот қоидаларга мос эмас.',
   missing_localized_copy:'Тожикча ёки русча матн етишмайди.',unsupported_claim:'Тасдиқланмаган ваъда бор, матндан олинг.',sku_retired:'Бу тур ёпилган.',invalid_channel:'Савдо йўли мос эмас.',
@@ -94,7 +95,7 @@ const HOUR=3600000,PHOTO_TYPES=['image/jpeg','image/png','image/webp'],MAX_PHOTO
 window.HSKAI_ADMIN_SHOP=ui=>{
   const {esc,icon,date,skeleton}=ui,$=id=>document.getElementById(id);
   const w=key=>words[key]??key;
-  let filter='all',query='',products=[],categories=[],open=null,made=null,jobs=[],jobsView='attention',drafts=[],draft=null,orders=[],finished=null,orderView='requests',order=null,shipment=null,parcel=null,returned=[],returnView='active',returnCase=null,letters=[],lettersView='open',letter=null,attempts=new Map(),pictures=new Map(),life=0;
+  let warning=null,filter='all',query='',products=[],categories=[],open=null,made=null,jobs=[],jobsView='attention',drafts=[],draft=null,orders=[],finished=null,orderView='requests',order=null,shipment=null,parcel=null,returned=[],returnView='active',returnCase=null,letters=[],lettersView='open',letter=null,attempts=new Map(),pictures=new Map(),life=0;
   const button=(label,verb,look='',arg='')=>`<button type="button" class="btn ${look}" data-shop="${verb}"${arg?` data-arg="${esc(arg)}"`:''}>${esc(w(label))}</button>`;
   const row=(label,verb,{arg='',glyph='folder',note='',pill='',tone=''}={})=>`<button type="button" class="management-row" data-shop="${verb}"${arg?` data-arg="${esc(arg)}"`:''}><span class="management-row-icon">${icon(glyph)}</span><strong>${esc(label)}${note?`<small>${esc(note)}</small>`:''}</strong>${pill?`<span class="pill ${tone}">${esc(pill)}</span>`:''}${icon('chevron')}</button>`;
   const list=(rows,empty)=>rows.length?`<div class="management-list">${rows.join('')}</div>`:`<p class="source-note">${esc(w(empty))}</p>`;
@@ -797,6 +798,12 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     sendAnswer:(_,control)=>run(control,async()=>{const reply=value('shopAnswer');if(reply.length<2)throw Object.assign(new Error('form'),{shopText:w('shortAnswer')});
       await write('/support/'+letter.id,{expected_revision:letter.revision,status:'resolved',reply});letters=letters.filter(item=>item.id!==letter.id);notice(w('answered'));await verbs.letters('open');void ui.refresh();}),
 
+    alert:arg=>sheet(w('alertTitle'),async()=>(await ui.api('/reports/alerts?state=OPEN')).alerts.find(item=>item.id===arg)??null,item=>{warning=item;if(!item)return `<p class="source-note">${esc(w('alertGone'))}</p>`;
+      const product=/[?&]record=(prd_[A-Za-z0-9_-]+)$/.exec(item.canonicalActionPath??'')?.[1];
+      return {body:`<h3>${esc(item.title)}</h3><p class="shop-request">${esc(item.summary)}</p><p class="source-note">${esc(date(item.createdAt))}</p>${problem}`,
+        foot:(product?button('toProduct','product','primary',product):'')+button('settle','settleAlert',product?'soft':'primary')};}),
+    settleAlert:(_,control)=>run(control,async()=>{await write(`/reports/alerts/${warning.id}/resolve`,{expected_revision:warning.revision});ui.close();notice(w('settled'));void ui.refresh();}),
+
     // ---------------------------------------------------------- agent tasks and intake
     tasks:(arg='attention')=>sheet(w('tasks'),()=>ui.api('/catalog/jobs?view='+arg),data=>{jobs=data.items;jobsView=arg;
       const steps=item=>{const settled=['NONE','DONE'].includes(item.external_effect_state);if(['SUCCEEDED','CANCELLED'].includes(item.state))return [];
@@ -837,7 +844,7 @@ window.HSKAI_ADMIN_SHOP=ui=>{
   document.addEventListener('input',event=>{if(event.target.id==='shopFind'&&ui.active()){query=event.target.value.trim().toLocaleLowerCase('ru');redrawList();}else if(['shopBankSum','shopBankTime'].includes(event.target.id))forecast();});
   return {
     productList,orderList,waitingOrders,
-    reset(){life++;for(const held of pictures.values())held.then(({url})=>URL.revokeObjectURL(url),()=>{});pictures=new Map();attempts=new Map();products=[];categories=[];open=null;made=null;jobs=[];drafts=[];draft=null;orders=[];finished=null;orderView='requests';order=null;shipment=null;parcel=null;returned=[];returnCase=null;letters=[];letter=null;reopen=null;paying=null;refundTo=null;methods=[];sellerTerms=null;limit=null;book=null;worked=null;query='';filter='all';retry=null;},
+    reset(){life++;warning=null;for(const held of pictures.values())held.then(({url})=>URL.revokeObjectURL(url),()=>{});pictures=new Map();attempts=new Map();products=[];categories=[];open=null;made=null;jobs=[];drafts=[];draft=null;orders=[];finished=null;orderView='requests';order=null;shipment=null;parcel=null;returned=[];returnCase=null;letters=[];letter=null;reopen=null;paying=null;refundTo=null;methods=[];sellerTerms=null;limit=null;book=null;worked=null;query='';filter='all';retry=null;},
   };
 };
 })();

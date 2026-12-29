@@ -1088,7 +1088,7 @@ app.include_router(
 )
 # P7 HSK AI ⇄ Shop learner bridge (§11.3/§11.4): OFF until SHOP_P7_* is valid.
 app.include_router(create_shop_learner_router(
-    session_factory=async_session_maker, settings_obj=settings,
+    session_factory=async_session_maker, settings_obj=settings, bot=bot, admin_ids=settings.admin_id_list,
 ))
 # One lesson back for a watched video: OFF until the owner turns it on in the admin.
 app.include_router(create_limit_restore_router(

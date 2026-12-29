@@ -4,8 +4,8 @@ Shop S14.01a–S14.04a: a bounded, replay-safe, directional exchange with its
 own credentials. It is deliberately separate from the P3 customer issuer
 (``shop_customer_auth_service``) and from the Admin owner bridge:
 
-* Shop → parent: Shop-signed EdDSA JWS (Premium QR claim tokens and catalog
-  snapshots), verified with ``SHOP_P7_SHOP_PUBLIC_KEY``.
+* Shop → parent: Shop-signed EdDSA JWS (Premium QR claim tokens, catalog
+  snapshots and notices for the owner), verified with ``SHOP_P7_SHOP_PUBLIC_KEY``.
 * Parent → Shop: parent-signed EdDSA JWS milestone proofs, signed with
   ``SHOP_P7_SIGNING_KEY``.
 
@@ -29,8 +29,9 @@ from cryptography.hazmat.primitives.asymmetric.ed25519 import Ed25519PrivateKey,
 TOKEN_TYPE = "hskai-p7+jwt"
 PURPOSE_PREMIUM_QR = "premium_qr_claim"
 PURPOSE_CATALOG_SNAPSHOT = "catalog_snapshot"
+PURPOSE_OWNER_NOTICES = "owner_notices"
 PURPOSE_MILESTONE = "learner_milestone_proof"
-SHOP_PURPOSES = frozenset({PURPOSE_PREMIUM_QR, PURPOSE_CATALOG_SNAPSHOT})
+SHOP_PURPOSES = frozenset({PURPOSE_PREMIUM_QR, PURPOSE_CATALOG_SNAPSHOT, PURPOSE_OWNER_NOTICES})
 MAX_TOKEN_CHARS = 16_384
 LEEWAY_SECONDS = 60
 _JTI = re.compile(r"^[A-Za-z0-9_-]{16,128}$")
