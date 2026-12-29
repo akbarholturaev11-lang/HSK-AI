@@ -6,6 +6,10 @@
  * strokes; then the ones long enough are finished from a half, as `recall`
  * does in a lesson. Nothing is graded, sent or stored.
  *
+ * Only the card is taken from the lesson. Its bar, «skip», «check» and answer
+ * panel stay there (owner, 2026-12-30): a finished character gives way to the
+ * next one by itself, and the last one to the word.
+ *
  * The Android dictionary makes the same deck (DictionaryWriting.kt); a test
  * compares the two. hsk-lugat.html opens it: HSKDictionaryWriting.open(...).
  */
@@ -14,9 +18,8 @@
   var doc = root.document;
   var ASSETS = ["/assets/characters/hsk-lesson-shell.css?v=20261225-9a19698f8649", "/assets/characters/hsk-writing-card.css?v=20261224-bb526199c05d",
     "/assets/characters/hsk-writing-card.js?v=20261224-190f0be16dea", "/course_v3_data/hsk-cues.js?v=20261224-b082ee9f48f2"];
-  var RECALL_MIN_STROKES = 4, SPEAK_MS = 350;
+  var RECALL_MIN_STROKES = 4, SPEAK_MS = 350, NEXT_MS = 700;
   var WRITE = { uz: "Yozish", ru: "Писать", tj: "Навиштан" };
-  var SKIP = { uz: "O‘tkazib yuborish", ru: "Пропустить", tj: "Гузарондан" };
   var SPEAKER = '<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 15H4a1 1 0 0 1-1-1v-4a1 1 0 0 1 1-1h2l3.5-4.5A.8.8 0 0 1 11 5v14a.8.8 0 0 1-1.5.5zM15 8a5 5 0 0 1 0 8M17.7 5a9 9 0 0 1 0 14"/></svg>';
   var loading = null, open = null;
 
@@ -71,41 +74,35 @@
     layer.setAttribute("role", "dialog");
     layer.setAttribute("aria-modal", "true");
     layer.setAttribute("aria-label", WRITE[lang]);
-    layer.innerHTML = '<div class="ftop"><button type="button" class="wr-x" aria-label="' + esc(say(lang, "dictionaryPage.close")) + '"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button><div class="fpbar"><i></i></div></div>' +
-      '<div class="fstage"></div><div class="fbody"></div><button type="button" class="fcta sh-off" disabled>' + esc(say(lang, "check")) + '</button>' +
-      '<div class="fbar"><div class="fmsg"></div><button type="button" class="fbtn"></button></div>';
+    layer.innerHTML = '<div class="ftop"><button type="button" class="wr-x" aria-label="' + esc(say(lang, "dictionaryPage.close")) + '"><svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><div class="fstage"></div><div class="fbody"></div>';
     o.host.appendChild(layer);
     doc.documentElement.classList.add("hsk-shell");
-    var body = layer.querySelector(".fbody"), stage = layer.querySelector(".fstage"), panel = layer.querySelector(".fbar"), on = layer.querySelector(".fbtn");
+    var body = layer.querySelector(".fbody"), stage = layer.querySelector(".fstage");
     function here() { return open === s; }
     function speak() { if (here()) o.speak(o.zh); }
     function fail() { if (here()) body.innerHTML = '<p class="wr-fail" role="status">' + esc(o.failed) + "</p>"; }
-    function bar() { layer.querySelector(".fpbar>i").style.width = (s.cards.length ? s.at / s.cards.length * 100 : 0) + "%"; }
     function draw() {
-      bar();
+      if (!here()) return;
       if (s.at >= s.cards.length) { close(); return; }
-      var card = s.cards[s.at];
-      panel.className = "fbar";
       body.scrollTop = 0;
-      root.HSKWriting.show(card, { body: body, stage: stage, lang: lang, meaning: o.meaning, listen: say(lang, "listen"), skip: SKIP[lang],
+      root.HSKWriting.show(s.cards[s.at], { body: body, stage: stage, lang: lang, meaning: o.meaning, listen: say(lang, "listen"), skip: "",
         still: root.matchMedia("(prefers-reduced-motion: reduce)").matches, cue: cue,
         done: function (result) {
           if (!here()) return;
-          s.at++; bar();
-          var last = s.at >= s.cards.length;
           if (result.drawn > 0) cue("right1");
-          layer.querySelector(".fmsg").textContent = say(lang, result.drawn > 0 ? "correct" : "mistakesPage.done");
-          on.textContent = say(lang, last ? "mistakesPage.done" : "next");
-          panel.className = "fbar show ok";
+          s.at++;
+          root.clearTimeout(s.timer);
+          s.timer = root.setTimeout(draw, NEXT_MS);
         },
-        skipped: function () { if (here()) { s.at++; draw(); } } });
+        skipped: function () {} });
+      // The card itself reaches for its skip button when it ends: out of sight, not out of the page.
+      body.querySelector(".hw-skip").hidden = true;
       body.querySelector(".sh-au").innerHTML = SPEAKER;
       root.clearTimeout(s.timer);
       s.timer = root.setTimeout(speak, SPEAK_MS);
     }
-    on.onclick = function () { if (panel.classList.contains("show")) draw(); };
     layer.querySelector(".wr-x").onclick = close;
-    body.addEventListener("click", function (event) { if (event.target.closest(".sh-au")) { root.clearTimeout(s.timer); speak(); } });
+    body.addEventListener("click", function (event) { if (event.target.closest(".sh-au")) speak(); });
     layer.addEventListener("keydown", function (event) {
       if (event.key === "Escape") { event.preventDefault(); close(); }
     });
@@ -154,5 +151,5 @@
   }
 
   root.HSKDictionaryWriting = { open: start, close: close, load: load, deck: deck, fresh: fresh, label: function (lang) { return WRITE[lang] || WRITE.uz; },
-    labels: WRITE, recallMin: RECALL_MIN_STROKES };
+    labels: WRITE, recallMin: RECALL_MIN_STROKES, nextMs: NEXT_MS };
 })(window);

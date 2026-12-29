@@ -126,6 +126,8 @@ class WritingCardContractTests(unittest.TestCase):
         minimum = int(re.search(r"RECALL_MIN_STROKES = (\d+)", native).group(1))
         self.assertEqual([minimum, minimum], [WRITING_RECALL_MIN_STROKES, int(re.search(r"RECALL_MIN_STROKES = (\d+)", source).group(1))])
         self.assertIn("given = if (recall) data.size / 2 else 0", native)
+        pause = re.search(r"NEXT_MILLIS = (\d+)L", CARD.read_text(encoding="utf-8")).group(1)
+        self.assertEqual(pause, re.search(r"NEXT_MS = (\d+)", source).group(1))
         labels = {language: next(node.text for node in ET.parse(ROOT / "android/app/src/main/res" / place / "strings.xml").getroot()
                                  if node.get("name") == "dictionary_action_write") for language, place in PLACES.items()}
         self.assertEqual(labels, dict(re.findall(r'(uz|ru|tj): "([^"]+)"', re.search(r"var WRITE = \{.*?\}", source).group(0))))

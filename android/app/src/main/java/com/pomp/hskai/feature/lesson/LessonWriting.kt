@@ -9,8 +9,10 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -121,6 +123,8 @@ data class LessonWritingState(
         const val TRIES = 3
         const val REVEAL_MILLIS = 620L
         const val SETTLE_MILLIS = 260L
+        /** Outside a lesson: how long the finished character stays before the next one. */
+        const val NEXT_MILLIS = 700L
         /** A longer meaning does not fit in one line above the card. */
         const val WORD_MAX = 18
         /** Shorter than this, in grid units, is a touch and not a try. */
@@ -173,7 +177,12 @@ internal fun LessonWriting(
     )
 }
 
-/** The card itself: a lesson and the dictionary draw characters on the same one, each under its own [topBar]. */
+/**
+ * The card itself: a lesson and the dictionary draw characters on the same one, each under its own [topBar].
+ *
+ * Without [lesson] there is no «skip», «check» or answer panel: a finished
+ * character gives way by itself (the dictionary; owner, 2026-12-30).
+ */
 @Composable
 internal fun WritingCard(
     writing: LessonWritingState,
@@ -183,13 +192,13 @@ internal fun WritingCard(
     onContinue: () -> Unit,
     onPlayAudio: (String) -> Unit,
     submitting: Boolean = false,
-    /** What the button says once the character is drawn; «continue» when null. */
-    action: String? = null,
+    lesson: Boolean = true,
     topBar: @Composable () -> Unit,
 ) {
     val task = writing.task
     val cues = rememberHskCues()
     val play by rememberUpdatedState(onPlayAudio)
+    val goOn by rememberUpdatedState(onContinue)
     LaunchedEffect(task, writing.again) {
         delay(SPEAK_DELAY_MILLIS)
         play(task.hanzi)
@@ -203,6 +212,10 @@ internal fun WritingCard(
         if (writing.done) {
             delay(LessonWritingState.SETTLE_MILLIS)
             settled = true
+            if (!lesson) {
+                delay(LessonWritingState.NEXT_MILLIS)
+                goOn()
+            }
         }
     }
     val word = LessonWritingState.shortMeaning(task.meaning)
@@ -240,11 +253,12 @@ internal fun WritingCard(
                         color = PompColors.Ink,
                     )
                 }
-                if (compact) WritingSkip(!writing.done, onSkip)
+                if (compact && lesson) WritingSkip(!writing.done, onSkip)
             }
             BoxWithConstraints(
                 modifier = Modifier.weight(1f).fillMaxWidth().padding(horizontal = PompSpacing.Large),
-                contentAlignment = Alignment.TopCenter,
+                // With no buttons below, the square stands in the middle, nearer to the thumb.
+                contentAlignment = if (lesson) Alignment.TopCenter else Alignment.Center,
             ) {
                 val side = minOf(maxWidth, maxHeight, 340.dp)
                 Surface(
@@ -270,7 +284,9 @@ internal fun WritingCard(
                     }
                 }
             }
-            if (writing.done && settled) {
+            if (!lesson) {
+                Spacer(Modifier.navigationBarsPadding().height(PompSpacing.Large))
+            } else if (writing.done && settled) {
                 FeedbackPanel(
                     answer = AnswerState.Checked(true, ""),
                     offerHelp = false,
@@ -279,7 +295,6 @@ internal fun WritingCard(
                     onAskAssistant = null,
                     maxHeight = panelMax,
                     title = if (writing.drawn) null else stringResource(R.string.hsk_common_action_done),
-                    action = action,
                 )
             } else {
                 Column(

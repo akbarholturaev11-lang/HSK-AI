@@ -63,18 +63,16 @@ class DictionaryWritingTest {
     }
 
     @Test
-    fun `the deck runs to its end and the bar with it`() {
+    fun `the deck runs to its end`() {
         var state = requireNotNull(DictionaryWritingState.of(word, linkedMapOf("人" to strokes(2), "不" to strokes(4))))
-        assertEquals(0f, state.progress, 0f)
         repeat(2) {
             assertFalse(state.isLast)
             state = state.draw()
-            assertEquals((it + 1) / 3f, state.progress, 1e-6f)
             state = requireNotNull(state.next())
+            assertEquals(it + 1, state.at)
             assertEquals(state.card.task.given, state.card.index)
         }
         assertTrue(state.isLast)
-        assertEquals(1f, state.draw().progress, 0f)
         assertNull(state.draw().next())
     }
 

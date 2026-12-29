@@ -1,6 +1,6 @@
-/* The drawing layer of the dictionary (hsk-dictionary-writing.js). The card,
-   its button and its panel come from the lesson's own files; here is only the
-   frame the course page gives them, and the course's colour names. */
+/* The drawing layer of the dictionary (hsk-dictionary-writing.js). The card
+   comes from the lesson's own files; here is only the frame the course page
+   gives it, and the course's colour names. */
 .write-layer{--paper:var(--hsk-paper);--card:var(--hsk-paper-raised);--ink:var(--hsk-ink);--ink2:var(--hsk-ink-secondary);--ink3:var(--hsk-ink-secondary);
   --line:var(--hsk-divider);--cin:var(--hsk-cinnabar);--cin2:var(--hsk-cinnabar-dark);--cin-ink:var(--hsk-on-cinnabar);--jade:var(--hsk-jade);--jade-ink:var(--hsk-jade-ink);
   position:absolute;inset:0;z-index:55;display:flex;flex-direction:column;background:var(--paper);color:var(--ink)}
@@ -9,27 +9,18 @@ html.hsk-shell .write-layer{--sh-blue:var(--hsk-blue);--sh-slot:16px}
 .write-layer>*{box-sizing:border-box;width:100%;max-width:480px;margin-inline:auto}
 .write-layer .ftop{display:flex;align-items:center;gap:12px;padding:14px 16px 4px}
 .write-layer .wr-x{flex:none;width:44px;height:44px;margin-left:-10px;display:flex;align-items:center;justify-content:center;color:var(--ink2)}
-.write-layer .fpbar{flex:1;overflow:hidden;background:var(--line)}
-.write-layer .fpbar>i{display:block;height:100%;width:0;background:var(--cin)}
 .write-layer .fbody{flex:1;min-height:0;overflow-y:auto}
-html.hsk-shell .flow.write-layer .fcta{width:calc(100% - 40px);max-width:440px;margin-inline:auto}
 /* The dictionary's wide layout sizes a practice page's heading; this column keeps the lesson's. */
 #app .write-layer .sh-ttl{width:auto;margin:0;font-size:clamp(20px,6.2vw,25px);text-align:left}
-.write-layer .fbar{display:none}
-html.hsk-shell .flow.write-layer .fbar.show{display:block;background:var(--hsk-jade-soft)}
-.write-layer .fmsg{display:flex}
-.write-layer .fbtn{width:100%}
 .write-layer .wr-fail{margin:auto;padding:20px;text-align:center;line-height:1.4;color:var(--ink2)}
+/* No buttons below: the square takes the middle of what is left, nearer to the thumb. */
+html.hsk-shell .flow.write-layer .hw-box{margin-block:auto}
 
 /* a phone on its side: the word on the left, the square on the right */
 @media(max-height:500px) and (orientation:landscape){
   .write-layer>*{max-width:620px}
   html.hsk-shell .flow.write-layer .hw{display:grid;grid-template:auto auto 1fr/1fr auto;column-gap:20px;align-content:start}
-  html.hsk-shell .flow.write-layer .hw-box{grid-area:1/2/4/3;width:min(260px,calc(100dvh - 200px));min-width:150px;margin:0}
-  html.hsk-shell .flow.write-layer .hw-skip{justify-self:center;align-self:start;margin:0}
-  html.hsk-shell .flow.write-layer .fbar.show{display:flex;align-items:center;gap:20px;padding:12px 20px 16px}
-  html.hsk-shell .flow.write-layer .fmsg{flex:1;margin:0}
-  .write-layer .fbtn{width:260px}
+  html.hsk-shell .flow.write-layer .hw-box{grid-area:1/2/4/3;width:min(280px,calc(100dvh - 130px));min-width:150px;margin:0}
 }
 
 /* the two ways into the character, its order and one's own hand: icons, no words (owner, 2026-12-29) */

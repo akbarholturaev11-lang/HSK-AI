@@ -9,7 +9,6 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.test.captureToImage
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.test.hasClickAction
 import androidx.compose.ui.test.hasScrollAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -232,10 +231,12 @@ class DictionaryEntryTest {
             if (task.recall) save("writing_recall_$at")
             for (index in task.given until character.size) swipe(character, index)
             assertTrue(screen.writing?.card?.done == true)
-            val button = context.getString(if (at == deck.lastIndex) R.string.hsk_common_action_done else R.string.hsk_common_action_continue)
-            compose.waitUntil(5_000) { compose.onAllNodes(hasText(button, ignoreCase = true) and hasClickAction()).fetchSemanticsNodes().isNotEmpty() }
             if (at == 0 || at == deck.lastIndex) save("writing_done_$at")
-            compose.onNode(hasText(button, ignoreCase = true) and hasClickAction()).performClick()
+            // The lesson's buttons are not here: the next character comes by itself.
+            listOf(R.string.hsk_course_check, R.string.hsk_course_pronunciation_skip, R.string.hsk_common_action_continue, R.string.hsk_common_action_done).forEach {
+                compose.onNodeWithText(context.getString(it), ignoreCase = true).assertDoesNotExist()
+            }
+            compose.waitUntil(5_000) { screen.writing?.at != at }
             compose.waitForIdle()
         }
         // After the last card the word is there again.

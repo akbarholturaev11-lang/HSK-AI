@@ -22,7 +22,6 @@ import androidx.compose.ui.unit.dp
 import com.pomp.hskai.R
 import com.pomp.hskai.core.design.PompColors
 import com.pomp.hskai.core.design.PompSpacing
-import com.pomp.hskai.core.design.components.HskStageProgress
 import com.pomp.hskai.core.design.components.LocalCardShell
 import com.pomp.hskai.core.hanzi.CharacterStrokes
 import com.pomp.hskai.data.repository.DictionaryWord
@@ -36,7 +35,8 @@ import com.pomp.hskai.feature.lesson.WritingCard
  *
  * The cards are the lesson's own. Every character of the word is drawn along
  * its strokes; then the ones long enough are finished from a half, as a
- * lesson's recall card does. Nothing is graded, sent or stored.
+ * lesson's recall card does. Nothing is graded, sent or stored. The lesson's
+ * bar, «skip», «check» and answer panel stay in the lesson (owner, 2026-12-30).
  */
 data class DictionaryWritingState(
     val deck: List<WritingTask>,
@@ -44,7 +44,6 @@ data class DictionaryWritingState(
     val card: LessonWritingState = LessonWritingState(deck.first()),
 ) {
     val isLast: Boolean get() = at == deck.lastIndex
-    val progress: Float get() = (at + if (card.done) 1 else 0).toFloat() / deck.size
 
     // What the assistant is told about the card on the screen.
     val stage: Stage get() = if (card.task.recall) Stage.RECALL else Stage.TRACE
@@ -97,10 +96,10 @@ internal fun DictionaryWritingScreen(
                 writing = writing.card,
                 isAudioLoading = isAudioLoading,
                 onStroke = onStroke,
-                onSkip = onNext,
+                onSkip = {},
                 onContinue = onNext,
                 onPlayAudio = { onListen() },
-                action = if (writing.isLast) stringResource(R.string.hsk_common_action_done) else null,
+                lesson = false,
             ) {
                 Row(
                     modifier = Modifier.fillMaxWidth().statusBarsPadding().padding(PompSpacing.Small),
@@ -109,7 +108,6 @@ internal fun DictionaryWritingScreen(
                     IconButton(onClick = onClose, modifier = Modifier.size(48.dp)) {
                         Icon(Icons.Filled.Close, stringResource(R.string.hsk_common_action_close), tint = PompColors.InkSecondary)
                     }
-                    HskStageProgress(writing.progress, Modifier.weight(1f).padding(start = PompSpacing.Small, end = PompSpacing.Medium))
                 }
             }
         }

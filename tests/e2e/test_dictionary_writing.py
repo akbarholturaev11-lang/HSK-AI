@@ -4,7 +4,8 @@ The same page serves Telegram and the PWA, alone or inside the course:
 
 - every character of the word is drawn along its strokes, then finished from a
   half when it has four strokes or more;
-- the finished word closes the layer and leaves the word open;
+- the next character comes by itself, and after the last one the word is there;
+- the lesson's bar, skip, check and answer panel are not here;
 - one Back closes the drawing and nothing else;
 - nothing is sent to the server.
 
@@ -22,8 +23,9 @@ from tests.e2e.test_pwa_swipe_back import STATE_JS, SWIPE_JS, DictionaryPage  # 
 from tests.e2e.test_wide_screens_web import static_page  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
-COPY = {"uz": ("Yozish", "Tekshirish", "Davom etish", "Tayyor", "To'g'ri!"), "ru": ("Писать", "Проверить", "Продолжить", "Готово", "Верно!"),
-        "tj": ("Навиштан", "Санҷидан", "Идома", "Тайёр", "Дуруст!")}
+COPY = {"uz": "Yozish", "ru": "Писать", "tj": "Навиштан"}
+# The lesson's own things stay in the lesson (owner, 2026-12-30).
+LESSON = ".write-layer :is(.fpbar,.fcta,.fbar,.fbtn,.hw-skip):visible"
 
 
 def strokes(char):
@@ -50,7 +52,7 @@ def draw(page, points, frame=None):
 @pytest.mark.parametrize("lang", list(COPY))
 @pytest.mark.parametrize("path", ["/hsk-lugat.html", "/iphone-pwa/dictionary"])
 def test_a_word_is_drawn_character_by_character_and_the_word_stays_open(browser, path, lang):
-    write, check, following, done, right = COPY[lang]
+    write = COPY[lang]
     page = opened(browser, "你好", lang, path=path)
     button = page.locator("#open-writing")
     # An icon alone; its name is for the screen reader.
@@ -58,21 +60,18 @@ def test_a_word_is_drawn_character_by_character_and_the_word_stays_open(browser,
     assert page.locator(".write-ways").evaluate("el => [...el.querySelectorAll('button')].map(b => [...b.childNodes].filter(n => !n.matches?.('.wr-new,svg')).map(n => n.textContent).join('').trim())") == ["", ""]
     page.locator("#open-writing").click()
     page.locator(".write-layer .hw-box").wait_for()
-    assert page.locator(".write-layer .fcta").is_disabled() and page.locator(".write-layer .fcta").inner_text().lower() == check.lower()
+    assert page.locator(LESSON).count() == 0 and page.locator(".write-layer button:visible").count() == 2, "the cross and the speaker"
     deck = [("trace", "你"), ("trace", "好"), ("recall", "你"), ("recall", "好")]
-    for index, (mode, char) in enumerate(deck):
-        assert page.locator(".hw").get_attribute("data-mode") == mode
-        assert page.locator(".hw-box").get_attribute("aria-label") == char
+    for mode, char in deck:
+        # The next character comes by itself.
+        page.locator(f'.hw[data-mode="{mode}"]:not(.hw-done) .hw-box[aria-label="{char}"]').wait_for()
         assert page.locator(".hw-zh").text_content() == "你好"
         assert page.locator(".sh-ttl").inner_text().strip()
         medians = strokes(char)
         for median in medians[len(medians) // 2 if mode == "recall" else 0:]:
             draw(page, median)
-        page.locator(".write-layer .fbar.show.ok").wait_for()
-        assert page.locator(".write-layer .fmsg").inner_text().strip().endswith(right)
-        button = page.locator(".write-layer .fbtn")
-        assert button.inner_text().lower() == (done if index == len(deck) - 1 else following).lower()
-        button.click()
+        page.locator(".write-layer .hw-done").wait_for()
+        assert page.locator(LESSON).count() == 0
     page.locator(".write-layer").wait_for(state="detached")
     assert page.locator("#view-detail").is_visible() and page.locator("#detail-hanzi").inner_text() == "你好"
     assert page.evaluate("[document.querySelector('.detail-body').inert, document.documentElement.classList.contains('hsk-shell')]") == [False, False]
@@ -109,29 +108,29 @@ def test_a_character_without_strokes_is_left_out_and_a_word_without_any_says_so(
     assert page.locator(".write-layer").count() == 0
 
 
-def test_skipping_goes_on_and_the_new_label_is_told_twice(browser):
+def test_a_short_character_is_one_card_and_the_new_label_is_counted(browser):
     page = opened(browser, "人")
     page.locator(".wr-new.on").wait_for()
     assert page.locator(".wr-new").inner_text() == "Yangi"
     page.locator(".wr-new").wait_for(state="detached")
     assert page.evaluate("JSON.parse(localStorage.getItem(Object.keys(localStorage).find(k => k.startsWith('hsk_new_label_v1:')))).dictionary_writing") == 1
     page.locator("#open-writing").click()
-    page.locator(".hw-skip").click()
-    # Two strokes are no half to finish: one card, and its skip ends the deck.
+    page.locator(".hw-box").wait_for()
+    # Two strokes are no half to finish: one card, and the word again.
+    for median in strokes("人"):
+        draw(page, median)
     page.locator(".write-layer").wait_for(state="detached")
     assert page.locator("#view-detail").is_visible()
 
 
 @pytest.mark.parametrize("size", [(320, 568), (375, 667), (390, 844), (430, 932), (932, 430), (1440, 900)])
-def test_the_square_and_the_button_are_in_sight(browser, size):
+def test_the_whole_square_is_in_sight(browser, size):
     page = opened(browser, "谢谢", "ru", size)
     page.locator("#open-writing").click()
     page.locator(".hw-box").wait_for()
-    square, button, layer = (page.locator(f".write-layer {name}".replace(".write-layer self", ".write-layer")).bounding_box() for name in (".hw-box", ".fcta", "self"))
+    square, layer = (page.locator(name).bounding_box() for name in (".write-layer .hw-box", ".write-layer"))
     assert square["width"] >= 200 and square["x"] >= layer["x"] and square["x"] + square["width"] <= layer["x"] + layer["width"]
-    assert button["y"] + button["height"] <= layer["y"] + layer["height"]
-    if size[1] > 500:
-        assert square["y"] + square["height"] <= button["y"]
+    assert square["y"] + square["height"] <= layer["y"] + layer["height"]
     assert page.evaluate("document.documentElement.scrollWidth <= innerWidth")
 
 

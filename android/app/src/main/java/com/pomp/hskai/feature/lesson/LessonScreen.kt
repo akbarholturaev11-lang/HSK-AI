@@ -986,8 +986,6 @@ internal fun FeedbackPanel(
     cue: RhythmCue? = null,
     /** Said instead of «right» or «wrong». */
     title: String? = null,
-    /** Said on the button instead of «continue». */
-    action: String? = null,
 ) {
     val accent = if (answer.isCorrect) PompColors.Jade else PompColors.Flame
     val statusInk = if (answer.isCorrect) PompColors.JadeInk else PompColors.FlameInk
@@ -1051,7 +1049,7 @@ internal fun FeedbackPanel(
             }
             Spacer(Modifier.height(PompSpacing.Large))
             LessonActionButton(
-                text = action ?: stringResource(if (shell && !answer.isCorrect) R.string.hsk_course_grammar_tutor_done else R.string.hsk_common_action_continue),
+                text = stringResource(if (shell && !answer.isCorrect) R.string.hsk_course_grammar_tutor_done else R.string.hsk_common_action_continue),
                 color = accent,
                 onClick = onAdvance,
                 enabled = !submitting,
