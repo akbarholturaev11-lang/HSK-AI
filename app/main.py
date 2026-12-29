@@ -2661,6 +2661,9 @@ async def course_v3_data_file(filename: str):
         "course-moments.js": "application/javascript",
         # The sounds of the small moments, loaded on demand by course-v3.html.
         "hsk-cues.js": "application/javascript",
+        # The lesson's drawing cards in the dictionary: loaded by hsk-lugat.html.
+        "hsk-dictionary-writing.js": "application/javascript",
+        "hsk-dictionary-writing.css": "text/css",
         # Course friends: loaded by course-v3.html only for learners who have it.
         "course-friends.js": "application/javascript",
         "course-friends.css": "text/css",

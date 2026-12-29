@@ -64,13 +64,8 @@ class DictionaryScrollRestoreTest {
         onNextWord = {},
         onStartWriting = {},
         onCloseWriting = {},
-        onWritingDemoAgain = {},
-        onBeginWriting = {},
         onWritingStroke = {},
-        onWritingHint = {},
-        onRestartWritingRound = {},
-        onWriteAgain = {},
-        onWriteNextCharacter = {},
+        onWriteNext = {},
         onBack = {},
     )
 }

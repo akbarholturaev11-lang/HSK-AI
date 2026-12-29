@@ -155,6 +155,37 @@ internal fun LessonWriting(
     onContinue: () -> Unit,
     onPlayAudio: (String) -> Unit,
     onOpenPinyinSettings: () -> Unit,
+) = WritingCard(
+    writing = writing,
+    isAudioLoading = state.isAudioLoading,
+    onStroke = onStroke,
+    onSkip = onSkip,
+    onContinue = onContinue,
+    onPlayAudio = onPlayAudio,
+    // A drawing can be the lesson's last card.
+    submitting = state.isSubmitting,
+) {
+    LessonTopBar(
+        progress = state.progress,
+        onOpenPinyinSettings = onOpenPinyinSettings,
+        counter = state.studyCounter,
+        heat = state.rhythm?.heat ?: 0,
+    )
+}
+
+/** The card itself: a lesson and the dictionary draw characters on the same one, each under its own [topBar]. */
+@Composable
+internal fun WritingCard(
+    writing: LessonWritingState,
+    isAudioLoading: Boolean,
+    onStroke: (List<Offset>) -> Unit,
+    onSkip: () -> Unit,
+    onContinue: () -> Unit,
+    onPlayAudio: (String) -> Unit,
+    submitting: Boolean = false,
+    /** What the button says once the character is drawn; «continue» when null. */
+    action: String? = null,
+    topBar: @Composable () -> Unit,
 ) {
     val task = writing.task
     val cues = rememberHskCues()
@@ -182,12 +213,7 @@ internal fun LessonWriting(
         val compact = maxHeight < COMPACT_HEIGHT
         HskSceneBackground(Modifier.fillMaxSize())
         Column(modifier = Modifier.fillMaxSize()) {
-            LessonTopBar(
-                progress = state.progress,
-                onOpenPinyinSettings = onOpenPinyinSettings,
-                counter = state.studyCounter,
-                heat = state.rhythm?.heat ?: 0,
-            )
+            topBar()
             HskStageHeading(
                 when {
                     task.recall -> stringResource(R.string.writing_card_recall)
@@ -200,7 +226,7 @@ internal fun LessonWriting(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(PompSpacing.Medium),
             ) {
-                ShellSpeaker(loading = state.isAudioLoading, onClick = { onPlayAudio(task.hanzi) })
+                ShellSpeaker(loading = isAudioLoading, onClick = { onPlayAudio(task.hanzi) })
                 Column(Modifier.weight(1f)) {
                     if (task.pinyin.isNotBlank()) {
                         Text(task.pinyin, fontSize = 14.sp, lineHeight = 19.sp, fontWeight = FontWeight.Medium, color = PompColors.InkSecondary)
@@ -248,12 +274,12 @@ internal fun LessonWriting(
                 FeedbackPanel(
                     answer = AnswerState.Checked(true, ""),
                     offerHelp = false,
-                    // A drawing can be the lesson's last card.
-                    submitting = state.isSubmitting,
+                    submitting = submitting,
                     onAdvance = onContinue,
                     onAskAssistant = null,
                     maxHeight = panelMax,
                     title = if (writing.drawn) null else stringResource(R.string.hsk_common_action_done),
+                    action = action,
                 )
             } else {
                 Column(

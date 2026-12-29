@@ -65,7 +65,7 @@ EXPECTED_GENERATED_CALLS = {
     "hsk_common_action_done": 3,
     "hsk_course_lang": 2,
     "hsk_common_action_finish": 1,
-    "hsk_common_action_start": 2,
+    "hsk_common_action_start": 1,
     "hsk_course_dictionary_page_all_words": 1,
     "hsk_course_dictionary_page_all_levels": 1,
     "hsk_course_dictionary_page_all_versions": 1,

@@ -15,12 +15,14 @@ import unittest
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
-from app.services.course_lesson_plan_service import COURSE_V3_DATA_ROOT, writing_cards
+from app.services.course_lesson_plan_service import COURSE_V3_DATA_ROOT, WRITING_RECALL_MIN_STROKES, writing_cards
 from app.services.course_v3_parts import total_parts
 from app.services.pinyin_syllables import characters
 
 ROOT = Path(__file__).resolve().parents[1]
 WEB = ROOT / "app/static/assets/characters/hsk-writing-card.js"
+DICTIONARY = ROOT / "app/static/course_v3_data/hsk-dictionary-writing.js"
+NATIVE_DICTIONARY = ROOT / "android/app/src/main/java/com/pomp/hskai/feature/dictionary/DictionaryWriting.kt"
 CARD = ROOT / "android/app/src/main/java/com/pomp/hskai/feature/lesson/LessonWriting.kt"
 MATCHER = ROOT / "android/app/src/main/java/com/pomp/hskai/core/hanzi/StrokeMatcher.kt"
 STROKES = ROOT / "android/app/src/main/assets/strokes"
@@ -111,6 +113,29 @@ class WritingCardContractTests(unittest.TestCase):
             ("blocks", {"zh": "别的"}), ("trace", {"strokes": []}), ("trace", {"mode": "free"}),
         ) for card in [next(card for card in cards if card["mode"] == mode)]]
         self.assertEqual(0, web("(W, all) => all.filter(W.valid).length", broken))
+
+    def test_the_dictionary_makes_the_same_deck_on_the_web_and_on_android(self):
+        """Every character along its strokes, then the longer ones from a half; the files it loads are the lesson's."""
+        source = DICTIONARY.read_text(encoding="utf-8")
+        data = {char: json.loads((STROKES / f"{ord(char)}.json").read_text(encoding="utf-8")) for char in "人你好"}
+        deck = web("""(W, input) => { c.window.window = c.window; vm.runInContext(input.source, c);
+          return c.window.HSKDictionaryWriting.deck({zh: "你人好你们", pinyin: "p"}, input.data).map(d => [d.mode, d.char, d.given, d.zh]); }""",
+                   {"source": source, "data": data})
+        self.assertEqual([["trace", char, 0, "你人好你们"] for char in "你人好"] + [["recall", char, 3, "你人好你们"] for char in "你好"], deck)
+        native = NATIVE_DICTIONARY.read_text(encoding="utf-8")
+        minimum = int(re.search(r"RECALL_MIN_STROKES = (\d+)", native).group(1))
+        self.assertEqual([minimum, minimum], [WRITING_RECALL_MIN_STROKES, int(re.search(r"RECALL_MIN_STROKES = (\d+)", source).group(1))])
+        self.assertIn("given = if (recall) data.size / 2 else 0", native)
+        labels = {language: next(node.text for node in ET.parse(ROOT / "android/app/src/main/res" / place / "strings.xml").getroot()
+                                 if node.get("name") == "dictionary_action_write") for language, place in PLACES.items()}
+        self.assertEqual(labels, dict(re.findall(r'(uz|ru|tj): "([^"]+)"', re.search(r"var WRITE = \{.*?\}", source).group(0))))
+
+    def test_the_dictionary_loads_the_files_of_the_lesson_page(self):
+        lesson = (ROOT / "app/static/course-v3.html").read_text(encoding="utf-8")
+        assets = re.findall(r'"(/(?:assets|course_v3_data)/[^"]+\?v=[^"]+)"', DICTIONARY.read_text(encoding="utf-8"))
+        self.assertEqual(4, len(assets))
+        for asset in assets:
+            self.assertIn(asset, lesson)
 
     def test_the_heading_names_the_word_only_when_it_is_short(self):
         self.assertEqual(
