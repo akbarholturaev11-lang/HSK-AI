@@ -217,6 +217,33 @@ class CollectionTests(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await self.project(1))["enabled"])
         self.assertEqual((await self.project())["collection"]["exposed_words"], 0)
 
+    async def everyone(self, user_id=1, capability=EXPERIMENT_ID, **kwargs):
+        async with self.sessions() as db:
+            return await collection.CourseKnowledgeCollectionService(db, mode_cache=None, for_everyone=True,
+                now=lambda: self.stamp).project(await db.get(User, user_id), capability=capability, **kwargs)
+
+    async def test_the_open_list_needs_no_experiment_and_shows_only_the_learners_own_words(self):
+        # User 1 is in the control group: the experiment's own list stays closed to it.
+        self.assertFalse((await self.project(1))["enabled"])
+        self.assertEqual((await self.everyone())["collection"]["exposed_words"], 0)
+        await self.add(Event(user_id=1, event_name="lesson_completed", source="course_v3", level="hsk1",
+            lesson_order=1, dedupe_key="open-list:1", created_at=self.stamp))
+        before = await self.mastery(1)
+        mine = (await self.everyone())["collection"]
+        self.assertGreater(mine["exposed_words"], 0)
+        self.assertEqual(mine["exposed_words"], len(mine["items"]))
+        self.assertEqual((await self.everyone(2))["collection"]["exposed_words"], 0)
+        # Reading writes nothing, and an app that does not know the list still gets none.
+        self.assertEqual(await self.mastery(1), before)
+        self.assertEqual(await self.everyone(capability=None), collection.BASE)
+
+    async def test_the_open_list_keeps_the_evidence_of_a_finished_experiment(self):
+        await self.answer_word()
+        self.stamp += timedelta(days=91)
+        self.assertEqual(await self.project(), collection.BASE)
+        item = (await self.everyone(2))["collection"]["items"][0]
+        self.assertEqual(item["modes"]["recognition_choice"]["status"], "task_success")
+
     async def test_receipt_expiry_keeps_durable_evidence_account_purge_removes_it(self):
         issued, _ = await self.answer_word()
         self.stamp += timedelta(days=91)
