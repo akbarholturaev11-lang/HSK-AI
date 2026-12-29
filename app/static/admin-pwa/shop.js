@@ -38,6 +38,10 @@ const words={
   purchaseUnclear:'Харид ўтгани аниқ эмас',purchaseHeld:'Аниқ бўлгунча қайта сотиб олиш ёпиқ',notBought:'Сотиб олинмади',purchaseOpen:'Сотиб олиш яна очиқ',badPurchase:'Рақам, сумма ва расмни киритинг.',
   exact:'Аниқ тури',over:'Келишилгандан қиммат',unused:'Мижозга қайтариладиган фарқ',cancelAsked:'Мижоз бекор қилишни сўради. Сотиб олманг.',
   rate:'Валюта курси',rateNow:'Ҳозирги курс',rateHint:'Хитой нархи шу курс билан ҳисобланади. Курс 3 кун амал қилади.',rateOf:'Нечи сомони',rateProof:'Курс кўринган расм',rateSaved:'Курс сақланди',noRate:'Курс киритилмаган.',yuan:'1 юан',dollar:'1 доллар',badRate:'Курс ва расмни киритинг.',
+  terms:'Хитой буюртмаси шартлари',termsNone:'Шартларсиз Хитой нархи юборилмайди.',termsMissing:'Аввал шартнома шартларини киритинг.',addTerms:'Шартларни киритиш',newTerms:'Янги шартлар',
+  termsLive:'Амал қиляпти',termsOver:'Муддати ўтган',termsEnded:'Тўхтатилган',seller:'Сотувчининг расмий номи',termsTj:'Шартлар (тожикча)',termsRu:'Шартлар (русча)',reviewDoc:'Олим ва юрист хулосаси',sellerDoc:'Сотувчи ҳужжати',termsUntil:'Қайси кунгача амал қилади',
+  collects:'Тўловни ўз ҳисобимга қабул қиламан',carriesFreight:'Карго пулини ҳам мен йиғаман',wereReviewed:'Шартларни олим ва юрист кўриб чиққан',yes:'Ҳа',no:'Йўқ',badTerms:'Ҳамма майдон, икки ҳужжат ва кўрик белгиси керак.',termsSaved:'Шартлар сақланди',
+  termsNote:'Қабул қилинмаган нархлар қайта юборилади.',endTerms:'Шартларни тўхтатиш',endTermsAsk:'Хитой нархини юбориш ёпилади. Тўланган буюртмалар давом этади.',termsStopped:'Шартлар тўхтатилди',
   parcels:'Қутилар',trackCode:'Трек рақами',carrier:'Карго',arrived:'Етиб келган',noShipments:'Жўнатма йўқ.',noParcels:'Қути йўқ.',warehouseReady:'Олиб кетишга тайёр',warehouseProof:'Омбор расми',giveBy:'Нима кўрсатиб олади',byPhone:'Телефон',byNamePhone:'Исм ва телефон',
   confirmReady:'Маҳсулот омборда ва олиб кетишга тайёр',handOver:'Мижозга топширилди',handoverProof:'Топшириш расми ёки имзоси',confirmHandover:'Маҳсулотни мижознинг ўзи олди',needProof:'Расмни танланг ва белгини қўйинг.',nothingToDo:'Ҳозир сиздан ҳеч нарса керак эмас.',deliveryElsewhere:'Карго билан етказиш келишуви дўконнинг ўз панелида.',
   noReturns:'Қайтариш йўқ.',where:'Маҳсулот қаерда',proof:'Далил',proofGiven:'Берилган',proofNone:'Йўқ',askProof:'Далил сўраш',asked:'Далил сўралди',reviewed:'Кўриб чиқилди',reviewProof:'Хулоса ҳужжати',confirmReview:'Далилни кўриб чиқдим',refundElsewhere:'Пулни қайтариш ҳозирча дўконнинг ўз панелида.',refunded:'Қайтарилган пул',
@@ -76,7 +80,7 @@ window.HSKAI_ADMIN_SHOP=ui=>{
   const part=(title,body)=>`<section class="management-section">${title?`<h2>${esc(w(title))}</h2>`:''}${body}</section>`;
   const field=(id,label,control)=>`<div class="form-field"><label for="${id}">${esc(w(label))}</label>${control}</div>`;
   const input=(id,label,value='',extra='')=>field(id,label,`<input id="${id}" class="input" value="${esc(value??'')}" ${extra}>`);
-  const area=(id,label,value='')=>field(id,label,`<textarea id="${id}" class="input" rows="4" maxlength="4000">${esc(value??'')}</textarea>`);
+  const area=(id,label,value='',max=4000)=>field(id,label,`<textarea id="${id}" class="input" rows="4" maxlength="${max}">${esc(value??'')}</textarea>`);
   const pick=(id,label,options,value)=>field(id,label,ui.segmented(id,options.map(([key,text])=>[key,w(text)]),value));
   const choose=(id,label,options,value='')=>field(id,label,`<select id="${id}" class="input">${options.map(([key,text])=>`<option value="${esc(key)}" ${key===value?'selected':''}>${esc(w(text))}</option>`).join('')}</select>`);
   // The native input keeps its events; its face and the picture chosen are ours.
@@ -256,7 +260,9 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     return `${viewChips('orderView',[['requests','requests'],['going','going'],['done','done']],orderView)}<div id="shopOrderList">${orderRows()}</div>
       ${part('tools',`<div class="management-list">${row(w('letters'),'letters',{glyph:'mega'})}${row(w('returnsTitle'),'returns',{glyph:'shield'})}${row(w('shipments'),'shipments',{glyph:'box'})}</div>`)}`;
   }
-  let rateBack=null;
+  let rateBack=null,termsBack=null,contract=null;
+  const DOCS=['application/pdf',...PHOTO_TYPES],isDoc=picked=>!!picked&&DOCS.includes(picked.type)&&picked.size<=MAX_PHOTO;
+  const tick=(id,label,on=false)=>`<label class="management-check"><input type="checkbox" id="${id}" ${on?'checked':''}>${esc(w(label))}</label>`;
   const purchaseAt=()=>'/custom-commerce/purchases/'+encodeURIComponent(order.order.order_ref);
   const dayOf=at=>{const day=new Date(at);return `${day.getFullYear()}-${String(day.getMonth()+1).padStart(2,'0')}-${String(day.getDate()).padStart(2,'0')}`;};
   const waitingOrders=data=>(Array.isArray(data?.items)?data.items:[]).filter(mine).map(orderRow);
@@ -266,18 +272,20 @@ window.HSKAI_ADMIN_SHOP=ui=>{
   const link=(label,href)=>/^https:\/\//.test(href??'')?`<a class="btn soft" href="${esc(href)}" target="_blank" rel="noopener noreferrer">${esc(w(label))}</a>`:'';
   async function readOrder(ref){
     const id=encodeURIComponent(ref),quotes='/custom-commerce/quotes/'+id;
-    const [current,past,queue,quoted,issuance,draft,decision,purchases]=await Promise.all([ui.api('/orders?view=active'),ui.api('/orders?view=history'),ui.api('/queue/custom-requests'),
-      ui.api('/custom-commerce/quotes?record='+id),ui.api(quotes+'/issuance'),ui.api(quotes+'/draft'),ui.api(quotes+'/decision').catch(error=>{if(error.status===404)return {decision:null};throw error;}),ui.api('/custom-commerce/purchases?record='+id)]);
+    const [current,past,queue,quoted,issuance,draft,decision,purchases,contract]=await Promise.all([ui.api('/orders?view=active'),ui.api('/orders?view=history'),ui.api('/queue/custom-requests'),
+      ui.api('/custom-commerce/quotes?record='+id),ui.api(quotes+'/issuance'),ui.api(quotes+'/draft'),ui.api(quotes+'/decision').catch(error=>{if(error.status===404)return {decision:null};throw error;}),ui.api('/custom-commerce/purchases?record='+id),ui.api('/checkout-terms')]);
     const found=[...current.items,...past.items].find(item=>item.order_ref===ref);
     if(!found)throw new Error('missing');
-    return {order:found,request:queue.requests.find(item=>item.public_ref===ref)??null,quoted:quoted.items[0]??null,issuance:issuance.issuance,draft:draft.draft,decision:decision.decision,purchase:purchases.items[0]??null};
+    return {order:found,request:queue.requests.find(item=>item.public_ref===ref)??null,quoted:quoted.items[0]??null,issuance:issuance.issuance,draft:draft.draft,decision:decision.decision,purchase:purchases.items[0]??null,terms:contract.terms};
   }
   const showOrder=(ref,known=null)=>sheet(w('request'),()=>readOrder(ref),data=>{order=data;return orderSheet(data);},{look:'shop-order',known});
-  function quotePart({issuance,draft,quoted,order:item}){
+  function quotePart({issuance,draft,quoted,order:item,terms}){
     const route=issuance?.routes[0],paid=item.to_purchase||item.payment_state==='verified_paid';
     if(route)return part('quote',`${issuance.routes.length>1?choose('shopRoute','pickup',issuance.routes.map((one,index)=>[String(index),`${one.locality_tj} · ${one.pickup_point_name}`]),'0'):''}<div class="shop-lines">${line('goodsCost',somoni(route.supplier_tjs_minor))}${line('freight',route.freight_mode==='carrier_direct'?w('freightDirect'):somoni(route.freight_tjs_minor))}${line('serviceFee',somoni(draft?.service_fee_minor))}${line('total',somoni(draft?.tentative_total_minor),true)}</div>`);
     if(quoted?.quote_status&&quoted.quote_status!=='superseded')return part('quote',`<div class="shop-lines">${line('serviceFee',somoni(quoted.service_fee_tjs_minor))}${line(paid?'totalPaid':'total',somoni(quoted.total_minor),true)}${quoted.expires_at&&!paid?line('validTill',date(quoted.expires_at)):''}</div>`);
     if(!early.includes(item.order_status))return '';
+    // Without the reviewed terms nothing else about the price matters yet.
+    if(terms?.state!=='active')return part('quote',`<p class="source-note">${esc(w('termsMissing'))}</p>${button('addTerms','terms','soft','order')}`);
     const reason=issuance?.pricing_unconfirmed?'rateMissing':issuance?.source_review&&issuance.has_amounts?'customerNotReady':'';
     return part('quote',`<p class="source-note">${esc(w(reason||'quoteWaits'))}${reason?'':' '+esc(w('quoteWhere'))}</p>${reason==='rateMissing'?button('rate','rate','soft','order'):''}${ui.adminLink('quotes')}`);
   }
@@ -438,6 +446,28 @@ window.HSKAI_ADMIN_SHOP=ui=>{
       await write(purchaseAt(),body,{action:'order.record_purchase',target,exact:true});await orderDone('purchaseRecorded');}),
     holdPurchase:(_,control)=>run(control,async()=>{await write(purchaseAt(),{result:'unknown',expected_order_revision:order.purchase.order_revision});await orderDone('purchaseHeld');}),
     notBought:(_,control)=>run(control,async()=>{await write(purchaseAt(),{result:'not_purchased',expected_order_revision:order.purchase.order_revision});await orderDone('purchaseOpen');}),
+
+    // ---------------------------------------------------------- contract terms
+    terms:arg=>{if(arg!==undefined)termsBack=arg==='order'?backToOrder:null;
+      return sheet(w('terms'),()=>ui.api('/checkout-terms'),({terms})=>{contract=terms;
+        if(!terms)return {body:`<p class="source-note">${esc(w('termsNone'))}</p>`,foot:button('addTerms','editTerms','primary')};
+        const [label,tone]={active:['termsLive','green'],expired:['termsOver','amber'],ended:['termsEnded','gray']}[terms.state];
+        return {body:`<div class="shop-head"><span class="pill ${tone}">${esc(w(label))}</span></div>
+          <div class="shop-lines">${line('seller',terms.seller_legal_name)}${line('until',date(terms.valid_until))}${line('collects',w(terms.payment_collection_approved?'yes':'no'))}${line('carriesFreight',w(terms.entrusted_freight_approved?'yes':'no'))}</div>
+          ${part('termsTj',`<p class="shop-request">${esc(terms.terms_tj)}</p>`)}${part('termsRu',`<p class="shop-request">${esc(terms.terms_ru)}</p>`)}${terms.state==='active'?button('endTerms','endTerms','danger'):''}`,foot:button('newTerms','editTerms','primary')};
+      },{back:termsBack});},
+    editTerms:()=>form(contract?'newTerms':'addTerms',`${input('shopSeller','seller',contract?.seller_legal_name,'maxlength="160"')}${area('shopTermsTj','termsTj',contract?.terms_tj,10000)}${area('shopTermsRu','termsRu',contract?.terms_ru,10000)}
+      ${file('shopReviewDoc','reviewDoc',DOCS.join(','))}${file('shopSellerDoc','sellerDoc',DOCS.join(','))}${input('shopTermsUntil','termsUntil','',`type="date" min="${dayOf(Date.now()+24*HOUR)}"`)}
+      ${tick('shopCollects','collects',contract?.payment_collection_approved)}${tick('shopFreight','carriesFreight',contract?.entrusted_freight_approved)}${tick('shopSure','wereReviewed')}${contract?.state==='active'?`<p class="source-note">${esc(w('termsNote'))}</p>`:''}`,'saveTerms','save','primary',()=>verbs.terms()),
+    saveTerms:(_,control)=>run(control,async()=>{
+      const review=$('shopReviewDoc')?.files?.[0],own=$('shopSellerDoc')?.files?.[0],day=value('shopTermsUntil'),seller_legal_name=value('shopSeller'),terms_tj=value('shopTermsTj'),terms_ru=value('shopTermsRu');
+      if(seller_legal_name.length<2||!terms_tj||!terms_ru||!isDoc(review)||!isDoc(own)||!day||!$('shopSure').checked)throw Object.assign(new Error('form'),{shopText:w('badTerms')});
+      const review_evidence_ref=await upload('supplier_document',review,fileKey(review,'review')),seller_evidence_ref=await upload('supplier_document',own,fileKey(own,'seller'));
+      const body={expected_version:contract?.version??0,seller_legal_name,terms_tj,terms_ru,review_evidence_ref,seller_evidence_ref,payment_collection_approved:$('shopCollects').checked,
+        entrusted_freight_approved:$('shopFreight').checked,valid_until:new Date(day+'T23:59:00').toISOString(),reviewed_by_scholar_and_lawyer:true};
+      await write('/checkout-terms',body,{action:'checkout_terms.record',target:'shop-checkout-terms',exact:true});notice(w('termsSaved'));await verbs.terms();}),
+    endTerms:()=>form('endTerms',`<p>${esc(w('endTermsAsk'))}</p>`,'endTermsNow','endTerms','danger',()=>verbs.terms()),
+    endTermsNow:(_,control)=>run(control,async()=>{await write('/checkout-terms/end',{expected_version:contract.version},{action:'checkout_terms.end',target:'shop-checkout-terms',exact:true});notice(w('termsStopped'));await verbs.terms();}),
 
     // ---------------------------------------------------------- exchange rate
     rate:arg=>{if(arg!==undefined)rateBack=arg==='order'?backToOrder:null;

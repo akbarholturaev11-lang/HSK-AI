@@ -1637,8 +1637,8 @@ async function loadShopData(force=false){
   const sectionRead=list?Promise.all([shopBridgeApi(list[1]),list[0]==='demand'?null:loadShopUi()]).then(([data])=>{
     if(!stale()){shopSections[list[0]]={loading:false,error:false,data};if(state.phase==='ready'&&!(kept&&sameAnswer(kept,data)))render();}
   },()=>{if(!stale()){shopSections[list[0]]={loading:false,error:true,data:null};if(state.phase==='ready')render();}}):null;
-  // Finance has no list of its own yet; its rate row opens a sheet from there.
-  if(route==='shopFinance')void loadShopUi().catch(()=>{});
+  // Finance and Settings have no list of their own; a row there opens a sheet.
+  if(['shopFinance','shopSettings'].includes(route))void loadShopUi().catch(()=>{});
   try{
     const overview=await shopBridgeApi('/overview');
     if(stale())return;
@@ -1746,7 +1746,7 @@ function shopSettingsView(){
   const rows=['new_orders','automation'].map(scope=>{const item=pauses.find(pause=>pause.scope===scope);
     return `<div class="management-row shop-pause-row"><strong>${esc(t('shopPause_'+scope))}<small>${esc(t(!item?'shopUnknown':item.active?'shopPaused':'shopWorking'))}</small></strong>${item
       ?`<button type="button" class="btn ${item.active?'primary':''}" data-shop-pause="${scope}">${esc(t(item.active?'shopResume':'shopStop'))}</button>`:''}</div>`;}).join('');
-  return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section"><h2>${esc(t('shopPauseTitle'))}</h2><div class="management-list">${rows}</div></section><section class="management-section"><h2>${esc(t('shopOtherSettings'))}</h2><p class="source-note">${esc(t('shopAdminNote'))}</p><div class="management-list">${['finance-settings','receiving','settings'].map(shopAdminLink).join('')}</div></section></div>`;
+  return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section"><h2>${esc(t('shopPauseTitle'))}</h2><div class="management-list">${rows}</div></section><section class="management-section"><h2>${esc(t('shopOtherSettings'))}</h2><div class="management-list">${managementRow(t('shopTerms'),'data-shop="terms" data-arg="settings"','shield')}</div><p class="source-note">${esc(t('shopAdminNote'))}</p><div class="management-list">${['finance-settings','receiving','settings'].map(shopAdminLink).join('')}</div></section></div>`;
 }
 let shopPauseChange=null;
 function shopPauseEditor(scope){
