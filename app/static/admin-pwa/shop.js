@@ -37,7 +37,7 @@ const words={
   recordPurchase:'Харидни ёзиш',supplierOrder:'Сотувчидаги буюртма рақами',paidSum:'Жами тўланган',boughtOn:'Сотиб олинган кун',purchaseProof:'Харид расми ёки чеки',purchaseRecorded:'Харид ёзилди',
   purchaseUnclear:'Харид ўтгани аниқ эмас',purchaseHeld:'Аниқ бўлгунча қайта сотиб олиш ёпиқ',notBought:'Сотиб олинмади',purchaseOpen:'Сотиб олиш яна очиқ',badPurchase:'Рақам, сумма ва расмни киритинг.',
   exact:'Аниқ тури',over:'Келишилгандан қиммат',unused:'Мижозга қайтариладиган фарқ',cancelAsked:'Мижоз бекор қилишни сўради. Сотиб олманг.',
-  rate:'Валюта курси',rateNow:'Ҳозирги курс',rateHint:'Хитой нархи шу курс билан ҳисобланади. Курс 3 кун амал қилади.',rateOf:'Нечи сомони',rateProof:'Курс кўринган расм',rateSaved:'Курс сақланди',noRate:'Курс киритилмаган.',yuan:'1 юан',dollar:'1 доллар',badRate:'Курс ва расмни киритинг.',
+  rate:'Валюта курси',rateNow:'Ҳозирги курс',rateHint:'Банклар жавоб бермаяпти, курсни ўзингиз ёзинг.',rateAuto:'Курс банкдан ўзи янгиланади.',bankAlif:'Алиф',bankDc:'Душанбе Сити',rateOf:'Нечи сомони',rateProof:'Курс кўринган расм',rateSaved:'Курс сақланди',noRate:'Курс киритилмаган.',yuan:'1 юан',dollar:'1 доллар',badRate:'Курс ва расмни киритинг.',
   terms:'Хитой буюртмаси шартлари',termsNone:'Шартларсиз Хитой нархи юборилмайди.',termsMissing:'Аввал шартнома шартларини киритинг.',addTerms:'Шартларни киритиш',newTerms:'Янги шартлар',
   termsLive:'Амал қиляпти',termsOver:'Муддати ўтган',termsEnded:'Тўхтатилган',seller:'Сотувчининг расмий номи',termsTj:'Шартлар (тожикча)',termsRu:'Шартлар (русча)',reviewDoc:'Олим ва юрист хулосаси',sellerDoc:'Сотувчи ҳужжати',termsUntil:'Қайси кунгача амал қилади',
   collects:'Тўловни ўз ҳисобимга қабул қиламан',carriesFreight:'Карго пулини ҳам мен йиғаман',wereReviewed:'Шартларни олим ва юрист кўриб чиққан',yes:'Ҳа',no:'Йўқ',badTerms:'Ҳамма майдон, икки ҳужжат ва кўрик белгиси керак.',termsSaved:'Шартлар сақланди',
@@ -520,8 +520,11 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     // ---------------------------------------------------------- exchange rate
     rate:arg=>{if(arg!==undefined)rateBack=arg==='order'?backToOrder:null;
       return sheet(w('rate'),()=>ui.api('/finance/rates'),({rates})=>{
-        const shown=rates.map(item=>{const old=Date.parse(item.expires_at)<=Date.now();
-          return `<div class="management-row"><strong>${esc(w(item.currency==='CNY'?'yuan':'dollar'))}<small>${esc(`${old?w('expired'):w('until')}: ${date(item.expires_at)}`)}</small></strong><span class="pill ${old?'amber':'green'}">${esc(`${item.rate_micros/1e6} ${signs.TJS}`)}</span></div>`;});
+        // The Shop reads the banks itself; the form is for a day without them.
+        const byBank=item=>Boolean(item.bank)&&Date.now()-Date.parse(item.observed_at)<864e5;
+        const shown=rates.map(item=>{const old=Date.parse(item.expires_at)<=Date.now(),from={alif:'bankAlif',dc:'bankDc'}[item.bank];
+          return `<div class="management-row"><strong>${esc(w(item.currency==='CNY'?'yuan':'dollar'))}<small>${esc(from?`${w(from)} · ${date(item.observed_at)}`:`${old?w('expired'):w('until')}: ${date(item.expires_at)}`)}</small></strong><span class="pill ${old||(item.bank&&!byBank(item))?'amber':'green'}">${esc(`${item.rate_micros/1e6} ${signs.TJS}`)}</span></div>`;});
+        if(rates.some(item=>item.currency==='CNY'&&byBank(item)))return {body:`${list(shown,'noRate')}<p class="source-note">${esc(w('rateAuto'))}</p>`,foot:''};
         return `${list(shown,'noRate')}<form class="shop-form">${pick('shopRateOf','currency',[['CNY','yuan'],['USD','dollar']],'CNY')}${input('shopRate','rateOf','','inputmode="decimal" autocomplete="off"')}${file('shopRateDoc','rateProof',PHOTO_TYPES.join(','))}<p class="source-note">${esc(w('rateHint'))}</p>${problem}</form>`;
       },{back:rateBack,foot:button('save','saveRate','primary')});},
     saveRate:(_,control)=>run(control,async()=>{
