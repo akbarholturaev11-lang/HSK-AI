@@ -3485,7 +3485,7 @@ var App={
     // rows are only usable when their rank agrees with the server result.
     if(!users.length){
       var cached=ratingUsers.find(function(u){return u.me});
-      if(cached&&cached.rank===ranks.after)users=ratingUsers.slice();
+      if(cached&&cached.rank===ranks.after)users=ratingUsers.filter(function(u){return Math.abs(u.rank-ranks.after)<=1});
     }
     users.sort(function(a,b){return a.rank-b.rank});
     var meIdx=users.findIndex(function(u){return u.me&&u.rank===ranks.after});
@@ -8275,10 +8275,10 @@ function ratingCountdownText(){
 	    return ratingScore(y)-ratingScore(x);
 	  });
 	}
-function currentRatingRank(){
+/* The place is the server's: the own row can stand far below the last one drawn. */function ratingPlace(u,i){return u.rank||i+1}function currentRatingRank(){
   sortRatingUsers();
   var i=ratingUsers.findIndex(function(u){return u.me});
-  return i>=0?i+1:null;
+  return i>=0?ratingPlace(ratingUsers[i],i):null;
 }
 function applyRatingPayload(d){
   ratingMeta={
@@ -8311,13 +8311,13 @@ function boundedSectionRequest(promise,controller){
   });
   return Promise.race([promise,deadline]).finally(function(){clearTimeout(timer)});
 }
-	function loadLatestRating(){
-	  var timezoneOffset=-new Date().getTimezoneOffset();
+	/* The list asks for the places it draws and the own row, as Android does; `everybody` is for a sheet from Friends, who can stand anywhere. */var RATING_ROWS=50;function loadLatestRating(everybody){
+	  var timezoneOffset=-new Date().getTimezoneOffset(),limit=everybody?undefined:RATING_ROWS;
       var controller=typeof AbortController==="function"?new AbortController():null;
       var opts=controller?{signal:controller.signal,headers:phoneClock()}:{headers:phoneClock()};
 	  var request=PWA_COURSE_HOST
-	    ? _apiPost("/api/miniapp/gamification",{timezone_offset_minutes:timezoneOffset},opts)
-	    : _apiGet("/api/miniapp/gamification?tz="+encodeURIComponent(timezoneOffset),opts);
+	    ? _apiPost("/api/miniapp/gamification",{timezone_offset_minutes:timezoneOffset,limit:limit},opts)
+	    : _apiGet("/api/miniapp/gamification?tz="+encodeURIComponent(timezoneOffset)+(limit?"&limit="+limit:""),opts);
       var result=request.then(function(r){if(!r.ok)throw new Error("rating_http");return r.json()})
         .then(function(d){if(!d||!d.ok)throw new Error("rating_failed");return d});
 	  return boundedSectionRequest(result,controller).then(function(d){
@@ -8437,7 +8437,7 @@ function trainingTour(steps){
 /* Course friends (course-friends.js, openspec/changes/course-friends): one module for both web hosts,
    loaded only when the verified map says this learner has Friends. Without it every screen is as before. */
 var FRIENDS_MODULE=null,FRIENDS_BACK=false;
-var FRIENDS_JS="/course_v3_data/course-friends.js?v=20261223-c23c43d66bea",FRIENDS_CSS="/course_v3_data/course-friends.css?v=20261223-c754973f1b7b";
+var FRIENDS_JS="/course_v3_data/course-friends.js?v=20261229-5223cc873466",FRIENDS_CSS="/course_v3_data/course-friends.css?v=20261223-c754973f1b7b";
 function friendsReady(){return !!(MAP&&MAP.friends&&window.HskFriends)}
 function friendsModule(){
   if(!MAP||!MAP.friends)return Promise.reject(new Error("friends_closed"));
@@ -8510,8 +8510,8 @@ function _renderRatingContent(){
   /* NXT-019: the same weekly Top 5 heading and empty state on both hosts. */h+='<div class="rating-podium-queue"><i class="ti ti-chart-no-axes-column-increasing"></i> '+esc(courseMessage("rating.weeklyTopFive",LANG==="ru"?"Недельный рейтинг · Топ 5":LANG==="tj"?"Рейтинги ҳафта · Топ 5":"Haftalik reyting · Top 5"))+'</div>';if(!ratingUsers.length){h+='<div class="pwa-rating-empty" role="status"><span class="han">榜</span><p>'+esc(r.empty)+'</p></div>';$("#s-rating").innerHTML=h;return;}
   var med=["g","s","b"];
   ratingUsers.forEach(function(u,i){
-
-    var rk=i<3?'<span class="med '+med[i]+'">'+(i+1)+'</span>':'<span class="rk">'+(i+1)+'</span>';
+    if(u.rank>RATING_ROWS&&!u.me)return;
+    var rk=i<3?'<span class="med '+med[i]+'">'+(i+1)+'</span>':'<span class="rk">'+ratingPlace(u,i)+'</span>';
     var pm=u.p?'<span class="pm"><i class="ti ti-crown"></i></span>':'';
 	    h+='<button type="button" class="lr'+(u.me?' me':'')+'" onclick="openRatingUser('+i+',\'rating\')">'+rk+'<span class="av'+(u.me?' han':'')+'">'+esc(u.a)+'</span><span class="nm">'+esc(u.n)+pm+'</span><span class="xp">'+ratingScore(u).toLocaleString("ru")+'</span></button>';
 	  });
@@ -8814,7 +8814,7 @@ function openInviteLink(){
 	    +(u.p?'<span class="bg" style="background:var(--goldbg);color:var(--gold)"><i class="ti ti-crown" style="font-size:10px"></i> Premium</span>':'')+'</div></div>'+(befriend?'<div id="upov-friend"></div>':'')
 	    +'<div class="stats" style="margin:14px 0 0">'
 	    +'<div class="stat"><b style="color:var(--cin)">'+userXp.toLocaleString("ru")+'</b><small>'+courseMessage("xp",t.xp)+'</small></div>'
-    +'<div class="stat"><b style="color:var(--gold)">#'+(i+1)+'</b><small>'+r.weekRank+'</small></div>'
+    +'<div class="stat"><b style="color:var(--gold)">#'+ratingPlace(u,i)+'</b><small>'+r.weekRank+'</small></div>'
     +'<div class="stat"><b style="color:var(--jade)">'+esc(uLevel)+'</b><small>'+lvlLbl+'</small></div></div>'
     +rivHtml+acts;
   $("#upov").classList.add("on");

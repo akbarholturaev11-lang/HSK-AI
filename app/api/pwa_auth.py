@@ -591,6 +591,8 @@ class PwaLanguagePreference(BaseModel):
 class PwaGamificationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     timezone_offset_minutes: int
+    # As many places as the page draws; without it, everybody (as before).
+    limit: int | None = Field(default=None, ge=1, le=500)
 
 
 class PwaRewardChestRequest(BaseModel):
@@ -2916,6 +2918,7 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                 )
                 result = await CourseGamificationService(db).leaderboard(
                     actor,
+                    limit=payload.limit,
                     timezone_offset_minutes=learner_zone.learner_offset(
                         request, payload.timezone_offset_minutes, settings_obj),
                 )
