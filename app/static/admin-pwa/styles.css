@@ -1634,3 +1634,9 @@ button.shop-photo:focus-visible{outline:2px solid var(--focus);outline-offset:2p
 .shop-line.is-total strong{font-size:18px}
 .shop-request{margin:0;font-size:15px;line-height:1.55;white-space:pre-wrap;overflow-wrap:anywhere}
 .shop-lines+.btn{margin-top:12px}
+.shop-receipt{display:grid;gap:10px}
+.shop-receipt+.shop-receipt{margin-top:18px}
+.shop-receipt small{color:var(--muted)}
+.shop-sum{font-size:13px;font-weight:650;white-space:nowrap}
+.shop-sum.is-out{color:var(--muted)}
+#shopForecast:empty{display:none}

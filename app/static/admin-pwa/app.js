@@ -302,10 +302,10 @@ const shopRoutes=[['shopHome','home'],['shopProducts','bag'],['shopBatches','box
 const shopRouteSection={shopHome:null,shopProducts:'products',shopBatches:'orders',shopFinance:'finance',shopDemand:'demand',shopSettings:null};
 // Sections the panel does not have yet open the Shop's own admin, and say so.
 // Finishing one here removes it from this list (openspec shop-workspace).
-const shopAdminSections=[['shopBatches',['quotes','carriers','batches']],
-  ['shopFinance',['payments','refunds','finance','finance-settings','receiving']],['shopOther',['marketing','recommendation-rules','alerts','settings']]];
+const shopAdminSections=[['shopBatches',['quotes','carriers','batches']],['shopOther',['marketing','recommendation-rules','alerts','settings']]];
 // Finished here, inside a section: search still finds them by name.
-const shopInner=[['support','letters','mega'],['returns','returns','shield'],['intake','intake','link'],['catalog-jobs','tasks','clock'],['marketplace','laklakSales','chart']];
+const shopInner=[['support','letters','mega'],['returns','returns','shield'],['intake','intake','link'],['catalog-jobs','tasks','clock'],['marketplace','laklakSales','chart'],
+  ['payments','payments','wallet'],['refunds','moneyBack','wallet'],['receiving','accounts','shield'],['finance-settings','limits','sliders'],['finance','ledger','chart']];
 const shopAdminName=id=>t('shopAdmin_'+id.replaceAll('-','_'));
 const shopAdminLink=id=>`<a class="management-row" data-shop-admin="${id}" href="${esc(state.actor.shop_origin)}/admin/${id}" target="_blank" rel="noopener noreferrer"><span class="management-row-icon">${icon('link')}</span><strong>${esc(shopAdminName(id))}</strong>${icon('chevron')}</a>`;
 function shopBridgeAvailable(){return !!(state.actor?.shop_available&&typeof state.actor.shop_origin==='string'&&state.actor.shop_origin.startsWith('https://'));}
@@ -1709,8 +1709,8 @@ function shopHomeView(){
   // An order that waits for the owner's yes or purchase opens here, without a list between.
   const listed=(shopSections.orders?.data?.items||[]),named={to_quote:listed.filter(item=>item.quote_prepared).length,to_purchase:listed.filter(item=>item.to_purchase).length};
   const prepared=shopUi&&shopSections.orders?.data?shopUi.waitingOrders(shopSections.orders.data):[];
-  const duties=prepared.join('')+shopDuties.map(([section,key,route,glyph])=>{const known=shopCount(section,key),count=known&&prepared.length&&named[key]?known-named[key]:known;
-    return count>0?row(t('shopCount_'+key),count,route?`data-route="${route}"`:'data-shop="letters"',glyph):'';}).join('')+(asked?row(t('shopProductQuestions'),asked,'data-route="shopProducts"','bag'):'');
+  const duties=prepared.join('')+shopDuties.map(([section,key,route,glyph])=>{const known=shopCount(section,key),count=known&&prepared.length&&named[key]?known-named[key]:known,one=shopOneDebt(key,count);
+    return one?shopMoneyRow(one):count>0?row(t('shopCount_'+key),count,route?`data-route="${route}"`:'data-shop="letters"',glyph):'';}).join('')+(asked?row(t('shopProductQuestions'),asked,'data-route="shopProducts"','bag'):'');
   const figures=[['orders','open'],['orders','in_transit'],['products','products_published'],['products','products_draft']].map(([section,key])=>courseMetric(t('shopCount_'+key),shopValue(shopCount(section,key)),'')).join('');
   return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section shop-duties"><h2>${esc(t('shopQueue'))}</h2>${duties?`<div class="management-list">${duties}</div>`:`<p class="source-note">${esc(t('shopQueueEmpty'))}</p>`}</section><div class="grid metrics shop-metrics">${figures}</div></div>`;
 }
@@ -1746,7 +1746,7 @@ function shopSettingsView(){
   const rows=['new_orders','automation'].map(scope=>{const item=pauses.find(pause=>pause.scope===scope);
     return `<div class="management-row shop-pause-row"><strong>${esc(t('shopPause_'+scope))}<small>${esc(t(!item?'shopUnknown':item.active?'shopPaused':'shopWorking'))}</small></strong>${item
       ?`<button type="button" class="btn ${item.active?'primary':''}" data-shop-pause="${scope}">${esc(t(item.active?'shopResume':'shopStop'))}</button>`:''}</div>`;}).join('');
-  return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section"><h2>${esc(t('shopPauseTitle'))}</h2><div class="management-list">${rows}</div></section><section class="management-section"><h2>${esc(t('shopOtherSettings'))}</h2><div class="management-list">${managementRow(t('shopTerms'),'data-shop="terms" data-arg="settings"','shield')}</div><p class="source-note">${esc(t('shopAdminNote'))}</p><div class="management-list">${['finance-settings','receiving','settings'].map(shopAdminLink).join('')}</div></section></div>`;
+  return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section"><h2>${esc(t('shopPauseTitle'))}</h2><div class="management-list">${rows}</div></section><section class="management-section"><h2>${esc(t('shopOtherSettings'))}</h2><div class="management-list">${managementRow(t('shopTerms'),'data-shop="terms" data-arg="settings"','shield')}${managementRow(shopAdminName('receiving'),'data-shop="accounts"','shield')}${managementRow(shopAdminName('finance-settings'),'data-shop="limits"','sliders')}</div><p class="source-note">${esc(t('shopAdminNote'))}</p><div class="management-list">${shopAdminLink('settings')}</div></section></div>`;
 }
 let shopPauseChange=null;
 function shopPauseEditor(scope){
@@ -1779,6 +1779,19 @@ async function confirmShopPause(){
     drawer('shopPause_'+change.scope,statePanel(error.status===409?'changed':error.status>=400?'error':'shopUncertain'));await loadShopData();
   }
 }
+// Money: what waits for the owner opens at once, the rest is one row each.
+const shopMoneyDoors={payment_receipt_review:item=>['payment','queue:'+item.order_ref],refund_review:item=>['returnCase','money:'+item.case_ref],buyer_payback:item=>['payback',item.target_ref]};
+const shopMoneyRow=item=>{const [verb,arg]=shopMoneyDoors[item.kind]?.(item)??[],name=adminCopy['shopKind_'+item.kind]||t('shopKindJob');
+  return managementRow(name,verb?`data-shop="${verb}" data-arg="${esc(arg)}"`:'data-shop="tasks"',verb==='payment'?'wallet':'shield',null,[item.order_ref,adminCopy['shopReason_'+item.reason],date(item.created_at)].filter(Boolean).join(' · '));};
+// One payment or refund that waits opens from the home screen itself.
+const shopOneDebt=(key,count)=>count===1&&shopUi?shopQueueItems('finance').find(item=>key==='payments_to_confirm'?item.kind==='payment_receipt_review':key==='refunds_due'&&['refund_review','buyer_payback'].includes(item.kind)):null;
+function shopFinanceView(){
+  const waits=shopQueueItems('finance').map(shopMoneyRow).join('');
+  const row=(label,verb,glyph,count=null)=>managementRow(label,`data-shop="${verb}"`,glyph,count?String(count):null);
+  const money=[row(shopAdminName('payments'),'payments','wallet',shopCount('finance','payments_to_confirm')),row(shopAdminName('refunds'),'moneyBack','shield',shopCount('finance','refunds_due')),row(shopAdminName('finance'),'ledger','chart')];
+  const rules=[managementRow(t('shopRate'),'data-shop="rate" data-arg="finance"','wallet'),row(shopAdminName('receiving'),'accounts','shield'),row(shopAdminName('finance-settings'),'limits','sliders'),row(t('shopWorkTime'),'workTime','clock')];
+  return `<div class="management-page shop-page">${shopPauseStrip()}${waits?`<section class="management-section shop-duties"><h2>${esc(t('shopQueue'))}</h2><div class="management-list">${waits}</div></section>`:''}<section class="management-section"><div class="management-list">${money.join('')}</div></section><section class="management-section"><div class="management-list">${rules.join('')}</div></section></div>`;
+}
 function shopView(){
   if(!inShopContext())return statePanel('error','',true);
   if(shopBridgeState.error)return `<div class="management-page"><section class="management-section"><p class="alert" role="alert">${esc(t('shopBridgeError'))}</p>${btn('shopRefresh','shopRefresh','primary')}</section></div>`;
@@ -1786,14 +1799,14 @@ function shopView(){
   if(state.route==='shopSettings')return shopSettingsView();
   if(state.route==='shopProducts'||state.route==='shopBatches'){const kind=state.route==='shopProducts'?'products':'orders';
     return `<div class="management-page shop-page">${shopPauseStrip()}${shopQueueItems(kind).length?`<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(kind)}</section>`:''}${shopListPanel(kind)}</div>`;}
+  if(state.route==='shopFinance')return shopFinanceView();
   const sectionId=shopRouteSection[state.route];
   const section=(shopBridgeState.overview?.sections||[]).find(item=>item.section===sectionId)||null;
   const counts=section?shopCountRows(section):'';
   const availability=!section?`<p class="source-note">${esc(t('shopUnknown'))}</p>`:section.available?'':`<p class="source-note">${esc(t('shopSectionPending'))}</p>`;
   // S11.05a: Demand & Recommendations links to the parent-owned learner policy.
   const demand=state.route==='shopDemand'?`<section class="management-section"><h2>${esc(t('shopDemandFunnel'))}</h2>${shopDemandPanel()}</section><section class="management-section"><h2>${esc(t('shopRecommendations'))}</h2>${managementRow(t('shopRecommendationPolicy'),'data-action="openShopPolicy"','sliders')}</section>`:'';
-  const rate=state.route==='shopFinance'?`<section class="management-section"><div class="management-list">${managementRow(t('shopRate'),'data-shop="rate" data-arg="finance"','wallet')}</div></section>`:'';
-  return `<div class="management-page shop-page">${shopPauseStrip()}${availability}${counts?`<div class="grid metrics shop-metrics">${counts}</div>`:''}<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(sectionId)}</section>${rate}${demand}</div>`;
+  return `<div class="management-page shop-page">${shopPauseStrip()}${availability}${counts?`<div class="grid metrics shop-metrics">${counts}</div>`:''}<section class="management-section"><h2>${esc(t('shopQueue'))}</h2>${shopQueueRows(sectionId)}</section>${demand}</div>`;
 }
 // The section's own tabs, filters and search stay in place while it is read.
 function loadingView(){
