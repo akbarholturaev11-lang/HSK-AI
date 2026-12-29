@@ -24,3 +24,11 @@ ALR-42. Mock-up A, sheet 2, approved by the owner on 2026-12-22.
 ## 4. Later
 
 - [ ] 4.1 Build a character from parts: needs licensed component data for 100–200 characters.
+
+## 5. The same cards in the dictionary (owner, 2026-12-29)
+
+- [x] 5.1 A word of the dictionary has a drawing button on the PWA, in Telegram and on Android. It opens the lesson's own cards: every character along its strokes, then those of four strokes or more from a half. Nothing is graded, sent or stored.
+- [x] 5.2 The Android dictionary's own three-round practice gives way to these cards; there is one stroke check and one look.
+- [x] 5.3 The actions of a word are icons without words; their names stay for the screen reader.
+- [x] 5.4 The lesson's bar, «skip», «check» and answer panel stay in the lesson (owner, 2026-12-30): a finished character gives way to the next one by itself, the last one to the word.
+- [ ] 5.5 The owner draws a word with a finger on the phone.

@@ -88,7 +88,8 @@ class DictionaryUIAdoptionTests(unittest.TestCase):
         # 2026-11-22: opaque dragged word page for swipe-back (+11 CSS lines).
         # The late examples handler (NXT-001 resource follow-up) adds lines without moving locale ownership.
         # 2026-12-26: the saved words of Lenta (story-series-training-hub).
-        self.assertEqual(len(html.split("\n")), 2020)
+        # 2026-12-29: the lesson's drawing cards in a word (hsk-dictionary-writing.js).
+        self.assertEqual(len(html.split("\n")), 2039)
         for marker in (
             "function initFastWriter(fastParams){",
             "function normalizeLevel(value){",
