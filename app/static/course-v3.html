@@ -9477,7 +9477,7 @@ var RESOURCE=(function(){
     try{
       var frame=STATE.dict.frame,doc=frame&&frame.contentDocument;
       if(!doc)return null;
-      var modal=doc.getElementById("stroke-modal");
+      var modal=doc.getElementById("write-layer")||doc.getElementById("stroke-modal");
       if(modal&&!modal.classList.contains("hidden"))return modal;
       var detail=doc.getElementById("view-detail");
       if(detail&&!detail.classList.contains("hidden"))return detail;

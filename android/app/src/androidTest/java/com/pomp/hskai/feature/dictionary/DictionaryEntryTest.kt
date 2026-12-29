@@ -33,6 +33,8 @@ import com.pomp.hskai.core.settings.AppThemeMode
 import com.pomp.hskai.data.local.BundledDictionaryInsights
 import com.pomp.hskai.data.local.BundledStrokes
 import com.pomp.hskai.data.repository.DictionaryWord
+import com.pomp.hskai.feature.lesson.MARGIN
+import com.pomp.hskai.feature.lesson.WRITING_SQUARE_TAG
 import java.io.File
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -85,8 +87,7 @@ class DictionaryEntryTest {
         onToggleStrokePlayback = {}, onPauseStrokePlayback = {}, onPreviousStroke = {}, onNextStroke = {},
         onStrokeComplete = {}, onStrokeAnimationFinished = {}, onPlayAudio = {},
         onPreviousWord = {}, onNextWord = {}, onStartWriting = {}, onCloseWriting = {},
-        onWritingDemoAgain = {}, onBeginWriting = {}, onWritingStroke = {}, onWritingHint = {},
-        onRestartWritingRound = {}, onWriteAgain = {}, onWriteNextCharacter = {}, onBack = {},
+        onWritingStroke = {}, onWriteNext = {}, onBack = {},
     )
 
     @Test
@@ -102,7 +103,8 @@ class DictionaryEntryTest {
         compose.setContent { PompHskAiTheme { DictionaryScreen(state, noActions) } }
 
         compose.onNodeWithText("hǎo").assertExists()
-        compose.onNodeWithText(context.getString(R.string.dictionary_action_write)).assertExists()
+        // The three actions are icons; their names are only for the screen reader.
+        compose.onNodeWithText(context.getString(R.string.dictionary_action_write)).assertDoesNotExist()
         val writingAction = compose.onNodeWithContentDescription(context.getString(R.string.dictionary_action_write))
             .getUnclippedBoundsInRoot()
         assertTrue("Removing the icon background keeps the writing hit area",
@@ -203,56 +205,47 @@ class DictionaryEntryTest {
     }
 
     @Test
-    fun aCharacterIsWrittenByTouchThroughAllThreeRounds() {
-        val hao = requireNotNull(strokes.find("好"))
-        var writing by mutableStateOf(HanziWriting.start("好", hao))
-        compose.setContent {
-            PompHskAiTheme {
-                HanziWritingScreen(
-                    writing = writing,
-                    hasNextCharacter = false,
-                    onClose = {},
-                    onDemoAgain = { writing = HanziWriting.playDemoAgain(writing) },
-                    onBegin = { writing = HanziWriting.beginWriting(writing) },
-                    onStroke = { points ->
-                        writing = HanziWriting.submitStroke(writing, points)
-                        if (writing.isRoundComplete) writing = HanziWriting.nextRound(writing)
-                    },
-                    onHint = { writing = HanziWriting.hint(writing) },
-                    onRestart = { writing = HanziWriting.restartRound(writing) },
-                    onWriteAgain = { writing = HanziWriting.again(writing) },
-                    onNextCharacter = {},
-                )
+    fun aWordIsDrawnByTouchOnTheLessonsOwnCards() {
+        val word = DictionaryWord("你好", "nǐ hǎo", "salom", "HSK1")
+        val data = word.hanzi.map { it.toString() }.associateWith { requireNotNull(strokes.find(it)) }
+        var screen by mutableStateOf(entry(word).copy(writing = DictionaryWritingState.of(word, data)))
+        var closed = 0
+        val actions = noActions.copy(
+            onWritingStroke = { points -> screen = screen.copy(writing = screen.writing?.judge(points)) },
+            onWriteNext = { screen = screen.copy(writing = screen.writing?.next()) },
+            onCloseWriting = { closed++ },
+        )
+        compose.setContent { PompHskAiTheme { DictionaryScreen(screen, actions) } }
+        val deck = requireNotNull(screen.writing).deck
+        assertEquals(listOf("你" to false, "好" to false, "你" to true, "好" to true), deck.map { it.char to it.recall })
+
+        // A stroke in the wrong place is refused and is not lost.
+        compose.onNodeWithText(context.getString(R.string.writing_card_trace, "salom")).assertExists()
+        save("writing_trace")
+        swipe(data.getValue("你"), strokeIndex = 6)
+        assertEquals(0, screen.writing?.card?.index)
+
+        deck.forEachIndexed { at, task ->
+            assertEquals(at, screen.writing?.at)
+            val character = data.getValue(task.char)
+            if (task.recall) save("writing_recall_$at")
+            for (index in task.given until character.size) swipe(character, index)
+            assertTrue(screen.writing?.card?.done == true)
+            if (at == 0 || at == deck.lastIndex) save("writing_done_$at")
+            // The lesson's buttons are not here: the next character comes by itself.
+            listOf(R.string.hsk_course_check, R.string.hsk_course_pronunciation_skip, R.string.hsk_common_action_continue, R.string.hsk_common_action_done).forEach {
+                compose.onNodeWithText(context.getString(it), ignoreCase = true).assertDoesNotExist()
             }
+            compose.waitUntil(5_000) { screen.writing?.at != at }
+            compose.waitForIdle()
         }
-        compose.mainClock.advanceTimeBy(4_000)
-        save("writing_demo")
-        // HskDepthButton sets its label in capitals.
-        compose.onNodeWithText(context.getString(R.string.writing_start).uppercase()).performClick()
-        assertEquals(WritingStage.TRACE, writing.stage)
+        // After the last card the word is there again.
+        assertEquals(null, screen.writing)
+        compose.onNodeWithContentDescription(context.getString(R.string.dictionary_action_write)).assertExists()
 
-        // A stroke in the wrong place is refused and said so.
-        swipe(hao, strokeIndex = hao.size - 1)
-        assertEquals(WritingMiss.WRONG, writing.lastMiss)
-        assertEquals(0, writing.strokeIndex)
-        compose.onNodeWithText(context.getString(R.string.writing_miss_wrong)).assertExists()
-
-        repeat(3) { swipe(hao, strokeIndex = it) }
-        assertEquals(3, writing.strokeIndex)
-        save("writing_trace_midway")
-
-        for (index in 3 until hao.size) swipe(hao, index)
-        assertEquals(WritingStage.HINT, writing.stage)
-        swipe(hao, 0)
-        save("writing_hint_round")
-        for (index in 1 until hao.size) swipe(hao, index)
-        assertEquals(WritingStage.MEMORY, writing.stage)
-        for (index in 0 until hao.size) swipe(hao, index)
-
-        assertEquals(WritingStage.DONE, writing.stage)
-        assertEquals(1, writing.totalMistakes)
-        compose.onNodeWithText(context.getString(R.string.writing_done_mistakes, 1)).assertExists()
-        save("writing_done")
+        screen = screen.copy(writing = DictionaryWritingState.of(word, data))
+        compose.onNodeWithContentDescription(context.getString(R.string.hsk_common_action_close)).performClick()
+        assertEquals(1, closed)
     }
 
     @Test
@@ -265,7 +258,7 @@ class DictionaryEntryTest {
             var screen by mutableStateOf(entry(hao))
             val actions = noActions.copy(
                 onWritingStroke = { points ->
-                    screen = screen.copy(writing = screen.writing?.let { HanziWriting.submitStroke(it, points) })
+                    screen = screen.copy(writing = screen.writing?.judge(points))
                 },
             )
             compose.setContent { PompHskAiTheme { DictionaryScreen(screen, actions) } }
@@ -275,11 +268,11 @@ class DictionaryEntryTest {
             save("dark_entry_examples")
 
             val strokes = screen.strokes
-            screen = screen.copy(writing = HanziWriting.beginWriting(HanziWriting.start("好", strokes)))
+            screen = screen.copy(writing = DictionaryWritingState.of(hao, mapOf("好" to strokes)))
             compose.waitForIdle()
             swipe(strokes, 0)
             swipe(strokes, 1)
-            assertEquals(2, screen.writing?.strokeIndex)
+            assertEquals(2, screen.writing?.card?.index)
             save("dark_writing_trace")
         } finally {
             runBlocking { settings.setThemeMode(previous) }
@@ -289,9 +282,10 @@ class DictionaryEntryTest {
     /** Swipes stroke [strokeIndex] of [strokes] along its centre line, in pixels. */
     private fun swipe(strokes: CharacterStrokes, strokeIndex: Int) {
         val median = strokes.medians[strokeIndex]
-        compose.onNodeWithTag(WRITING_CANVAS_TAG).performTouchInput {
-            val side = minOf(width, height).toFloat()
-            val points = resample(median).map { HanziGrid.toCanvas(it, side) }
+        compose.onNodeWithTag(WRITING_SQUARE_TAG).performTouchInput {
+            val room = minOf(width, height) * MARGIN
+            val side = minOf(width, height) - 2 * room
+            val points = resample(median).map { HanziGrid.toCanvas(it, side) + Offset(room, room) }
             down(points.first())
             points.drop(1).forEach { moveTo(it) }
             up()
