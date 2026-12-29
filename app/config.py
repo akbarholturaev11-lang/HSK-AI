@@ -198,6 +198,9 @@ class Settings(BaseSettings):
     COURSE_WRITING_CARDS_ALLOWLIST: str = ""
     # Which kinds of them: one can be taken out without the others.
     COURSE_WRITING_CARDS_KINDS: str = "trace,recall,type,blocks"
+    # The learner's word list in the Profile. On = every learner; off = only the
+    # treatment group while the Learning Loop experiment runs.
+    COURSE_WORD_LIST_ENABLED: bool = False
     # The streak after a break, after 50 days and after a long pause, and its
     # window (openspec/changes/course-streak-journey). On = open to every learner.
     # While off, only the listed comma-separated user IDs have it.
