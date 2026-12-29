@@ -234,7 +234,7 @@ def order_answer(path,query,request,sent):
         assert request.headers['x-step-up-receipt']=='receipt-1'
         sent['terms']={'version':2,'terms_ru':'Новые условия'};return {'version':2}
     if path=='/api/v1/owner/finance/rates':
-        if request.method=='GET':return {'rates':[sent['rate']] if 'rate' in sent else []}
+        if request.method=='GET':return {'rates':sent.get('banks') or ([sent['rate']] if 'rate' in sent else [])}
         body=json.loads(request.post_data);assert (body['currency'],body['rate_micros'],body['evidence_ref'])==('CNY',1480000,'ev_'+'f'*22) and body['observed_at'].endswith('Z'), body
         sent['rate']={'currency':'CNY','rate_micros':1480000,'observed_at':body['observed_at'],'expires_at':'2099-01-01T00:00:00.000Z'};return {'id':'fx_1'}
     if path==quote+'/draft':return {'draft':{'order_revision':5,'draft_revision':6,'shipping_estimate_minor':2500,'service_fee_minor':1500,'tentative_total_minor':16000,'expiry_hours':24}}
@@ -327,14 +327,20 @@ async def terms_flow(page,output):
     await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
 
 
-async def rate_flow(page,output):
-    """The exchange rate is entered in Finance with a picture; it needs no Face ID."""
+async def rate_flow(page,output,sent):
+    """The rate comes from the banks by itself; without them it is entered with a picture and no Face ID."""
     drawer=page.locator('.drawer')
     await page.locator('.shop-page [data-shop=rate]').click();await drawer.locator('[data-shop=saveRate]').click()
     await expect(page.locator('#shopProblem')).to_be_visible()
     await page.locator('#shopRate').fill('1,48');await page.locator('#shopRateDoc').set_input_files({'name':'rate.jpg','mimeType':'image/jpeg','buffer':b'\xff\xd8\xff\xe0rate'})
     await drawer.locator('[data-shop=saveRate]').click()
     await expect(drawer.locator('.management-row .pill')).to_have_text('1.48 сомони');await page.screenshot(path=str(output/'shop-rate-1280.png'))
+    await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
+    seen=datetime.now(timezone.utc).isoformat().replace('+00:00','Z')
+    sent['banks']=[{'currency':c,'rate_micros':r,'bank':'alif','observed_at':seen,'expires_at':'2099-01-01T00:00:00.000Z'} for c,r in (('CNY',1408700),('USD',9250000))]
+    await page.locator('.shop-page [data-shop=rate]').click();await expect(drawer.locator('.management-row .pill')).to_have_text(['1.4087 сомони','9.25 сомони'])
+    await expect(drawer).to_contain_text('Алиф');await expect(drawer).to_contain_text('Курс банкдан ўзи янгиланади.')
+    await expect(drawer.locator('form,[data-shop=saveRate]')).to_have_count(0);await page.screenshot(path=str(output/'shop-rate-banks-1280.png'))
     await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
 
 
@@ -667,7 +673,7 @@ async def check(output):
             await choose('shop')
             await page.locator('.sidebar .nav [data-route=shopFinance]').click()
             await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopFinance'))
-            await rate_flow(page,output)
+            await rate_flow(page,output,sent)
             await expect(page.locator('.shop-product-row,.shop-order-row,.shop-funnel')).to_have_count(0)
             # A receipt that waits for the owner reads as words, with its order, and opens the payment.
             receipt=page.locator('.shop-duties .management-row')

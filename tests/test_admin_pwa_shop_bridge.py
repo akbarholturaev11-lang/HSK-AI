@@ -642,6 +642,9 @@ def test_a_purchase_needs_a_passkey_for_exactly_what_was_typed():
     # Saying that it is unclear, and the rate, move no money and ask for nothing.
     for name in ("holdPurchase", "notBought", "saveRate"):
         assert "await write(" in verb(name) and "action:" not in verb(name), name
+    # A fresh rate read from a bank leaves the owner nothing to type; the form is for a day without one.
+    rate = verb("rate")
+    assert rate.index("byBank(item)))return {body:") < rate.index("shopRateDoc") and "<864e5" in rate
     # A paid order stands on the home screen itself and is not counted twice.
     app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
     assert "to_purchase:listed.filter(item=>item.to_purchase).length" in app_js
