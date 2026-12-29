@@ -14,7 +14,8 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
 ## 2. Agents finish catalog work
 
 - [x] 2.1 [SHOP] Facts: TJ and RU texts, category and tags; LakLak price and stock from the listing with a screenshot. Verify: refusal of banned claims and of every missing or old input. The China price moved to 3.4.
-- [x] 2.2 [SHOP] Photo rule, publication, daily limit, hold for large price changes, notice with removal. Verify: item 21, a 31 % change and an unlicensed supplier photo wait for the owner; removal hides the listing at once.
+- [x] 2.2 [SHOP] Photo rule, publication, daily limit, hold for large price changes, notice with removal. Verify: item 21 and a 31 % change wait for the owner; removal hides the listing at once.
+  Changed 2026-12-29 at the owner's word: no photo waits for a hand approval. The first product from China had three of the seller's photos, and each needed one. Built on the Shop's `feat/notices-and-settings-20261229`.
 - [x] 2.3 [SHOP] One new right, «routine work», with a consent page that lists what it covers. Verify: an old approval is refused; pause and revocation stop a running agent.
   Evidence for 2.1-2.3, 2026-12-28: Shop branch `feat/agent-routine-work-20261228`, `backend/test/save-product.test.ts`; against the real Worker one `product_save` call took a product from a link to the public page. Released the same day in Shop PR 31 (`98b8cc0`); the live server offers the new right. Not tried with a real Claude or ChatGPT connection: that is 2.4.
 - [x] 2.4 [OWNER] Approve once and take one real LakLak product from link to website. Verify: the owner sent one message with photo, link and channel, and did nothing else.
