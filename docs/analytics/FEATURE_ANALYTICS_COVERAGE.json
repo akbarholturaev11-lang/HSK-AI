@@ -5050,7 +5050,7 @@
     },
     {
       "path": "app/api/course_exercise_receipts.py",
-      "reason": "Learning Loop task 2.3 (2026-12-07) adds owner-bound receipts/audio routes on the Telegram, PWA and Android transports: a line position in, a no-store MP3/WAV of that disclosed line in its frozen role voice out. The routes write no event, fact, funnel stage or KPI input; issue/start/shown/reveal/answer and collection are unchanged. Unexpected failures report as the monitoring site v3_loop_audio; provider unavailability is optional media. tests/test_course_learning_loop_audio_route.py and tests/test_course_exercise_receipts_adapters.py cover it."
+      "reason": "Learning Loop task 2.3 (2026-12-07) adds owner-bound receipts/audio routes on the Telegram, PWA and Android transports: a line position in, a no-store MP3/WAV of that disclosed line in its frozen role voice out. The routes write no event, fact, funnel stage or KPI input; issue/start/shown/reveal/answer and collection are unchanged. Unexpected failures report as the monitoring site v3_loop_audio; provider unavailability is optional media. tests/test_course_learning_loop_audio_route.py and tests/test_course_exercise_receipts_adapters.py cover it. 2026-12-29 (word list): the collection route passes COURSE_WORD_LIST_ENABLED to the read; it still writes no event, fact, funnel stage or KPI input."
     },
     {
       "path": "app/services/course_learning_loop_content.py",
@@ -5082,7 +5082,7 @@
     },
     {
       "path": "app/services/course_knowledge_collection_service.py",
-      "reason": "2026-12-13 (ALR-01): the existing word-mastery write call passes its grading source (learning_loop, server-graded) to CourseWordMasteryService. The source is stored only in the bounded SRS evidence table course_word_review_daily (read by Course > Knowledge Retention, Overall only), never in an event; every lessons-flow and Learning Loop event, its payload, client attribution, schedule rule, XP and access are unchanged."
+      "reason": "2026-12-13 (ALR-01): the existing word-mastery write call passes its grading source (learning_loop, server-graded) to CourseWordMasteryService. The source is stored only in the bounded SRS evidence table course_word_review_daily (read by Course > Knowledge Retention, Overall only), never in an event; every lessons-flow and Learning Loop event, its payload, client attribution, schedule rule, XP and access are unchanged. 2026-12-29 (word list): with COURSE_WORD_LIST_ENABLED the Profile read answers every learner instead of the stopped experiment's treatment group. Read only: no new event or metric, and the lesson result's collection and every Learning Loop fact are unchanged."
     },
     {
       "path": "app/services/tts_service.py",

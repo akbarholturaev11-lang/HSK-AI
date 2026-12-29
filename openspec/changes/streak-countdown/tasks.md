@@ -40,4 +40,4 @@
 
 - [ ] 5.1 Android 8, 12, 14 and 16 on an emulator, and a real Samsung or Xiaomi
 - [ ] 5.2 The Tajik line checked by the owner
-- [ ] 5.3 The switch opened for the owner's id, then for everybody by a separate word
+- [x] 5.3 Opened for everybody by the owner's word on 2026-12-29, before 5.1's real phone and 5.2
