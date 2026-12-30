@@ -1525,8 +1525,8 @@ class PwaBrowserAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('if(!INIT_DATA&&!PWA_COURSE_HOST){App.renderChestOverlay(15);return}', course)
         self.assertNotIn('if(!INIT_DATA){App.renderChestOverlay(15);return}', course)
         self.assertIn('if(!ratingLoaded&&(INIT_DATA||PWA_COURSE_HOST)){', course)
-        self.assertIn('_apiPost("/api/miniapp/gamification",{timezone_offset_minutes:timezoneOffset},opts)', course)
-        self.assertIn('_apiGet("/api/miniapp/gamification?tz="+encodeURIComponent(timezoneOffset),opts)', course)
+        self.assertIn('_apiPost("/api/miniapp/gamification",{timezone_offset_minutes:timezoneOffset,limit:limit},opts)', course)
+        self.assertIn('_apiGet("/api/miniapp/gamification?tz="+encodeURIComponent(timezoneOffset)+(limit?"&limit="+limit:""),opts)', course)
         get_paths = course.split("var PWA_COURSE_GET_PATHS={", 1)[1].split("};", 1)[0]
         self.assertNotIn('"/api/miniapp/gamification"', get_paths)
         self.assertIn('mapped=parsed.pathname.replace("/api/v3/lesson/content/","/api/v3/pwa/lesson/content/")', course)
@@ -4567,6 +4567,36 @@ class PwaBrowserAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["leaderboard"][0]["league"], payload["league"])
         self.assertNotIn("telegram_id", payload["leaderboard"][0])
         self.assertNotIn("username", payload["leaderboard"][0])
+
+    async def test_pwa_rating_gives_the_places_the_page_asks_for_and_the_own_row(self):
+        from app.db.models.course_miniapp_profile import CourseMiniAppProfile
+        from app.db.models.course_xp_event import CourseXpEvent
+        from app.services.course_gamification_service import CourseGamificationService
+
+        await self.callback(await self.begin())
+        owner = (await self.client.get("/api/v3/pwa-auth/session")).json()
+        day = CourseGamificationService._local_day(0)
+        async with self.sessions() as db:
+            db.add_all([user(uid, None) for uid in (2, 3, 4)])
+            await db.flush()
+            for uid in (2, 3, 4):
+                db.add(CourseMiniAppProfile(user_id=uid, xp_total=10 * uid))
+                db.add(CourseXpEvent(user_id=uid, activity_type="lesson", activity_ref=f"rating:{uid}", xp=10 * uid,
+                                     activity_date=day, week_start=CourseGamificationService._week_start(day)))
+            await db.commit()
+
+        async def ask(**more):
+            return await self.client.post(
+                "/api/v3/pwa/gamification", headers={"Origin": ORIGIN, "X-HSK-PWA-CSRF": owner["csrf"]},
+                json={"timezone_offset_minutes": 0, **more})
+
+        everybody, asked = (await ask()).json(), (await ask(limit=2)).json()
+        self.assertEqual([row["user_id"] for row in everybody["leaderboard"]], [4, 3, 2, 1])
+        self.assertEqual([row["rank"] for row in asked["leaderboard"]], [1, 2, 4])
+        self.assertTrue(asked["leaderboard"][-1]["is_current_user"])
+        self.assertEqual((asked["rank"], asked["league_size"]), (4, 4))
+        for wrong in (0, 501, "all"):
+            self.assertEqual((await ask(limit=wrong)).status_code, 422, wrong)
 
     async def test_pwa_reward_chest_uses_verified_actor_and_server_readiness(self):
         path = "/api/v3/pwa/reward-chest/open"

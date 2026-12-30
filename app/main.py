@@ -6419,8 +6419,12 @@ async def miniapp_gamification(request: Request):
                 tz_offset = int(tz_raw)
             except (TypeError, ValueError):
                 tz_offset = None
+        # The page asks for as many places as it draws. Without `limit` (a page
+        # opened before that, or somebody's sheet from Friends) it is everybody.
         result = await CourseGamificationService(session).leaderboard(
-            user, timezone_offset_minutes=learner_zone.learner_offset(request, tz_offset, settings)
+            user,
+            limit=_positive_int(request.query_params.get("limit")),
+            timezone_offset_minutes=learner_zone.learner_offset(request, tz_offset, settings),
         )
         await session.commit()
         add_rating_refs(result, user, settings)
