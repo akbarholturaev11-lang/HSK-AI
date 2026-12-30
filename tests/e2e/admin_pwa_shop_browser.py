@@ -283,7 +283,7 @@ def order_answer(path,query,request,sent):
     if p=='/carrier-directory/drafts':
         sent['carrier']=body;return {'carrier_id':'csv_new1','version':1}
     if p==f'/skus/{SKU}/bundle':
-        if request.method=='GET':return {'sku_id':SKU,'sku_revision':2,'composition':{'version':1,'components':[{'skuId':SKU,'quantity':1}]},'potential':{'potentialAssemblyKits':4},'pack_history':[]}
+        if request.method=='GET':return {'sku_id':SKU,'sku_revision':2,'composition':{'bundleSkuId':SKU,'version':1,'components':[{'skuId':'sku_'+'b'*22,'quantity':2}]},'potential':{'kitSku':SKU,'componentVersion':1,'potentialAssemblyKits':4,'isPhysicalStock':False,'sellableAsMarketplaceKit':False,'componentFreeUnits':{'sku_'+'b'*22:8}},'pack_history':[]}
         sent['bundle']=body;return {'revision':3,'version':2}
     if p==f'/skus/{SKU}/stock-ledger/pack':
         assert body['kit_qty']==2;sent['pack']=body;return {'kit_lot_id':'lot_1','kit_qty':2,'unit_cost_minor':3000}
@@ -303,37 +303,51 @@ def order_answer(path,query,request,sent):
         sent.setdefault('llcomms',[]).append({'id':'lcp_1','profile_code':body['profile_code'],'category_key':body['category_key'],'rate_bps':body['rate_bps'],'effective_from':body['effective_from'],'effective_to':body.get('effective_to')})
         return {'profile':sent['llcomms'][-1]}
     if p=='/marketing/destinations':
-        if request.method=='GET':return {'posting_enabled':False,'destinations':[{'id':'dst_ig1','platform':'instagram','provider':'zernio','handle':'@hskai.shop','enabled':bool(sent.get('dest_on')),'capability_state':'VERIFIED' if sent.get('dest_on') else 'UNVERIFIED','revision':1}]}
+        if request.method=='GET':return {'posting_enabled':False,'destinations':[{'id':'dst_ig1','platform':'instagram','provider':'zernio','handle':'@hskai.shop','externalAccountRef':'acc_ig1','channelRole':'organic_marketing','enabled':bool(sent.get('dest_on')),'capabilityState':'VERIFIED' if sent.get('dest_verified') else 'UNVERIFIED','verifiedAt':NOW.isoformat() if sent.get('dest_verified') else None,'revision':2 if sent.get('dest_verified') else 1}]}
         sent['dest']=body;return {'destination':{'id':'dst_new'}}
     if p=='/marketing/destinations/dst_ig1/state':
         assert approved(), request.headers
-        sent['dest_on']=True;return {'destination':{'id':'dst_ig1','enabled':True,'capability_state':'VERIFIED','revision':2}}
+        if body.get('capability_state')=='VERIFIED':sent['dest_verified']=True
+        if body.get('enabled') is True:
+            assert sent.get('dest_verified'), 'cannot enable unverified destination'
+            sent['dest_on']=True
+        return {'destination':{'id':'dst_ig1','enabled':bool(sent.get('dest_on')),'capabilityState':'VERIFIED' if sent.get('dest_verified') else 'UNVERIFIED','revision':3}}
     if p=='/marketing/materials':
-        if request.method=='GET':return {'materials':[{'id':'mat_1','creative_key':'hsk1-post','locale':'tg','version':1,'headline':'Китоби HSK 1','body_copy':'Матн','status':'APPROVED'}]}
+        if request.method=='GET':return {'materials':[{'id':'mat_1','creativeKey':'hsk1-post','locale':'tg','version':1,'headline':'Китоби HSK 1','bodyCopy':'Матн','mediaRefs':[],'state':'READY','blockerCode':None,'revision':1,'products':[{'productId':PRD}],'createdAt':NOW.isoformat(),'updatedAt':NOW.isoformat()}]}
         return {'material':{'id':'mat_2'}}
     if p=='/marketing/materials/mat_1/publications':
-        return {'publications':[{'id':'pub_1','destination_id':'dst_ig1','state':'QUEUED','updated_at':NOW.isoformat()}] if sent.get('pub') else []}
+        return {'publications':[{'id':'pub_1','materialId':'mat_1','destinationId':'dst_ig1','channel':'instagram','provider':'zernio','state':'QUEUED','blockerCode':None,'publishedAt':None,'lastRevalidatedAt':NOW.isoformat(),'scheduledFor':None,'resumable':False,'revision':1}] if sent.get('pub') else []}
     if p=='/marketing/publications':
         assert approved(), request.headers
         sent['pub']=body;return {'job_id':'job_1','outbox_event_id':'out_1','publications':[{'id':'pub_1','state':'QUEUED'}]}
     if p=='/reports/experiments':
-        return {'experiments':[]}
+        return {'experiments':[{'id':'exp_qa00001','experiment_kind':'approved_copy_revision','hypothesis':'Сарлавҳаи кӯтоҳ','outcome_status':'retain','limitations_note':'Намунаи хурд','next_adjustment':'Идома диҳед'}]}
+    if p=='/reports/campaign-outcomes/exp_qa00001':
+        return {'version':1,'product':'shop','revision':2,'level':'campaign','campaign':'hsk1-q4','source':None,'from':NOW.isoformat(),'until':NOW.isoformat(),'asOf':NOW.isoformat(),'complete':True,'counts':{'requests':5,'convertedRequests':2,'sales':2,'refunds':0,'revenueMinor':19000,'returnedMinor':0,'costMinor':1000}}
     if p=='/recommendations/reviewed-complementary':
         if request.method=='GET':return {'products':[{'id':PRD,'tj':'Китоби HSK 1','ru':'Книга 1'},{'id':'prd_'+'b'*22,'tj':'Карточки HSK 2','ru':'Карточки 2'}],'links':sent.get('recs',[]),'more':False}
         sent.setdefault('recs',[]).append({'id':'cpl_1','source':body['source'],'complement':body['complement'],'active':1,'revision':1,'relation':body['relation'],'source_title':'Китоби HSK 1','complement_title':'Карточки HSK 2','reviewed':1})
         return {'id':'cpl_1','revision':1}
     if p=='/rewards/campaigns':
-        if request.method=='GET':return {'rewards_enabled':False,'campaigns':[{'id':'rcmp_qa0001','campaign_kind':'per_unit_pro_qr','title_tj':'Pro QR','title_ru':'Pro QR','benefit_value':14,'max_grants':50,'grants_issued':0,'budget_tjs_minor':10000,'state':'ACTIVE' if sent.get('rw_on') else 'DRAFT','revision':1}]}
+        if request.method=='GET':return {'rewards_enabled':False,'campaigns':[{'id':'rcmp_qa0001','campaign_kind':'per_unit_pro_qr','title_tj':'Pro QR','title_ru':'Pro QR','benefit_value':14,'max_grants':50,'granted_count':0,'budget_tjs_minor':10000,'state':'ACTIVE' if sent.get('rw_on') else 'DRAFT','revision':1}]}
         return {'campaign':{'id':'rcmp_qa0002'}}
     if p=='/rewards/campaigns/rcmp_qa0001/state':
         assert approved(), request.headers
+        assert body.get('owner_approval_ref') and len(body['owner_approval_ref'])>=3, body
         sent['rw_on']=True;return {'campaign':{'id':'rcmp_qa0001','state':'ACTIVE','revision':2}}
     if p=='/rewards/campaigns/rcmp_qa0001/unit-codes':
-        sent['mint']=body;return {'codes':[{'id':'pqc_1','code':'PRO-QA-001'}]}
+        sent['mint']=body;return {'codes':[{'id':'pqc_qa0000001','rawCode':'HSKP-QA000001','codeHint':'0001','expiresAt':'2027-12-31T00:00:00.000Z'}]}
     if p=='/feedback/config':
-        if request.method=='GET':return {'config':{'enabled':bool(sent.get('fb_on'))}}
+        if request.method=='GET':return {'config':{'enabled':bool(sent.get('fb_on')),'quietStartHourLocal':22,'quietEndHourLocal':8,'timezone':'Asia/Dushanbe','revision':1}}
         sent['fb_on']=body['enabled'];return {'config':{'enabled':body['enabled']}}
-    if p=='/feedback/episodes':return {'episodes':[]}
+    if p=='/feedback/episodes':
+        return {'episodes':[{'id':'fep_qa0001','purchase_kind':'direct_purchase','channel':'telegram','locale':'tg','state':sent.get('fb_ep_state','ACTIVE'),'stop_reason':None,'attempts_sent':1,'reply_category':sent.get('fb_reply'),'abandoned_at':NOW.isoformat(),'expires_at':NOW.isoformat()}]}
+    if p=='/feedback/episodes/fep_qa0001/reply':
+        assert body['reply_category'] in ('price_unclear','delivery_time','stock_or_variant','payment_method','changed_mind','other'), body
+        sent['fb_reply']=body['reply_category'];sent['fb_ep_state']='COMPLETED';return {'episode':{'id':'fep_qa0001','state':'COMPLETED'}}
+    if p=='/feedback/episodes/fep_qa0001/suppress':
+        assert body['reason'] in ('completed_purchase','payment_pending_or_uncertain','opted_out','account_deleted','channel_blocked'), body
+        sent['fb_ep_state']='SUPPRESSED';return {'episode':{'id':'fep_qa0001','state':'SUPPRESSED'}}
     if p=='/feedback/insights':
         if request.method=='GET':return {'insights':sent.get('insights',[])}
         sent.setdefault('insights',[]).append({'id':'ins_1','topic':body['topic'],'summary':body['summary'],'sample_size':body['sample_size']})
@@ -343,10 +357,11 @@ def order_answer(path,query,request,sent):
         sent['tg']=body;return {'channel':{'id':'ch_1','chat_hint':'***9999'}}
     if p=='/reports/quotas':
         if request.method=='GET':return {'quotas':sent.get('quotas',[])}
-        sent.setdefault('quotas',[]).append({'resource_kind':body['resourceKind'],'measured_value':body['measuredValue'],'limit_value':body['limitValue'],'unit':body['unit'],'status':'ok'})
+        sent.setdefault('quotas',[]).append({'id':'rqs_1','resourceKind':body['resourceKind'],'measuredValue':body['measuredValue'],'limitValue':body['limitValue'],'unit':body['unit'],'utilizationPct':50,'status':'ok','measuredAt':NOW.isoformat()})
         return {'quota':sent['quotas'][-1]}
     if p=='/reports/generate-reviewed':
-        sent['rep']=body;return {'report':{'period_key':body['date'],'completeness':'complete','sales':{'verifiedOrderCount':3}}}
+        assert body['date']<datetime.now(timezone.utc).strftime('%Y-%m-%d'), body
+        sent['rep']=body;return {'report':{'period_key':body['date'],'grain':body['grain'],'completeness':'complete','generated_at':NOW.isoformat(),'sales':{'productViews':12,'requestsCreated':4,'verifiedSalesCount':3,'verifiedRevenueTjsMinor':14500}}}
     if p==f'/logistics/batches/{CB}/parcels/{CP}/tracking':
         assert body['expected_revision']==9 and body['tracking_code']=='YT-999', body
         sent['track']=body['tracking_code'];return {'revision':10}
@@ -909,19 +924,28 @@ async def check(output):
             await wait_step_up(page);await finish_step_up(page)
             await expect(page.locator('#notice.show')).to_have_text('Комиссия профили сақланди')
             await page.locator('.drawer-close').click()
-            # 4) Marketing (enable destination + publish post with Face ID)
+            # 4) Marketing (verify then enable destination + publish post with Face ID + experiment outcome)
             await page.locator('.mobile-tabs [data-action=more]').click()
             await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
             await page.locator('#drawerContent [data-shop=marketing]').click()
+            await page.locator('.drawer [data-shop=toggleDest][data-arg="dst_ig1:verify"]').click()
+            await wait_step_up(page);await finish_step_up(page)
             await page.locator('.drawer [data-shop=toggleDest][data-arg="dst_ig1:enable"]').click()
             await wait_step_up(page);await finish_step_up(page)
             await expect(page.locator('#drawerContent .pill.green')).to_have_text('Тасдиқланган')
             await page.locator('.drawer [data-shop=marketing][data-arg=materials]').click()
+            await expect(page.locator('#drawerContent .pill.green')).to_have_text('Тайёр')
             await page.locator('.drawer [data-shop=material]').first.click()
+            await expect(page.locator('#drawerContent')).to_contain_text('Матн')
             await page.locator('.drawer [data-shop=publishMaterial]').click()
             await page.locator('.drawer [data-shop=sendPublish]').click()
             await wait_step_up(page);await finish_step_up(page)
             await expect(page.locator('#notice.show')).to_have_text('Пост навбатга қўйилди')
+            await expect(page.locator('#drawerContent')).to_contain_text('@hskai.shop')
+            await page.locator('.drawer [data-shop=back]').click()
+            await page.locator('.drawer [data-shop=marketing][data-arg=experiments]').click()
+            await page.locator('.drawer [data-shop=experimentOutcome]').first.click()
+            await expect(page.locator('#drawerContent')).to_contain_text('190 сомони')
             await page.locator('.drawer-close').click()
             # 5) Recommendations (curated pair)
             await page.locator('.mobile-tabs [data-action=more]').click()
@@ -933,7 +957,7 @@ async def check(output):
             await page.locator('.drawer [data-shop=saveComplement]').click()
             await expect(page.locator('#drawerContent')).to_contain_text('Китоби HSK 1 → Карточки HSK 2')
             await page.locator('.drawer-close').click()
-            # 6) P7 Rewards (activate with Face ID + mint codes)
+            # 6) P7 Rewards (activate with Face ID + mint rawCode)
             await page.locator('.mobile-tabs [data-action=more]').click()
             await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
             await page.locator('#drawerContent [data-shop=rewards]').click()
@@ -944,14 +968,18 @@ async def check(output):
             await page.locator('.drawer [data-shop=reward]').first.click()
             await page.locator('.drawer [data-shop=mintCodes]').click()
             await page.locator('.drawer [data-shop=saveMintCodes]').click()
-            await expect(page.locator('#drawerContent')).to_contain_text('PRO-QA-001')
+            await expect(page.locator('#drawerContent')).to_contain_text('HSKP-QA000001')
             await page.locator('.drawer-close').click()
-            # 7) Feedback (PATCH config) & Ops Reports (Telegram channel + Quota + Report)
+            # 7) Feedback (PATCH config + episode reply enum) & Ops Reports (Telegram channel + Report with verifiedSalesCount)
             await page.locator('.mobile-tabs [data-action=more]').click()
             await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
             await page.locator('#drawerContent [data-shop=feedback]').click()
             await page.locator('.drawer [data-shop=toggleFeedback]').click()
             await expect(page.locator('#drawerContent')).to_contain_text('Фикр сўраш ёқилган')
+            await page.locator('.drawer [data-shop=feedbackEpisode]').first.click()
+            await page.locator('#shopFbCat').select_option('delivery_time')
+            await page.locator('.drawer [data-shop=saveEpisodeReply]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('Етказиш муддати')
             await page.locator('.drawer-close').click()
             await page.locator('.mobile-tabs [data-action=more]').click()
             await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
@@ -961,7 +989,8 @@ async def check(output):
             await expect(page.locator('#drawerContent')).to_contain_text('***9999')
             await page.locator('.drawer [data-shop=opsReports][data-arg=report]').click()
             await page.locator('.drawer [data-shop=runReviewedReport]').click()
-            await expect(page.locator('#shopRepOut')).to_contain_text('complete')
+            await expect(page.locator('#shopRepOut')).to_contain_text('Тўлиқ')
+            await expect(page.locator('#shopRepOut')).to_contain_text('145 сомони')
             await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
             await page.locator('.mobile-tabs [data-action=more]').click()
             await sheet.locator('.brand-switch').click()

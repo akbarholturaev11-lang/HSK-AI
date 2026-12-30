@@ -447,6 +447,12 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("as==='file'", app_js)
         self.assertNotIn("ui.adminLink(", shop_js)
         self.assertIn("item.monitor_interval_hours", shop_js)
+        self.assertIn("d.capabilityState", shop_js)
+        self.assertIn("x.rawCode", shop_js)
+        self.assertIn("s.verifiedSalesCount", shop_js)
+        self.assertIn("owner_approval_ref", shop_js)
+        self.assertIn("fbReplyCats", shop_js)
+        self.assertIn("fbSuppressReasons", shop_js)
         for verb in (
             "editQuoteDraft:", "prepSource:", "editTracking:", "deliveryForm:",
             "carriers:", "bundles:", "financeSummary:", "laklakFacts:",
