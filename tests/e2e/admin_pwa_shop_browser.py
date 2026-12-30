@@ -321,7 +321,17 @@ def order_answer(path,query,request,sent):
         assert approved(), request.headers
         sent['pub']=body;return {'job_id':'job_1','outbox_event_id':'out_1','publications':[{'id':'pub_1','state':'QUEUED'}]}
     if p=='/reports/experiments':
-        return {'experiments':[{'id':'exp_qa00001','experiment_kind':'approved_copy_revision','hypothesis':'Сарлавҳаи кӯтоҳ','outcome_status':'retain','limitations_note':'Намунаи хурд','next_adjustment':'Идома диҳед'}]}
+        return {'experiments':[{'id':'exp_qa00001','experiment_kind':'approved_copy_revision','hypothesis':'Сарлавҳаи кӯтоҳ','outcome_status':'retain','limitations_note':'Намунаи хурд','next_adjustment':'Идома диҳед'},*sent.get('eval_exps',[])]}
+    if p=='/reports/experiments/evaluate':
+        assert body['experimentKind']=='approved_copy_revision' and body['materialId']=='mat_1' and body['variantRevision']==2 and len(body['hypothesis'])>=10, body
+        sent.setdefault('eval_exps',[]).append({'id':'exp_qa00002','experiment_kind':body['experimentKind'],'hypothesis':body['hypothesis'],'outcome_status':'unknown_insufficient_evidence','limitations_note':'Намуна кам','next_adjustment':'Идома диҳед'})
+        return {'ok':True,'experiment':{'id':'exp_qa00002','outcomeStatus':'unknown_insufficient_evidence'}}
+    if p=='/operations/history':
+        if query=='view=audit':
+            return {'kind':'audit','items':[{'created_at':NOW.isoformat(),'category':'payment','outcome':'allowed'},{'created_at':NOW.isoformat(),'category':'marketing','outcome':'denied'}]}
+        if query=='view=reports':
+            return {'kind':'reports','items':[{'grain':'daily','period_key':'2026-12-29','timezone':'Asia/Dushanbe','completeness':'complete','telegram_delivery_status':'sent','generated_at':NOW.isoformat()}]}
+        return {'kind':'alerts','items':[]}
     if p=='/reports/campaign-outcomes/exp_qa00001':
         return {'version':1,'product':'shop','revision':2,'level':'campaign','campaign':'hsk1-q4','source':None,'from':NOW.isoformat(),'until':NOW.isoformat(),'asOf':NOW.isoformat(),'complete':True,'counts':{'requests':5,'convertedRequests':2,'sales':2,'refunds':0,'revenueMinor':19000,'returnedMinor':0,'costMinor':1000}}
     if p=='/recommendations/reviewed-complementary':
@@ -946,6 +956,12 @@ async def check(output):
             await page.locator('.drawer [data-shop=marketing][data-arg=experiments]').click()
             await page.locator('.drawer [data-shop=experimentOutcome]').first.click()
             await expect(page.locator('#drawerContent')).to_contain_text('190 сомони')
+            await page.locator('.drawer [data-shop=back]').click()
+            await page.locator('.drawer [data-shop=evaluateExperiment]').click()
+            await page.locator('#shopExpHyp').fill('Янги сарлавҳа натижани оширади')
+            await page.locator('.drawer [data-shop=saveExperimentEval]').click()
+            await expect(page.locator('#notice.show')).to_have_text('Тажриба баҳоланди')
+            await expect(page.locator('#drawerContent')).to_contain_text('Янги сарлавҳа натижани оширади')
             await page.locator('.drawer-close').click()
             # 5) Recommendations (curated pair)
             await page.locator('.mobile-tabs [data-action=more]').click()
@@ -988,9 +1004,14 @@ async def check(output):
             await page.locator('.drawer [data-shop=saveTgChannel]').click()
             await expect(page.locator('#drawerContent')).to_contain_text('***9999')
             await page.locator('.drawer [data-shop=opsReports][data-arg=report]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('2026-12-29')
             await page.locator('.drawer [data-shop=runReviewedReport]').click()
             await expect(page.locator('#shopRepOut')).to_contain_text('Тўлиқ')
             await expect(page.locator('#shopRepOut')).to_contain_text('145 сомони')
+            await page.locator('.drawer [data-shop=opsReports][data-arg=audit]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('Тўловлар')
+            await expect(page.locator('#drawerContent')).to_contain_text('Бажарилди')
+            await expect(page.locator('#drawerContent')).to_contain_text('Рад этилди')
             await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
             await page.locator('.mobile-tabs [data-action=more]').click()
             await sheet.locator('.brand-switch').click()

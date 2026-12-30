@@ -453,11 +453,15 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("owner_approval_ref", shop_js)
         self.assertIn("fbReplyCats", shop_js)
         self.assertIn("fbSuppressReasons", shop_js)
+        self.assertIn("data.reason", app_js)
+        self.assertIn("/operations/history?view=audit", shop_js)
+        self.assertIn("/operations/history?view=reports", shop_js)
+        self.assertIn("/reports/experiments/evaluate", shop_js)
         for verb in (
             "editQuoteDraft:", "prepSource:", "editTracking:", "deliveryForm:",
             "carriers:", "bundles:", "financeSummary:", "laklakFacts:",
-            "laklakCommissions:", "marketing:", "recommendations:",
-            "rewards:", "feedback:", "opsReports:",
+            "laklakCommissions:", "marketing:", "evaluateExperiment:",
+            "recommendations:", "rewards:", "feedback:", "opsReports:",
         ):
             self.assertIn(verb, shop_js)
         for key in (

@@ -1588,7 +1588,7 @@ async function shopBridgeApi(path,{method='GET',body=null,blob=null,as='json',he
   if(response.status===401){shopBridgeState.token=null;response=await run(true);}
   const data=await (response.ok&&as==='file'?response.blob().then(blob=>({blob,disposition:response.headers.get('Content-Disposition')||''})):response.ok&&as==='blob'?response.blob():response.json().catch(()=>({})));
   if(currentEpoch!==epoch||!state.actor)throw new ApiError('stale',0);
-  if(!response.ok)throw new ApiError(data.error?.code||'shop_bridge_error',response.status);
+  if(!response.ok)throw new ApiError(data.error?.code||data.reason||'shop_bridge_error',response.status);
   return data;
 }
 // The Shop's own sections live in shop.js. An owner who stays in HSK AI never
