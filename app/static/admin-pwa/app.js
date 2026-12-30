@@ -300,11 +300,18 @@ let workspaceContext=lastBusiness(),contextRoutes={hsk:'home',shop:'shopHome'};
 const routes=[['home','home'],['stats','chart'],['users','users'],['payments','wallet'],['course','book'],['marketing','mega'],['system','settings']];
 const shopRoutes=[['shopHome','home'],['shopProducts','bag'],['shopBatches','box'],['shopFinance','wallet'],['shopDemand','chart'],['shopSettings','settings']];
 const shopRouteSection={shopHome:null,shopProducts:'products',shopBatches:'orders',shopFinance:'finance',shopDemand:'demand',shopSettings:null};
-// Sections the panel does not have yet open the Shop's own admin, and say so.
-// Finishing one here removes it from this list (openspec shop-workspace).
-const shopAdminSections=[['shopBatches',['quotes','carriers','batches']],['shopOther',['marketing','recommendation-rules','settings']]];
+// Only Agent OAuth connections stay in the Shop's own settings; every other
+// operational Shop section opens natively inside the Admin PWA (owner, 2026-12-30).
+const shopAdminSections=[['shopOther',['settings']]];
+const shopAllNativeSections=[
+  ['shopBatches',[['carriers','carriers','box'],['batches','shipments','box'],['bundles','bundles','bag']]],
+  ['shopFinance',[['finance-summary','financeSummary','chart'],['marketplace','laklakSales','chart'],['rewards','rewards','shield']]],
+  ['shopOther',[['marketing','marketing','mega'],['recommendation-rules','recommendations','sliders'],['feedback','feedback','mega'],['ops-reports','opsReports','bell']]],
+];
 // Finished here, inside a section: search still finds them by name.
 const shopInner=[['support','letters','mega'],['returns','returns','shield'],['intake','intake','link'],['catalog-jobs','tasks','clock'],['marketplace','laklakSales','chart'],
+  ['carriers','carriers','box'],['batches','shipments','box'],['bundles','bundles','bag'],['finance-summary','financeSummary','chart'],['rewards','rewards','shield'],
+  ['marketing','marketing','mega'],['recommendation-rules','recommendations','sliders'],['feedback','feedback','mega'],['ops-reports','opsReports','bell'],
   ['payments','payments','wallet'],['refunds','moneyBack','wallet'],['receiving','accounts','shield'],['finance-settings','limits','sliders'],['finance','ledger','chart']];
 const shopAdminName=id=>t('shopAdmin_'+id.replaceAll('-','_'));
 const shopAdminLink=id=>`<a class="management-row" data-shop-admin="${id}" href="${esc(state.actor.shop_origin)}/admin/${id}" target="_blank" rel="noopener noreferrer"><span class="management-row-icon">${icon('link')}</span><strong>${esc(shopAdminName(id))}</strong>${icon('chevron')}</a>`;
@@ -356,6 +363,7 @@ function filterSectionSearch(){
 }
 function openSectionSearch(){
   if(!state.actor)return;
+  if(inShopContext())void loadShopUi().catch(()=>{});
   if($('overlay')){$('sectionSearchInput')?.focus();return;}
   drawer('sectionSearch',`<div class="form-field"><label for="sectionSearchInput">${esc(t('find'))}</label><input class="input" id="sectionSearchInput" type="search" maxlength="64" autocomplete="off" aria-controls="sectionSearchResults"></div><div id="sectionSearchResults" class="management-list"></div><p id="sectionSearchEmpty" class="source-note" role="status"></p>`);
   $('drawerFoot').hidden=true;
@@ -1578,7 +1586,7 @@ async function shopBridgeApi(path,{method='GET',body=null,blob=null,as='json',he
   };
   let response=await run(false);
   if(response.status===401){shopBridgeState.token=null;response=await run(true);}
-  const data=await (response.ok&&as==='blob'?response.blob():response.json().catch(()=>({})));
+  const data=await (response.ok&&as==='file'?response.blob().then(blob=>({blob,disposition:response.headers.get('Content-Disposition')||''})):response.ok&&as==='blob'?response.blob():response.json().catch(()=>({})));
   if(currentEpoch!==epoch||!state.actor)throw new ApiError('stale',0);
   if(!response.ok)throw new ApiError(data.error?.code||'shop_bridge_error',response.status);
   return data;
@@ -1655,7 +1663,7 @@ const shopValue=value=>Number.isInteger(value)?String(value):t('shopUnknown');
 // §11.5: totals only, counted by the Shop from its own orders, prices and money.
 // What the Shop does not measure is not listed, so nothing reads as a zero.
 const shopDemandDays=30;
-const shopFunnelKeys=[['visits','visits'],['qrScans','qrScans'],['requests','requestsCreated'],['quotes','quotesIssued'],['checkouts','checkoutStarted'],
+const shopFunnelKeys=[['visits','visits'],['productViews','productViews'],['qrScans','qrScans'],['requests','requestsCreated'],['boundOrders','boundOrders'],['quotes','quotesIssued'],['checkouts','checkoutStarted'],
   ['fundsReceipts','fundsReceived'],['sales','verifiedSales'],['fulfilled','fulfilled'],['refundTransfers','refunded']];
 function shopDemandPath(){
   // The Shop refuses a moment ahead of its own clock; a phone may run a little fast.
@@ -1714,7 +1722,8 @@ function shopHomeView(){
   return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section shop-duties"><h2>${esc(t('shopQueue'))}</h2>${duties?`<div class="management-list">${duties}</div>`:`<p class="source-note">${esc(t('shopQueueEmpty'))}</p>`}</section><div class="grid metrics shop-metrics">${figures}</div></div>`;
 }
 function shopAllSections(){
-  drawer('shopAllSections',`<div class="shop-sections"><p class="source-note">${esc(t('shopAdminNote'))}</p>${shopAdminSections.map(([title,ids])=>`<section class="management-section"><h2>${esc(t(title))}</h2><div class="management-list">${ids.map(shopAdminLink).join('')}</div></section>`).join('')}</div>`);
+  void loadShopUi().catch(()=>{});
+  drawer('shopAllSections',`<div class="shop-sections"><p class="source-note">${esc(t('shopAllNativeNote'))}</p>${shopAllNativeSections.map(([title,items])=>`<section class="management-section"><h2>${esc(t(title))}</h2><div class="management-list">${items.map(([id,verb,glyph])=>managementRow(shopAdminName(id),`data-shop="${verb}"`,glyph)).join('')}</div></section>`).join('')}${shopAdminSections.map(([title,ids])=>`<section class="management-section"><h2>${esc(t(title))}</h2><div class="management-list">${ids.map(shopAdminLink).join('')}</div></section>`).join('')}</div>`);
   $('drawerFoot').hidden=true;
 }
 // Shop messages: money that waits, buyers' open questions and alerts the Shop raised.
@@ -1748,7 +1757,7 @@ function shopSettingsView(){
   const rows=['new_orders','automation'].map(scope=>{const item=pauses.find(pause=>pause.scope===scope);
     return `<div class="management-row shop-pause-row"><strong>${esc(t('shopPause_'+scope))}<small>${esc(t(!item?'shopUnknown':item.active?'shopPaused':'shopWorking'))}</small></strong>${item
       ?`<button type="button" class="btn ${item.active?'primary':''}" data-shop-pause="${scope}">${esc(t(item.active?'shopResume':'shopStop'))}</button>`:''}</div>`;}).join('');
-  return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section"><h2>${esc(t('shopPauseTitle'))}</h2><div class="management-list">${rows}</div></section><section class="management-section"><h2>${esc(t('shopOtherSettings'))}</h2><div class="management-list">${managementRow(t('shopTerms'),'data-shop="terms" data-arg="settings"','shield')}${managementRow(shopAdminName('receiving'),'data-shop="accounts"','shield')}${managementRow(shopAdminName('finance-settings'),'data-shop="limits"','sliders')}</div><p class="source-note">${esc(t('shopAdminNote'))}</p><div class="management-list">${shopAdminLink('settings')}</div></section></div>`;
+  return `<div class="management-page shop-page">${shopPauseStrip()}<section class="management-section"><h2>${esc(t('shopPauseTitle'))}</h2><div class="management-list">${rows}</div></section><section class="management-section"><h2>${esc(t('shopOtherSettings'))}</h2><div class="management-list">${managementRow(t('shopTerms'),'data-shop="terms" data-arg="settings"','shield')}${managementRow(shopAdminName('receiving'),'data-shop="accounts"','shield')}${managementRow(shopAdminName('finance-settings'),'data-shop="limits"','sliders')}${managementRow(t('shopAllSections'),'data-action="shopAllSections"','folder')}</div><p class="source-note">${esc(t('shopAdminNote'))}</p><div class="management-list">${shopAdminLink('settings')}</div></section></div>`;
 }
 let shopPauseChange=null;
 function shopPauseEditor(scope){
@@ -5964,6 +5973,7 @@ document.addEventListener('click',event=>{
     else if(button.dataset.pushRevoke){await revokePush(button.dataset.pushRevoke);}
     else if(button.dataset.mcpRevoke){await confirmMcpRevoke(button.dataset.mcpRevoke,button.closest('article').querySelector('strong').textContent);}
     else if(button.dataset.action){await action(button.dataset.action);}
+    else if(button.dataset.shop&&!shopUi&&inShopContext()){const mod=await loadShopUi();mod?.open?.(button.dataset.shop,button.dataset.arg,button);}
   };run().catch(error=>{if(error.message!=='stale')showNotice(errorKey(error));});
 });
 document.addEventListener('input',event=>{

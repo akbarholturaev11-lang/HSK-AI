@@ -64,6 +64,65 @@ const words={
   workTime:'Иш вақтим',workHours:'Шу ҳафта неча соат',hourValue:'Бир соат қиймати, сомони',weekCost:'Ҳафта қиймати',workHint:'Бу харажат эмас, фақат ўзингиз учун ҳисоб.',badHours:'Соатни 0 дан 168 гача ёзинг.',earlier:'Олдинги ҳафта',later:'Кейинги ҳафта',weekOf:'Ҳафта',
   noLetters:'Очиқ хат йўқ.',answer:'Жавобингиз',sendAnswer:'Жавоб бериш',answered:'Жавоб юборилди',shortAnswer:'Жавоб ёзинг.',openLetters:'Очиқ',closedLetters:'Ёпилган',letterGone:'Бу хат аллақачон ёпилган.',
   alertTitle:'Огоҳлантириш',alertGone:'Бу масала ҳал бўлган.',toProduct:'Маҳсулотни очиш',settle:'Ҳал бўлди',settled:'Ҳал бўлди деб белгиланди',
+  // native quote prep & parcel tracking/delivery
+  editDraft:'Нарх қораламаси',prepareSource:'Манба текшируви',startSearch:'Қидирувни бошлаш',sourcingStarted:'Қидирув тайёрланди',
+  shippingEst:'Карго тахмини, сомони',tentativeTotal:'Тахминий жами, сомони',expiryHours:'Амал муддати, соат',badQuoteDraft:'Қийматлар ва муддатни (1–720 соат) тўғри киритинг.',quoteDraftSaved:'Қоралама сақланди',
+  sourceUrl:'Сотувчи ҳаволаси (HTTPS)',unitCostSrc:'Дона нархи',availQty:'Сотувчида бор сони',parcelGrams:'Вазни, грамм (ихтиёрий)',sourceDoc:'Сотувчи саҳифаси расми',sourceValidUntil:'Қайси кунгача амал қилади',
+  confirmSourceNonDisc:'Чегирмасиз оддий нархни текширдим',confirmSourceTerms:'Товар ва етказиш шартларини текширдим',badQuoteSource:'Ҳавола, нарх, сони, расм, муддат ва икки белги керак.',quoteSourceSaved:'Манба тасдиқланди',
+  editTrack:'Трек рақамини ёзиш',newTrackCode:'Янги трек рақами',badTrack:'Трек рақамини тўғри киритинг (камида 2 белги).',
+  deliveryTitle:'Уйга етказиш (карго)',deliveryRecipient:'Қабул қилувчи',deliveryPhase:'Ҳолати',deliveryFee:'Етказиш нархи',
+  deliveryRequestSent:'Каргога сўров юборилди',deliveryQuote:'Етказиш нархини киритиш',deliveryDispatch:'Юборилганини тасдиқлаш',deliveryUnknown:'Юборилиши номаълум',deliveryNotSent:'Юборилмади',
+  deliveryTermsTj:'Шартлар (тожикча)',deliveryTermsRu:'Шартлар (русча)',deliveryRequestProof:'Сўров далили',deliveryQuoteProof:'Карго таклифи расми',deliveryDispatchProof:'Юбориш чеки',deliveryAttemptProof:'Уриниш далили',deliveryCancelProof:'Бекор қилиш далили',
+  confirmSameCarrier:'Айнан шу карго, қути ва манзил',confirmSameDispatched:'Айнан шу карго жўнатди',confirmNoCompeting:'Бошқа етказиш очилмаган',badDelivery:'Майдонлар, далил ва белгини текширинг.',
+  // carriers
+  carriersTitle:'Карго ташувчилар',activeCarriers:'Фаол ва қоралама',archivedCarriers:'Архив',noCarriers:'Ташувчи йўқ.',newCarrier:'Ташувчи қўшиш',
+  carrierCode:'Код (лотин)',carrierName:'Номи',serviceMode:'Тури',modeOrdinary:'Оддий',modeAir:'Ҳаво',billingBasis:'Ҳисоб асоси',
+  basisKg:'Килограмм',basisM3:'Куб метр',basisMax:'Вазн/ҳажм (каттаси)',basisFlat:'Ҳар қути',tariffRate:'Тариф нархи',etaMin:'Камида, кун',etaMax:'Кўпи билан, кун',
+  warehouseAddr:'Олиб кетиш омбори манзили',warehouseContact:'Омбор алоқаси',badCarrier:'Барча майдонларни тўғри тўлдиринг.',
+  activateCarrier:'Фаоллаштириш',disableCarrier:'Тўхтатиш',carrierDoc:'Тариф ҳужжати',confirmTariff:'Ҳужжатдаги тарифни текширдим',supportsLastMile:'Уйга етказиш бор',
+  coverageTitle:'Шаҳарлар қамрови',addCoverage:'Қамров қўшиш',noCoverage:'Ҳали қамров йўқ.',pickupName:'Олиб кетиш нуқтаси',pickupAddr:'Нуқта манзили',confirmPickup:'Нуқта ва шаҳарни текширдим',
+  localitiesTitle:'Йўналиш шаҳарлари',addLocality:'Шаҳар қўшиш',locCode:'Код (лотин)',locTj:'Номи (тожикча)',locRu:'Номи (русча)',regionType:'Тури',city:'Шаҳар',district:'Туман',
+  opLocality:'Операцион шаҳар',custLocality:'Мижоз шаҳри',noLocalities:'Шаҳар йўқ.',badLocality:'Код ва иккала тилда номини киритинг.',badCoverage:'Шаҳарлар, нуқта, ҳужжат ва белгини текширинг.',
+  // bundles & replenishment
+  bundlesTitle:'Тўплам ва омбор тўлдириш',bundleTab:'Тўплам',replenishTab:'Тўлдириш',pickProduct:'Маҳсулотни танланг',
+  bundleRecipe:'Тўплам таркиби',noRecipe:'Таркиб ҳали белгиланмаган.',potentialKits:'Йиғиш мумкин',potentialNote:'Бу тайёр омбор эмас, фақат қисмлардан ҳисобланган сони.',
+  packHistory:'Йиғиш тарихи',noPacks:'Ҳали тўплам йиғилмаган.',editRecipe:'Таркибни сақлаш',recipeLines:'Қисм SKU ва сони (ҳар қатор: sku_id:сони)',recipeHint:'Масалан: sku_abc...:2',
+  packNow:'Тўплам йиғиш',packQty:'Нечта тўплам',warehouseLoc:'Омбор',whDushanbe:'Душанбе омбори',whChina:'Хитой омбори',badRecipe:'Камида битта тўғри sku_id:сони қаторини ёзинг.',badPack:'Тўғри сон киритинг.',packedOk:'Тўплам омборга йиғилди',
+  replenishTitle:'Тўлдириш тавсияси',positionQty:'Жорий захира',ropQty:'Тўлдириш нуқтаси',targetQty:'Мақсад сони',suggestedQty:'Тавсия сони',advisoryNote:'Фақат маслаҳат: автоматик харид қилинмайди.',
+  // finance summary & LakLak facts/commissions
+  financeSummaryTitle:'Молиявий ҳисобот ва CSV',chAll:'Барчаси',chChina:'Хитойдан',
+  revTotal:'Тасдиқланган тушум',costTotal:'Харажатлар',netProfit:'Соф фойда',cashBal:'Касса қолдиғи',liabTotal:'Мажбуриятлар',invVal:'Омбор қиймати',unverifiedProofs:'Тасдиқланмаган далиллар',
+  downloadCsv:'CSV юклаб олиш',csvDone:'CSV юклаб олинди',
+  laklakSummaryTab:'Жамланма',laklakFactsTab:'Фактлар',laklakCommTab:'Комиссия',
+  addFact:'Факт қўшиш',noFacts:'Факт йўқ.',factKind:'Факт тури',factKey:'Ташқи рақам (калит)',factGross:'Умумий сумма, сомони',factFee:'Комиссия, сомони',factNet:'Соф сумма, сомони',factDoc:'Далил ҳужжати',badFact:'Калит, ҳужжат ва суммани текширинг.',factSaved:'Факт сақланди',
+  addCommission:'Комиссия профили',noCommissions:'Комиссия профили йўқ.',profCode:'Профил коди',catKey:'Бўлим калити',ratePct:'Фоиз, % (бўш = номаълум)',commBasis:'Асос',basisGross:'Ялпи савдо',basisNet:'Қайтаришдан кейин',basisFixed:'Донасига',effectiveFrom:'Бошланиш куни',effectiveTo:'Тугаш куни (ихтиёрий)',commDoc:'Шартнома ҳужжати',badCommission:'Код, бўлим, сана ва ҳужжатни текширинг.',commissionSaved:'Комиссия профили сақланди',
+  // marketing
+  marketingTitle:'Маркетинг',destTab:'Каналлар',matTab:'Материаллар',expTab:'Экспериментлар',
+  postingOn:'Автоматик пост чиқариш ёқилган.',postingOff:'Пост чиқариш байроғи ёпиқ (тайёргарлик режими).',
+  addDest:'Канал қўшиш',noDests:'Канал йўқ.',platform:'Платформа',provider:'Провайдер',handle:'Канал номи (@...)',extAccountRef:'Ташқи аккаунт ID',badDest:'Ном ва аккаунт ID ни тўғри киритинг.',
+  enableDest:'Ёқиш (Face ID)',pauseDest:'Тўхтатиш',verifyDest:'Тасдиқлаш (Face ID)',
+  addMaterial:'Материал қўшиш',noMaterials:'Материал йўқ.',creativeKey:'Креатив калити',headline:'Сарлавҳа',bodyCopy:'Матн',matLocale:'Тили',badMaterial:'Калит, маҳсулот, сарлавҳа ва матнни киритинг.',
+  publishPost:'Пост чиқариш (Face ID)',pubList:'Постлар',noPubs:'Ҳали пост юборилмаган.',chooseDest:'Қайси каналга',pubQueued:'Пост навбатга қўйилди',pubBlocked:'Пост текширувдан ўтмади.',
+  resumeHeld:'Давом эттириш',cancelPub:'Бекор қилиш',reconcilePub:'Чиққанини тасдиқлаш',noExperiments:'Эксперимент йўқ.',expOutcome:'Натижа',viewsCount:'Кўришлар',clicksCount:'Босишлар',convOrders:'Буюртмалар',
+  // recommendations
+  recTitle:'Тавсия қоидалари',noRecs:'Тасдиқланган жуфтлик йўқ.',addRec:'Жуфтлик қўшиш',srcProduct:'Асосий маҳсулот',compProduct:'Қўшимча маҳсулот',
+  relationKind:'Боғлиқлик тури',relWorkbook:'Дафтар жуфти',relWriting:'Ёзув машқи',relFlashcards:'Карточкалар',relAudio:'Аудио қўшимча',relBundle:'Тўплам қўшимчаси',
+  recDoc:'Асос ҳужжати',confirmLearning:'Ўқувчига фойдали боғлиқликни текширдим',disableRec:'Ўчириш',badRec:'Икки турли маҳсулот, ҳужжат ва белги керак.',verified:'Тасдиқланган',
+  // P7 rewards
+  rewardsTitle:'Мукофот кампаниялари',rewardsOn:'Мукофотлар фаол.',rewardsOff:'Мукофот байроғи ёпиқ (тайёргарлик режими).',noRewards:'Кампания йўқ.',addReward:'Янги кампания',
+  rewardKind:'Кампания тури',kindProQr:'Доналик Pro QR',kindMilestone:'Ютуқ купони (ЛакЛак)',benefitType:'Фойда тури',benProDays:'Pro кунлар',benProPct:'Pro чегирма, %',benLaklak:'ЛакЛак купон',
+  benefitVal:'Қиймати',summaryTj:'Қисқа тавсиф (тожикча)',summaryRu:'Қисқа тавсиф (русча)',milestoneCode:'Ютуқ коди (ихтиёрий)',eligRule:'Кимга берилади',eligNewFree:'Янги ёки бепул',eligAll:'Барча текширилган',eligMilestone:'Ютуқ тасдиқланган',
+  maxGrants:'Энг кўп сони',budgetSum:'Бюджет, сомони',unitCostSum:'Бир дона харажати, сомони',rewardDoc:'Асос ҳужжати',badReward:'Барча майдонлар, саналар ва ҳужжатни текширинг.',
+  activateReward:'Фаоллаштириш (Face ID)',pauseReward:'Тўхтатиш',endReward:'Тугатиш',mintCodes:'QR код чиқариш',mintCount:'Нечта код (1–100)',mintedCodes:'Чиқарилган кодлар',
+  loadCoupons:'Купон юклаш',couponLines:'Купон кодлари (ҳар қаторда битта)',couponsLoaded:'Купонлар юкланди',reconcileClaim:'Номаълум сўровни ечиш',claimCodeId:'Код ID (pqc_...)',claimConfirm:'Берилган деб тасдиқлаш',claimRelease:'Берилмаган (бўшатиш)',parentGrantRef:'HSK AI тасдиқ рақами',badClaim:'Код ID ни тўғри киритинг.',
+  // feedback & ops
+  feedbackTitle:'Мижоз фикрлари',epTab:'Сўровлар',insTab:'Хулосалар',feedbackOn:'Фикр сўраш ёқилган',feedbackOff:'Фикр сўраш ўчиқ',toggleFeedback:'Ҳолатни ўзгартириш',
+  noEpisodes:'Сўров йўқ.',replyEpisode:'Жавобни ёзиш',suppressEpisode:'Тўхтатиш',replyCat:'Жавоб тоифаси',replyNote:'Изоҳ (ихтиёрий)',suppressReason:'Тўхтатиш сабаби',
+  noInsights:'Хулоса йўқ.',addInsight:'Хулоса қўшиш',evKind:'Манба тури',evObserved:'Кузатилган хулқ',evVoluntary:'Ихтиёрий фикр',evHypothesis:'Фараз',topic:'Мавзу',summaryText:'Қисқа хулоса',sampleSize:'Намуна сони',proposedAction:'Таклиф (ихтиёрий)',badInsight:'Мавзу ва хулосани киритинг.',
+  opsTitle:'Telegram канал ва квота',tgTab:'Telegram',quotaTab:'Квоталар',repTab:'Ҳисобот',
+  tgChatId:'Telegram чат ID',quietStart:'Тинч соат (бошланиш)',quietEnd:'Тинч соат (тугаш)',tgNotSet:'Telegram огоҳлантириш канали уланмаган.',badTg:'Чат ID ва соатларни (0–23) текширинг.',
+  noQuotas:'Квота текшируви йўқ.',addQuota:'Квота ёзиш',resKind:'Ресурс',measuredVal:'Ўлчанган қиймат',limitVal:'Лимит',unitLabel:'Бирлик',badQuota:'Ресурс ва бирликни киритинг.',
+  genReport:'Ҳисобот тузиш',repGrain:'Давр',grainDaily:'Кунлик',grainWeekly:'Ҳафталик',grainMonthly:'Ойлик',repDate:'Сана',repReady:'Ҳисобот тайёрланди',
 };
 const blockers={custom_scope:'Бу маҳсулот умумий каталогга кирмайди.',no_active_category:'Бўлим танланмаган.',prohibited_or_unlawful_goods:'Маҳсулот қоидаларга мос эмас.',
   missing_localized_copy:'Тожикча ёки русча матн етишмайди.',unsupported_claim:'Тасдиқланмаган ваъда бор, матндан олинг.',sku_retired:'Бу тур ёпилган.',invalid_channel:'Савдо йўли мос эмас.',
@@ -95,7 +154,7 @@ const HOUR=3600000,PHOTO_TYPES=['image/jpeg','image/png','image/webp'],MAX_PHOTO
 window.HSKAI_ADMIN_SHOP=ui=>{
   const {esc,icon,date,skeleton}=ui,$=id=>document.getElementById(id);
   const w=key=>words[key]??key;
-  let warning=null,filter='all',query='',products=[],categories=[],open=null,made=null,jobs=[],jobsView='attention',drafts=[],draft=null,orders=[],finished=null,orderView='requests',order=null,shipment=null,parcel=null,returned=[],returnView='active',returnCase=null,letters=[],lettersView='open',letter=null,attempts=new Map(),pictures=new Map(),life=0;
+  let warning=null,filter='all',query='',products=[],categories=[],open=null,made=null,jobs=[],jobsView='attention',drafts=[],draft=null,orders=[],finished=null,orderView='requests',order=null,shipment=null,parcel=null,returned=[],returnView='active',returnCase=null,letters=[],lettersView='open',letter=null,attempts=new Map(),pictures=new Map(),life=0,carrierList=[],activeCarrier=null,bundleTarget=null,mktDests=[],mktMats=[],activeMat=null,recData=null,rewardList=[],activeReward=null,fbEpisodes=[],activeEpisode=null;
   const button=(label,verb,look='',arg='')=>`<button type="button" class="btn ${look}" data-shop="${verb}"${arg?` data-arg="${esc(arg)}"`:''}>${esc(w(label))}</button>`;
   const row=(label,verb,{arg='',glyph='folder',note='',pill='',tone=''}={})=>`<button type="button" class="management-row" data-shop="${verb}"${arg?` data-arg="${esc(arg)}"`:''}><span class="management-row-icon">${icon(glyph)}</span><strong>${esc(label)}${note?`<small>${esc(note)}</small>`:''}</strong>${pill?`<span class="pill ${tone}">${esc(pill)}</span>`:''}${icon('chevron')}</button>`;
   const list=(rows,empty)=>rows.length?`<div class="management-list">${rows.join('')}</div>`:`<p class="source-note">${esc(w(empty))}</p>`;
@@ -128,12 +187,12 @@ window.HSKAI_ADMIN_SHOP=ui=>{
   // `exact` is for an action whose approval the Shop spends inside its own write:
   // there the passkey covers the body as it is, or `covers` when a private field
   // is only compared. `create` is for a new record: the key is part of what is approved.
-  async function write(path,body,approve=null){
-    const id=path+JSON.stringify(body),key=attempts.get(id)||crypto.randomUUID().replaceAll('-','');
+  async function write(path,body,approve=null,method='POST'){
+    const id=method+path+JSON.stringify(body),key=attempts.get(id)||crypto.randomUUID().replaceAll('-','');
     attempts.set(id,key);
     const headers={'Idempotency-Key':key};
     if(approve)headers['X-Step-Up-Receipt']=await ui.approve(approve.action,approve.target,approve.exact?approve.covers??body:{purpose:approve.create?'guarded_create':'panel_approval',operation_key:key,body});
-    try{const data=await ui.api(path,{method:'POST',body,headers});attempts.delete(id);return data;}
+    try{const data=await ui.api(path,{method,body,headers});attempts.delete(id);return data;}
     catch(error){if(error.status>=400&&error.status<500)attempts.delete(id);throw error;}
   }
   // The same file sent twice for the same purpose is one upload.
@@ -310,7 +369,8 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     // Without the reviewed terms nothing else about the price matters yet.
     if(terms?.state!=='active')return part('quote',`<p class="source-note">${esc(w('termsMissing'))}</p>${button('addTerms','terms','soft','order')}`);
     const reason=issuance?.pricing_unconfirmed?'rateMissing':issuance?.source_review&&issuance.has_amounts?'customerNotReady':'';
-    return part('quote',`<p class="source-note">${esc(w(reason||'quoteWaits'))}${reason?'':' '+esc(w('quoteWhere'))}</p>${reason==='rateMissing'?button('rate','rate','soft','order'):''}${ui.adminLink('quotes')}`);
+    const actions=[reason==='rateMissing'?button('rate','rate','soft','order'):'',button('editDraft','editQuoteDraft','soft'),draft?.draft_revision>0?button('prepareSource','prepSource','soft'):'',order?.request?button('startSearch','startSourcing','soft'):''].filter(Boolean).join('');
+    return part('quote',`<p class="source-note">${esc(w(reason||'quoteWaits'))}</p>${actions?`<div class="shop-buttons">${actions}</div>`:''}`);
   }
   function purchasePart(item){
     if(!item)return '';
@@ -615,10 +675,11 @@ window.HSKAI_ADMIN_SHOP=ui=>{
 
     // ---------------------------------------------------------- supplier sources
     sources:()=>{const all=open.product.skus.flatMap(sku=>sku.sources);
-      form('sources',list(all.map(item=>`<div class="management-row shop-source"><strong>${esc(item.provider)}<small>${esc(item.price_minor===null?w('noPrice'):(item.price_minor/100)+' '+(item.currency??''))} · ${esc(item.observed_at?date(item.observed_at):w('stale'))}</small></strong>${ui.segmented('shopWatch-'+item.id,[['0',w('never')],['24',w('every24')],['12',w('every12')]],'')}</div>`),'noSources'),'checkNow','checkNow',all.length?'primary':'soft');
+      form('sources',list(all.map(item=>{const saved=item.monitor_interval_hours?String(item.monitor_interval_hours):'0';
+        return `<div class="management-row shop-source"><strong>${esc(item.provider)}<small>${esc(item.price_minor===null?w('noPrice'):(item.price_minor/100)+' '+(item.currency??''))} · ${esc(item.observed_at?date(item.observed_at):w('stale'))}</small></strong>${ui.segmented('shopWatch-'+item.id,[['0',w('never')],['24',w('every24')],['12',w('every12')]],saved)}</div>`;}),'noSources'),'checkNow','checkNow',all.length?'primary':'soft');
       if(!all.length)$('drawerFoot').hidden=true;
       for(const item of all)$('shopWatch-'+item.id)?.addEventListener('change',event=>{const hours=Number(event.target.value)||null;
-        write(`/sources/${item.id}/monitor`,{expected_revision:item.revision,monitor_interval_hours:hours}).then(answer=>{item.revision=answer.revision??item.revision+1;notice(w('saved'));},error=>say(why(error)));});},
+        write(`/sources/${item.id}/monitor`,{expected_revision:item.revision,monitor_interval_hours:hours}).then(answer=>{item.revision=answer.revision??item.revision+1;item.monitor_interval_hours=hours;notice(w('saved'));},error=>{say(why(error));event.target.value=item.monitor_interval_hours?String(item.monitor_interval_hours):'0';});});},
     checkNow:(_,control)=>run(control,async()=>{for(const sku of open.product.skus)await write('/sources/schedule-checks',{sku_id:sku.id});notice(w('queued'));}),
 
     // ---------------------------------------------------------- orders
@@ -635,15 +696,62 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     withdrawNow:(_,control)=>run(control,()=>decide('hold','terms_unverified','withdrawn')),
     rejectOrder:()=>form('reject',`<p>${esc(w('rejectAsk'))}</p>${pick('shopRejectReason','rejectReason',[['source_unavailable','notFound'],['unsupported_item','notOurs']],'source_unavailable')}`,'rejectNow','reject','danger',backToOrder),
     rejectNow:(_,control)=>run(control,()=>decide('reject',value('shopRejectReason'),'rejected')),
+    startSourcing:(_,control)=>run(control,async()=>{await write(`/queue/custom-requests/${encodeURIComponent(order.order.order_ref)}/prepare`,{});await orderDone('sourcingStarted');}),
+    editQuoteDraft:()=>{const d=order.draft,whole=n=>Number.isInteger(n)?String(n/100):'';
+      form('editDraft',input('shopDraftShip','shippingEst',whole(d?.shipping_estimate_minor),'inputmode="decimal"')+input('shopDraftFee','serviceFee',whole(d?.service_fee_minor),'inputmode="decimal"')+input('shopDraftTotal','tentativeTotal',whole(d?.tentative_total_minor),'inputmode="decimal"')+input('shopDraftHours','expiryHours',String(d?.expiry_hours??24),'inputmode="numeric"'),'saveQuoteDraft','save','primary',backToOrder);},
+    saveQuoteDraft:(_,control)=>run(control,async()=>{const d=order.draft,ship=value('shopDraftShip'),fee=value('shopDraftFee'),tot=value('shopDraftTotal'),hrs=Number(value('shopDraftHours'));
+      const s=ship?minor(ship):null,f=fee?minor(fee):null,t=tot?minor(tot):null;
+      if((ship&&s===null)||(fee&&f===null)||(tot&&t===null)||!Number.isInteger(hrs)||hrs<1||hrs>720)throw Object.assign(new Error('form'),{shopText:w('badQuoteDraft')});
+      await write(`/custom-commerce/quotes/${encodeURIComponent(order.order.order_ref)}/draft`,{expected_order_revision:d?.order_revision??order.issuance?.order_revision??1,expected_draft_revision:d?.draft_revision??0,shipping_estimate_minor:s,service_fee_minor:f,tentative_total_minor:t,expiry_hours:hrs});
+      await orderDone('quoteDraftSaved');}),
+    prepSource:()=>form('prepareSource',input('shopSrcUrl','sourceUrl','','type="url" placeholder="https://"')+input('shopSrcSpec','exact','','maxlength="240"')+input('shopSrcCost','unitCostSrc','','inputmode="decimal"')+pick('shopSrcCur','currency',[['CNY','CNY'],['USD','USD'],['TJS','TJS']],'CNY')+input('shopSrcQty','availQty',String(order.order.quantity??1),'inputmode="numeric"')+input('shopSrcGrams','parcelGrams','','inputmode="numeric"')+input('shopSrcUntil','sourceValidUntil',dayOf(Date.now()+7*24*HOUR),`type="date" min="${dayOf(Date.now()+24*HOUR)}"`)+file('shopSrcDoc','sourceDoc',DOCS.join(','))+tick('shopSrcNonDisc','confirmSourceNonDisc')+tick('shopSrcTerms','confirmSourceTerms'),'saveQuoteSource','save','primary',backToOrder),
+    saveQuoteSource:(_,control)=>run(control,async()=>{const d=order.draft,url=value('shopSrcUrl'),spec=value('shopSrcSpec'),cost=minor(value('shopSrcCost')),qty=Number(value('shopSrcQty')),grams=value('shopSrcGrams')?Number(value('shopSrcGrams')):null,until=value('shopSrcUntil'),doc=$('shopSrcDoc')?.files?.[0];
+      if(!/^https:\/\/\S{4,}/.test(url)||!spec||!cost||!Number.isInteger(qty)||qty<1||(grams!==null&&(!Number.isInteger(grams)||grams<1))||!until||!isDoc(doc)||!$('shopSrcNonDisc')?.checked||!$('shopSrcTerms')?.checked)throw Object.assign(new Error('form'),{shopText:w('badQuoteSource')});
+      const evidence_ref=await upload('supplier_document',doc,fileKey(doc,'qsrc'));
+      await write(`/custom-commerce/quotes/${encodeURIComponent(order.order.order_ref)}/issuance/source`,{expected_order_revision:d.order_revision,expected_draft_revision:d.draft_revision,evidence_ref,source_unit_cost_minor:cost,source_currency:value('shopSrcCur'),available_quantity:qty,...(grams?{parcel_grams:grams}:{}),source_url:url,exact_variant_spec:spec,observed_at:moment(),valid_until:new Date(until+'T23:59:00Z').toISOString(),exact_non_discounted_source_reviewed:true,goods_and_shipment_terms_reviewed:true});
+      await orderDone('quoteSourceSaved');}),
 
     // ---------------------------------------------------------- shipments
     shipments:()=>sheet(w('shipments'),()=>ui.api('/logistics/batches'),data=>list(data.items.map(item=>row(item.code,'shipment',{arg:item.id,glyph:'box',note:[item.carrier_name,item.locality_tj].filter(Boolean).join(' · '),pill:batchStates[item.state]??w('unknown')})),'noShipments')),
     shipment:arg=>sheet(w('shipments'),()=>ui.api('/logistics/batches/'+arg),data=>{shipment=arg;return {title:data.batch.code,body:`<div class="shop-lines">${line('carrier',data.batch.carrier_name||w('unknown'))}${line('trackCode',data.tracking_code||'—')}${line('arrived',data.arrived_at?date(data.arrived_at):'—')}</div>
       ${part('parcels',list(data.parcels.map(item=>row(item.code,'parcel',{arg:item.id,glyph:'box',note:`${item.order_ref} · ${item.quantity} ${w('pieces')}`,pill:custodyStates[item.custody]??w('unknown')})),'noParcels'))}`};},{back:()=>verbs.shipments()}),
     parcel:arg=>sheet(w('parcels'),()=>ui.api(`/logistics/batches/${shipment}/parcels/${arg}`),data=>{parcel={...data,id:arg};
-      const ready=!!data.pickup_edits,give=!!data.handover_edits;
+      const ready=!!data.pickup_edits,give=!!data.handover_edits,rd=data.reviewed_delivery;
+      const delBtns=!rd?'':[
+        rd.phase==='carrier_pending'&&!rd.request_proof?button('deliveryRequestSent','deliveryForm','soft','request_sent'):'',
+        rd.phase==='carrier_pending'?button('deliveryQuote','deliveryForm','soft','quote'):'',
+        rd.phase==='delivery_consented'?button('deliveryDispatch','deliveryForm','soft','dispatch_confirmed')+button('deliveryUnknown','deliveryForm','soft','dispatch_unknown'):'',
+        rd.phase==='dispatch_outcome_unknown'?button('deliveryDispatch','deliveryForm','soft','dispatch_confirmed')+button('deliveryNotSent','deliveryForm','soft','dispatch_not_sent'):'',
+      ].filter(Boolean).join('');
+      const delPart=rd?part('deliveryTitle',`<div class="shop-lines">${line('deliveryPhase',rd.phase)}${rd.recipient?line('deliveryRecipient',`${rd.recipient.name} · ${rd.recipient.phone} · ${rd.recipient.locality}`):''}${rd.quote?line('deliveryFee',somoni(rd.quote.fee_minor)):''}</div>${delBtns?`<div class="shop-buttons">${delBtns}</div>`:''}`):'';
+      const trackBtn=data.tracking_edit_revision?`<div class="shop-buttons">${button('editTrack','editTracking','soft')}</div>`:'';
       return {title:data.parcel.code,body:`<div class="shop-lines">${line('trackCode',data.parcel.tracking_code||'—')}${line('count',String(data.parcel.quantity))}${line('arrived',data.parcel.arrived_at?date(data.parcel.arrived_at):'—')}${data.release?.warehouse_name?line('pickup',data.release.warehouse_name):''}</div>
-        ${data.reviewed_delivery?`<p class="source-note">${esc(w('deliveryElsewhere'))}</p>${ui.adminLink('batches')}`:ready||give?'':`<p class="source-note">${esc(w('nothingToDo'))}</p>`}`,foot:ready?button('warehouseReady','readyParcel','primary'):give?button('handOver','giveParcel','primary'):''};},{back:()=>verbs.shipment(shipment)}),
+        ${trackBtn}${delPart}${!rd&&!ready&&!give&&!data.tracking_edit_revision?`<p class="source-note">${esc(w('nothingToDo'))}</p>`:''}`,foot:ready?button('warehouseReady','readyParcel','primary'):give?button('handOver','giveParcel','primary'):''};},{back:()=>verbs.shipment(shipment)}),
+    editTracking:()=>form('editTrack',input('shopTrackCode','newTrackCode',parcel.parcel.tracking_code??'','maxlength="80" autocomplete="off"'),'saveTracking','save','primary',()=>verbs.parcel(parcel.id)),
+    saveTracking:(_,control)=>run(control,async()=>{const code=value('shopTrackCode');if(!/^[A-Za-z0-9][A-Za-z0-9 ._-]{1,79}$/.test(code))throw Object.assign(new Error('form'),{shopText:w('badTrack')});
+      await write(`/logistics/batches/${shipment}/parcels/${parcel.id}/tracking`,{expected_revision:parcel.tracking_edit_revision,tracking_code:code});notice(w('saved'));await verbs.parcel(parcel.id);}),
+    deliveryForm:arg=>{const rd=parcel.reviewed_delivery;if(!rd)return;parcel.delAction=arg;
+      const fields=arg==='request_sent'?file('shopDelDoc1','deliveryRequestProof',DOCS.join(','))+tick('shopSure','confirmSameCarrier')
+        :arg==='quote'?input('shopDelFee','deliveryFee','','inputmode="decimal"')+area('shopDelTj','deliveryTermsTj','',1000)+area('shopDelRu','deliveryTermsRu','',1000)+input('shopDelExp','validTill',dayOf(Date.now()+2*24*HOUR),`type="date" min="${dayOf(Date.now()+24*HOUR)}"`)+(rd.request_proof?'':file('shopDelDoc1','deliveryRequestProof',DOCS.join(',')))+file('shopDelDoc2','deliveryQuoteProof',DOCS.join(','))+tick('shopSure','confirmSameCarrier')
+        :arg==='dispatch_confirmed'?file('shopDelDoc1','deliveryDispatchProof',DOCS.join(','))+tick('shopSure','confirmSameDispatched')
+        :arg==='dispatch_unknown'?file('shopDelDoc1','deliveryAttemptProof',DOCS.join(','))
+        :file('shopDelDoc1','deliveryCancelProof',DOCS.join(','))+tick('shopSure','confirmNoCompeting');
+      form('deliveryTitle',fields,'saveDelivery','save','primary',()=>verbs.parcel(parcel.id));},
+    saveDelivery:(_,control)=>run(control,async()=>{const rd=parcel.reviewed_delivery,act=parcel.delAction,d1=$('shopDelDoc1')?.files?.[0],d2=$('shopDelDoc2')?.files?.[0];
+      let body=null;
+      if(act==='request_sent'){if(!isDoc(d1)||!$('shopSure')?.checked)throw Object.assign(new Error('form'),{shopText:w('badDelivery')});
+        body={action:'request_sent',intent_revision:rd.intent_revision,request_proof:await upload('delivery_proof',d1,fileKey(d1,'dreq')),confirmed_same_carrier_parcel_and_destination:true};}
+      else if(act==='quote'){const fee=minor(value('shopDelFee')),tj=value('shopDelTj'),ru=value('shopDelRu'),exp=value('shopDelExp');
+        if(fee===null||!tj||!ru||!exp||(!rd.request_proof&&!isDoc(d1))||!isDoc(d2)||!$('shopSure')?.checked)throw Object.assign(new Error('form'),{shopText:w('badDelivery')});
+        const reqP=rd.request_proof??await upload('delivery_proof',d1,fileKey(d1,'dreq')),qP=await upload('delivery_proof',d2,fileKey(d2,'dq'));
+        body={action:'quote',intent_revision:rd.intent_revision,fee_minor:fee,terms_tj:tj,terms_ru:ru,expires_at:new Date(exp+'T23:59:00Z').toISOString(),request_proof:reqP,quote_proof:qP,confirmed_same_carrier_parcel_and_destination:true};}
+      else if(act==='dispatch_confirmed'){if(!isDoc(d1)||!$('shopSure')?.checked)throw Object.assign(new Error('form'),{shopText:w('badDelivery')});
+        body={action:'dispatch_confirmed',intent_revision:rd.intent_revision,dispatch_proof:await upload('delivery_proof',d1,fileKey(d1,'ddisp')),...(rd.attempt_proof?{expected_attempt_proof:rd.attempt_proof}:{}),confirmed_same_carrier_dispatched:true};}
+      else if(act==='dispatch_unknown'){if(!isDoc(d1))throw Object.assign(new Error('form'),{shopText:w('badDelivery')});
+        body={action:'dispatch_unknown',intent_revision:rd.intent_revision,attempt_proof:await upload('delivery_proof',d1,fileKey(d1,'datt'))};}
+      else{if(!isDoc(d1)||!rd.attempt_proof||!$('shopSure')?.checked)throw Object.assign(new Error('form'),{shopText:w('badDelivery')});
+        body={action:'dispatch_not_sent',intent_revision:rd.intent_revision,expected_attempt_proof:rd.attempt_proof,cancellation_proof:await upload('delivery_proof',d1,fileKey(d1,'dcanc')),confirmed_no_competing_delivery:true};}
+      await write(`/logistics/batches/${shipment}/parcels/${parcel.id}/delivery`,body);notice(w('saved'));await verbs.parcel(parcel.id);}),
     readyParcel:()=>form('warehouseReady',file('shopParcelDoc','warehouseProof',[...PHOTO_TYPES,'application/pdf'].join(','))+pick('shopIdMode','giveBy',[['phone_only','byPhone'],['name_and_phone','byNamePhone']],'phone_only')+sure('confirmReady'),'readyNow','warehouseReady','primary',()=>verbs.parcel(parcel.id)),
     readyNow:(_,control)=>run(control,async()=>{const evidence_ref=await parcelProof();
       await write(`/logistics/batches/${shipment}/parcels/${parcel.id}/pickup-ready`,{expected_parcel_revision:parcel.pickup_edits.parcel_revision,expected_order_revision:parcel.pickup_edits.order_revision,evidence_ref,id_mode:value('shopIdMode'),confirmed_carrier_warehouse_ready_and_identification_reviewed:true});
@@ -835,16 +943,231 @@ window.HSKAI_ADMIN_SHOP=ui=>{
       notice(w('saved'));await verbs.intake();void ui.refresh();}),
     laklakSales:(arg='month')=>sheet(w('laklakSales'),()=>ui.api('/marketplace/laklak/summary'+(arg==='all'?'':'?period='+arg)),data=>{
       const metric=(label,shown)=>`<div class="metric"><div class="metric-top">${esc(w(label))}</div><div class="metric-value">${esc(shown)}</div></div>`,money=amount=>amount===null?w('unknown'):somoni(amount);
-      return `<div class="segmented is-chips" role="group">${[['today','today'],['week','week'],['month','month'],['all','allTime']].map(([key,label])=>`<button type="button" data-shop="laklakSales" data-arg="${key}" class="${key===arg?'active':''}" aria-pressed="${key===arg}">${esc(w(label))}</button>`).join('')}</div>
+      const nav=`<div class="segmented is-chips" role="group"><button type="button" data-shop="laklakSales" data-arg="month" class="active" aria-pressed="true">${esc(w('laklakSummaryTab'))}</button><button type="button" data-shop="laklakFacts">${esc(w('laklakFactsTab'))}</button><button type="button" data-shop="laklakCommissions">${esc(w('laklakCommTab'))}</button></div>`;
+      return `${nav}<div class="segmented is-chips" role="group">${[['today','today'],['week','week'],['month','month'],['all','allTime']].map(([key,label])=>`<button type="button" data-shop="laklakSales" data-arg="${key}" class="${key===arg?'active':''}" aria-pressed="${key===arg}">${esc(w(label))}</button>`).join('')}</div>
         <div class="grid metrics shop-metrics">${metric('sales',data.sale_count)}${metric('returns',data.return_count)}${metric('gross',money(data.gross_sales_minor))}${metric('fees',money(data.known_fees_minor))}${metric('settled',money(data.settlements_minor))}${arg==='all'?metric('receivable',money(data.receivable_minor)):''}</div>`;}),
+    laklakFacts:()=>sheet(w('laklakSales'),()=>ui.api('/marketplace/laklak/facts?limit=50'),data=>{
+      const nav=`<div class="segmented is-chips" role="group"><button type="button" data-shop="laklakSales" data-arg="month">${esc(w('laklakSummaryTab'))}</button><button type="button" data-shop="laklakFacts" class="active" aria-pressed="true">${esc(w('laklakFactsTab'))}</button><button type="button" data-shop="laklakCommissions">${esc(w('laklakCommTab'))}</button></div>`;
+      return `${nav}${list((data.facts??[]).map(f=>`<div class="management-row"><strong>${esc(f.fact_kind)} · ${esc(f.external_key)}<small>${esc(date(f.event_at))}${f.sku?' · '+esc(f.sku):''}</small></strong><span class="pill">${esc(Number.isInteger(f.net_amount_minor)?somoni(f.net_amount_minor):Number.isInteger(f.gross_amount_minor)?somoni(f.gross_amount_minor):String(f.qty??'—'))}</span></div>`),'noFacts')}${problem}`;
+    },{foot:button('addFact','newLaklakFact','primary')}),
+    newLaklakFact:()=>form('addFact',choose('shopFactKind','factKind',[['sale','sales'],['return','returns'],['settlement','settled'],['fee','fees'],['intake','receive'],['stock','stock'],['listing','laklak']],'sale')+input('shopFactKey','factKey','','maxlength="120"')+input('shopFactQty','count','','inputmode="numeric"')+input('shopFactGross','factGross','','inputmode="decimal"')+input('shopFactFee','factFee','','inputmode="decimal"')+input('shopFactNet','factNet','','inputmode="decimal"')+file('shopFactDoc','factDoc',DOCS.join(',')),'saveLaklakFact','save','primary',()=>verbs.laklakFacts()),
+    saveLaklakFact:(_,control)=>run(control,async()=>{const k=value('shopFactKey'),doc=$('shopFactDoc')?.files?.[0],q=value('shopFactQty')?Number(value('shopFactQty')):null,g=value('shopFactGross')?minor(value('shopFactGross')):null,f=value('shopFactFee')?minor(value('shopFactFee')):null,n=value('shopFactNet')?minor(value('shopFactNet')):null;
+      if(k.length<2||!isDoc(doc)||(value('shopFactGross')&&g===null)||(value('shopFactFee')&&f===null)||(value('shopFactNet')&&n===null)||(q!==null&&(!Number.isInteger(q)||q<0)))throw Object.assign(new Error('form'),{shopText:w('badFact')});
+      const evidence_ref=await upload('supplier_document',doc,fileKey(doc,'llfact'));
+      await write('/marketplace/laklak/facts',{fact_kind:value('shopFactKind'),external_key:k,channel:'laklak',currency:'TJS',...(q!==null?{qty:q}:{}),...(g!==null?{gross_amount_minor:g}:{}),...(f!==null?{fee_amount_minor:f}:{}),...(n!==null?{net_amount_minor:n}:{}),event_at:moment(),evidence_ref});
+      notice(w('factSaved'));await verbs.laklakFacts();}),
+    laklakCommissions:()=>sheet(w('laklakSales'),()=>ui.api('/marketplace/laklak/commission-profiles'),data=>{
+      const nav=`<div class="segmented is-chips" role="group"><button type="button" data-shop="laklakSales" data-arg="month">${esc(w('laklakSummaryTab'))}</button><button type="button" data-shop="laklakFacts">${esc(w('laklakFactsTab'))}</button><button type="button" data-shop="laklakCommissions" class="active" aria-pressed="true">${esc(w('laklakCommTab'))}</button></div>`;
+      return `${nav}${list((data.profiles??[]).map(p=>`<div class="management-row"><strong>${esc(p.profile_code)} · ${esc(p.category_key)}<small>${esc(date(p.effective_from))}${p.effective_to?' – '+esc(date(p.effective_to)):''}</small></strong><span class="pill">${esc(Number.isInteger(p.rate_bps)?(p.rate_bps/100)+'%':w('unknown'))}</span></div>`),'noCommissions')}${problem}`;
+    },{foot:button('addCommission','newLaklakCommission','primary')}),
+    newLaklakCommission:()=>form('addCommission',input('shopCommCode','profCode','','maxlength="64"')+input('shopCommCat','catKey','default','maxlength="64"')+input('shopCommRate','ratePct','','inputmode="decimal"')+pick('shopCommBasis','commBasis',[['gross_sale','basisGross'],['net_after_returns','basisNet'],['fixed_per_unit','basisFixed']],'gross_sale')+input('shopCommFrom','effectiveFrom',dayOf(Date.now()),'type="date"')+input('shopCommTo','effectiveTo','','type="date"')+file('shopCommDoc','commDoc',DOCS.join(',')),'saveLaklakCommission','save','primary',()=>verbs.laklakCommissions()),
+    saveLaklakCommission:(_,control)=>run(control,async()=>{const code=value('shopCommCode'),cat=value('shopCommCat'),rawPct=value('shopCommRate').replace(',','.'),from=value('shopCommFrom'),to=value('shopCommTo'),doc=$('shopCommDoc')?.files?.[0];
+      const bps=rawPct===''?null:/^\d{1,3}(\.\d{1,2})?$/.test(rawPct)?Math.round(Number(rawPct)*100):-1;
+      if(code.length<2||cat.length<2||bps===-1||(bps!==null&&bps>10000)||!from||!isDoc(doc))throw Object.assign(new Error('form'),{shopText:w('badCommission')});
+      const evidence_ref=await upload('supplier_document',doc,fileKey(doc,'llcomm'));
+      const body={profile_code:code,category_key:cat,rate_bps:bps,basis:value('shopCommBasis'),effective_from:new Date(from+'T00:00:00Z').toISOString(),...(to?{effective_to:new Date(to+'T23:59:00Z').toISOString()}:{}),evidence_ref};
+      await write('/marketplace/laklak/commission-profiles',body,{action:'laklak.commission_profile',target:'laklak-commission-profile'});
+      notice(w('commissionSaved'));await verbs.laklakCommissions();}),
+
+    // ---------------------------------------------------------- A06.1 finance summary & CSV
+    financeSummary:(arg='month:all')=>{const [period,channel]=arg.split(':');
+      return sheet(w('financeSummaryTitle'),()=>ui.api(`/finance/shop-summary?period=${encodeURIComponent(period)}&channel=${encodeURIComponent(channel)}&currency=TJS`),data=>{
+        const r=data.report??{},m=v=>Number.isInteger(v)?somoni(v):w('unknown');
+        return `${viewChips('financeSummary',[['today','today'],['week','week'],['month','month']].map(([p,l])=>[`${p}:${channel}`,l]),arg)}${viewChips('financeSummary',[['all','chAll'],['laklak','laklak'],['china_aggregate','chChina']].map(([c,l])=>[`${period}:${c}`,l]),arg)}
+          <div class="shop-lines">${line('revTotal',m(r.recognizedRevenueMinor))}${line('costTotal',m(r.recognizedCostMinor))}${line('netProfit',m(r.netProfitMinor),true)}${line('cashBal',m(r.cashBalanceMinor))}${line('liabTotal',m(r.liabilitiesMinor))}${line('invVal',m(r.inventoryValueMinor))}${data.unverified_proof_count?line('unverifiedProofs',String(data.unverified_proof_count)):''}</div>${problem}`;
+      },{foot:button('downloadCsv','downloadFinanceCsv','primary',arg)});},
+    downloadFinanceCsv:(arg,control)=>run(control,async()=>{const [period,channel]=(arg||'month:all').split(':');
+      const {blob,disposition}=await ui.api(`/finance/export?period=${encodeURIComponent(period)}&channel=${encodeURIComponent(channel)}&currency=TJS`,{as:'file'});
+      const nameMatch=/filename="([^"]+)"/.exec(disposition);const url=URL.createObjectURL(blob);
+      const a=document.createElement('a');a.href=url;a.download=nameMatch?.[1]||`shop-finance-${period}-${channel}.csv`;a.click();setTimeout(()=>URL.revokeObjectURL(url),60000);notice(w('csvDone'));}),
+
+    // ---------------------------------------------------------- carriers directory
+    carriers:(arg='0')=>sheet(w('carriersTitle'),()=>ui.api('/carrier-directory?offset=0&archive='+arg),data=>{carrierList=data.items??[];
+      return `${viewChips('carriers',[['0','activeCarriers'],['1','archivedCarriers']],arg)}${list(carrierList.map(c=>row(c.provider_name,'carrier',{arg:c.id,glyph:'box',note:`${w(c.service_mode==='air'?'modeAir':'modeOrdinary')} · ${c.eta_min_days}–${c.eta_max_days} · ${inMoney(c.tariff_rate_minor,c.tariff_currency)}`,pill:c.status==='active'?w('works'):c.status==='draft'?w('draft'):w('shut'),tone:c.status==='active'?'green':'gray'})),'noCarriers')}
+        <div class="management-list">${row(w('localitiesTitle'),'carrierLocalities',{glyph:'link'})}</div>${problem}`;
+    },{foot:button('newCarrier','newCarrier','primary')}),
+    newCarrier:()=>form('newCarrier',input('shopCarCode','carrierCode','','maxlength="48"')+input('shopCarName','carrierName','','maxlength="120"')+pick('shopCarMode','serviceMode',[['ordinary','modeOrdinary'],['air','modeAir']],'ordinary')+choose('shopCarBasis','billingBasis',[['weight_kg','basisKg'],['volume_m3','basisM3'],['max_weight_or_volume','basisMax'],['flat_parcel','basisFlat']],'weight_kg')+input('shopCarRate','tariffRate','','inputmode="decimal"')+pick('shopCarCur','currency',[['USD','USD'],['CNY','CNY'],['TJS','TJS']],'USD')+input('shopCarMin','etaMin','10','inputmode="numeric"')+input('shopCarMax','etaMax','18','inputmode="numeric"')+input('shopCarAddr','warehouseAddr','','maxlength="240"')+input('shopCarPhone','warehouseContact','','maxlength="120"'),'saveCarrier','save','primary',()=>verbs.carriers('0')),
+    saveCarrier:(_,control)=>run(control,async()=>{const rate=minor(value('shopCarRate')),emin=Number(value('shopCarMin')),emax=Number(value('shopCarMax'));
+      const body={provider_code:value('shopCarCode').toLowerCase(),provider_name:value('shopCarName'),service_mode:value('shopCarMode'),billing_basis:value('shopCarBasis'),tariff_rate_minor:rate,tariff_currency:value('shopCarCur'),eta_min_days:emin,eta_max_days:emax,pickup_warehouse_address:value('shopCarAddr'),pickup_contact:value('shopCarPhone')};
+      if(!/^[a-z0-9][a-z0-9_-]{1,47}$/.test(body.provider_code)||body.provider_name.length<2||!rate||!Number.isInteger(emin)||!Number.isInteger(emax)||emin<1||emax<emin||body.pickup_warehouse_address.length<3||body.pickup_contact.length<3)throw Object.assign(new Error('form'),{shopText:w('badCarrier')});
+      await write('/carrier-directory/drafts',body);notice(w('saved'));await verbs.carriers('0');}),
+    carrier:arg=>{const item=carrierList.find(one=>one.id===arg);if(!item)return verbs.carriers('0');activeCarrier=item;
+      const cov=list((item.coverage??[]).map(c=>`<div class="management-row"><strong>${esc(c.name_tj||c.name_ru)}<small>${esc(c.pickup_point_name)} · ${esc(c.pickup_point_address)}</small></strong><span class="pill ${c.active?'green':'gray'}">${esc(w(c.active?'works':'shut'))}</span></div>`),'noCoverage');
+      const foot=item.status==='active'?button('disableCarrier','carrierDisable','danger'):button('activateCarrier','carrierActivate','primary');
+      place(item.provider_name,`<div class="shop-page"><div class="shop-lines">${line('serviceMode',w(item.service_mode==='air'?'modeAir':'modeOrdinary'))}${line('tariffRate',inMoney(item.tariff_rate_minor,item.tariff_currency))}${line('warehouseAddr',item.pickup_warehouse_address)}</div>${part('coverageTitle',cov)}<div class="shop-buttons">${button('addCoverage','addCoverage','soft')}</div>${problem}</div>`,foot,()=>verbs.carriers('0'));},
+    carrierActivate:()=>form('activateCarrier',file('shopCarDoc','carrierDoc',DOCS.join(','))+input('shopCarFrom','effectiveFrom',dayOf(Date.now()),'type="date"')+input('shopCarUntil','effectiveTo','','type="date"')+tick('shopCarLastMile','supportsLastMile',Boolean(activeCarrier?.supports_last_mile))+tick('shopSure','confirmTariff'),'saveCarrierActivate','activateCarrier','primary',()=>verbs.carrier(activeCarrier.id)),
+    saveCarrierActivate:(_,control)=>run(control,async()=>{const doc=$('shopCarDoc')?.files?.[0],from=value('shopCarFrom'),until=value('shopCarUntil');
+      if(!isDoc(doc)||!from||!$('shopSure')?.checked)throw Object.assign(new Error('form'),{shopText:w('badCarrier')});
+      const evidence_ref=await upload('supplier_document',doc,fileKey(doc,'caract'));
+      await write(`/carrier-directory/${activeCarrier.id}/state`,{status:'active',expected_revision:activeCarrier.edit_revision,evidence_ref,confirmed_documented_tariff:true,verified_last_mile:Boolean($('shopCarLastMile')?.checked),applicability:{effective_at:new Date(from+'T00:00:00Z').toISOString(),valid_until:until?new Date(until+'T23:59:00Z').toISOString():null}});
+      notice(w('saved'));await verbs.carriers('0');}),
+    carrierDisable:(_,control)=>run(control,async()=>{await write(`/carrier-directory/${activeCarrier.id}/state`,{status:'disabled',expected_revision:activeCarrier.edit_revision});notice(w('saved'));await verbs.carriers('0');}),
+    addCoverage:()=>sheet(w('addCoverage'),()=>ui.api('/carrier-directory/route-localities'),data=>{const ops=(data.operational??[]).map(l=>[l.id,l.tj||l.ru]),custs=(data.customer??[]).map(l=>[l.id,l.tj||l.ru]);
+      return `<form class="shop-form">${choose('shopCovOp','opLocality',ops,ops[0]?.[0]??'')}${choose('shopCovCust','custLocality',custs,custs[0]?.[0]??'')}${input('shopCovName','pickupName','','maxlength="120"')}${input('shopCovAddr','pickupAddr','','maxlength="240"')}${input('shopCovFrom','effectiveFrom',dayOf(Date.now()),'type="date"')}${file('shopCovDoc','carrierDoc',DOCS.join(','))}${tick('shopCovLastMile','supportsLastMile',false)}${tick('shopSure','confirmPickup')}${problem}</form>`;
+    },{back:()=>verbs.carrier(activeCarrier.id),foot:button('save','saveCoverage','primary')}),
+    saveCoverage:(_,control)=>run(control,async()=>{const op=value('shopCovOp'),cust=value('shopCovCust'),pn=value('shopCovName'),pa=value('shopCovAddr'),from=value('shopCovFrom'),doc=$('shopCovDoc')?.files?.[0];
+      if(!op||!cust||pn.length<2||pa.length<3||!from||!isDoc(doc)||!$('shopSure')?.checked)throw Object.assign(new Error('form'),{shopText:w('badCoverage')});
+      const existing=(activeCarrier.coverage??[]).find(c=>c.locality_id===op);
+      const evidence_ref=await upload('supplier_document',doc,fileKey(doc,'carcov'));
+      await write(`/carrier-directory/${activeCarrier.id}/coverage`,{expected_revision:existing?.edit_revision??0,carrier_version:activeCarrier.version,locality_id:op,delivery_locality_id:cust,evidence_ref,pickup_name:pn,pickup_address:pa,verified_last_mile:Boolean($('shopCovLastMile')?.checked),confirmed_exact_pickup_and_locality:true,applicability:{effective_at:new Date(from+'T00:00:00Z').toISOString(),valid_until:null}});
+      notice(w('saved'));await verbs.carriers('0');}),
+    carrierLocalities:()=>sheet(w('localitiesTitle'),()=>ui.api('/carrier-directory/route-localities'),data=>list((data.operational??[]).map(l=>`<div class="management-row"><strong>${esc(l.tj)}<small>${esc(l.ru)}</small></strong><span class="pill gray">${esc(l.id)}</span></div>`),'noLocalities')+problem,{back:()=>verbs.carriers('0'),foot:button('addLocality','addLocality','primary')}),
+    addLocality:()=>form('addLocality',input('shopLocCode','locCode','','maxlength="48"')+input('shopLocTj','locTj','','maxlength="120"')+input('shopLocRu','locRu','','maxlength="120"')+pick('shopLocType','regionType',[['city','city'],['district','district']],'city'),'saveLocality','save','primary',()=>verbs.carrierLocalities()),
+    saveLocality:(_,control)=>run(control,async()=>{const body={code:value('shopLocCode').toLowerCase(),name_tj:value('shopLocTj'),name_ru:value('shopLocRu'),region_type:value('shopLocType')};
+      if(!/^[a-z0-9_-]{2,48}$/.test(body.code)||!body.name_tj||!body.name_ru)throw Object.assign(new Error('form'),{shopText:w('badLocality')});
+      await write('/carrier-directory/route-localities',body);notice(w('saved'));await verbs.carrierLocalities();}),
+
+    // ---------------------------------------------------------- bundles & advisory replenishment
+    bundles:()=>sheet(w('bundlesTitle'),()=>ui.api('/products'),data=>{products=data.products??[];
+      return `<p class="source-note">${esc(w('pickProduct'))}</p>${list(products.map(p=>row(name(p),'bundleProduct',{arg:p.id,glyph:'bag',note:somoni(p.price_tjs_minor)})),'empty')}`;
+    }),
+    bundleProduct:arg=>sheet(w('bundlesTitle'),()=>ui.api('/products/'+arg),data=>{const sku=main(data.product);if(!sku)return `<p class="source-note">${esc(w('noRecipe'))}</p>`;
+      bundleTarget={product:data.product,skuId:sku.id,skuRev:sku.revision,tab:'bundle'};return verbs.bundleSku('bundle');},{back:()=>verbs.bundles()}),
+    bundleSku:(arg='bundle')=>{if(!bundleTarget)return verbs.bundles();bundleTarget.tab=arg;const id=bundleTarget.skuId;
+      if(arg==='replenish'){return sheet(name(bundleTarget.product),()=>ui.api(`/skus/${id}/replenishment`),data=>{const s=data.suggestion??{};
+        const lines=s.status==='ok'?`<div class="shop-lines">${line('positionQty',String(s.positionUnits))}${line('ropQty',String(s.ropUnits))}${line('targetQty',String(s.targetUnits))}${line('suggestedQty',String(s.boundedSuggestionQty),true)}</div>`:`<p class="source-note">${esc(w('unknown'))}</p>`;
+        return `${viewChips('bundleSku',[['bundle','bundleTab'],['replenish','replenishTab']],'replenish')}${lines}<p class="source-note">${esc(w('advisoryNote'))}</p>`;},{back:()=>verbs.bundles()});}
+      return sheet(name(bundleTarget.product),()=>ui.api(`/skus/${id}/bundle`),data=>{bundleTarget.skuRev=data.sku_revision;bundleTarget.data=data;
+        const comps=data.composition?.components??[],pot=data.potential?.potentialAssemblyKits;
+        return {body:`${viewChips('bundleSku',[['bundle','bundleTab'],['replenish','replenishTab']],'bundle')}
+          ${Number.isInteger(pot)?`<div class="shop-lines">${line('potentialKits',String(pot),true)}</div><p class="source-note">${esc(w('potentialNote'))}</p>`:''}
+          ${part('bundleRecipe',list(comps.map(c=>`<div class="management-row"><strong>${esc(c.skuId)}</strong><span class="pill">×${c.quantity}</span></div>`),'noRecipe'))}
+          ${part('packHistory',list((data.pack_history??[]).map(h=>`<div class="management-row"><strong>${esc(date(h.intake_at))}<small>${esc(somoni(h.unit_cost_minor))}</small></strong><span class="pill">${h.qty_initial}</span></div>`),'noPacks'))}
+          <div class="shop-buttons">${button('editRecipe','editBundle','soft')}</div>${problem}`,
+          foot:comps.length?button('packNow','packKit','primary'):''};},{back:()=>verbs.bundles()});},
+    editBundle:()=>{const cur=(bundleTarget?.data?.composition?.components??[]).map(c=>`${c.skuId}:${c.quantity}`).join('\n');
+      form('editRecipe',area('shopBundleLines','recipeLines',cur,2000)+`<p class="form-hint">${esc(w('recipeHint'))}</p>`,'saveBundle','save','primary',()=>verbs.bundleSku('bundle'));},
+    saveBundle:(_,control)=>run(control,async()=>{const lines=value('shopBundleLines').split('\n').map(l=>l.trim()).filter(Boolean);
+      const components=lines.map(l=>{const [sku_id,qty]=l.split(':').map(x=>x.trim());return {sku_id,quantity:Number(qty)};});
+      if(!components.length||components.some(c=>!/^sku_[A-Za-z0-9_-]{22}$/.test(c.sku_id)||!Number.isInteger(c.quantity)||c.quantity<1))throw Object.assign(new Error('form'),{shopText:w('badRecipe')});
+      await write(`/skus/${bundleTarget.skuId}/bundle`,{expected_revision:bundleTarget.skuRev,components});notice(w('saved'));await verbs.bundleSku('bundle');}),
+    packKit:()=>form('packNow',input('shopPackQty','packQty','1','inputmode="numeric"')+pick('shopPackLoc','warehouseLoc',[['dushanbe_warehouse','whDushanbe'],['china_warehouse','whChina']],'dushanbe_warehouse'),'savePackKit','packNow','primary',()=>verbs.bundleSku('bundle')),
+    savePackKit:(_,control)=>run(control,async()=>{const qty=Number(value('shopPackQty'));if(!Number.isInteger(qty)||qty<1||qty>1000)throw Object.assign(new Error('form'),{shopText:w('badPack')});
+      await write(`/skus/${bundleTarget.skuId}/stock-ledger/pack`,{pack_key:'pack_'+crypto.randomUUID().slice(0,12),kit_qty:qty,location:value('shopPackLoc'),occurred_at:moment()});
+      notice(w('packedOk'));await verbs.bundleSku('bundle');}),
+
+    // ---------------------------------------------------------- marketing
+    marketing:(arg='destinations')=>{
+      if(arg==='materials'){return sheet(w('marketingTitle'),()=>ui.api('/marketing/materials'),data=>{mktMats=data.materials??[];
+        return `${viewChips('marketing',[['destinations','destTab'],['materials','matTab'],['experiments','expTab']],'materials')}${list(mktMats.map(m=>row(m.headline||m.creative_key,'material',{arg:m.id,glyph:'mega',note:`${m.locale} · v${m.version}`,pill:m.status})),'noMaterials')}${problem}`;
+      },{foot:button('addMaterial','newMaterial','primary')});}
+      if(arg==='experiments'){return sheet(w('marketingTitle'),()=>ui.api('/reports/experiments'),data=>`${viewChips('marketing',[['destinations','destTab'],['materials','matTab'],['experiments','expTab']],'experiments')}${list((data.experiments??[]).map(e=>row(e.hypothesis||e.id,'experimentOutcome',{arg:e.id,glyph:'chart',note:e.experiment_kind,pill:e.outcome_status})),'noExperiments')}${problem}`);}
+      return sheet(w('marketingTitle'),()=>ui.api('/marketing/destinations'),data=>{mktDests=data.destinations??[];
+        return `${viewChips('marketing',[['destinations','destTab'],['materials','matTab'],['experiments','expTab']],'destinations')}<p class="source-note">${esc(w(data.posting_enabled?'postingOn':'postingOff'))}</p>
+          ${list(mktDests.map(d=>`<div class="management-row shop-code"><strong>${esc(d.handle)}<small>${esc(d.platform)} · ${esc(d.provider)}</small></strong><span class="pill ${d.enabled&&d.capability_state==='VERIFIED'?'green':'amber'}">${esc(d.capability_state)}</span><div class="shop-buttons">${d.enabled?button('pauseDest','toggleDest','soft',d.id+':pause'):button('enableDest','toggleDest','soft',d.id+':enable')}${d.capability_state!=='VERIFIED'?button('verifyDest','toggleDest','soft',d.id+':verify'):''}</div></div>`),'noDests')}${problem}`;
+      },{foot:button('addDest','newDestination','primary')});},
+    newDestination:()=>form('addDest',pick('shopDestPlat','platform',[['instagram','Instagram'],['telegram','Telegram']],'instagram')+pick('shopDestProv','provider',[['zernio','Zernio'],['telegram_channel','Telegram']],'zernio')+input('shopDestHandle','handle','','maxlength="80" placeholder="@hskai.shop"')+input('shopDestRef','extAccountRef','','maxlength="128"'),'saveDestination','save','primary',()=>verbs.marketing('destinations')),
+    saveDestination:(_,control)=>run(control,async()=>{const body={platform:value('shopDestPlat'),provider:value('shopDestProv'),handle:value('shopDestHandle'),external_account_ref:value('shopDestRef')};
+      if(body.handle.length<2||body.external_account_ref.length<2)throw Object.assign(new Error('form'),{shopText:w('badDest')});
+      await write('/marketing/destinations',body);notice(w('saved'));await verbs.marketing('destinations');}),
+    toggleDest:(arg,control)=>run(control,async()=>{const [id,act]=arg.split(':'),d=mktDests.find(x=>x.id===id);if(!d)return;
+      const body={expected_revision:d.revision,...(act==='pause'?{enabled:false}:act==='enable'?{enabled:true}:{capability_state:'VERIFIED'})};
+      await write(`/marketing/destinations/${id}/state`,body,act==='pause'?null:{action:'marketing.publish',target:id});notice(w('saved'));await verbs.marketing('destinations');}),
+    newMaterial:()=>sheet(w('addMaterial'),()=>ui.api('/products'),data=>{products=data.products??[];
+      return `<form class="shop-form">${input('shopMatKey','creativeKey','post-'+crypto.randomUUID().slice(0,6),'maxlength="64"')}${choose('shopMatProd','whichProduct',products.map(p=>[p.id,name(p)]),products[0]?.id??'')}${pick('shopMatLoc','matLocale',[['tg','TJ'],['ru','RU']],'tg')}${input('shopMatHead','headline','','maxlength="160"')}${area('shopMatBody','bodyCopy','',4000)}${problem}</form>`;
+    },{back:()=>verbs.marketing('materials'),foot:button('save','saveMaterial','primary')}),
+    saveMaterial:(_,control)=>run(control,async()=>{const key=value('shopMatKey'),pid=value('shopMatProd'),head=value('shopMatHead'),copy=value('shopMatBody');
+      if(key.length<3||!pid||!head||!copy)throw Object.assign(new Error('form'),{shopText:w('badMaterial')});
+      await write('/marketing/materials',{creative_key:key,locale:value('shopMatLoc'),headline:head,body_copy:copy,media_refs:[],products:[{product_id:pid}]});notice(w('saved'));await verbs.marketing('materials');}),
+    material:arg=>sheet(w('marketingTitle'),async()=>{const [pubs,dests]=await Promise.all([ui.api(`/marketing/materials/${arg}/publications`),ui.api('/marketing/destinations')]);
+      mktDests=dests.destinations??[];activeMat=mktMats.find(x=>x.id===arg)??{id:arg};return {mat:activeMat,pubs:pubs.publications??[]};},({mat,pubs})=>{
+      return {title:mat.headline||mat.creative_key||mat.id,body:`<p class="shop-request">${esc(mat.body_copy||'')}</p>${part('pubList',list(pubs.map(p=>`<div class="management-row shop-code"><strong>${esc(p.destination_id||p.id)}<small>${esc(p.blocker_code||date(p.updated_at||p.created_at))}</small></strong><span class="pill ${p.state==='PUBLISHED'?'green':p.state==='HELD'?'amber':'gray'}">${esc(p.state)}</span><div class="shop-buttons">${p.state==='HELD'?button('resumeHeld','continuePub','soft',p.id+':resume_held'):''}${['HELD','DISPATCH_UNKNOWN','QUEUED'].includes(p.state)?button('cancelPub','continuePub','soft',p.id+':cancel'):''}</div></div>`),'noPubs'))}${problem}`,
+        foot:mktDests.length?button('publishPost','publishMaterial','primary'):''};},{back:()=>verbs.marketing('materials')}),
+    publishMaterial:()=>form('publishPost',choose('shopPubDest','chooseDest',mktDests.map(d=>[d.id,`${d.handle} (${d.platform})`]),mktDests[0]?.id??''),'sendPublish','publishPost','primary',()=>verbs.material(activeMat.id)),
+    sendPublish:(_,control)=>run(control,async()=>{const dest=value('shopPubDest');if(!dest)return;
+      const body={material_id:activeMat.id,destination_ids:[dest]};
+      await write('/marketing/publications',body,{action:'marketing.publish',target:activeMat.id});notice(w('pubQueued'));await verbs.material(activeMat.id);}),
+    continuePub:(arg,control)=>run(control,async()=>{const [id,act]=arg.split(':'),body={action:act};
+      await write(`/marketing/publications/${id}/continue`,body,act==='resume_held'?{action:'marketing.publish',target:id}:null);notice(w('saved'));await verbs.material(activeMat.id);}),
+    experimentOutcome:arg=>sheet(w('expOutcome'),()=>ui.api('/reports/campaign-outcomes/'+encodeURIComponent(arg)),data=>`<div class="shop-lines">${line('viewsCount',String(data.productViews??w('unknown')))}${line('clicksCount',String(data.externalClicks??w('unknown')))}${line('convOrders',String(data.convertedRequests??w('unknown')))}</div>`,{back:()=>verbs.marketing('experiments')}),
+
+    // ---------------------------------------------------------- recommendation rules (complementary pairs)
+    recommendations:()=>sheet(w('recTitle'),()=>ui.api('/recommendations/reviewed-complementary'),data=>{recData=data;
+      return `${list((data.links??[]).map(l=>`<div class="management-row shop-code"><strong>${esc(l.source_title)} → ${esc(l.complement_title)}<small>${esc(l.relation)}</small></strong><span class="pill ${l.active&&l.reviewed?'green':'gray'}">${esc(w(l.active&&l.reviewed?'verified':'shut'))}</span>${l.active?`<div class="shop-buttons">${button('disableRec','disableComplement','soft',l.id)}</div>`:''}</div>`),'noRecs')}${problem}`;
+    },{foot:button('addRec','newComplement','primary')}),
+    newComplement:()=>{const prods=(recData?.products??[]).map(p=>[p.id,p.tj||p.ru]);
+      form('addRec',choose('shopRecSrc','srcProduct',prods,prods[0]?.[0]??'')+choose('shopRecComp','compProduct',prods,prods[1]?.[0]??prods[0]?.[0]??'')+choose('shopRecRel','relationKind',[['workbook_pair','relWorkbook'],['writing_practice','relWriting'],['flashcards_pair','relFlashcards'],['audio_companion','relAudio'],['study_bundle_addon','relBundle']],'workbook_pair')+file('shopRecDoc','recDoc',DOCS.join(','))+tick('shopSure','confirmLearning'),'saveComplement','save','primary',()=>verbs.recommendations());},
+    saveComplement:(_,control)=>run(control,async()=>{const src=value('shopRecSrc'),comp=value('shopRecComp'),doc=$('shopRecDoc')?.files?.[0];
+      if(!src||!comp||src===comp||!isDoc(doc)||!$('shopSure')?.checked)throw Object.assign(new Error('form'),{shopText:w('badRec')});
+      const existing=(recData?.links??[]).find(l=>l.source===src&&l.complement===comp);
+      const evidence_ref=await upload('supplier_document',doc,fileKey(doc,'comp'));
+      await write('/recommendations/reviewed-complementary',{state:'active',source:src,complement:comp,expected_revision:existing?.revision??0,relation:value('shopRecRel'),evidence_ref,confirmed_learning_relevance:true});
+      notice(w('saved'));await verbs.recommendations();}),
+    disableComplement:(arg,control)=>run(control,async()=>{const l=(recData?.links??[]).find(x=>x.id===arg);if(!l)return;
+      await write('/recommendations/reviewed-complementary',{state:'inactive',source:l.source,complement:l.complement,expected_revision:l.revision});notice(w('saved'));await verbs.recommendations();}),
+
+    // ---------------------------------------------------------- P7 rewards
+    rewards:()=>sheet(w('rewardsTitle'),()=>ui.api('/rewards/campaigns'),data=>{rewardList=data.campaigns??[];
+      return `<p class="source-note">${esc(w(data.rewards_enabled?'rewardsOn':'rewardsOff'))}</p>${list(rewardList.map(c=>row(c.title_tj||c.title_ru,'reward',{arg:c.id,glyph:'shield',note:`${c.campaign_kind} · ${c.grants_issued??0}/${c.max_grants}`,pill:c.state,tone:c.state==='ACTIVE'?'green':c.state==='PAUSED'?'amber':'gray'})),'noRewards')}
+        <div class="shop-buttons">${button('reconcileClaim','reconcileClaim','soft')}</div>${problem}`;
+    },{foot:button('addReward','newReward','primary')}),
+    newReward:()=>form('addReward',pick('shopRwKind','rewardKind',[['per_unit_pro_qr','kindProQr'],['milestone_laklak_coupon','kindMilestone']],'per_unit_pro_qr')+input('shopRwTj','titleTj','','maxlength="160"')+input('shopRwRu','titleRu','','maxlength="160"')+input('shopRwSumTj','summaryTj','','maxlength="300"')+input('shopRwSumRu','summaryRu','','maxlength="300"')+choose('shopRwBenType','benefitType',[['pro_days','benProDays'],['pro_discount_pct','benProPct'],['laklak_coupon','benLaklak']],'pro_days')+input('shopRwBenVal','benefitVal','14','inputmode="numeric"')+choose('shopRwElig','eligRule',[['new_or_free','eligNewFree'],['all_verified_accounts','eligAll'],['milestone_verified','eligMilestone']],'new_or_free')+input('shopRwMax','maxGrants','50','inputmode="numeric"')+input('shopRwBudget','budgetSum','100','inputmode="decimal"')+input('shopRwUnit','unitCostSum','2','inputmode="decimal"')+input('shopRwFrom','effectiveFrom',dayOf(Date.now()),'type="date"')+input('shopRwUntil','effectiveTo',dayOf(Date.now()+30*24*HOUR),'type="date"')+file('shopRwDoc','rewardDoc',DOCS.join(',')),'saveReward','save','primary',()=>verbs.rewards()),
+    saveReward:(_,control)=>run(control,async()=>{const doc=$('shopRwDoc')?.files?.[0],bv=Number(value('shopRwBenVal')),mg=Number(value('shopRwMax')),bud=minor(value('shopRwBudget')),uc=minor(value('shopRwUnit')),f=value('shopRwFrom'),u=value('shopRwUntil');
+      if(value('shopRwTj').length<2||value('shopRwRu').length<2||value('shopRwSumTj').length<2||value('shopRwSumRu').length<2||!Number.isInteger(bv)||bv<1||!Number.isInteger(mg)||mg<1||!bud||!uc||!f||!u||!isDoc(doc))throw Object.assign(new Error('form'),{shopText:w('badReward')});
+      const evidence_ref=await upload('supplier_document',doc,fileKey(doc,'rwcamp'));
+      await write('/rewards/campaigns',{campaign_kind:value('shopRwKind'),title_tj:value('shopRwTj'),title_ru:value('shopRwRu'),benefit_summary_tj:value('shopRwSumTj'),benefit_summary_ru:value('shopRwSumRu'),benefit_type:value('shopRwBenType'),benefit_value:bv,eligibility_rule:value('shopRwElig'),max_grants:mg,budget_tjs_minor:bud,unit_cost_tjs_minor:uc,valid_from:new Date(f+'T00:00:00Z').toISOString(),valid_until:new Date(u+'T23:59:00Z').toISOString(),evidence_ref});
+      notice(w('saved'));await verbs.rewards();}),
+    reward:arg=>{const c=rewardList.find(x=>x.id===arg);if(!c)return verbs.rewards();activeReward=c;
+      const btns=[c.state!=='ACTIVE'&&c.state!=='ENDED'?button('activateReward','rewardState','primary',c.id+':ACTIVE'):'',c.state==='ACTIVE'?button('pauseReward','rewardState','soft',c.id+':PAUSED'):'',c.state!=='ENDED'?button('endReward','rewardState','danger',c.id+':ENDED'):'',c.campaign_kind==='per_unit_pro_qr'?button('mintCodes','mintCodes','soft'):button('loadCoupons','loadCoupons','soft')].filter(Boolean).join('');
+      place(c.title_tj||c.title_ru,`<div class="shop-page"><div class="shop-lines">${line('rewardKind',c.campaign_kind)}${line('benefitVal',String(c.benefit_value))}${line('maxGrants',`${c.grants_issued??0} / ${c.max_grants}`)}${line('budgetSum',somoni(c.budget_tjs_minor))}</div><div class="shop-buttons">${btns}</div>${problem}</div>`,'',()=>verbs.rewards());},
+    rewardState:(arg,control)=>run(control,async()=>{const [id,st]=arg.split(':'),c=rewardList.find(x=>x.id===id);if(!c)return;
+      const body={expected_revision:c.revision,state:st};
+      await write(`/rewards/campaigns/${id}/state`,body,st==='ACTIVE'?{action:'rewards.campaign_activate',target:id}:null);notice(w('saved'));await verbs.rewards();}),
+    mintCodes:()=>form('mintCodes',input('shopMintCount','mintCount','10','inputmode="numeric"'),'saveMintCodes','mintCodes','primary',()=>verbs.reward(activeReward.id)),
+    saveMintCodes:(_,control)=>run(control,async()=>{const count=Number(value('shopMintCount'));if(!Number.isInteger(count)||count<1||count>100)throw Object.assign(new Error('form'),{shopText:w('badPack')});
+      const res=await write(`/rewards/campaigns/${activeReward.id}/unit-codes`,{count});
+      place(w('mintedCodes'),`<div class="shop-page">${list((res.codes??[]).map(x=>`<div class="management-row"><strong>${esc(x.code??x.id)}</strong></div>`),'noCodes')}</div>`,'',()=>verbs.reward(activeReward.id));}),
+    loadCoupons:()=>form('loadCoupons',area('shopCouponLines','couponLines','',4000)+input('shopCouponUntil','effectiveTo',dayOf(Date.now()+60*24*HOUR),'type="date"')+file('shopCouponDoc','rewardDoc',DOCS.join(',')),'saveCoupons','save','primary',()=>verbs.reward(activeReward.id)),
+    saveCoupons:(_,control)=>run(control,async()=>{const codes=value('shopCouponLines').split('\n').map(x=>x.trim()).filter(Boolean),until=value('shopCouponUntil'),doc=$('shopCouponDoc')?.files?.[0];
+      if(!codes.length||!until||!isDoc(doc))throw Object.assign(new Error('form'),{shopText:w('badReward')});
+      const evidence_ref=await upload('supplier_document',doc,fileKey(doc,'rwcoup'));
+      await write(`/rewards/campaigns/${activeReward.id}/coupons`,{coupons:codes,evidence_ref,valid_until:new Date(until+'T23:59:00Z').toISOString()});notice(w('couponsLoaded'));await verbs.reward(activeReward.id);}),
+    reconcileClaim:()=>form('reconcileClaim',input('shopClaimId','claimCodeId','','maxlength="64" placeholder="pqc_..."')+pick('shopClaimRes','expOutcome',[['confirm_granted','claimConfirm'],['release_not_granted','claimRelease']],'confirm_granted')+input('shopClaimGrant','parentGrantRef','','maxlength="160"'),'saveReconcileClaim','save','primary',()=>verbs.rewards()),
+    saveReconcileClaim:(_,control)=>run(control,async()=>{const id=value('shopClaimId'),res=value('shopClaimRes'),ref=value('shopClaimGrant');
+      if(!/^pqc_[A-Za-z0-9_-]{6,60}$/.test(id))throw Object.assign(new Error('form'),{shopText:w('badClaim')});
+      await write(`/rewards/unit-claims/${id}/reconcile`,{resolution:res,...(ref?{parent_grant_ref:ref}:{})});notice(w('saved'));await verbs.rewards();}),
+
+    // ---------------------------------------------------------- customer feedback & insights
+    feedback:(arg='episodes')=>sheet(w('feedbackTitle'),async()=>{const [cfg,ep,ins]=await Promise.all([ui.api('/feedback/config'),ui.api('/feedback/episodes'),ui.api('/feedback/insights')]);fbEpisodes=ep.episodes??[];return {cfg:cfg.config,ep:fbEpisodes,ins:ins.insights??[]};},({cfg,ep,ins})=>{
+      const top=`<div class="management-row"><strong>${esc(w(cfg?.enabled?'feedbackOn':'feedbackOff'))}</strong>${button('toggleFeedback','toggleFeedback','soft',cfg?.enabled?'0':'1')}</div>${viewChips('feedback',[['episodes','epTab'],['insights','insTab']],arg)}`;
+      if(arg==='insights')return {body:`${top}${list(ins.map(i=>`<div class="management-row"><strong>${esc(i.topic)}<small>${esc(i.summary)}</small></strong><span class="pill gray">${i.sample_size}</span></div>`),'noInsights')}${problem}`,foot:button('addInsight','newInsight','primary')};
+      return {body:`${top}${list(ep.map(e=>row(`${e.purchase_kind} · ${e.channel}`,'feedbackEpisode',{arg:e.id,glyph:'mega',note:e.reply_category||date(e.abandoned_at),pill:e.state})),'noEpisodes')}${problem}`,foot:''};}),
+    toggleFeedback:(arg,control)=>run(control,async()=>{await write('/feedback/config',{enabled:arg==='1'},null,'PATCH');notice(w('saved'));await verbs.feedback('episodes');}),
+    feedbackEpisode:arg=>{activeEpisode=fbEpisodes.find(x=>x.id===arg);if(!activeEpisode)return verbs.feedback('episodes');
+      form('replyEpisode',`<div class="shop-lines">${line('from',activeEpisode.channel)}${line('deliveryPhase',activeEpisode.state)}</div>`+input('shopFbCat','replyCat','price_too_high','maxlength="64"')+input('shopFbNote','replyNote','','maxlength="400"')+`<div class="shop-buttons">${button('suppressEpisode','suppressEpisode','danger')}</div>`,'saveEpisodeReply','save','primary',()=>verbs.feedback('episodes'));},
+    saveEpisodeReply:(_,control)=>run(control,async()=>{const cat=value('shopFbCat'),note=value('shopFbNote');if(!cat)return;
+      await write(`/feedback/episodes/${activeEpisode.id}/reply`,{reply_category:cat,...(note?{reply_note:note}:{})});notice(w('saved'));await verbs.feedback('episodes');}),
+    suppressEpisode:(_,control)=>run(control,async()=>{await write(`/feedback/episodes/${activeEpisode.id}/suppress`,{reason:'owner_manual_stop'});notice(w('saved'));await verbs.feedback('episodes');}),
+    newInsight:()=>form('addInsight',pick('shopInsKind','evKind',[['observed_behavior','evObserved'],['voluntary_motivation','evVoluntary'],['hypothesis','evHypothesis']],'observed_behavior')+input('shopInsTopic','topic','','maxlength="120"')+area('shopInsSum','summaryText','',1000)+input('shopInsSample','sampleSize','5','inputmode="numeric"')+input('shopInsAct','proposedAction','','maxlength="400"'),'saveInsight','save','primary',()=>verbs.feedback('insights')),
+    saveInsight:(_,control)=>run(control,async()=>{const t=value('shopInsTopic'),s=value('shopInsSum'),n=Number(value('shopInsSample')),a=value('shopInsAct');
+      if(t.length<3||s.length<5||!Number.isInteger(n)||n<0)throw Object.assign(new Error('form'),{shopText:w('badInsight')});
+      await write('/feedback/insights',{evidence_kind:value('shopInsKind'),topic:t,summary:s,sample_size:n,...(a?{proposed_action:a}:{})});notice(w('saved'));await verbs.feedback('insights');}),
+
+    // ---------------------------------------------------------- Telegram alert channel, quotas & reports
+    opsReports:(arg='channel')=>{
+      if(arg==='quotas'){return sheet(w('opsTitle'),()=>ui.api('/reports/quotas'),data=>`${viewChips('opsReports',[['channel','tgTab'],['quotas','quotaTab'],['report','repTab']],'quotas')}${list((data.quotas??[]).map(q=>`<div class="management-row"><strong>${esc(q.resource_kind||q.resourceKind)}<small>${esc(String(q.measured_value??q.measuredValue??'—'))} / ${esc(String(q.limit_value??q.limitValue??'—'))} ${esc(q.unit||'')}</small></strong><span class="pill ${q.status==='ok'?'green':'amber'}">${esc(q.status||'ok')}</span></div>`),'noQuotas')}${problem}`,{foot:button('addQuota','newQuota','primary')});}
+      if(arg==='report'){return place(w('opsTitle'),`<div class="shop-page">${viewChips('opsReports',[['channel','tgTab'],['quotas','quotaTab'],['report','repTab']],'report')}<form class="shop-form">${pick('shopRepGrain','repGrain',[['daily','grainDaily'],['weekly','grainWeekly'],['monthly','grainMonthly']],'daily')}${input('shopRepDate','repDate',dayOf(Date.now()),'type="date"')}${problem}</form><div id="shopRepOut"></div></div>`,button('genReport','runReviewedReport','primary'),null);}
+      return sheet(w('opsTitle'),()=>ui.api('/reports/telegram-channel'),data=>{const ch=data.channel;
+        return `${viewChips('opsReports',[['channel','tgTab'],['quotas','quotaTab'],['report','repTab']],'channel')}${ch?`<div class="shop-lines">${line('tgChatId',ch.chat_hint)}${line('quietStart',String(ch.quiet_start_hour_local))}${line('quietEnd',String(ch.quiet_end_hour_local))}</div>`:`<p class="source-note">${esc(w('tgNotSet'))}</p>`}
+          <form class="shop-form">${input('shopTgChat','tgChatId','','maxlength="64"')}${input('shopTgStart','quietStart',String(ch?.quiet_start_hour_local??22),'inputmode="numeric"')}${input('shopTgEnd','quietEnd',String(ch?.quiet_end_hour_local??8),'inputmode="numeric"')}${problem}</form>`;
+      },{foot:button('save','saveTgChannel','primary')});},
+    saveTgChannel:(_,control)=>run(control,async()=>{const chat=value('shopTgChat'),s=Number(value('shopTgStart')),e=Number(value('shopTgEnd'));
+      if(chat.length<3||!Number.isInteger(s)||s<0||s>23||!Number.isInteger(e)||e<0||e>23)throw Object.assign(new Error('form'),{shopText:w('badTg')});
+      await write('/reports/telegram-channel',{telegramChatId:chat,quietStartHourLocal:s,quietEndHourLocal:e});notice(w('saved'));await verbs.opsReports('channel');}),
+    newQuota:()=>form('addQuota',choose('shopQtKind','resKind',[['worker_requests','worker_requests'],['d1_storage','d1_storage'],['d1_reads','d1_reads'],['r2_storage','r2_storage'],['job_queue','job_queue'],['agent_health','agent_health'],['backup_freshness','backup_freshness']],'d1_storage')+input('shopQtVal','measuredVal','','inputmode="decimal"')+input('shopQtLim','limitVal','','inputmode="decimal"')+input('shopQtUnit','unitLabel','MB','maxlength="32"'),'saveQuota','save','primary',()=>verbs.opsReports('quotas')),
+    saveQuota:(_,control)=>run(control,async()=>{const v=value('shopQtVal')?Number(value('shopQtVal').replace(',','.')):null,l=value('shopQtLim')?Number(value('shopQtLim').replace(',','.')):null,u=value('shopQtUnit');
+      if(!u||(v!==null&&(!Number.isFinite(v)||v<0))||(l!==null&&(!Number.isFinite(l)||l<=0)))throw Object.assign(new Error('form'),{shopText:w('badQuota')});
+      await write('/reports/quotas',{resourceKind:value('shopQtKind'),measuredValue:v,limitValue:l,unit:u});notice(w('saved'));await verbs.opsReports('quotas');}),
+    runReviewedReport:(_,control)=>run(control,async()=>{const res=await write('/reports/generate-reviewed',{grain:value('shopRepGrain'),date:value('shopRepDate')});
+      const r=res.report??{},box=$('shopRepOut');if(box)box.innerHTML=`<div class="shop-lines">${line('repDate',r.period_key||'')}${line('deliveryPhase',r.completeness||'')}${line('sales',String(r.sales?.verifiedOrderCount??0))}</div>`;notice(w('repReady'));}),
   };
   document.addEventListener('click',event=>{const control=event.target.closest('[data-shop]');if(!control||control.disabled||!ui.active())return;void verbs[control.dataset.shop]?.(control.dataset.arg,control);});
   document.addEventListener('change',event=>{if(!ui.active()||!event.target.closest?.('.shop-form'))return;say('');if(event.target.matches('.shop-file'))chosen(event.target);});
   document.addEventListener('submit',event=>{if(event.target.matches('.shop-form'))event.preventDefault();});
   document.addEventListener('input',event=>{if(event.target.id==='shopFind'&&ui.active()){query=event.target.value.trim().toLocaleLowerCase('ru');redrawList();}else if(['shopBankSum','shopBankTime'].includes(event.target.id))forecast();});
   return {
-    productList,orderList,waitingOrders,
-    reset(){life++;warning=null;for(const held of pictures.values())held.then(({url})=>URL.revokeObjectURL(url),()=>{});pictures=new Map();attempts=new Map();products=[];categories=[];open=null;made=null;jobs=[];drafts=[];draft=null;orders=[];finished=null;orderView='requests';order=null;shipment=null;parcel=null;returned=[];returnCase=null;letters=[];letter=null;reopen=null;paying=null;refundTo=null;methods=[];sellerTerms=null;limit=null;book=null;worked=null;query='';filter='all';retry=null;},
+    productList,orderList,waitingOrders,open:(verb,arg,control)=>verbs[verb]?.(arg,control),
+    reset(){life++;warning=null;for(const held of pictures.values())held.then(({url})=>URL.revokeObjectURL(url),()=>{});pictures=new Map();attempts=new Map();products=[];categories=[];open=null;made=null;jobs=[];drafts=[];draft=null;orders=[];finished=null;orderView='requests';order=null;shipment=null;parcel=null;returned=[];returnCase=null;letters=[];letter=null;reopen=null;paying=null;refundTo=null;methods=[];sellerTerms=null;limit=null;book=null;worked=null;carrierList=[];activeCarrier=null;bundleTarget=null;mktDests=[];mktMats=[];activeMat=null;recData=null;rewardList=[];activeReward=null;fbEpisodes=[];activeEpisode=null;query='';filter='all';retry=null;},
   };
 };
 })();
