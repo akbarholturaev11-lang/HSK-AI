@@ -128,7 +128,7 @@ let courseAnalytics=null,courseAnalyticsDays=30,courseAnalyticsLoading=false,cou
 let courseSalesMetrics=null,courseSalesLoading=false,courseSalesError=false,courseSalesToken=0;
 let trialRiskRows=[],trialRiskPhase='idle',trialRiskRequest=null;
 let managementMediaPreviewUrl=null, campaignMediaUpload=null;
-let financePortfolio=null,financePortfolioLoading=false,financePortfolioRequest=0,financeEconomics=null,financeEconomicsRequest=0;
+let financePortfolio=null,financePortfolioLoading=false,financePortfolioRequest=0,financeEconomics=null,financeEconomicsRequest=0,shopEconomics=null,shopEconomicsRequest=0;
 let feedbackLoadId=0;
 const feedbackStats={source:'all',period:'weekly',data:null,loading:false,error:false};
 class ApiError extends Error { constructor(code,status) { super(code);this.status=status; } }
@@ -136,7 +136,7 @@ function clearPrivate(phase) {
   stopApprovalWatch();stopInboxRefresh();
   cancelAdvancedAnalytics();cancelStatisticsDownload();feedbackLoadId++;
   feedbackStats.data=null;feedbackStats.loading=false;feedbackStats.error=false;
-  epoch++;view++;sectionCache.clear();financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};shopAlerts=null;shopPauseChange=null;resetShopSections();shopUi?.reset();state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
+  epoch++;view++;sectionCache.clear();financePortfolioRequest++;financePortfolio=null;financePortfolioLoading=false;financeEconomicsRequest++;financeEconomics=null;shopEconomicsRequest++;shopEconomics=null;closeDrawer();drawerOutgoing=null;drawerScreens=[];sectionBackStack.length=0;inboxUnread=null;currentInboxRows=[];activeInboxDetail=null;inboxSource='all';inboxWindowBefore=null;pushReady=null;shopBridgeState={token:null,expiresAt:0,origin:null,overview:null,pauses:null,error:false};shopAlerts=null;shopPauseChange=null;resetShopSections();shopUi?.reset();state.actor=null;state.rows=[];state.stats=null;state.approval=null;state.recoveryIssue=null;state.telegramRecoveryUnavailable=false;state.enrollment=false;state.enrollmentOptions=null;
   resetTrialRisk();courseData=null;courseLimitDraft=null;courseTrialDraft=null;courseLimitTouched={FREE:false,TRIAL_ACTIVE:false};courseAnalytics=null;courseAnalyticsToken++;courseAnalyticsLoading=false;courseSalesMetrics=null;courseSalesLoading=false;courseSalesError=false;courseSalesToken++;state.phase=phase;state.error=null;render();maskNativePasskeyView(false);
 }
 function releaseManagementMediaPreview(){if(managementMediaPreviewUrl){URL.revokeObjectURL(managementMediaPreviewUrl);managementMediaPreviewUrl=null;}}
@@ -1419,17 +1419,86 @@ function financeView(){
 
 // §9.4 NXT-020: read-only economics beside the owner ledger. Every figure keeps
 // its label (actual / estimate / unknown); currencies are never added together.
+async function loadShopEconomics(){
+  if(!state.actor||state.route!=='payments'||state.financeTab!=='portfolio'||!shopBridgeAvailable())return;
+  const ticket=++shopEconomicsRequest,at=epoch;
+  const stale=()=>ticket!==shopEconomicsRequest||at!==epoch||state.route!=='payments'||state.financeTab!=='portfolio';
+  shopEconomics={loading:true};render();
+  try{
+    const data=await shopBridgeApi('/finance/shop-summary?days=30&channel=all&currency=TJS');
+    if(stale())return;
+    shopEconomics={data};
+  }catch(_){
+    if(stale())return;
+    shopEconomics={error:true};
+  }
+  render();
+}
 async function loadFinanceEconomics(){
   if(!state.actor||state.route!=='payments'||state.financeTab!=='portfolio')return;
   const ticket=++financeEconomicsRequest,at=epoch;
   const stale=()=>ticket!==financeEconomicsRequest||at!==epoch||state.route!=='payments'||state.financeTab!=='portfolio';
-  financeEconomics={loading:true};render();
+  financeEconomics={loading:true};
+  if(shopBridgeAvailable())void loadShopEconomics();
+  else shopEconomics=null;
+  render();
   try{const data=await api('economics/read',{days:30});if(stale())return;financeEconomics={data};}
   catch(_){if(stale())return;financeEconomics={error:true};}
   render();
 }
 const economicsMoney=(byCurrency)=>Object.entries(byCurrency||{}).map(([code,value])=>value===null?'—':`${value} ${code}`).join(' · ')||'—';
 const economicsLabel=label=>`<span class="pill ${label==='actual'?'green':label==='estimate'?'amber':'gray'}">${esc(t(label==='actual'?'economicsActual':label==='estimate'?'economicsEstimate':'analyticsUnknown'))}</span>`;
+const consolidatedMinor=value=>value===null||value===undefined?null:(Number(value)/100).toFixed(2)+' TJS';
+const parseDecimal=value=>{const n=Number(value);return value!==null&&value!==undefined&&value!==''&&Number.isFinite(n)?n:null;};
+function consolidatedFinanceSection(d){
+  if(!shopBridgeAvailable())return '';
+  if(!shopEconomics||shopEconomics.loading)return `<section class="finance-group economics-panel" data-consolidated-finance><h2>${esc(t('consolidatedTitle'))}</h2>${statePanel('loading')}</section>`;
+  if(shopEconomics.error){
+    return `<section class="finance-group economics-panel" data-consolidated-finance><h2>${esc(t('consolidatedTitle'))}</h2><p class="source-note" role="status">${esc(t('consolidatedShopOffline'))}</p>${btn('retry','shopEconomicsRetry')}</section>`;
+  }
+  const s=shopEconomics.data||{},rep=s.report||{};
+  const flow=d.cash_flow||{},period=d.period||{};
+  const hskRev=parseDecimal(flow.receipts?.by_currency?.TJS);
+  const hskExp=parseDecimal(flow.manual_expenses?.by_currency?.TJS);
+  const hskPayout=parseDecimal(flow.partner_payouts?.by_currency?.TJS);
+  const hskTotalExp=(hskExp!==null||hskPayout!==null)?(hskExp||0)+(hskPayout||0):null;
+  const hskNet=parseDecimal(flow.net_by_currency?.TJS);
+  const hskCash=parseDecimal(period.by_currency?.TJS?.cash_profit)??hskNet;
+  const shopRev=typeof rep.recognizedRevenueMinor==='number'?rep.recognizedRevenueMinor/100:null;
+  const shopCost=typeof rep.recognizedCostMinor==='number'?rep.recognizedCostMinor/100:null;
+  const shopNet=typeof rep.netProfitMinor==='number'?rep.netProfitMinor/100:null;
+  const shopCash=typeof rep.cashBalanceMinor==='number'?rep.cashBalanceMinor/100:null;
+  const shopPartial=Boolean(rep.partial||s.unverified_proof_count>0||shopCost===null||shopNet===null);
+  const fmtTjs=v=>v===null?t('analyticsStateNoData'):v.toFixed(2)+' TJS';
+  const sumBoth=(a,b)=>a!==null&&b!==null?a+b:a!==null&&!shopPartial?a:b!==null&&hskRev===null&&hskTotalExp===null?b:null;
+  const combRev=(hskRev!==null||shopRev!==null)?(hskRev||0)+(shopRev||0):null;
+  const combExp=!shopPartial&&(hskTotalExp!==null||shopCost!==null)?(hskTotalExp||0)+(shopCost||0):null;
+  const combNet=!shopPartial?sumBoth(hskNet,shopNet):null;
+  const combCash=(hskCash!==null||shopCash!==null)?(hskCash||0)+(shopCash||0):null;
+  const table=analyticTable(
+    ['consolidatedSource','economicsReceipts','economicsExpenses','consolidatedNet','consolidatedCash'],
+    [
+      [t('consolidatedHskAi'),fmtTjs(hskRev),fmtTjs(hskTotalExp),fmtTjs(hskNet),fmtTjs(hskCash)],
+      [t('consolidatedShop'),fmtTjs(shopRev),fmtTjs(shopCost),fmtTjs(shopNet),fmtTjs(shopCash)],
+      [t('consolidatedCombinedTjs'),fmtTjs(combRev),fmtTjs(combExp),fmtTjs(combNet),fmtTjs(combCash)],
+    ],
+  );
+  const otherCodes=[...new Set([...Object.keys(flow.receipts?.by_currency||{}),...Object.keys(flow.manual_expenses?.by_currency||{}),...Object.keys(flow.net_by_currency||{})])].filter(c=>c!=='TJS').sort();
+  const otherNet=otherCodes.map(c=>`${flow.net_by_currency?.[c]??'—'} ${c}`).join(' · ')||'—';
+  const hskOwnerTime=(period.owner_time?.hours??'0.00')+' · '+economicsMoney(period.owner_time?.value_by_currency?.by_currency);
+  const shopTime=s.owner_work_time;
+  const shopOwnerTime=shopTime?`${Number(shopTime.hours||0).toFixed(2)} · ${shopTime.time_cost_tjs_minor===null?t('analyticsUnknown'):consolidatedMinor(shopTime.time_cost_tjs_minor)}`:t('analyticsStateNoData');
+  const sharedCost=s.shared_unallocated_cost_minor===null||s.shared_unallocated_cost_minor===undefined?t('analyticsUnknown'):consolidatedMinor(s.shared_unallocated_cost_minor);
+  const details=analyticRows([
+    ['consolidatedSharedCost',sharedCost],
+    ['consolidatedOwnerTimeHsk',hskOwnerTime],
+    ['consolidatedOwnerTimeShop',shopOwnerTime],
+    ...(otherCodes.length?[['consolidatedOtherCurrencies',otherNet]]:[]),
+  ]);
+  return `<section class="finance-group economics-panel" data-consolidated-finance><h2>${esc(t('consolidatedTitle'))} · ${esc(t('monthly'))}</h2>${table}${details}`
+    +(shopPartial?`<p class="source-note">${economicsLabel('unknown')} ${esc(t('consolidatedPartial'))}</p>`:'')
+    +`<p class="source-note">${economicsLabel('actual')} ${esc(t('consolidatedNoDoubleCount'))}</p></section>`;
+}
 function economicsSection(){
   if(!financeEconomics||financeEconomics.loading)return `<section class="finance-group economics-panel"><h2>${esc(t('economicsCashFlow'))}</h2>${statePanel('loading')}</section>`;
   if(financeEconomics.error)return `<section class="finance-group economics-panel"><h2>${esc(t('economicsCashFlow'))}</h2><p class="alert" role="alert">${esc(t('error'))}</p></section>`;
@@ -1465,6 +1534,7 @@ function economicsSection(){
       +`<p class="source-note">${esc(t('economicsProfitabilityHint'))}</p>`;
   }
   return `<section class="finance-group economics-panel"><h2>${esc(t('economicsCashFlow'))} · ${esc(t('monthly'))}</h2>${cash}</section>`
+    +consolidatedFinanceSection(d)
     +(profitability?`<section class="finance-group economics-panel"><h2>${esc(t('economicsProfitability'))}</h2>${profitability}</section>`:'')
     +`<section class="finance-group economics-panel"><h2>${esc(t('economicsPartnerChannel'))}</h2>${acquisition}<p class="source-note">${economicsLabel('actual')} ${esc(t('economicsPartnerNote'))}</p></section>`
     +`<section class="finance-group economics-panel"><h2>${esc(t('economicsCohorts'))}</h2>${cohorts}<p class="source-note">${economicsLabel('unknown')} ${esc(t('economicsContributionUnknown'))}</p></section>`
@@ -5526,6 +5596,7 @@ async function action(name) {
   if(name==='noticeList'){await noticeEditor();return;}
   if(name==='portfolioHistory'){await portfolioHistory();return;}
   if(name==='portfolioRefresh'){await loadFinancePortfolio();return;}
+  if(name==='shopEconomicsRetry'){await loadShopEconomics();return;}
   if(name==='portfolioEditor'){portfolioEditor();return;}
   if(name==='ownerTimeEditor'){ownerTimeEditor();return;}
   if(name==='campaignMediaClear'){clearCampaignMedia();return;}

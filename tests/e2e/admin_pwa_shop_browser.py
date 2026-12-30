@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from app.admin_api.pwa_marketing import create_admin_pwa_marketing_router
+from app.admin_api.pwa_portfolio import create_admin_pwa_portfolio_router
 from app.admin_api.pwa_shop_bridge import create_admin_pwa_shop_bridge_router
 from app.db.base import Base
 from app.db.models.admin_pwa_step_up import AdminPwaStepUp
@@ -290,7 +291,7 @@ def order_answer(path,query,request,sent):
     if p==f'/skus/{SKU}/replenishment':
         return {'sku_id':SKU,'observed_window_days':30,'suggestion':{'status':'ok','sku':SKU,'positionUnits':4,'ropUnits':6,'targetUnits':12,'boundedSuggestionQty':8,'belowRop':True}}
     if p=='/finance/shop-summary':
-        return {'from':NOW.isoformat(),'to':NOW.isoformat(),'unverified_proof_count':0,'report':{'period':'month','channel':'all','currency':'TJS','recognizedRevenueMinor':485000,'recognizedCostMinor':373000,'netProfitMinor':112000,'cashBalanceMinor':250000,'liabilitiesMinor':0,'inventoryValueMinor':120000}}
+        return {'from':NOW.isoformat(),'to':NOW.isoformat(),'unverified_proof_count':0,'shared_unallocated_cost_minor':4500,'owner_work_time':{'weeks_recorded':1,'worked_minutes':150,'hours':2.5,'time_cost_tjs_minor':15000,'is_cash_expense':False},'report':{'period':'month','channel':'all','currency':'TJS','partial':False,'recognizedRevenueMinor':485000,'recognizedCostMinor':373000,'netProfitMinor':112000,'cashBalanceMinor':250000,'liabilitiesMinor':0,'inventoryValueMinor':120000}}
     if p=='/marketplace/laklak/summary':
         return {'sale_count':4,'return_count':0,'gross_sales_minor':48500,'known_fees_minor':0,'settlements_minor':48500,'receivable_minor':0}
     if p=='/marketplace/laklak/facts':
@@ -506,10 +507,10 @@ async def check(output):
     app=FastAPI()
     for factory in (create_admin_pwa_bootstrap_router,create_admin_pwa_read_router,
                     create_admin_pwa_passkey_login_router,create_admin_pwa_step_up_router,
-                    create_admin_pwa_marketing_router):
+                    create_admin_pwa_marketing_router,create_admin_pwa_portfolio_router):
         app.include_router(factory(settings_obj=fixture.settings,session_factory=fixture.sessions))
     app.include_router(create_admin_pwa_shop_bridge_router(settings_obj=fixture.settings,session_factory=fixture.sessions))
-    shop_calls=[];failures=[];broken={'orders':False};paused={'new_orders':True};on_site={'live':True};sent={}
+    shop_calls=[];failures=[];broken={'orders':False,'finance':False};paused={'new_orders':True};on_site={'live':True};sent={}
     cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type, Idempotency-Key, X-Step-Up-Receipt',
           'Access-Control-Allow-Methods':'GET, POST, PATCH','Access-Control-Expose-Headers':'X-Request-Id, Content-Disposition','Cache-Control':'private, no-store','Vary':'Origin'}
 
@@ -567,6 +568,8 @@ async def check(output):
                 await route.fulfill(status=200,headers={**cors,'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="shop-finance-month-all.csv"'},body='fact_id,amount\r\nf1,100.00\r\n');return
             elif path=='/api/v1/owner/logistics/batches':payload=BATCHES
             elif path=='/api/v1/owner/orders' and broken['orders']:
+                    await route.fulfill(status=503,headers={**cors,'Content-Type':'application/json'},body='{"error":"unavailable"}');return
+            elif path=='/api/v1/owner/finance/shop-summary' and broken['finance']:
                     await route.fulfill(status=503,headers={**cors,'Content-Type':'application/json'},body='{"error":"unavailable"}');return
             else:
                 payload=order_answer(path,query,request,sent)
@@ -1019,6 +1022,28 @@ async def check(output):
             await expect(page.locator('#overlay')).to_have_count(0)
             tabs=await page.locator('.mobile-tabs button').evaluate_all('(b)=>b.map(x=>x.dataset.route||x.dataset.action)')
             assert tabs==['home','stats','users','payments','more'], tabs
+            # Consolidated management finance (Task 18.6, S08.04d): HSK AI + Shop TJS aligned
+            # without double-counting shared cost or owner hours, and graceful fallback when Shop is offline.
+            await page.locator('.mobile-tabs [data-route=payments]').click()
+            await settled()
+            await page.locator('#finance-tab-portfolio').click()
+            await settled()
+            await page.locator('[data-economics-more] > summary').click()
+            cons=page.locator('[data-consolidated-finance]')
+            await expect(cons).to_contain_text('Умумий бошқарув молияси')
+            await expect(cons).to_contain_text('4850.00 TJS')
+            await expect(cons).to_contain_text('45.00 TJS')
+            await expect(cons).to_contain_text('2.50')
+            await page.screenshot(path=str(output/'consolidated-finance-390.png'))
+            broken['finance']=True
+            await page.locator('#finance-tab-payments').click()
+            await page.locator('#finance-tab-portfolio').click()
+            await expect(cons).to_contain_text('Дўкон молияси вақтинча олинмади')
+            assert all('503' in text for text in errors), errors
+            errors.clear()
+            broken['finance']=False
+            await cons.locator('[data-action=shopEconomicsRetry]').click()
+            await expect(cons).to_contain_text('4850.00 TJS')
             assert not errors, (errors,failures)
             assert not failures, failures
             # Assertions are complete; a section read still in flight after the
