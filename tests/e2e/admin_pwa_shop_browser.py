@@ -23,6 +23,7 @@ from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine
 from sqlalchemy.pool import StaticPool
 
 from app.admin_api.pwa_marketing import create_admin_pwa_marketing_router
+from app.admin_api.pwa_portfolio import create_admin_pwa_portfolio_router
 from app.admin_api.pwa_shop_bridge import create_admin_pwa_shop_bridge_router
 from app.db.base import Base
 from app.db.models.admin_pwa_step_up import AdminPwaStepUp
@@ -70,9 +71,10 @@ def shop_overview():
 
 
 # The Shop's own totals; ``fulfilled`` is unknown on purpose.
-DEMAND={'from':'x','until':'y','level':'product','counts':{'visits':40,'qrScans':3,'requests':2,'quotes':1,'checkouts':2,
-    'fundsReceipts':1,'sales':1,'fulfilled':None,'refundTransfers':0,'productViews':None}}
+DEMAND={'from':'x','until':'y','level':'product','counts':{'visits':40,'productViews':25,'qrScans':3,'requests':2,'boundOrders':1,'quotes':1,'checkouts':2,
+    'fundsReceipts':1,'sales':1,'fulfilled':None,'refundTransfers':0}}
 PRD,SKU,OFR,MED='prd_'+'a'*22,'sku_'+'a'*22,'ofr_'+'a'*22,'med_'+'a'*22
+SRC='src_'+'a'*22
 MEDIA={'media':[{'id':MED,'sku_id':SKU,'evidence_id':'ev_'+'a'*22,'status':'APPROVED','rights_state':'VERIFIED_OWNED','public_renderable':True,'revision':2,'alt_tj':'x','alt_ru':'x'}]}
 PIXEL=base64.b64decode('UklGRiQAAABXRUJQVlA4IBgAAAAwAQCdASoBAAEAAgA0JaQAA3AA/vuUAAA=')
 
@@ -81,7 +83,8 @@ def product(live):
     """One product as the Shop's owner endpoint returns it."""
     return {'product':{'id':PRD,'slug':'hsk-1-book','title_tj':'Китоби HSK 1','title_ru':'Книга HSK 1','description_tj':'Матн','description_ru':'Текст',
         'scope':'educational','status':'PUBLISHED','categories':['books'],'tags':[],'revision':4,'updated_at':NOW.isoformat(),'pending_jobs':[],
-        'skus':[{'id':SKU,'variant_key':'pack=1','attributes':{},'pack_qty':1,'barcode':None,'weight_g':None,'status':'ACTIVE','revision':1,'sources':[],
+        'skus':[{'id':SKU,'variant_key':'pack=1','attributes':{},'pack_qty':1,'barcode':None,'weight_g':None,'status':'ACTIVE','revision':1,
+            'sources':[{'id':SRC,'provider':'1688','price_minor':1200,'currency':'CNY','observed_at':NOW.isoformat(),'revision':2,'monitor_interval_hours':12}],
             'offers':[{'id':OFR,'sku_id':SKU,'channel':'laklak','status':'PUBLISHED' if live else 'UNPUBLISHED','price_tjs_minor':3050,'availability_state':'in_stock',
                 'available_qty':12,'observed_at':NOW.isoformat(),'expires_at':(NOW+timedelta(hours=72)).isoformat(),'fresh':True,'eta_min_days':None,'eta_max_days':None,
                 'destination_ref':'https://laklak.tj/ru/products/1','revision':6 if live else 7,'updated_at':NOW.isoformat()}]}]}}
@@ -102,6 +105,9 @@ async def products_flow(page):
     await expect(page.locator('#drawerTitle')).to_have_text('Китоби HSK 1')
     # The picture is drawn from the owner's private read, not from a public address.
     await expect(drawer.locator('.shop-strip img')).to_have_attribute('src',re.compile('^blob:'))
+    await drawer.locator('[data-shop=sources]').click()
+    await expect(page.locator(f'#shopWatch-{SRC}')).to_have_value('12')
+    await drawer.locator('[data-shop=back]').click()
     await drawer.locator('[data-shop=editSale]').click()
     await page.locator('#shopPrice').fill('беш')
     await drawer.locator('[data-shop=saveSale]').click()
@@ -243,7 +249,7 @@ def order_answer(path,query,request,sent):
     parcel=f'/api/v1/owner/logistics/batches/{CB}'
     if path==parcel:return {'batch':BATCHES['items'][0],'tracking_code':'TR-1','accepted_at':None,'dispatched_at':None,'arrived_at':NOW.isoformat(),'released_at':None,'cost':None,
         'has_carrier_evidence':True,'parcels':[{'id':CP,'code':'P-1','order_ref':'HSK-QA-2','quantity':1,'custody':'released_to_warehouse','cost':None,'has_evidence':True}],'next_offset':None}
-    if path==f'{parcel}/parcels/{CP}':return {**PARCEL,**({} if 'given' in sent else {'handover_edits':{'release_revision':8,'parcel_revision':9}} if 'ready' in sent else {'pickup_edits':{'order_revision':7,'parcel_revision':9}})}
+    if path==f'{parcel}/parcels/{CP}':return {**PARCEL,'parcel':{**PARCEL['parcel'],'tracking_code':sent.get('track','YT1')},'tracking_edit_revision':None if 'track' in sent else 9,**({} if 'given' in sent else {'reviewed_delivery':{'phase':'carrier_pending','intent_revision':4,'recipient':{'name':'Али','phone':'+992900000001','street':'Рӯдакӣ 1','locality':'Душанбе'},'request_proof':'ev_'+'f'*22 if 'delivery_req' in sent else None,'quote':None},**({'handover_edits':{'release_revision':8,'parcel_revision':9}} if 'ready' in sent else {'pickup_edits':{'order_revision':7,'parcel_revision':9}})})}
     if path=='/api/v1/owner/evidence':
         assert request.post_data_buffer and query in ('kind=delivery_proof','kind=supplier_document','kind=payment_receipt'), query
         return {'id':'ev_'+'f'*22}
@@ -267,6 +273,112 @@ def order_answer(path,query,request,sent):
     if path=='/api/v1/owner/support/sup_1':
         body=json.loads(request.post_data);assert body=={'expected_revision':1,'status':'resolved','reply':'Эртага етиб боради.'}, body
         sent['letter']=body;return {'case':{**SUPPORT[0],'status':'resolved'}}
+    p=path.removeprefix('/api/v1/owner')
+    body=json.loads(request.post_data) if request.method in ('POST','PATCH') and request.post_data else None
+    approved=lambda:request.headers.get('x-step-up-receipt')=='receipt-1' and len(request.headers.get('idempotency-key',''))==32
+    if p=='/carrier-directory':
+        return {'items':[{'id':'csv_amir1','provider_name':'Amir Cargo','provider_code':'amir','service_mode':'ordinary','status':'active','priority':10,'billing_basis':'weight_kg','tariff_rate_minor':320,'tariff_currency':'USD','min_charge_minor':None,'eta_min_days':10,'eta_max_days':14,'pickup_warehouse_address':'Душанбе 1','supports_last_mile':True,'free_storage_days':7,'paid_storage_days':14,'has_evidence':True,'version':1,'edit_revision':1,'coverage':[],'coverage_has_more':False}],'next_offset':None}
+    if p=='/carrier-directory/route-localities':
+        if request.method=='GET':return {'operational':[{'id':'loc_dsh','tj':'Душанбе','ru':'Душанбе'}],'customer':[{'id':'loc_dsh','tj':'Душанбе','ru':'Душанбе'}],'more':False}
+        sent['locality']=body;return {'id':'loc_new'}
+    if p=='/carrier-directory/drafts':
+        sent['carrier']=body;return {'carrier_id':'csv_new1','version':1}
+    if p==f'/skus/{SKU}/bundle':
+        if request.method=='GET':return {'sku_id':SKU,'sku_revision':2,'composition':{'bundleSkuId':SKU,'version':1,'components':[{'skuId':'sku_'+'b'*22,'quantity':2}]},'potential':{'kitSku':SKU,'componentVersion':1,'potentialAssemblyKits':4,'isPhysicalStock':False,'sellableAsMarketplaceKit':False,'componentFreeUnits':{'sku_'+'b'*22:8}},'pack_history':[]}
+        sent['bundle']=body;return {'revision':3,'version':2}
+    if p==f'/skus/{SKU}/stock-ledger/pack':
+        assert body['kit_qty']==2;sent['pack']=body;return {'kit_lot_id':'lot_1','kit_qty':2,'unit_cost_minor':3000}
+    if p==f'/skus/{SKU}/replenishment':
+        return {'sku_id':SKU,'observed_window_days':30,'suggestion':{'status':'ok','sku':SKU,'positionUnits':4,'ropUnits':6,'targetUnits':12,'boundedSuggestionQty':8,'belowRop':True}}
+    if p=='/finance/shop-summary':
+        return {'from':NOW.isoformat(),'to':NOW.isoformat(),'unverified_proof_count':0,'shared_unallocated_cost_minor':4500,'owner_work_time':{'weeks_recorded':1,'worked_minutes':150,'hours':2.5,'time_cost_tjs_minor':15000,'is_cash_expense':False},'report':{'period':'month','channel':'all','currency':'TJS','partial':False,'recognizedRevenueMinor':485000,'recognizedCostMinor':373000,'netProfitMinor':112000,'cashBalanceMinor':250000,'liabilitiesMinor':0,'inventoryValueMinor':120000}}
+    if p=='/marketplace/laklak/summary':
+        return {'sale_count':4,'return_count':0,'gross_sales_minor':48500,'known_fees_minor':0,'settlements_minor':48500,'receivable_minor':0}
+    if p=='/marketplace/laklak/facts':
+        if request.method=='GET':return {'facts':sent.get('llfacts',[])}
+        sent.setdefault('llfacts',[]).append({'id':'llf_1','fact_kind':body['fact_kind'],'external_key':body['external_key'],'gross_amount_minor':body.get('gross_amount_minor'),'net_amount_minor':body.get('net_amount_minor'),'event_at':body['event_at']})
+        return {'fact':sent['llfacts'][-1],'duplicate':False}
+    if p=='/marketplace/laklak/commission-profiles':
+        if request.method=='GET':return {'profiles':sent.get('llcomms',[])}
+        assert approved(), request.headers
+        sent.setdefault('llcomms',[]).append({'id':'lcp_1','profile_code':body['profile_code'],'category_key':body['category_key'],'rate_bps':body['rate_bps'],'effective_from':body['effective_from'],'effective_to':body.get('effective_to')})
+        return {'profile':sent['llcomms'][-1]}
+    if p=='/marketing/destinations':
+        if request.method=='GET':return {'posting_enabled':False,'destinations':[{'id':'dst_ig1','platform':'instagram','provider':'zernio','handle':'@hskai.shop','externalAccountRef':'acc_ig1','channelRole':'organic_marketing','enabled':bool(sent.get('dest_on')),'capabilityState':'VERIFIED' if sent.get('dest_verified') else 'UNVERIFIED','verifiedAt':NOW.isoformat() if sent.get('dest_verified') else None,'revision':2 if sent.get('dest_verified') else 1}]}
+        sent['dest']=body;return {'destination':{'id':'dst_new'}}
+    if p=='/marketing/destinations/dst_ig1/state':
+        assert approved(), request.headers
+        if body.get('capability_state')=='VERIFIED':sent['dest_verified']=True
+        if body.get('enabled') is True:
+            assert sent.get('dest_verified'), 'cannot enable unverified destination'
+            sent['dest_on']=True
+        return {'destination':{'id':'dst_ig1','enabled':bool(sent.get('dest_on')),'capabilityState':'VERIFIED' if sent.get('dest_verified') else 'UNVERIFIED','revision':3}}
+    if p=='/marketing/materials':
+        if request.method=='GET':return {'materials':[{'id':'mat_1','creativeKey':'hsk1-post','locale':'tg','version':1,'headline':'Китоби HSK 1','bodyCopy':'Матн','mediaRefs':[],'state':'READY','blockerCode':None,'revision':1,'products':[{'productId':PRD}],'createdAt':NOW.isoformat(),'updatedAt':NOW.isoformat()}]}
+        return {'material':{'id':'mat_2'}}
+    if p=='/marketing/materials/mat_1/publications':
+        return {'publications':[{'id':'pub_1','materialId':'mat_1','destinationId':'dst_ig1','channel':'instagram','provider':'zernio','state':'QUEUED','blockerCode':None,'publishedAt':None,'lastRevalidatedAt':NOW.isoformat(),'scheduledFor':None,'resumable':False,'revision':1}] if sent.get('pub') else []}
+    if p=='/marketing/publications':
+        assert approved(), request.headers
+        sent['pub']=body;return {'job_id':'job_1','outbox_event_id':'out_1','publications':[{'id':'pub_1','state':'QUEUED'}]}
+    if p=='/reports/experiments':
+        return {'experiments':[{'id':'exp_qa00001','experiment_kind':'approved_copy_revision','hypothesis':'Сарлавҳаи кӯтоҳ','outcome_status':'retain','limitations_note':'Намунаи хурд','next_adjustment':'Идома диҳед'},*sent.get('eval_exps',[])]}
+    if p=='/reports/experiments/evaluate':
+        assert body['experimentKind']=='approved_copy_revision' and body['materialId']=='mat_1' and body['variantRevision']==2 and len(body['hypothesis'])>=10, body
+        sent.setdefault('eval_exps',[]).append({'id':'exp_qa00002','experiment_kind':body['experimentKind'],'hypothesis':body['hypothesis'],'outcome_status':'unknown_insufficient_evidence','limitations_note':'Намуна кам','next_adjustment':'Идома диҳед'})
+        return {'ok':True,'experiment':{'id':'exp_qa00002','outcomeStatus':'unknown_insufficient_evidence'}}
+    if p=='/operations/history':
+        if query=='view=audit':
+            return {'kind':'audit','items':[{'created_at':NOW.isoformat(),'category':'payment','outcome':'allowed'},{'created_at':NOW.isoformat(),'category':'marketing','outcome':'denied'}]}
+        if query=='view=reports':
+            return {'kind':'reports','items':[{'grain':'daily','period_key':'2026-12-29','timezone':'Asia/Dushanbe','completeness':'complete','telegram_delivery_status':'sent','generated_at':NOW.isoformat()}]}
+        return {'kind':'alerts','items':[]}
+    if p=='/reports/campaign-outcomes/exp_qa00001':
+        return {'version':1,'product':'shop','revision':2,'level':'campaign','campaign':'hsk1-q4','source':None,'from':NOW.isoformat(),'until':NOW.isoformat(),'asOf':NOW.isoformat(),'complete':True,'counts':{'requests':5,'convertedRequests':2,'sales':2,'refunds':0,'revenueMinor':19000,'returnedMinor':0,'costMinor':1000}}
+    if p=='/recommendations/reviewed-complementary':
+        if request.method=='GET':return {'products':[{'id':PRD,'tj':'Китоби HSK 1','ru':'Книга 1'},{'id':'prd_'+'b'*22,'tj':'Карточки HSK 2','ru':'Карточки 2'}],'links':sent.get('recs',[]),'more':False}
+        sent.setdefault('recs',[]).append({'id':'cpl_1','source':body['source'],'complement':body['complement'],'active':1,'revision':1,'relation':body['relation'],'source_title':'Китоби HSK 1','complement_title':'Карточки HSK 2','reviewed':1})
+        return {'id':'cpl_1','revision':1}
+    if p=='/rewards/campaigns':
+        if request.method=='GET':return {'rewards_enabled':False,'campaigns':[{'id':'rcmp_qa0001','campaign_kind':'per_unit_pro_qr','title_tj':'Pro QR','title_ru':'Pro QR','benefit_value':14,'max_grants':50,'granted_count':0,'budget_tjs_minor':10000,'state':'ACTIVE' if sent.get('rw_on') else 'DRAFT','revision':1}]}
+        return {'campaign':{'id':'rcmp_qa0002'}}
+    if p=='/rewards/campaigns/rcmp_qa0001/state':
+        assert approved(), request.headers
+        assert body.get('owner_approval_ref') and len(body['owner_approval_ref'])>=3, body
+        sent['rw_on']=True;return {'campaign':{'id':'rcmp_qa0001','state':'ACTIVE','revision':2}}
+    if p=='/rewards/campaigns/rcmp_qa0001/unit-codes':
+        sent['mint']=body;return {'codes':[{'id':'pqc_qa0000001','rawCode':'HSKP-QA000001','codeHint':'0001','expiresAt':'2027-12-31T00:00:00.000Z'}]}
+    if p=='/feedback/config':
+        if request.method=='GET':return {'config':{'enabled':bool(sent.get('fb_on')),'quietStartHourLocal':22,'quietEndHourLocal':8,'timezone':'Asia/Dushanbe','revision':1}}
+        sent['fb_on']=body['enabled'];return {'config':{'enabled':body['enabled']}}
+    if p=='/feedback/episodes':
+        return {'episodes':[{'id':'fep_qa0001','purchase_kind':'direct_purchase','channel':'telegram','locale':'tg','state':sent.get('fb_ep_state','ACTIVE'),'stop_reason':None,'attempts_sent':1,'reply_category':sent.get('fb_reply'),'abandoned_at':NOW.isoformat(),'expires_at':NOW.isoformat()}]}
+    if p=='/feedback/episodes/fep_qa0001/reply':
+        assert body['reply_category'] in ('price_unclear','delivery_time','stock_or_variant','payment_method','changed_mind','other'), body
+        sent['fb_reply']=body['reply_category'];sent['fb_ep_state']='COMPLETED';return {'episode':{'id':'fep_qa0001','state':'COMPLETED'}}
+    if p=='/feedback/episodes/fep_qa0001/suppress':
+        assert body['reason'] in ('completed_purchase','payment_pending_or_uncertain','opted_out','account_deleted','channel_blocked'), body
+        sent['fb_ep_state']='SUPPRESSED';return {'episode':{'id':'fep_qa0001','state':'SUPPRESSED'}}
+    if p=='/feedback/insights':
+        if request.method=='GET':return {'insights':sent.get('insights',[])}
+        sent.setdefault('insights',[]).append({'id':'ins_1','topic':body['topic'],'summary':body['summary'],'sample_size':body['sample_size']})
+        return {'insight':sent['insights'][-1]}
+    if p=='/reports/telegram-channel':
+        if request.method=='GET':return {'channel':{'id':'ch_1','chat_hint':'***9999','quiet_start_hour_local':22,'quiet_end_hour_local':8} if sent.get('tg') else None}
+        sent['tg']=body;return {'channel':{'id':'ch_1','chat_hint':'***9999'}}
+    if p=='/reports/quotas':
+        if request.method=='GET':return {'quotas':sent.get('quotas',[])}
+        sent.setdefault('quotas',[]).append({'id':'rqs_1','resourceKind':body['resourceKind'],'measuredValue':body['measuredValue'],'limitValue':body['limitValue'],'unit':body['unit'],'utilizationPct':50,'status':'ok','measuredAt':NOW.isoformat()})
+        return {'quota':sent['quotas'][-1]}
+    if p=='/reports/generate-reviewed':
+        assert body['date']<(datetime.now(timezone.utc)+timedelta(hours=5)).strftime('%Y-%m-%d'), body
+        sent['rep']=body;return {'report':{'period_key':body['date'],'grain':body['grain'],'completeness':'complete','generated_at':NOW.isoformat(),'sales':{'productViews':12,'requestsCreated':4,'verifiedSalesCount':3,'verifiedRevenueTjsMinor':14500}}}
+    if p==f'/logistics/batches/{CB}/parcels/{CP}/tracking':
+        assert body['expected_revision']==9 and body['tracking_code']=='YT-999', body
+        sent['track']=body['tracking_code'];return {'revision':10}
+    if p==f'/logistics/batches/{CB}/parcels/{CP}/delivery':
+        assert body['action']=='request_sent' and body['intent_revision']==4, body
+        sent['delivery_req']=True;return {'revision':5,'phase':'carrier_pending'}
     return None
 
 
@@ -278,6 +390,10 @@ async def orders_flow(page,output):
     await page.locator('[data-shop=orderView][data-arg=going]').click()
     await expect(page.locator('.shop-order-row')).to_contain_text('Папка')
     await page.locator('.shop-page [data-shop=shipments]').click();await verb('shipment').click();await verb('parcel').click()
+    await expect(drawer.locator('[data-shop-admin]')).to_have_count(0)
+    await verb('editTracking').click();await page.locator('#shopTrackCode').fill('YT-999');await verb('saveTracking').click()
+    await expect(drawer).to_contain_text('YT-999')
+    await verb('deliveryForm').click();await page.locator('#shopDelDoc1').set_input_files(proof);await page.locator('#shopSure').check();await verb('saveDelivery').click()
     await verb('readyParcel').click();await verb('readyNow').click()
     # Without the proof and the tick nothing is sent.
     await expect(page.locator('#shopProblem')).to_be_visible()
@@ -391,12 +507,12 @@ async def check(output):
     app=FastAPI()
     for factory in (create_admin_pwa_bootstrap_router,create_admin_pwa_read_router,
                     create_admin_pwa_passkey_login_router,create_admin_pwa_step_up_router,
-                    create_admin_pwa_marketing_router):
+                    create_admin_pwa_marketing_router,create_admin_pwa_portfolio_router):
         app.include_router(factory(settings_obj=fixture.settings,session_factory=fixture.sessions))
     app.include_router(create_admin_pwa_shop_bridge_router(settings_obj=fixture.settings,session_factory=fixture.sessions))
-    shop_calls=[];failures=[];broken={'orders':False};paused={'new_orders':True};on_site={'live':True};sent={}
+    shop_calls=[];failures=[];broken={'orders':False,'finance':False};paused={'new_orders':True};on_site={'live':True};sent={}
     cors={'Access-Control-Allow-Origin':ORIGIN,'Access-Control-Allow-Headers':'Authorization, Content-Type, Idempotency-Key, X-Step-Up-Receipt',
-          'Access-Control-Allow-Methods':'GET, POST','Cache-Control':'private, no-store','Vary':'Origin'}
+          'Access-Control-Allow-Methods':'GET, POST, PATCH','Access-Control-Expose-Headers':'X-Request-Id, Content-Disposition','Cache-Control':'private, no-store','Vary':'Origin'}
 
     async def shop(route):
         request=route.request;path=request.url.removeprefix(SHOP)
@@ -448,8 +564,12 @@ async def check(output):
                 # Stopping is immediate; starting again carries the passkey receipt.
                 assert ('x-step-up-receipt' in request.headers)==(not body['active']) and body['expected_revision']==2, (body,request.headers)
                 paused['new_orders']=body['active'];payload={'scope':'new_orders','revision':3,**body}
+            elif path=='/api/v1/owner/finance/export':
+                await route.fulfill(status=200,headers={**cors,'Content-Type':'text/csv; charset=utf-8','Content-Disposition':'attachment; filename="shop-finance-month-all.csv"'},body='fact_id,amount\r\nf1,100.00\r\n');return
             elif path=='/api/v1/owner/logistics/batches':payload=BATCHES
             elif path=='/api/v1/owner/orders' and broken['orders']:
+                    await route.fulfill(status=503,headers={**cors,'Content-Type':'application/json'},body='{"error":"unavailable"}');return
+            elif path=='/api/v1/owner/finance/shop-summary' and broken['finance']:
                     await route.fulfill(status=503,headers={**cors,'Content-Type':'application/json'},body='{"error":"unavailable"}');return
             else:
                 payload=order_answer(path,query,request,sent)
@@ -593,7 +713,7 @@ async def check(output):
             await expect(page.locator('.topbar .page-title')).to_have_text(await copy(page,'shopDemand'))
             # §11.5: the Shop's own 30-day funnel; a missing value is unknown, never zero.
             funnel=page.locator('.shop-funnel .metric-value')
-            await expect(funnel).to_have_text(['40','3','2','1','2','1','1',unknown,'0'])
+            await expect(funnel).to_have_text(['40','25','3','2','1','1','2','1','1',unknown,'0'])
             await expect(page.locator('.shop-page')).to_contain_text(await copy(page,'shopDemandPeriod'))
             await page.screenshot(path=str(output/'shop-demand-1280.png'),full_page=True)
 
@@ -765,14 +885,136 @@ async def check(output):
             await sheet.locator('.brand-switch').click()
             await expect(sheet.locator('[role=menuitemradio]')).to_have_count(2)
             await page.screenshot(path=str(output/'shop-more-390.png'))
-            # More holds the rest of the Shop, finished here or in its own admin.
+            # More holds the rest of the Shop: all operational sections open natively here,
+            # leaving ONLY settings (Agent OAuth connections) as a link to the Shop.
             await sheet.locator('.brand-switch').click()
             rest=page.locator('#drawerContent .more-sheet-list .management-row')
             await expect(rest).to_have_count(3)
             await rest.last.click()
-            await expect(page.locator('#drawerContent [data-shop-admin]')).to_have_count(6)
+            await expect(page.locator('#drawerContent [data-shop-admin]')).to_have_count(1)
+            await expect(page.locator('#drawerContent [data-shop-admin=settings]')).to_have_count(1)
+            await expect(page.locator('#drawerContent [data-shop]')).to_have_count(10)
             assert await page.evaluate("document.querySelector('#drawerContent').scrollWidth<=document.querySelector('#drawerContent').clientWidth")
             await page.screenshot(path=str(output/'shop-sections-390.png'))
+            # Walk the new Variant B native sheets through the real browser + passkey step-up.
+            async with fixture.sessions() as db:
+                await db.execute(update(AdminPwaStepUp).values(created_at=AdminPwaStepUp.created_at-timedelta(minutes=11)));await db.commit()
+            pdf={'name':'doc.pdf','mimeType':'application/pdf','buffer':b'%PDF-1.4 doc'}
+            # 1) Carriers
+            await page.locator('#drawerContent [data-shop=carriers]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('Amir Cargo')
+            await page.locator('.drawer-close').click()
+            # 2) Bundles & Replenishment
+            await page.locator('.mobile-tabs [data-action=more]').click()
+            await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
+            await page.locator('#drawerContent [data-shop=bundles]').click()
+            await page.locator('#drawerContent [data-shop=bundleProduct]').first.click()
+            await expect(page.locator('#drawerContent')).to_contain_text('4')
+            await page.locator('.drawer [data-shop=packKit]').click()
+            await page.locator('#shopPackQty').fill('2')
+            await page.locator('.drawer [data-shop=savePackKit]').click()
+            await expect(page.locator('#notice.show')).to_have_text('Тўплам омборга йиғилди')
+            await page.locator('.drawer [data-shop=bundleSku][data-arg=replenish]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('8')
+            await page.locator('.drawer-close').click()
+            # 3) A06.1 Finance Summary & CSV + LakLak commission profile (Face ID)
+            await page.locator('.mobile-tabs [data-action=more]').click()
+            await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
+            await page.locator('#drawerContent [data-shop=financeSummary]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('4')
+            await page.locator('.drawer [data-shop=downloadFinanceCsv]').click()
+            await expect(page.locator('#notice.show')).to_have_text('CSV юклаб олинди')
+            await page.locator('.drawer-close').click()
+            await page.locator('.mobile-tabs [data-action=more]').click()
+            await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
+            await page.locator('#drawerContent [data-shop=laklakSales]').click()
+            await page.locator('.drawer [data-shop=laklakCommissions]').click()
+            await page.locator('.drawer [data-shop=newLaklakCommission]').click()
+            await page.locator('#shopCommCode').fill('LL2027')
+            await page.locator('#shopCommRate').fill('5')
+            await page.locator('#shopCommDoc').set_input_files(pdf)
+            await page.locator('.drawer [data-shop=saveLaklakCommission]').click()
+            await wait_step_up(page);await finish_step_up(page)
+            await expect(page.locator('#notice.show')).to_have_text('Комиссия профили сақланди')
+            await page.locator('.drawer-close').click()
+            # 4) Marketing (verify then enable destination + publish post with Face ID + experiment outcome)
+            await page.locator('.mobile-tabs [data-action=more]').click()
+            await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
+            await page.locator('#drawerContent [data-shop=marketing]').click()
+            await page.locator('.drawer [data-shop=toggleDest][data-arg="dst_ig1:verify"]').click()
+            await wait_step_up(page);await finish_step_up(page)
+            await page.locator('.drawer [data-shop=toggleDest][data-arg="dst_ig1:enable"]').click()
+            await wait_step_up(page);await finish_step_up(page)
+            await expect(page.locator('#drawerContent .pill.green')).to_have_text('Тасдиқланган')
+            await page.locator('.drawer [data-shop=marketing][data-arg=materials]').click()
+            await expect(page.locator('#drawerContent .pill.green')).to_have_text('Тайёр')
+            await page.locator('.drawer [data-shop=material]').first.click()
+            await expect(page.locator('#drawerContent')).to_contain_text('Матн')
+            await page.locator('.drawer [data-shop=publishMaterial]').click()
+            await page.locator('.drawer [data-shop=sendPublish]').click()
+            await wait_step_up(page);await finish_step_up(page)
+            await expect(page.locator('#notice.show')).to_have_text('Пост навбатга қўйилди')
+            await expect(page.locator('#drawerContent')).to_contain_text('@hskai.shop')
+            await page.locator('.drawer [data-shop=back]').click()
+            await page.locator('.drawer [data-shop=marketing][data-arg=experiments]').click()
+            await page.locator('.drawer [data-shop=experimentOutcome]').first.click()
+            await expect(page.locator('#drawerContent')).to_contain_text('190 сомони')
+            await page.locator('.drawer [data-shop=back]').click()
+            await page.locator('.drawer [data-shop=evaluateExperiment]').click()
+            await page.locator('#shopExpHyp').fill('Янги сарлавҳа натижани оширади')
+            await page.locator('.drawer [data-shop=saveExperimentEval]').click()
+            await expect(page.locator('#notice.show')).to_have_text('Тажриба баҳоланди')
+            await expect(page.locator('#drawerContent')).to_contain_text('Янги сарлавҳа натижани оширади')
+            await page.locator('.drawer-close').click()
+            # 5) Recommendations (curated pair)
+            await page.locator('.mobile-tabs [data-action=more]').click()
+            await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
+            await page.locator('#drawerContent [data-shop=recommendations]').click()
+            await page.locator('.drawer [data-shop=newComplement]').click()
+            await page.locator('#shopRecDoc').set_input_files(pdf)
+            await page.locator('#shopSure').check()
+            await page.locator('.drawer [data-shop=saveComplement]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('Китоби HSK 1 → Карточки HSK 2')
+            await page.locator('.drawer-close').click()
+            # 6) P7 Rewards (activate with Face ID + mint rawCode)
+            await page.locator('.mobile-tabs [data-action=more]').click()
+            await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
+            await page.locator('#drawerContent [data-shop=rewards]').click()
+            await page.locator('.drawer [data-shop=reward]').first.click()
+            await page.locator('.drawer [data-shop=rewardState][data-arg="rcmp_qa0001:ACTIVE"]').click()
+            await wait_step_up(page);await finish_step_up(page)
+            await expect(page.locator('#drawerContent .pill.green')).to_have_text('Фаол')
+            await page.locator('.drawer [data-shop=reward]').first.click()
+            await page.locator('.drawer [data-shop=mintCodes]').click()
+            await page.locator('.drawer [data-shop=saveMintCodes]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('HSKP-QA000001')
+            await page.locator('.drawer-close').click()
+            # 7) Feedback (PATCH config + episode reply enum) & Ops Reports (Telegram channel + Report with verifiedSalesCount)
+            await page.locator('.mobile-tabs [data-action=more]').click()
+            await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
+            await page.locator('#drawerContent [data-shop=feedback]').click()
+            await page.locator('.drawer [data-shop=toggleFeedback]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('Фикр сўраш ёқилган')
+            await page.locator('.drawer [data-shop=feedbackEpisode]').first.click()
+            await page.locator('#shopFbCat').select_option('delivery_time')
+            await page.locator('.drawer [data-shop=saveEpisodeReply]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('Етказиш муддати')
+            await page.locator('.drawer-close').click()
+            await page.locator('.mobile-tabs [data-action=more]').click()
+            await page.locator('#drawerContent .more-sheet-list .management-row').last.click()
+            await page.locator('#drawerContent [data-shop=opsReports]').click()
+            await page.locator('#shopTgChat').fill('123459999')
+            await page.locator('.drawer [data-shop=saveTgChannel]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('***9999')
+            await page.locator('.drawer [data-shop=opsReports][data-arg=report]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('2026-12-29')
+            await page.locator('.drawer [data-shop=runReviewedReport]').click()
+            await expect(page.locator('#shopRepOut')).to_contain_text('Тўлиқ')
+            await expect(page.locator('#shopRepOut')).to_contain_text('145 сомони')
+            await page.locator('.drawer [data-shop=opsReports][data-arg=audit]').click()
+            await expect(page.locator('#drawerContent')).to_contain_text('Тўловлар')
+            await expect(page.locator('#drawerContent')).to_contain_text('Бажарилди')
+            await expect(page.locator('#drawerContent')).to_contain_text('Рад этилди')
             await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
             await page.locator('.mobile-tabs [data-action=more]').click()
             await sheet.locator('.brand-switch').click()
@@ -780,6 +1022,28 @@ async def check(output):
             await expect(page.locator('#overlay')).to_have_count(0)
             tabs=await page.locator('.mobile-tabs button').evaluate_all('(b)=>b.map(x=>x.dataset.route||x.dataset.action)')
             assert tabs==['home','stats','users','payments','more'], tabs
+            # Consolidated management finance (Task 18.6, S08.04d): HSK AI + Shop TJS aligned
+            # without double-counting shared cost or owner hours, and graceful fallback when Shop is offline.
+            await page.locator('.mobile-tabs [data-route=payments]').click()
+            await settled()
+            await page.locator('#finance-tab-portfolio').click()
+            await settled()
+            await page.locator('[data-economics-more] > summary').click()
+            cons=page.locator('[data-consolidated-finance]')
+            await expect(cons).to_contain_text('Умумий бошқарув молияси')
+            await expect(cons).to_contain_text('4850.00 TJS')
+            await expect(cons).to_contain_text('45.00 TJS')
+            await expect(cons).to_contain_text('2.50')
+            await page.screenshot(path=str(output/'consolidated-finance-390.png'))
+            broken['finance']=True
+            await page.locator('#finance-tab-payments').click()
+            await page.locator('#finance-tab-portfolio').click()
+            await expect(cons).to_contain_text('Дўкон молияси вақтинча олинмади')
+            assert all('503' in text for text in errors), errors
+            errors.clear()
+            broken['finance']=False
+            await cons.locator('[data-action=shopEconomicsRetry]').click()
+            await expect(cons).to_contain_text('4850.00 TJS')
             assert not errors, (errors,failures)
             assert not failures, failures
             # Assertions are complete; a section read still in flight after the

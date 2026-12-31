@@ -1228,6 +1228,12 @@ DESKTOP_DOWNLOAD_HTML_HEADERS = {
     "Content-Security-Policy": "frame-ancestors 'none'",
     "X-Frame-Options": "DENY",
 }
+SHOP_REWARDS_HTML_HEADERS = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow, noarchive",
+    "Content-Security-Policy": "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
+}
 # Heavy, version-busted static assets (loaded as `file.js?v=YYYYMMDD`) can be cached
 # long-term: a content change bumps the `?v=` query and busts the cache. Without this
 # the 2.9 MB dictionary re-downloads on every page/iframe open, making the Mini App slow.
@@ -2261,6 +2267,11 @@ async def admin_control_miniapp():
 @app.get("/subscription.html")
 async def subscription_miniapp():
     return miniapp_file_response("app/static/subscription.html")
+
+
+@app.get("/shop-rewards")
+async def shop_rewards_page():
+    return FileResponse("app/static/shop-rewards.html", headers=SHOP_REWARDS_HTML_HEADERS)
 
 
 @app.get("/course_data/{level}.json")

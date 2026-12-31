@@ -97,6 +97,11 @@ Admin PWA, public sayt va infratuzilma shu faol client'larni qo‘llab-quvvatlay
 
 Mavjud project style va tuzilishini saqla. Talabni bajaradigan eng sodda, tushunarli va qo‘llab-quvvatlash oson yechimni tanla; qayta ishlatiladigan abstraksiyani faqat real takrorni kamaytirsa qo‘sh. Yangi dependency’ni faqat real talab uchun zarur bo‘lsa qo‘sh va avval mavjud kutubxonalarni tekshir. Bog‘liq bo‘lmagan refactor qilma. Yangi fayl ochishdan oldin mavjud kodni tekshir va kerak bo‘lsa kengaytir.
 
+### HSK AI SHOP Admin Panel qoidasi va dublikatga qarshi majburiy tekshiruv (owner decision, 2026-12-30)
+
+- **Shop’ning alohida admin paneli muzlatilgan:** `HSK AI SHOP` (`shop.hskai.app/admin/*`, `frontend/src/admin/*`) endi rivojlantirilmaydi. Shop egasining barcha yangi boshqaruv oynalari shu `HSK-AI` Admin PWA (`app/static/admin-pwa/app.js`, `shop.js`) ichida quriladi; HSK AI Admin PWA to‘liq bitgach Shop’ning alohida admin paneli yopiladi (faqat agent OAuth ulanishlari Shop’da qoladi).
+- **Har bir ishdan oldin majburiy qayta ishlatish va dublikatga qarshi tekshiruv:** kod yozishni boshlashdan oldin ham `HSK-AI` (`app/static/admin-pwa/app.js`, `shop.js`, `app/admin_api/pwa_shop_bridge.py`), ham `HSK AI SHOP` (`backend/src/*`) ichida nima allaqachon tayyor ekanini tekshirib, o‘zingga aniq savol ber: *"Bu ishning nimasi allaqachon tayyor va loyihada mavjud bo‘lgan qaysi qismni dublikat qilmasdan qayta ishlatish mumkin?"* Tayyor funksiya yoki UI’ni hech qachon qaytadan yozma.
+
 ---
 
 

@@ -435,3 +435,38 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
             response=await self.get('/admin/assets/'+filename)
             self.assertEqual(response.status_code,200,filename)
             self.assertNotIn('set-cookie',response.headers)
+
+    async def test_shop_workspace_keeps_only_agent_settings_external_and_wires_native_sections(self):
+        app_js = (await self.get('/admin/assets/app.js')).text
+        shop_js = (await self.get('/admin/assets/shop.js')).text
+        catalog_js = (await self.get('/admin/assets/catalog.js')).text
+        self.assertIn("const shopAdminSections=[['shopOther',['settings']]];", app_js)
+        self.assertIn("const shopAllNativeSections=[", app_js)
+        self.assertIn("['productViews','productViews']", app_js)
+        self.assertIn("['boundOrders','boundOrders']", app_js)
+        self.assertIn("as==='file'", app_js)
+        self.assertNotIn("ui.adminLink(", shop_js)
+        self.assertIn("item.monitor_interval_hours", shop_js)
+        self.assertIn("d.capabilityState", shop_js)
+        self.assertIn("x.rawCode", shop_js)
+        self.assertIn("s.verifiedSalesCount", shop_js)
+        self.assertIn("owner_approval_ref", shop_js)
+        self.assertIn("fbReplyCats", shop_js)
+        self.assertIn("fbSuppressReasons", shop_js)
+        self.assertIn("data.reason", app_js)
+        self.assertIn("/operations/history?view=audit", shop_js)
+        self.assertIn("/operations/history?view=reports", shop_js)
+        self.assertIn("/reports/experiments/evaluate", shop_js)
+        for verb in (
+            "editQuoteDraft:", "prepSource:", "editTracking:", "deliveryForm:",
+            "carriers:", "bundles:", "financeSummary:", "laklakFacts:",
+            "laklakCommissions:", "marketing:", "evaluateExperiment:",
+            "recommendations:", "rewards:", "feedback:", "opsReports:",
+        ):
+            self.assertIn(verb, shop_js)
+        for key in (
+            "shopFunnel_productViews", "shopFunnel_boundOrders",
+            "shopAdmin_finance_summary", "shopAdmin_bundles",
+            "shopAdmin_rewards", "shopAdmin_feedback", "shopAdmin_ops_reports",
+        ):
+            self.assertIn(f'"{key}"', catalog_js)
