@@ -6,14 +6,15 @@ from decimal import Decimal
 from unittest.mock import AsyncMock, patch
 
 from pydantic import ValidationError
-from sqlalchemy import insert, select
+from sqlalchemy import delete, insert, select
 
 from app.admin_api.pwa_analytics_learning_loop import qualified_day_report
+from app.db.models.bot_setting import BotSetting
 from app.db.models.course_miniapp_event import CourseMiniAppEvent as Event
 from app.db.models.lava import LavaInvoice as Invoice
 from app.db.models.payment import Payment
 from app.db.models.user import User
-from app.services.course_learning_loop_service import Assignment, CourseLearningLoopService, EXPERIMENT_ID
+from app.services.course_learning_loop_service import Assignment, CourseLearningLoopService, EXPERIMENT_ID, SETTINGS_KEY
 from app.services.hsk30_unlock_service import HSK30_UNLOCK_PLAN_TYPE
 from app.services.lava.terms import LAVA_PAYMENT_METHOD
 from tests import test_course_learning_loop_service as fixtures
@@ -293,6 +294,10 @@ class BusinessPostgresTests(BusinessTests):
     async def asyncSetUp(self):
         await pg.LearningLoopPostgresTests.asyncSetUp(self)
         async with self.sessions() as db:
+            # BusinessTests enrolls at each test's own clock (including wall-clock
+            # now() in manual-review tests); clear the fixed-STAMP seed so the
+            # Postgres suite matches LearningLoopTests.asyncSetUp cleanly.
+            await db.execute(delete(BotSetting).where(BotSetting.key == SETTINGS_KEY))
             (await db.get(User,1)).telegram_id = 7001
             db.add_all([User(id=uid,telegram_id=None,level="hsk1",status="free",created_at=STAMP)
                         for uid in (3,4)])
