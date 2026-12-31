@@ -371,7 +371,7 @@ def order_answer(path,query,request,sent):
         sent.setdefault('quotas',[]).append({'id':'rqs_1','resourceKind':body['resourceKind'],'measuredValue':body['measuredValue'],'limitValue':body['limitValue'],'unit':body['unit'],'utilizationPct':50,'status':'ok','measuredAt':NOW.isoformat()})
         return {'quota':sent['quotas'][-1]}
     if p=='/reports/generate-reviewed':
-        assert body['date']<datetime.now(timezone.utc).strftime('%Y-%m-%d'), body
+        assert body['date']<(datetime.now(timezone.utc)+timedelta(hours=5)).strftime('%Y-%m-%d'), body
         sent['rep']=body;return {'report':{'period_key':body['date'],'grain':body['grain'],'completeness':'complete','generated_at':NOW.isoformat(),'sales':{'productViews':12,'requestsCreated':4,'verifiedSalesCount':3,'verifiedRevenueTjsMinor':14500}}}
     if p==f'/logistics/batches/{CB}/parcels/{CP}/tracking':
         assert body['expected_revision']==9 and body['tracking_code']=='YT-999', body

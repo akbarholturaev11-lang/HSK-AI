@@ -94,6 +94,7 @@ h1{font-size:24px;line-height:1.15;font-weight:900;margin-top:3px}
       title:"Мукофотҳои HSK AI Shop",
       authTitle:"Ба ҳисоби HSK AI ворид шавед",
       authBody:"Барои фаъолсозии рамзи QR ё дидани купонҳои LakLak аввал ба ҳисоби худ ворид шавед.",
+      authBodyQr:"Аввал ба ҳисоби HSK AI ворид шавед. Рамзи QR-и шумо сарф нашудааст — пас аз ворид шудан пайвандро аз HSK AI Shop дубора кушоед.",
       authBtn:"Ворид шудан ба HSK AI",
       qrTitle:"Рамзи QR барои HSK AI PRO",
       qrClaiming:"Рамз санҷида ва фаъол карда мешавад…",
@@ -126,6 +127,7 @@ h1{font-size:24px;line-height:1.15;font-weight:900;margin-top:3px}
       title:"Награды HSK AI Shop",
       authTitle:"Войдите в аккаунт HSK AI",
       authBody:"Чтобы активировать QR-код или получить купоны LakLak, сначала войдите в свой аккаунт.",
+      authBodyQr:"Сначала войдите в аккаунт HSK AI. Ваш QR-код не потрачен — после входа откройте ссылку из HSK AI Shop ещё раз.",
       authBtn:"Войти в HSK AI",
       qrTitle:"QR-код для HSK AI PRO",
       qrClaiming:"Проверяем и активируем QR-код…",
@@ -158,6 +160,7 @@ h1{font-size:24px;line-height:1.15;font-weight:900;margin-top:3px}
       title:"HSK AI Shop мукофотлари",
       authTitle:"HSK AI аккаунтига киринг",
       authBody:"QR-кодни фаоллаштириш ёки LakLak купонларини олиш учун аввал аккаунтингизга киринг.",
+      authBodyQr:"Аввал HSK AI аккаунтингизга киринг. QR-кодингиз сарфланмади — киргандан кейин HSK AI Shop’даги ҳаволани қайта очинг.",
       authBtn:"HSK AI’га кириш",
       qrTitle:"HSK AI PRO учун QR-код",
       qrClaiming:"QR-код текширилмоқда ва фаоллаштирилмоқда…",
@@ -277,7 +280,7 @@ h1{font-size:24px;line-height:1.15;font-weight:900;margin-top:3px}
 
     $("authCard").hidden=!state.authNeeded;
     $("authTitle").textContent=t.authTitle;
-    $("authBody").textContent=t.authBody;
+    $("authBody").textContent=incomingQrToken?t.authBodyQr:t.authBody;
     $("authLink").textContent=t.authBtn;
 
     const qrCard=$("qrCard");
@@ -298,6 +301,7 @@ h1{font-size:24px;line-height:1.15;font-weight:900;margin-top:3px}
           meta.textContent=t.qrOffer.replace("{pct}",String(state.qrState.offer.percent)).replace("{until}",fmtDate(state.qrState.offer.ends_at));
         }
         action.hidden=false;
+        action.href=initData?"/subscription.html":"/iphone-pwa/checkout";
         action.textContent=t.qrGoPro;
       }else{
         body.className="alert";

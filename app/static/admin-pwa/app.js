@@ -1458,27 +1458,29 @@ function consolidatedFinanceSection(d){
   }
   const s=shopEconomics.data||{},rep=s.report||{};
   const flow=d.cash_flow||{},period=d.period||{};
-  const hskRev=parseDecimal(flow.receipts?.by_currency?.TJS);
-  const hskExp=parseDecimal(flow.manual_expenses?.by_currency?.TJS);
-  const hskPayout=parseDecimal(flow.partner_payouts?.by_currency?.TJS);
-  const hskTotalExp=(hskExp!==null||hskPayout!==null)?(hskExp||0)+(hskPayout||0):null;
-  const hskNet=parseDecimal(flow.net_by_currency?.TJS);
-  const hskCash=parseDecimal(period.by_currency?.TJS?.cash_profit)??hskNet;
+  const hskFlowReady=flow.available!==false;
+  const hskRev=hskFlowReady?parseDecimal(flow.receipts?.by_currency?.TJS):null;
+  const hskExp=hskFlowReady?parseDecimal(flow.manual_expenses?.by_currency?.TJS):null;
+  const hskPayout=hskFlowReady?parseDecimal(flow.partner_payouts?.by_currency?.TJS):null;
+  const hskTotalExp=hskFlowReady&&(hskExp!==null||hskPayout!==null)?(hskExp||0)+(hskPayout||0):null;
+  const hskNet=hskFlowReady?parseDecimal(flow.net_by_currency?.TJS):null;
+  const hskCash=hskFlowReady?(parseDecimal(period.by_currency?.TJS?.cash_profit)??hskNet):null;
   const shopRev=typeof rep.recognizedRevenueMinor==='number'?rep.recognizedRevenueMinor/100:null;
   const shopCost=typeof rep.recognizedCostMinor==='number'?rep.recognizedCostMinor/100:null;
   const shopNet=typeof rep.netProfitMinor==='number'?rep.netProfitMinor/100:null;
   const shopCash=typeof rep.cashBalanceMinor==='number'?rep.cashBalanceMinor/100:null;
   const shopPartial=Boolean(rep.partial||s.unverified_proof_count>0||shopCost===null||shopNet===null);
   const fmtTjs=v=>v===null?t('analyticsStateNoData'):v.toFixed(2)+' TJS';
-  const sumBoth=(a,b)=>a!==null&&b!==null?a+b:a!==null&&!shopPartial?a:b!==null&&hskRev===null&&hskTotalExp===null?b:null;
-  const combRev=(hskRev!==null||shopRev!==null)?(hskRev||0)+(shopRev||0):null;
-  const combExp=!shopPartial&&(hskTotalExp!==null||shopCost!==null)?(hskTotalExp||0)+(shopCost||0):null;
-  const combNet=!shopPartial?sumBoth(hskNet,shopNet):null;
-  const combCash=(hskCash!==null||shopCash!==null)?(hskCash||0)+(shopCash||0):null;
+  const fmtHsk=v=>!hskFlowReady?t('analyticsStateDetailLimited'):fmtTjs(v);
+  const sumTjs=(hskVal,shopVal,allowShop)=>!hskFlowReady||!allowShop?null:(hskVal!==null||shopVal!==null)?(hskVal||0)+(shopVal||0):null;
+  const combRev=sumTjs(hskRev,shopRev,shopRev!==null);
+  const combExp=sumTjs(hskTotalExp,shopCost,!shopPartial&&shopCost!==null);
+  const combNet=sumTjs(hskNet,shopNet,!shopPartial&&shopNet!==null);
+  const combCash=sumTjs(hskCash,shopCash,shopCash!==null);
   const table=analyticTable(
     ['consolidatedSource','economicsReceipts','economicsExpenses','consolidatedNet','consolidatedCash'],
     [
-      [t('consolidatedHskAi'),fmtTjs(hskRev),fmtTjs(hskTotalExp),fmtTjs(hskNet),fmtTjs(hskCash)],
+      [t('consolidatedHskAi'),fmtHsk(hskRev),fmtHsk(hskTotalExp),fmtHsk(hskNet),fmtHsk(hskCash)],
       [t('consolidatedShop'),fmtTjs(shopRev),fmtTjs(shopCost),fmtTjs(shopNet),fmtTjs(shopCash)],
       [t('consolidatedCombinedTjs'),fmtTjs(combRev),fmtTjs(combExp),fmtTjs(combNet),fmtTjs(combCash)],
     ],

@@ -85,6 +85,7 @@ class ShopRewardsPageTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("X-HSK-PWA-CSRF", body)
         self.assertIn("history.replaceState", body)
         self.assertIn("#milestone=", body)
+        self.assertIn("/iphone-pwa/checkout", body)
         self.assertIn('content="noindex,nofollow,noarchive"', body)
 
         main_py = (ROOT / "app" / "main.py").read_text(encoding="utf-8")
