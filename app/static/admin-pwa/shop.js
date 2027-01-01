@@ -596,8 +596,9 @@ window.HSKAI_ADMIN_SHOP=ui=>{
     saveTerms:(_,control)=>run(control,async()=>{
       const chosen=$('shopTermsDoc')?.files?.[0],own=$('shopSellerDoc')?.files?.[0],reviewed=$('shopSure').checked,day=value('shopTermsUntil'),seller_legal_name=value('shopSeller'),terms_tj=value('shopTermsTj'),terms_ru=value('shopTermsRu');
       if(seller_legal_name.length<2||!terms_tj||!terms_ru||!isDoc(chosen)||own&&!isDoc(own)||!day)throw Object.assign(new Error('form'),{shopText:w('badTerms')});
-      // Only a real conclusion is called one; otherwise the document is the text's own.
-      const basis=await upload('supplier_document',chosen,fileKey(chosen,'terms')),seller_evidence_ref=own?await upload('supplier_document',own,fileKey(own,'seller')):null;
+      // Only a real conclusion is called one; otherwise the document is the text's own. The Shop keeps one document
+      // for each version, so the same file chosen again for the next one is sent again.
+      const basis=await upload('supplier_document',chosen,fileKey(chosen,'terms'+(contract?.version??0))),seller_evidence_ref=own?await upload('supplier_document',own,fileKey(own,'seller')):null;
       const body={expected_version:contract?.version??0,seller_legal_name,terms_tj,terms_ru,...(reviewed?{review_evidence_ref:basis}:{terms_evidence_ref:basis}),seller_evidence_ref,payment_collection_approved:$('shopCollects').checked,
         entrusted_freight_approved:$('shopFreight').checked,valid_until:new Date(day+'T23:59:00').toISOString(),reviewed_by_scholar_and_lawyer:reviewed};
       await write('/checkout-terms',body,{action:'checkout_terms.record',target:'shop-checkout-terms',exact:true});notice(w('termsSaved'));await verbs.terms();}),

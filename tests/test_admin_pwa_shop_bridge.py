@@ -661,6 +661,8 @@ def test_the_panel_never_claims_a_review_or_a_paper_that_is_not_there():
     # A document counts as the reviewers' conclusion only with that tick, and a seller without one has none.
     assert "...(reviewed?{review_evidence_ref:basis}:{terms_evidence_ref:basis})" in save
     assert ":null;" in save and "seller_evidence_ref," in save
+    # The Shop takes one document for each version: the same file for the next one is a new upload.
+    assert "fileKey(chosen,'terms'+(contract?.version??0))" in save
     # Without the bank's paper nobody says that the bank allowed the account.
     opening = verb("openAccount")
     assert "fileKey(chosen,'permit')):null" in opening and "approved_for_commercial_receipts:!!chosen" in opening
