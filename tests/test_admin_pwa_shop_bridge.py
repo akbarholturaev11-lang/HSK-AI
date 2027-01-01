@@ -651,6 +651,23 @@ def test_a_purchase_needs_a_passkey_for_exactly_what_was_typed():
     assert "order.quote_prepared||order.to_purchase" in shop_js
 
 
+def test_the_panel_never_claims_a_review_or_a_paper_that_is_not_there():
+    shop_js = Path("app/static/admin-pwa/shop.js").read_text(encoding="utf-8")
+    verb = lambda name: re.search(rf"^    {name}:.*?(?=^    \w+:|^    // ---)", shop_js, re.M | re.S)[0]
+    # Only the owner's tick says that the terms were reviewed, and it starts off every time.
+    assert "tick('shopSure','wereReviewed')" in verb("editTerms")
+    save = verb("saveTerms")
+    assert "reviewed=$('shopSure').checked" in save and "reviewed_by_scholar_and_lawyer:reviewed}" in save
+    # A document counts as the reviewers' conclusion only with that tick, and a seller without one has none.
+    assert "...(reviewed?{review_evidence_ref:basis}:{terms_evidence_ref:basis})" in save
+    assert ":null;" in save and "seller_evidence_ref," in save
+    # Without the bank's paper nobody says that the bank allowed the account.
+    opening = verb("openAccount")
+    assert "fileKey(chosen,'permit')):null" in opening and "approved_for_commercial_receipts:!!chosen" in opening
+    # An older Shop says nothing about a review, and the panel then shows neither yes nor no.
+    assert "typeof answer==='boolean'?line(label,w(answer?yes:no)):''" in verb("terms")
+
+
 def test_frontend_gates_shop_section_behind_flag_and_uses_owner_bridge_contract():
     app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
     assert "function shopBridgeAvailable()" in app_js
