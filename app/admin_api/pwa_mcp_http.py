@@ -224,7 +224,7 @@ def create_admin_pwa_mcp_http_router(
             return failure
         if session_factory is None:
             return _invalid_request(503, "temporarily_unavailable")
-        if (request.headers.get("authorization") or request.headers.get("cookie")
+        if (request.headers.getlist("authorization") or request.headers.get("cookie")
                 or request.query_params or request.headers.get("origin") not in (None, _ISSUER)):
             return _invalid_request(400, "invalid_client")
         values = await _form(request)

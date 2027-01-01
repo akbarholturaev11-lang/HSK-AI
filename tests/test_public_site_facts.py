@@ -71,6 +71,25 @@ class PublicSiteFactsTests(unittest.TestCase):
                 self.assertIn(nine, text.lower())
                 self.assertIn(nine, page(code, "ai-chinese-teacher").lower())
 
+    def test_the_clips_of_the_sections(self):
+        ready = json.loads((DATA / "ready-phrases-v1.json").read_text(encoding="utf-8"))
+        exams = {file.stem: json.loads(file.read_text(encoding="utf-8")) for file in (DATA / "exams").glob("*.json")}
+        self.assertEqual(sorted(exams), list(HSK))
+        with_writing = [level for level in HSK if "writing" in {part["key"] for part in exams[level]["sections"]}]
+        self.assertEqual(with_writing, ["hsk3", "hsk4"])
+        for lang, code in CODES.items():
+            names = json.loads((ROOT / f"localization/ui/{code}/course.json").read_text(encoding="utf-8"))["messages"]
+            shows = {slot: (title, text) for slot, title, text in SITE_DESIGN[lang]["shows"]}
+            with self.subTest(lang=lang):
+                for slot, key in (("lenta", "nav.stories"), ("training", "nav.training"), ("phrases", "readyPhrases.title")):
+                    self.assertEqual(shows[slot][0], names[key])
+                self.assertIn(names["nav.rating"], shows["rating"][0])
+                self.assertIn(str(sum(map(lessons, HSK + HSK30))), shows["path"][1])
+                self.assertIn("1600", shows["dictionary"][1])
+                for number in (len(ready["phrases"]), len(ready["categories"])):
+                    self.assertRegex(shows["phrases"][1], rf"(?<!\d){number}(?!\d)")
+                self.assertRegex(shows["test"][1], "HSK 1–4.*HSK 3")
+
     def test_sections_have_the_names_of_the_app(self):
         for code in CODES.values():
             names = json.loads((ROOT / f"localization/ui/{code}/course.json").read_text(encoding="utf-8"))["messages"]

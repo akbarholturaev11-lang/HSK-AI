@@ -97,6 +97,11 @@ Admin PWA, public sayt va infratuzilma shu faol client'larni qo‘llab-quvvatlay
 
 Mavjud project style va tuzilishini saqla. Talabni bajaradigan eng sodda, tushunarli va qo‘llab-quvvatlash oson yechimni tanla; qayta ishlatiladigan abstraksiyani faqat real takrorni kamaytirsa qo‘sh. Yangi dependency’ni faqat real talab uchun zarur bo‘lsa qo‘sh va avval mavjud kutubxonalarni tekshir. Bog‘liq bo‘lmagan refactor qilma. Yangi fayl ochishdan oldin mavjud kodni tekshir va kerak bo‘lsa kengaytir.
 
+### HSK AI SHOP Admin Panel qoidasi va dublikatga qarshi majburiy tekshiruv (owner decision, 2026-12-30)
+
+- **Shop’ning alohida admin paneli muzlatilgan:** `HSK AI SHOP` (`shop.hskai.app/admin/*`, `frontend/src/admin/*`) endi rivojlantirilmaydi. Shop egasining barcha yangi boshqaruv oynalari shu `HSK-AI` Admin PWA (`app/static/admin-pwa/app.js`, `shop.js`) ichida quriladi; HSK AI Admin PWA to‘liq bitgach Shop’ning alohida admin paneli yopiladi (faqat agent OAuth ulanishlari Shop’da qoladi).
+- **Har bir ishdan oldin majburiy qayta ishlatish va dublikatga qarshi tekshiruv:** kod yozishni boshlashdan oldin ham `HSK-AI` (`app/static/admin-pwa/app.js`, `shop.js`, `app/admin_api/pwa_shop_bridge.py`), ham `HSK AI SHOP` (`backend/src/*`) ichida nima allaqachon tayyor ekanini tekshirib, o‘zingga aniq savol ber: *"Bu ishning nimasi allaqachon tayyor va loyihada mavjud bo‘lgan qaysi qismni dublikat qilmasdan qayta ishlatish mumkin?"* Tayyor funksiya yoki UI’ni hech qachon qaytadan yozma.
+
 ---
 
 
@@ -387,7 +392,7 @@ do not merge or release with unresolved content/safety failures.
 
 ## Pro taklifi markazi
 
-**Pro taklifi faqat markazdan.** Yangi Pro yoki limitli funksiya: (1) limitni `entitlements/limits_config.py` ga yoz; (2) `pro_offer.py` dagi `DOORS` ga bitta yozuv qo'sh: moment, foyda (UZ/RU/TJ), bepul yo'l, qaytish joyi, platformalar; (3) klientda faqat serverdagi `offer` javobini ko'rsat, sotuv sharti yozma; (4) eshik `PRO_OFFER_DOORS` da yopiq qoladi, ochish va momentni o'zgartirish egasining ruxsati bilan. `tests/test_pro_offer_doors.py` ro'yxatdan tashqari joyni to'xtatadi. Google Play o‘z limit ekranida qoladi: faqat server `pro_in_browser` bergan joyda (alohida kalit `play_button`) tugma brauzerdagi obuna oynasini ochadi; kunning oxirgi bepul darsidan keyingi Telegram xabari (`play_limit_note.py`, alohida kalit `play_telegram`) ilovadan tashqarida ketadi, boshqa klientlarda limit Telegram’da takrorlanmaydi. Rolik uchun bitta dars (`limit_restore.py`) ham shu markazdan chiqadi: rolikni, vaqtni va kunlik sonni faqat server tasdiqlaydi, sozlamasi admin panelda; eski reklama joylari hech narsa ochmaydi.
+**Pro taklifi faqat markazdan.** Yangi Pro yoki limitli funksiya: (1) limitni `entitlements/limits_config.py` ga yoz; (2) `pro_offer.py` dagi `DOORS` ga bitta yozuv qo'sh: moment, foyda (UZ/RU/TJ), bepul yo'l, qaytish joyi, platformalar; (3) klientda faqat serverdagi `offer` javobini ko'rsat, sotuv sharti yozma; (4) eshik `PRO_OFFER_DOORS` da yopiq qoladi, ochish va momentni o'zgartirish egasining ruxsati bilan; (5) limit ekrani butun ilovada bitta (`iphone-pwa-inline-pro.js`, Android `LimitOfferHero`), o'z limit sahifangni yasama: bo'limga mos sarlavha, qator va uchta foyda `limitPro.<bo'lim>` kalitlarida turadi (egasi, 2026-12-27). `tests/test_pro_offer_doors.py` ro'yxatdan tashqari joyni to'xtatadi. Google Play o‘z limit ekranida qoladi: faqat server `pro_in_browser` bergan joyda (alohida kalit `play_button`) tugma brauzerdagi obuna oynasini ochadi; kunning oxirgi bepul darsidan keyingi Telegram xabari (`play_limit_note.py`, alohida kalit `play_telegram`) ilovadan tashqarida ketadi, boshqa klientlarda limit Telegram’da takrorlanmaydi. Rolik uchun bitta dars (`limit_restore.py`) ham shu markazdan chiqadi: rolikni, vaqtni va kunlik sonni faqat server tasdiqlaydi, sozlamasi admin panelda; eski reklama joylari hech narsa ochmaydi.
 
 ## Lenta uchun rolik
 

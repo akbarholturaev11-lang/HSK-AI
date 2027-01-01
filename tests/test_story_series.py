@@ -240,6 +240,24 @@ class StoryRules:
         swiped = await self.call(ALI, "feed", series="easy-words")
         self.assertEqual([swiped["series"][0]["series"], swiped["parts"][0]["series"]], ["easy-words"] * 2)
 
+    async def test_a_level_also_gets_the_series_of_the_level_beside_it(self):
+        """The owner, 2026-12-27: HSK 1 also gets the series of HSK 2, HSK 4 those of HSK 3, each in its own course."""
+        self.show(film("for-two"), film("for-three", levels=("hsk3", "nhsk3")))
+        for level, expected in (("beginner", ["for-two"]), ("hsk1", ["for-two"]), ("hsk2", ["for-two"]),
+                                ("hsk3", ["for-three"]), ("hsk4", ["for-three"]), ("hsk4b", ["for-three"]),
+                                ("nbeginner", ["for-two"]), ("nhsk1", ["for-two"]), ("nhsk2", ["for-two"]),
+                                ("nhsk3", ["for-three"])):
+            with self.subTest(level=level):
+                await self.change(ALI, level=level)
+                feed = await self.call(ALI, "feed")
+                self.assertEqual([card["series"] for card in feed["series"]], expected)
+                self.assertEqual(len(feed["parts"]), 2)
+        # With the same words the series of the level itself goes first; the level above does not get it.
+        self.show(film("beside"), film("own", levels=("hsk1", "nhsk1")))
+        for level, expected in (("hsk1", ["own", "beside"]), ("hsk2", ["beside"])):
+            await self.change(ALI, level=level)
+            self.assertEqual([card["series"] for card in (await self.call(ALI, "feed"))["series"]], expected)
+
     async def test_forty_series_at_most_and_the_size_and_reads_of_a_feed(self):
         self.show(*(film(f"series-{number}") for number in range(45)))
         for number in (1, 2):
@@ -267,6 +285,7 @@ class StoryRules:
                          (False, "free_feature_limit_reached", 3, 0, False))
         self.assertTrue(refused["reset_at"])
         self.assertEqual(len(await self.rows(StoryPartProgress)), 3)
+        self.assertEqual((await self.call(ALI, "feed"))["limit"]["error"], "free_feature_limit_reached")
         await self.call(ALI, "start", series=FIRE, part=4)
         hits = await self.rows(ConversionFunnelEvent, ConversionFunnelEvent.event_name == "limit_hit")
         self.assertEqual([row.source.split(":")[0] for row in hits], ["story.part"])  # once a day
@@ -282,6 +301,21 @@ class StoryRules:
         for number in (1, 2):
             await self.watch(ALI, number)
         self.assertEqual((await self.watch(ALI, 3, answer=await self.answer_index(ALI, 3, right=True)))["correct"], True)
+
+    async def test_the_last_free_part_brings_the_refusal_of_the_next_one(self):
+        self.assertNotIn("limit", await self.call(ALI, "start", series=FIRE, part=1))
+        await self.call(ALI, "finish", series=FIRE, part=1, answer=0)
+        await self.watch(ALI, 2)
+        door = settings(PRO_OFFER_DOORS="story_part")
+        last = await self.call(ALI, "start", series=FIRE, part=3, settings_obj=door)
+        self.assertEqual((last["ok"], last["remaining"]), (True, 0))
+        self.assertEqual(await self.rows(ConversionFunnelEvent, ConversionFunnelEvent.event_name == "limit_hit"), [])  # not asked yet
+        await self.call(ALI, "finish", series=FIRE, part=3, answer=0)
+        refused = await self.call(ALI, "start", series=FIRE, part=4, settings_obj=door)
+        self.assertEqual({**last["limit"], "recorded": None}, {**refused, "recorded": None})
+        self.assertEqual(refused["offer"]["door"], "story_part")
+        self.assertEqual((await self.call(ALI, "feed", settings_obj=door))["limit"]["offer"], refused["offer"])
+        self.assertNotIn("limit", await self.call(ALI, "start", series=FIRE, part=3, settings_obj=door))
 
     async def test_a_feed_shows_only_as_many_new_videos_as_are_left(self):
         for number in (1, 2):
@@ -556,7 +590,7 @@ class StoryRules:
             await self.joined(uid, days=2)
         self.assertIsNone(await self.window(ALI, COURSE_STORIES_ENABLED=False))
         self.assertIsNone(await self.window(ALI, COURSE_STORIES_MEDIA_URL=""))
-        await self.change(ALI, level="hsk1")  # no series for this level
+        await self.change(ALI, level="hsk4")  # no series for this level
         self.assertIsNone(await self.window(ALI))
         await self.change(ALI, level="hsk2")
         await self.call(ALI, "start", series=FIRE, part=1)  # found it without the window

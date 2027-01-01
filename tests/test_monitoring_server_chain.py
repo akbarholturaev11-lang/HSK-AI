@@ -681,6 +681,43 @@ class ServerMonitoringChainTests(unittest.IsolatedAsyncioTestCase):
                             sessions=sessions, reporter=reporter, trigger=trigger,
                             inbox_route="/api/admin/v1/inbox/list")
 
+    async def test_course_ads_failures_reach_inbox_while_the_learner_loses_nothing(self):
+        import tests.test_pwa_browser_auth as pwa
+        from app.api.miniapp_ads import create_miniapp_ads_router
+        from app.services import shop_advice
+        from app.services.ad_placement_service import AdPlacementService
+
+        settings = pwa.settings()
+        private = AsyncMock(side_effect=RuntimeError("private mistakes"))
+        async with pg_sessions(PG_URL) as sessions:
+            async with sessions() as db, db.begin():
+                await AdPlacementService(db).save_settings({"version": 2, "placements": {"lesson_end": {"enabled": True}}})
+            reporter = reporter_for(sessions)
+            app = FastAPI()
+            app.include_router(create_miniapp_ads_router(session_factory=sessions, settings_obj=settings))
+            app.add_middleware(DiagnosticMiddleware, reporter_obj=reporter)
+
+            def failure(target, method, status):
+                async def trigger():
+                    headers = {"X-Telegram-Init-Data": signed(settings.BOT_TOKEN)}
+                    transport = ASGITransport(app=app, raise_app_exceptions=False)
+                    async with AsyncClient(transport=transport, base_url="http://test") as client:
+                        with patch.object(target, method, private):
+                            response = await client.get("/api/v3/ad?placement=lesson_end&offers=1", headers=headers)
+                    self.assertEqual(response.status_code, status, response.text)
+                    if status == 200:
+                        self.assertIsNone(response.json()["offer"], "the lesson goes on without the card")
+                return trigger
+
+            with patch.object(backend, "reporter", reporter):
+                for site, trigger in (("shop_advice", failure(shop_advice, "advise", 200)),
+                                      ("v3_ad", failure(AdPlacementService, "serve", 500))):
+                    with self.subTest(site=site):
+                        await assert_monitoring_chain(
+                            self, platform="server", feature="course_ads", failure="server_exception", site=site,
+                            sessions=sessions, reporter=reporter, trigger=trigger,
+                            inbox_route="/api/admin/v1/inbox/list")
+
     async def test_a_lost_feedback_answer_reaches_inbox_without_its_words(self):
         import tests.test_pwa_browser_auth as pwa
         from app.api.android_features import create_android_features_router

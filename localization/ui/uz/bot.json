@@ -718,6 +718,7 @@
     "shopCustomer.approve": "Tasdiqlash",
     "shopCustomer.return": "O‘sha brauzerga qaytish",
     "shopCustomer.invalid": "So‘rov yaroqsiz yoki muddati tugagan. Do‘kondan qayta kirishni boshlang.",
+    "shopProduct.open": "Do'konda ko'rish",
     "friends.openText": "Do'st qo'shish uchun bosing.",
     "friends.openButton": "Do'st qo'shish",
     "friends.openQuest": "Vazifani ko'rish"

@@ -157,7 +157,7 @@ async def milestone_proofs(session, user, settings_obj: Any, *, country: str | N
         return {"status": "none", "milestones": []}
     subject = await shop_subject(session, user.id, settings_obj)
     issued = int(now.timestamp())
-    return {"status": "ok", "milestones": [
+    return {"status": "ok", "shop_origin": config.shop_origin, "milestones": [
         {"milestone": milestone, "proof": sign_parent_proof(config, {
             "purpose": PURPOSE_MILESTONE, "sub": subject, "milestone": milestone,
             "jti": proof_id(subject, milestone), "iat": issued, "exp": issued + PROOF_TTL_SECONDS})}

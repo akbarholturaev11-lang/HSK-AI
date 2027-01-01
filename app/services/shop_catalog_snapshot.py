@@ -60,6 +60,10 @@ class Offer(_Strict):
     tags: Annotated[list[Literal[LEARNING_TAGS]], Field(max_length=8)]
     titles: OfferTitles
     video: OfferVideo | None = None
+    # The product's own photo and public price, for its card on the advice screen. A catalogue
+    # without them stays valid; such a product is only not advised.
+    photo_url: Annotated[str, StringConstraints(max_length=500)] | None = None
+    price_tjs_minor: Annotated[int, Field(ge=1, le=100_000_000)] | None = None
 
     @field_validator("url")
     @classmethod
@@ -105,7 +109,8 @@ async def accept_snapshot(session, token: Any, settings_obj: Any, *, now: dateti
         raise P7Error("snapshot_invalid", 422) from None
     if snapshot.generated_at > now.timestamp() + 60 or len({offer.ref + offer.source for offer in snapshot.offers}) != len(snapshot.offers):
         raise P7Error("snapshot_invalid", 422)
-    if any(offer.video and origin_of(offer.video.url) != config.shop_origin for offer in snapshot.offers):
+    if any(url and origin_of(url) != config.shop_origin for offer in snapshot.offers
+           for url in (offer.video and offer.video.url, offer.photo_url)):
         raise P7Error("snapshot_invalid", 422)
     repo = BotSettingRepository(session)
     await repo.lock_key(SNAPSHOT_KEY)
@@ -138,7 +143,9 @@ async def load_snapshot(session) -> CatalogSnapshot | None:
         return None
     try:
         offers = tuple(SnapshotOffer(product_ref=item["ref"], source=item["source"], available=item["available"] is True,
-                                     url=item["url"], tags=tuple(item.get("tags") or ()), video=_video(item))
+                                     url=item["url"], tags=tuple(item.get("tags") or ()), video=_video(item),
+                                     titles={key: text for key, text in (item.get("titles") or {}).items() if text},
+                                     photo_url=item.get("photo_url"), price_tjs_minor=item.get("price_tjs_minor"))
                        for item in data.get("offers", []))
     except (KeyError, TypeError):
         return None

@@ -5,7 +5,7 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
-from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError
+from pydantic import BaseModel, ConfigDict, Field, StringConstraints, ValidationError, model_validator
 
 from app.repositories.user_repo import UserRepository
 from app.services.course_track_service import CourseTrackError, CourseTrackService
@@ -48,6 +48,15 @@ class CourseTrackSwitchRequest(BaseModel):
     target_track: CourseTrackName
     level: CourseTrackLevel | None = None
     initData: str = Field(default="", max_length=MAX_INIT_DATA_CHARS)
+    # Sent only by the question about a left first lesson: refuse the change with
+    # 409 when anything was finished meanwhile (early-days-retention).
+    only_if_nothing_finished: bool = False
+
+    @model_validator(mode="after")
+    def _condition_names_a_level(self):
+        if self.only_if_nothing_finished and self.level is None:
+            raise ValueError("a level is required")
+        return self
 
 
 async def _payload(request: Request) -> CourseTrackSwitchRequest:
@@ -148,7 +157,10 @@ def create_course_tracks_router(*, session_factory, settings_obj) -> APIRouter:
                 )
                 before_level = str(getattr(user, "level", "") or "")
                 track_service = CourseTrackService(session)
-                if body.target_track == before_track and body.level:
+                if body.only_if_nothing_finished:
+                    result = await track_service.change_level(
+                        user, body.level, only_if_nothing_finished=True)
+                elif body.target_track == before_track and body.level:
                     # Changing a band is explicit; switching versions without a
                     # level always restores the previously saved band/progress.
                     result = await track_service.change_level(user, body.level)
@@ -247,6 +259,8 @@ def create_course_tracks_router(*, session_factory, settings_obj) -> APIRouter:
     async def native_track_switch(request: Request):
         try:
             body = await _payload(request)
+            if body.only_if_nothing_finished:  # Desktop never asks this question.
+                raise CourseTrackRequestError("course_track_request_invalid", status_code=422)
             async with session_factory() as session:
                 context = await DesktopAuthService(
                     session,
@@ -335,7 +349,10 @@ def create_course_tracks_router(*, session_factory, settings_obj) -> APIRouter:
                 track_service = CourseTrackService(session)
                 before_level = str(getattr(actor, "level", "") or "")
                 before_track = track_service.track_for_level(before_level)
-                if body.target_track == before_track and body.level:
+                if body.only_if_nothing_finished:
+                    result = await track_service.change_level(
+                        actor, body.level, only_if_nothing_finished=True)
+                elif body.target_track == before_track and body.level:
                     result = await track_service.change_level(actor, body.level)
                 else:
                     result = await track_service.switch(

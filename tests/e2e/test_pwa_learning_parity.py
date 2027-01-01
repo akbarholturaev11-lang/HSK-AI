@@ -103,7 +103,9 @@ class LearningPage:
             placement = 'lesson_end' if 'placement=lesson_end' in route.request.url else 'screen_center'
             route.fulfill(headers={'X-HSK-PWA-User-ID': str(self.owner_id)}, json={'ok': True, 'ad': {
                 'id': 1, 'title': 'HSK AI', 'media_type': 'photo',
-                'media_url': '/assets/pwa/icon-192.png', 'media_available': True,
+                # A real picture: one that does not load is left out.
+                'media_url': "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='9' height='16'/%3E",
+                'media_available': True,
                 'placement': placement, 'skip_after_seconds': 0,
             } if self.offer_ads else None})
         elif path == '/api/v3/pwa/ad/view':
@@ -346,7 +348,7 @@ def test_existing_ads_two_placements_use_pwa_transport_and_resume_after_close():
                 window.adReturned=0;playLessonEndAd(function(){window.adReturned++});
             }""")
             ad.wait_for(state='visible')
-            assert 'lesson-end' in ad.get_attribute('class')
+            assert ad.locator('.caa-app-sub').is_visible()  # Pro is offered at the end of a lesson only
             ad.locator('.caa-app-x').click()
             page.wait_for_function('window.adReturned === 1')
             page.evaluate('CourseAds.closeCenterAd()')

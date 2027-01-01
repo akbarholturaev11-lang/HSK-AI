@@ -15,6 +15,15 @@ Trenirovka SHALL be the centre tab, with the same look and size as the tabs besi
 - **WHEN** no word is due and no mistake is open
 - **THEN** the cards show no number and still open
 
+### Requirement: A number of waiting words can go down to zero
+
+The number on a card SHALL count only the words that the tool of the card brings back.
+
+#### Scenario: A longer word from a lesson or from Lenta
+
+- **WHEN** a word of two characters is due and the recognition tool asks single characters
+- **THEN** the card of recognition does not count it
+
 ### Requirement: A tool works as before the move
 
 Every tool SHALL behave, count its limit and save its result as it did in its old tab.

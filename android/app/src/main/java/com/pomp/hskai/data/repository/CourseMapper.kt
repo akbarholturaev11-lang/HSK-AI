@@ -34,6 +34,9 @@ import com.pomp.hskai.domain.model.QuestWeek
 import com.pomp.hskai.domain.model.RewardChest
 import com.pomp.hskai.domain.model.TodayTask
 import com.pomp.hskai.domain.model.TodayTaskAccess
+import com.pomp.hskai.domain.model.PathStep
+import com.pomp.hskai.domain.model.PathStepKind
+import com.pomp.hskai.domain.model.PathStepState
 import com.pomp.hskai.domain.model.Training
 
 /** Translates the server payload into domain models without re-deciding access. */
@@ -198,6 +201,12 @@ object CourseMapper {
             homePresence = dto.homePresence,
             friends = dto.friends,
             training = dto.training?.let { Training(it.stories, it.recognition, it.pronunciation, it.mistakes) },
+            // A kind or a state this build does not know is not drawn.
+            pathSteps = dto.pathSteps.mapNotNull { step ->
+                val kind = PathStepKind.entries.find { it.name.equals(step.kind, ignoreCase = true) }
+                val state = PathStepState.entries.find { it.name.equals(step.state, ignoreCase = true) }
+                if (kind == null || state == null) null else PathStep(step.after, kind, state)
+            },
             optin = dto.optin,
             proInBrowser = dto.proInBrowser,
         )

@@ -24,7 +24,7 @@ from app.services.course_gamification_service import CourseGamificationService
 from app.services.course_levels import is_hsk30_level
 from app.services.course_miniapp_analytics_service import CourseMiniAppAnalyticsService
 from app.services.course_miniapp_onboarding_service import CourseMiniAppOnboardingService
-from app.services.course_track_service import CourseTrackService
+from app.services.course_track_service import CourseTrackError, CourseTrackService
 from app.services.hsk30_promo_service import Hsk30PromoService
 from app.services.hsk30_unlock_service import Hsk30UnlockService
 from app.services.course_miniapp_profile_service import (
@@ -39,6 +39,7 @@ from app.services.desktop_course_service import (
     course_v3_lesson_card_count,
 )
 from app.services.course_lesson_plan_service import lesson_plan_for, with_lesson_plan
+from app.services.course_lesson_start_grant import STARTER_ORDER, remember_left_start
 from app.services.course_v3_parts import is_skip_test_part, total_parts
 from app.services import pro_offer
 from app.services.entitlements.lesson_access import LessonAccessService
@@ -142,6 +143,7 @@ class AndroidCourseService(DesktopCourseService):
         learning_loop_capability: str | None = None,
         offer_client: tuple[str, str] | None = None,
         country: str | None = None,
+        path_steps: bool = False,
     ) -> dict:
         """Return Course v3 plus the same server-owned Starter 0 state as Mini App."""
         if widget_request is not None:
@@ -155,6 +157,7 @@ class AndroidCourseService(DesktopCourseService):
         result = await super().course_map(
             access_token,
             timezone_offset_minutes=timezone_offset_minutes,
+            path_steps=path_steps,
         )
         context = await self._context(access_token)
         foundation = await self._foundation_status(context.user)
@@ -177,6 +180,11 @@ class AndroidCourseService(DesktopCourseService):
                 **await course_training_hub.payload(self.session, context.user,
                                                     local_date=result["progress"]["local_date"], site="v3_android_course_map"),
             }
+            steps = self.path and await self.path.payload(
+                result["units"], completed=result["progress"]["completed"],
+                mistakes=result["training"].get("mistakes", 0), site="v3_android_course_map")
+            if steps:
+                result["path_steps"] = steps
         # Reminder asks on the course home; absent leaves the app as it is today.
         optin = await self._optin(context, "v3_android_course_map", course_optin.home)
         if optin is not None:
@@ -250,6 +258,7 @@ class AndroidCourseService(DesktopCourseService):
         *,
         target_track: str,
         level: str | None = None,
+        only_if_nothing_finished: bool = False,
     ) -> dict[str, Any]:
         context = await self._context(access_token)
         user = await self._locked_context_user(context)
@@ -257,7 +266,12 @@ class AndroidCourseService(DesktopCourseService):
         before_track = service.track_for_level(getattr(user, "level", None))
         before_level = str(getattr(user, "level", "") or "")
         current_track = before_track
-        if target_track == current_track and level:
+        if only_if_nothing_finished:
+            try:
+                status = await service.change_level(user, level, only_if_nothing_finished=True)
+            except CourseTrackError as exc:  # The app needs the 409 itself, not a 503.
+                raise DesktopCourseError(exc.code, status_code=exc.status_code) from None
+        elif target_track == current_track and level:
             status = await service.change_level(
                 user,
                 level,
@@ -330,6 +344,10 @@ class AndroidCourseService(DesktopCourseService):
                     client=offer_client[0], country=country)
             raise
         await self._record_lesson_start(user_id=user_id, telegram_id=telegram_id, result=result)
+        if await remember_left_start(self.session, self.settings, user_id=user_id, telegram_id=telegram_id,
+                                     level=str(result.get("level") or ""),
+                                     lesson_order=int(result.get("lesson_order") or 0)):
+            await self.session.commit()
         result = with_android_card_count(result)
         # UIUX-008: only a lesson the learner can complete gets a plan; the
         # helper never raises and returns the unchanged lesson on any failure.
@@ -542,6 +560,12 @@ class AndroidCourseService(DesktopCourseService):
             raise DesktopCourseError("android_foundation_unavailable", status_code=503)
 
         status = await self._foundation_status(context.user)
+        # The app asks for Starter 0 only when its screen opens (FoundationViewModel),
+        # released versions included, so this is the learner's own start.
+        if await remember_left_start(self.session, self.settings, user_id=context.user.id,
+                                     telegram_id=context.user.telegram_id, level="hsk1",
+                                     lesson_order=STARTER_ORDER):
+            await self.session.commit()
         return {
             "ok": True,
             "foundation": foundation,

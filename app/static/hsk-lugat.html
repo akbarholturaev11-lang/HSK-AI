@@ -14,10 +14,10 @@
 })();
 </script>
 <script src="/assets/telegram-web-app.js?v=20261019-1"></script>
-<script src="/course_v3_data/hsk-course-i18n.js?v=20261224-c51b477d6b7a"></script><script src="/course_v3_data/hsk-miniapp-i18n.js?v=20261021-f1bc6deecc67"></script>
+<script src="/course_v3_data/hsk-course-i18n.js?v=20261227-410782cae9ff"></script><script src="/course_v3_data/hsk-miniapp-i18n.js?v=20261021-f1bc6deecc67"></script>
 <script defer src="/audio/words/index.js?v=20261014-offline-1"></script>
 <script defer src="/audio/words/client.js?v=20261014-persist-1"></script>
-<link rel="stylesheet" href="/course_v3_data/design-tokens.css?v=20261005">
+<link rel="stylesheet" href="/course_v3_data/design-tokens.css?v=20261005"><link rel="stylesheet" href="/course_v3_data/hsk-dictionary-writing.css?v=20261229-6d693f4c8ff6"><script defer src="/course_v3_data/hsk-dictionary-writing.js?v=20261229-94c8470c0904"></script>
 <style>
 :root{
   color-scheme:dark;
@@ -338,9 +338,9 @@ html.hsk-embedded .nb-scrim{position:absolute;inset:0;background:#000;opacity:0;
           <button class="audio-btn" id="audio-btn" aria-label="Tinglash">🔊</button>
         </div>
         <div class="meaning" id="detail-meaning"></div>
-        <button class="order-open-btn" id="open-stroke-order" type="button">
-          <span aria-hidden="true">✍️</span><span id="order-open-label">Tartib</span>
-        </button>
+        <div class="write-ways"><button class="order-open-btn" id="open-stroke-order" type="button">
+          <svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14.5a1.5 1.5 0 1 1 2.6 1L4 18.5h3"/></svg>
+        </button><button class="order-open-btn" id="open-writing" type="button"><svg viewBox="0 0 24 24" width="25" height="25" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16zM13.5 6.5l4 4"/></svg></button></div>
         <div class="memo-wrap" id="memo-block"></div>
         <div class="example hidden" id="example-block">
           <div class="usage-pos" id="usage-pos"></div>
@@ -969,7 +969,7 @@ var HanziWriter=function(){"use strict";var t,e,r;const i="undefined"==typeof wi
   var grammarAudioBtn = document.getElementById('grammar-audio-btn');
 
   var orderOpenBtn = document.getElementById('open-stroke-order');
-  var orderOpenLabel = document.getElementById('order-open-label');
+  var writingBtn = document.getElementById('open-writing');
   var strokeModal = document.getElementById('stroke-modal');
   var strokeBackdrop = document.getElementById('stroke-backdrop');
   var closeStrokeBtn = document.getElementById('close-stroke-order');
@@ -1215,7 +1215,7 @@ var HanziWriter=function(){"use strict";var t,e,r;const i="undefined"==typeof wi
     versionFilters.setAttribute('aria-label', t.versionFilter);
     levelFilters.setAttribute('aria-label', t.levelFilter);
     grammarLabel.textContent = t.grammar;
-    orderOpenLabel.textContent = t.order;
+    orderOpenBtn.setAttribute('aria-label', t.order); if(window.HSKDictionaryWriting) writingBtn.setAttribute('aria-label', HSKDictionaryWriting.label(currentLang));
     closeStrokeBtn.setAttribute('aria-label', t.close);
     strokeBackdrop.setAttribute('aria-label', t.close);
     if(currentWriter && strokeDataReady) writerStrokes.textContent = t.strokes(totalStrokes);
@@ -1507,7 +1507,26 @@ var HanziWriter=function(){"use strict";var t,e,r;const i="undefined"==typeof wi
     orderOpenBtn.focus();
   }
 
-  orderOpenBtn.addEventListener('click', openStrokeOrder);
+  orderOpenBtn.addEventListener('click', openStrokeOrder); writingBtn.addEventListener('click', openWriting);
+  /* The lesson's own drawing cards (hsk-dictionary-writing.js); the strokes come from here. */
+  function openWriting(){
+    if(!currentWord || !window.HSKDictionaryWriting) return;
+    detailHeader.inert = detailBody.inert = true;
+    HSKDictionaryWriting.open({
+      zh: currentWord.h, pinyin: currentWord.p, meaning: text(currentWord.m), lang: currentLang, host: viewDetail,
+      strokes: function(ch, ok, no){ loadStrokeData(ch, ok, no, -1); }, speak: speak, failed: writerStatus('failed'),
+      closed: function(){ detailHeader.inert = detailBody.inert = false; writingBtn.focus({preventScroll:true}); }
+    });
+  }
+  // A word opened by the address is drawn before this deferred file has run.
+  document.addEventListener('DOMContentLoaded', function(){ if(currentWord) readyWriting(currentWord); });
+  function closeWriting(){ return !!window.HSKDictionaryWriting && HSKDictionaryWriting.close(); }
+  function readyWriting(word){
+    if(!window.HSKDictionaryWriting) return;
+    writingBtn.hidden = !/[\u4e00-\u9fff]/.test(word.h);
+    writingBtn.setAttribute('aria-label', HSKDictionaryWriting.label(currentLang));
+    HSKDictionaryWriting.load().catch(function(){}); HSKDictionaryWriting.fresh(writingBtn, currentLang);
+  }
   closeStrokeBtn.addEventListener('click', closeStrokeOrder);
   strokeBackdrop.addEventListener('click', closeStrokeOrder);
   document.addEventListener('keydown', function(e){
@@ -1710,7 +1729,7 @@ var HanziWriter=function(){"use strict";var t,e,r;const i="undefined"==typeof wi
 
   function openDetail(word){
     scrollPos = listEl.scrollTop;
-    var keepStrokeOrderOpen = !strokeModal.classList.contains('hidden');
+    closeWriting(); var keepStrokeOrderOpen = !strokeModal.classList.contains('hidden');
     if(currentWriter && (isPlaying || isReshowing)) currentWriter.pauseAnimation();
     currentWord = word;
     detailLevel.textContent = formatDictionaryLevel(word.lv);
@@ -1733,7 +1752,7 @@ var HanziWriter=function(){"use strict";var t,e,r;const i="undefined"==typeof wi
       setPlayIcon();
     }
 
-    renderMemo(word); syncKeep();
+    renderMemo(word); syncKeep(); readyWriting(word);
     renderExample(word);
     renderGrammar(word);
     audioBtn.onclick = function(){ speak(word.h); };
@@ -1834,7 +1853,7 @@ var HanziWriter=function(){"use strict";var t,e,r;const i="undefined"==typeof wi
   }
 
   function handleDictionaryBack(){
-    if(!strokeModal.classList.contains('hidden')){ closeStrokeOrder(); return; }
+    if(closeWriting()) return; if(!strokeModal.classList.contains('hidden')){ closeStrokeOrder(); return; }
     if(sideBySide.matches){ goBackToStudy(); return; } if(!viewDetail.classList.contains('hidden')){ closeDetailView(); return; }
     goBackToStudy();
   }
@@ -1929,7 +1948,7 @@ var HanziWriter=function(){"use strict";var t,e,r;const i="undefined"==typeof wi
     if(!button) return;
     var next = normalizeLang(button.dataset.lang);
     if(!next || next === currentLang) return;
-    currentLang = next;
+    closeWriting(); currentLang = next;
     localStorage.setItem('hsk_all_current_lang_v3', currentLang);
     params.set('lang', currentLang);
     history.replaceState(null, '', location.pathname + '?' + params.toString());

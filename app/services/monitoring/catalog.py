@@ -156,6 +156,8 @@ CLIENT_SITES = frozenset({
     "friends",
     # Lenta: its requests, and the video itself
     "stories", "stories_media",
+    # ads: their requests, a picture or a film that did not come, a product's own screen and its choice
+    "ads", "ads_media", "shop_scene", "shop_advice",
     # an answer of the learner feedback that never arrived
     "feedback",
     # Mini App onboarding (mirrors the Inbox technical explanation codes)

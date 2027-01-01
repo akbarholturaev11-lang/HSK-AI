@@ -310,7 +310,7 @@
     $("#upov").classList.add("on");
     $("#upov").scrollTop = 0;
     attach(ref);
-    root.loadLatestRating().then(function () { return indexOf(ref); }, function () { return -1; }).then(function (at) {
+    root.loadLatestRating(true).then(function () { return indexOf(ref); }, function () { return -1; }).then(function (at) {
       if (person !== ref || !layerOpen("upov")) return;
       if (at >= 0) root.openRatingUser(at, "rating");
       else if ($("#upov-rest")) $("#upov-rest").remove();

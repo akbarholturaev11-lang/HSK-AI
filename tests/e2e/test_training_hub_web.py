@@ -147,6 +147,11 @@ def test_the_six_cards_fit_one_screen(course, width, theme):
         cut = page.locator(card).evaluate("""e => [...e.querySelectorAll('strong,span:not(.tn-orb):not(.v8-home-orb)')]
             .filter(t => t.scrollWidth > t.clientWidth + 1 && getComputedStyle(t).display !== 'inline').map(t => t.textContent)""")
         assert cut == [], card
+        # No drawing over a word, and the button of the call keeps its height beside two lines of text.
+        assert page.locator(card).evaluate("""e => { const at = s => e.querySelector(s)?.getBoundingClientRect(), a = document.createRange(), p = at('.tn-pic,.tn-go');
+            a.selectNodeContents(e.querySelector('strong')); const t = a.getBoundingClientRect();
+            return t.right <= p.left || p.right <= t.left || t.bottom <= p.top }"""), card
+    assert page.locator(".tn-go").bounding_box()["height"] == 36
     assert last <= nav_top, "nothing is under the tab bar"
     it.shot(f"hub-{width}-{theme}")
     it.tab("stories")

@@ -79,6 +79,8 @@ html.hsk-web #s-course.on>.pwa-initial-shell>*{display:none}
 .cl .node:focus-visible{outline:3px solid var(--cl-ink);outline-offset:8px}
 .cl .node.chest,.cl .node.boss{--s:calc(var(--d)*.84);font-size:calc(var(--d)*.4);border-color:var(--cl-gold);background:var(--cl-next);color:var(--cl-next-ink)}
 .cl .node.boss{cursor:default}
+.cl .node.step{--s:max(44px,calc(var(--d)*.84));width:var(--s);height:var(--s);margin:0;border-radius:32%;border-color:var(--cl-plate);background:var(--b);color:var(--i);font-size:calc(var(--s)*.44)}
+.cl .node.step.next{border-color:var(--cl-lock-line);background:var(--cl-lock);color:var(--cl-lock-ink)}
 .cl .node.chest.ready{background:var(--cl-gold);color:#302706}
 .cl-zh{font-family:var(--hsk-font-cjk);font-weight:700;line-height:1.08;white-space:pre;font-size:calc(var(--s)*.34)}
 [data-len="1"]>.cl-zh{font-size:calc(var(--s)*.44)}

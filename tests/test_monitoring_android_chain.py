@@ -34,6 +34,7 @@ class AndroidMonitoringChainTests(unittest.IsolatedAsyncioTestCase):
         ("friends", "api_5xx", "friends"),
         ("story_series", "save_unconfirmed", "stories"),
         ("feedback", "save_unconfirmed", "feedback"),
+        ("course_ads", "load_failed", "shop_scene"),
         ("checkout_payments", "api_5xx", "payment"),
         ("subscription_entries", "api_5xx", "subscription"),
     )

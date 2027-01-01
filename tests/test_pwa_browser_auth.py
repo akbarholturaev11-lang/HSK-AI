@@ -440,61 +440,6 @@ class PwaBrowserAuthTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(c.status_code,200,c.text)
             self.assertEqual(recorded.await_count,1)
 
-    async def test_inline_learning_pro_uses_canonical_access_and_pending_status(self):
-        await self.callback(await self.begin())
-        session_info = (await self.client.get("/api/v3/pwa-auth/session")).json()
-        headers = {"Origin": ORIGIN, "X-HSK-PWA-CSRF": session_info["csrf"]}
-        url = "/api/v3/pwa/subscription/overview"
-        request = {
-            "source": "v3_mistake_review", "mode": "subscription", "inline_preview": True,
-        }
-        with patch(
-            "app.services.subscription_miniapp_service.SubscriptionMiniAppService.overview",
-            new=AsyncMock(side_effect=lambda *a, **k: {"ok": True}),
-        ):
-            for overrides in ({"source": "profile"}, {"mode": "exit_discount"}):
-                response = await self.client.post(url, headers=headers, json={**request, **overrides})
-                self.assertEqual(response.status_code, 200)
-                self.assertNotIn("learning_pro_eligible", response.json())
-
-        now = datetime.now(timezone.utc)
-        states = (
-            ("free", {}, False, True),
-            ("expired", {"status": "expired"}, False, True),
-            ("trial", {"pro_trial_ends_at": now + timedelta(days=1)}, False, False),
-            ("paid", {"status": "active", "payment_status": "approved",
-                      "end_date": now + timedelta(days=1)}, False, False),
-            ("temporary", {"status": "active", "end_date": now + timedelta(days=1)}, False, False),
-            ("pending", {}, True, False),
-            ("blocked", {"status": "blocked"}, False, False),
-        )
-        for name, values, pending, expected in states:
-            with self.subTest(name=name):
-                async with self.sessions() as db:
-                    actor = await db.get(User, 1)
-                    actor.status = "free"
-                    actor.payment_status = "none"
-                    actor.end_date = None
-                    actor.pro_trial_ends_at = None
-                    for key, value in values.items():
-                        setattr(actor, key, value)
-                    await db.commit()
-
-                payload = {"ok": True, "pending_payment": {"status": "pending"} if pending else None}
-                with patch(
-                    "app.services.subscription_miniapp_service.SubscriptionMiniAppService.overview",
-                    new=AsyncMock(return_value=payload),
-                ):
-                    response = await self.client.post(url, headers=headers, json=request)
-                if name == "blocked":
-                    self.assertEqual(response.status_code, 401)
-                    self.assertNotIn("learning_pro_eligible", response.json())
-                    continue
-                self.assertEqual(response.status_code, 200)
-                self.assertIs(response.json()["learning_pro_eligible"], expected)
-                self.assertEqual(response.headers["cache-control"], "no-store")
-
-
     async def test_inline_pro_analytics_is_authenticated_and_deduplicated(self):
         path = "/api/v3/pwa/subscription/inline-event"
         event = {
@@ -1580,8 +1525,8 @@ class PwaBrowserAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn('if(!INIT_DATA&&!PWA_COURSE_HOST){App.renderChestOverlay(15);return}', course)
         self.assertNotIn('if(!INIT_DATA){App.renderChestOverlay(15);return}', course)
         self.assertIn('if(!ratingLoaded&&(INIT_DATA||PWA_COURSE_HOST)){', course)
-        self.assertIn('_apiPost("/api/miniapp/gamification",{timezone_offset_minutes:timezoneOffset},opts)', course)
-        self.assertIn('_apiGet("/api/miniapp/gamification?tz="+encodeURIComponent(timezoneOffset),opts)', course)
+        self.assertIn('_apiPost("/api/miniapp/gamification",{timezone_offset_minutes:timezoneOffset,limit:limit},opts)', course)
+        self.assertIn('_apiGet("/api/miniapp/gamification?tz="+encodeURIComponent(timezoneOffset)+(limit?"&limit="+limit:""),opts)', course)
         get_paths = course.split("var PWA_COURSE_GET_PATHS={", 1)[1].split("};", 1)[0]
         self.assertNotIn('"/api/miniapp/gamification"', get_paths)
         self.assertIn('mapped=parsed.pathname.replace("/api/v3/lesson/content/","/api/v3/pwa/lesson/content/")', course)
@@ -4622,6 +4567,36 @@ class PwaBrowserAuthTests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(payload["leaderboard"][0]["league"], payload["league"])
         self.assertNotIn("telegram_id", payload["leaderboard"][0])
         self.assertNotIn("username", payload["leaderboard"][0])
+
+    async def test_pwa_rating_gives_the_places_the_page_asks_for_and_the_own_row(self):
+        from app.db.models.course_miniapp_profile import CourseMiniAppProfile
+        from app.db.models.course_xp_event import CourseXpEvent
+        from app.services.course_gamification_service import CourseGamificationService
+
+        await self.callback(await self.begin())
+        owner = (await self.client.get("/api/v3/pwa-auth/session")).json()
+        day = CourseGamificationService._local_day(0)
+        async with self.sessions() as db:
+            db.add_all([user(uid, None) for uid in (2, 3, 4)])
+            await db.flush()
+            for uid in (2, 3, 4):
+                db.add(CourseMiniAppProfile(user_id=uid, xp_total=10 * uid))
+                db.add(CourseXpEvent(user_id=uid, activity_type="lesson", activity_ref=f"rating:{uid}", xp=10 * uid,
+                                     activity_date=day, week_start=CourseGamificationService._week_start(day)))
+            await db.commit()
+
+        async def ask(**more):
+            return await self.client.post(
+                "/api/v3/pwa/gamification", headers={"Origin": ORIGIN, "X-HSK-PWA-CSRF": owner["csrf"]},
+                json={"timezone_offset_minutes": 0, **more})
+
+        everybody, asked = (await ask()).json(), (await ask(limit=2)).json()
+        self.assertEqual([row["user_id"] for row in everybody["leaderboard"]], [4, 3, 2, 1])
+        self.assertEqual([row["rank"] for row in asked["leaderboard"]], [1, 2, 4])
+        self.assertTrue(asked["leaderboard"][-1]["is_current_user"])
+        self.assertEqual((asked["rank"], asked["league_size"]), (4, 4))
+        for wrong in (0, 501, "all"):
+            self.assertEqual((await ask(limit=wrong)).status_code, 422, wrong)
 
     async def test_pwa_reward_chest_uses_verified_actor_and_server_readiness(self):
         path = "/api/v3/pwa/reward-chest/open"

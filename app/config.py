@@ -198,6 +198,9 @@ class Settings(BaseSettings):
     COURSE_WRITING_CARDS_ALLOWLIST: str = ""
     # Which kinds of them: one can be taken out without the others.
     COURSE_WRITING_CARDS_KINDS: str = "trace,recall,type,blocks"
+    # The learner's word list in the Profile. On = every learner; off = only the
+    # treatment group while the Learning Loop experiment runs.
+    COURSE_WORD_LIST_ENABLED: bool = False
     # The streak after a break, after 50 days and after a long pause, and its
     # window (openspec/changes/course-streak-journey). On = open to every learner.
     # While off, only the listed comma-separated user IDs have it.
@@ -224,6 +227,11 @@ class Settings(BaseSettings):
     COURSE_STORIES_ALLOWLIST: str = ""
     # Where the videos of Lenta are, without the last slash. Empty = there is no series yet.
     COURSE_STORIES_MEDIA_URL: str = ""
+    # Exercises, videos and AI calls between the lessons of the course path and a video
+    # in the daily plan (openspec/changes/course-path-steps). On = open to every learner
+    # who has Lenta and Trenirovka. While off, only the listed user IDs have them.
+    COURSE_PATH_STEPS_ENABLED: bool = False
+    COURSE_PATH_STEPS_ALLOWLIST: str = ""
     # Pro offer doors (app/services/pro_offer.py), comma-separated names. Empty =
     # every client keeps its previous Pro windows. Listed comma-separated user
     # IDs have every door while it is still closed for the others. `play_button` is
@@ -235,6 +243,15 @@ class Settings(BaseSettings):
     # On = open to every learner. While off, only the listed user IDs have it.
     COURSE_REMINDER_OPTIN_ENABLED: bool = False
     COURSE_REMINDER_OPTIN_ALLOWLIST: str = ""
+    # A first lesson that was left (openspec/changes/early-days-retention): the
+    # Smart text about it and one question on the return. On = open to every
+    # learner. While off, only the listed comma-separated user IDs have them.
+    COURSE_FIRST_LESSON_RETURN_ENABLED: bool = False
+    COURSE_FIRST_LESSON_RETURN_ALLOWLIST: str = ""
+    # The goal for the new year, 27 December to 31 January (same change). On =
+    # open to every learner. While off, only the listed user IDs have it.
+    COURSE_YEAR_GOAL_ENABLED: bool = False
+    COURSE_YEAR_GOAL_ALLOWLIST: str = ""
     # SHA-256 fingerprints (AA:BB:…, comma-separated) of the certificates that
     # sign the published Android app. They let the app open /i/<code> itself.
     # Public, not a secret: the release workflow's RELEASE_CERT_SHA256. If Play
@@ -343,6 +360,10 @@ class Settings(BaseSettings):
     # Trusted proxy header that carries the server-side IP country (e.g. a
     # CDN header). Blank means unknown country, so TJ-only features stay off.
     SHOP_P7_COUNTRY_HEADER: str = ""
+    # users.id of the accounts that try a product's screen for real after every
+    # lesson: from any country, with Pro, without the pauses, after one mistake and
+    # while the Shop policy is off. The catalogue and the mistake stay real. Blank = nobody.
+    SHOP_ADVICE_TRIAL_IDS: str = ""
     # Optional Android FCM delivery. With a blank project ID, Telegram and the
     # Android WorkManager status fallback continue without Firebase.
     ANDROID_FCM_PROJECT_ID: str = ""

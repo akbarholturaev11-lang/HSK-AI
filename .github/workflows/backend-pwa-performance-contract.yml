@@ -189,6 +189,10 @@ jobs:
         run: |
           python -m pytest -q tests/e2e/test_pwa_course_runtime_delivery.py
           PWA_E2E_ENGINE=webkit python -m pytest -q tests/e2e/test_pwa_course_runtime_delivery.py
+      - name: Verify Shop Telegram callback recovery and bound-browser completion
+        run: |
+          python -m pytest -q tests/e2e/test_shop_telegram_return.py
+          PWA_E2E_ENGINE=webkit python -m pytest -q tests/e2e/test_shop_telegram_return.py
       # These two play the server's own rules, so they need the backend's dependencies.
       - name: Verify the reminder and widget asks in both web engines
         run: |

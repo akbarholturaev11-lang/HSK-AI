@@ -13,7 +13,7 @@ import unittest
 from uuid import uuid4
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
-from unittest.mock import patch
+from unittest.mock import AsyncMock, patch
 
 import httpx
 import jwt
@@ -335,11 +335,13 @@ class CatalogSnapshotTests(P7DatabaseTests):
             await self.accept(snapshot_token(revision="r0", generated_at=int((NOW - timedelta(hours=2)).timestamp())))
         self.assertEqual(raised.exception.code, "snapshot_stale")
         newer = snapshot_token(revision="r2", generated_at=int((NOW - timedelta(minutes=1)).timestamp()),
-                               offers=[offer(video=VIDEO, titles={"ru": "Тетрадь", "tj": "Дафтар"}), offer("board", source="china_preorder", available=False)])
+                               offers=[offer(video=VIDEO, titles={"ru": "Тетрадь", "tj": "Дафтар"}, photo_url=f"{SHOP_ORIGIN}/i/a.webp", price_tjs_minor=2500), offer("board", source="china_preorder", available=False)])
         self.assertEqual((await self.accept(newer))["offers"], 2)
         async with self.sessions() as db:
             snapshot = await load_snapshot(db)
         self.assertEqual((snapshot.revision, len(snapshot.offers)), ("r2", 2))
+        # The photo and the price are optional: today's catalogue has neither.
+        self.assertEqual([(offer.photo_url, offer.price_tjs_minor) for offer in snapshot.offers], [(f"{SHOP_ORIGIN}/i/a.webp", 2500), (None, None)])
         self.assertEqual([offer.video and (offer.video.url, offer.video.languages) for offer in snapshot.offers],
                          [(VIDEO["url"], ("ru", "tj")), None])
         decision = decide(ShopRecommendationPolicy(enabled=True), now=NOW, country="TJ", snapshot=snapshot,
@@ -359,6 +361,9 @@ class CatalogSnapshotTests(P7DatabaseTests):
                      {"url": "https://other.example.test/v/a.mp4"}, {"url": "http://shop.example.test/v/a.mp4"},
                      {"duration_seconds": 4}, {"duration_seconds": 121}, {"languages": []}, {"languages": ["en"]},
                      {"extra": 1})),
+                 *((snapshot_token(offers=[offer(**change)]), "snapshot_invalid") for change in (
+                     {"photo_url": "https://other.example.test/a.webp"}, {"photo_url": "http://shop.example.test/a.webp"},
+                     {"price_tjs_minor": 0}, {"price_tjs_minor": "2500"}, {"price_tjs_minor": 25.5})),
                  (snapshot_token(generated_at=int((NOW + timedelta(hours=1)).timestamp())), "snapshot_invalid"),
                  ("x" * 300_000, "p7_token_invalid")]
         for token, code in cases:
@@ -376,7 +381,9 @@ class LearnerRouterTests(P7DatabaseTests):
     async def asyncSetUp(self):
         await super().asyncSetUp()
         app = FastAPI()
-        app.include_router(shop_learner.create_shop_learner_router(session_factory=self.sessions, settings_obj=settings()))
+        self.bot = SimpleNamespace(send_message=AsyncMock())
+        app.include_router(shop_learner.create_shop_learner_router(
+            session_factory=self.sessions, settings_obj=settings(), bot=self.bot, admin_ids=[71, 72]))
         self.client = httpx.AsyncClient(transport=httpx.ASGITransport(app=app), base_url=PARENT_ORIGIN)
 
     async def asyncTearDown(self):
@@ -421,6 +428,35 @@ class LearnerRouterTests(P7DatabaseTests):
         wrong = await self.client.post("/api/shop/p7/catalog-snapshot", content="snapshot=x",
                                        headers={"Content-Type": "application/x-www-form-urlencoded"})
         self.assertEqual(wrong.status_code, 415)
+
+    async def test_owner_notices_reach_the_owners_telegram_once(self):
+        def notices(*items, **over):
+            return {"notices": shop_token(purpose="owner_notices", jti=uuid4().hex, notices=list(items), **over)}
+
+        path, order = "/api/shop/p7/owner-notices", {"ref": "ord_1", "text": "Янги буюртма: HSK-1"}
+        self.bot.send_message.side_effect = RuntimeError("chat closed")
+        lost = await self.client.post(path, json=notices(order))
+        self.assertEqual((lost.status_code, lost.json()["error"]), (503, "shop_unavailable"))
+
+        # One closed chat does not silence the other admin, and the retry is told.
+        self.bot.send_message.reset_mock()
+        self.bot.send_message.side_effect = [RuntimeError("chat closed"), None]
+        self.assertEqual((await self.client.post(path, json=notices(order))).json(), {"ok": True, "status": "told"})
+        self.assertEqual([call.kwargs["chat_id"] for call in self.bot.send_message.await_args_list], [71, 72])
+        self.bot.send_message.reset_mock(side_effect=True)
+        self.assertEqual((await self.client.post(path, json=notices(order))).json()["status"], "known")
+        self.bot.send_message.assert_not_awaited()
+
+        # Only the new line of a mixed list, and no markup of the Shop's own.
+        self.assertEqual((await self.client.post(path, json=notices(order, {"ref": "sup_1", "text": "<b>Савол</b>"}))).status_code, 200)
+        text = self.bot.send_message.await_args.kwargs["text"]
+        self.assertIn("&lt;b&gt;Савол&lt;/b&gt;", text)
+        self.assertNotIn("HSK-1", text)
+
+        for bad, code in ((notices(order, key=PARENT_KEY), 400), ({"notices": shop_token(notices=[order])}, 400), (notices(), 422),
+                          (notices({**order, "buyer": "x"}), 422), (notices({"ref": "a b", "text": "x"}), 422)):
+            self.assertEqual((await self.client.post(path, json=bad)).status_code, code)
+        self.assertEqual(self.bot.send_message.await_count, 2)
 
     async def test_milestones_route_uses_the_trusted_country_header(self):
         await self.put(shop_milestones.MILESTONE_POLICY_KEY, MilestoneProofTests.POLICY)

@@ -1,4 +1,8 @@
-"""Treatment-only descriptive evidence; never a knowledge outcome or reward.
+"""Descriptive evidence of a learner's words; never a knowledge outcome or reward.
+
+With ``COURSE_WORD_LIST_ENABLED`` the Profile list is every learner's. Without
+it the list belongs to the treatment group of a running Learning Loop, as does
+the collection a lesson's result shows.
 
 Reads are bounded and do not write history. Word claims require an exact
 source-bound word task; sentence/mission success cannot certify its words.
@@ -192,21 +196,24 @@ def _mode_projection(facts, due_on, today):
 
 
 class CourseKnowledgeCollectionService:
-    def __init__(self, session, *, mode_cache, now=None):
-        self.session, self.mode_cache = session, mode_cache
+    def __init__(self, session, *, mode_cache, now=None, for_everyone=False):
+        self.session, self.mode_cache, self.for_everyone = session, mode_cache, for_everyone is True
         self.now = now or (lambda: datetime.now(timezone.utc))
 
     async def project(self, user, *, capability, after=None, limit=20, _confirmed_level=None):
         if not has_capability(capability) or resolve_state(user) == EntitlementState.BLOCKED:
             return dict(BASE)
-        loop = CourseLearningLoopService(self.session)
-        sample = await self.mode_cache.get(self.session)
-        if (not self.mode_cache.fresh(sample) or sample[2] is None
-                or sample[2].for_time(_utc(self.now())).mode != "ab" or sample[2].veto):
-            return dict(BASE)
-        assignment, invalid = await loop._assignment(user.id)
-        if invalid or assignment is None or assignment.arm != "treatment" or assignment.activated_at != sample[2].activated_at:
-            return dict(BASE)
+        sample = since = None
+        if not self.for_everyone:
+            sample = await self.mode_cache.get(self.session)
+            if (not self.mode_cache.fresh(sample) or sample[2] is None
+                    or sample[2].for_time(_utc(self.now())).mode != "ab" or sample[2].veto):
+                return dict(BASE)
+            assignment, invalid = await CourseLearningLoopService(self.session)._assignment(user.id)
+            if (invalid or assignment is None or assignment.arm != "treatment"
+                    or assignment.activated_at != sample[2].activated_at):
+                return dict(BASE)
+            since = assignment.ab_enrolled_at
         # Only the internal confirmed-result reader supplies the original band
         # after an authoritative completion advanced the account. The public
         # collection body forbids every level/identity override.
@@ -266,7 +273,7 @@ class CourseKnowledgeCollectionService:
             func.substr(Event.payload_json, 1, 4097).label("payload_json")).where(Event.user_id == user.id,
             Event.source == RUN_SOURCE, Event.event_name == "learning_loop_receipt_answered",
             Event.payload_json.contains('"collection":'),
-            Event.created_at >= assignment.ab_enrolled_at, Event.created_at <= now)
+            *(() if since is None else (Event.created_at >= since,)), Event.created_at <= now)
             .order_by(Event.created_at.desc(), Event.id.desc()).limit(FACT_LIMIT + 1))).all())
         facts = {}
         invalid_facts = False
@@ -314,7 +321,7 @@ class CourseKnowledgeCollectionService:
             value["unassessed_exposed_words"] = len(items) - value["assessed_words"]
         level_coverage["denominator_complete"] = level_coverage["vocabulary_words"] == level_vocabulary_total
         page = [item for item in items if after is None or item["zh"] > after][:limit + 1]
-        if not self.mode_cache.fresh(sample):
+        if not self.for_everyone and not self.mode_cache.fresh(sample):
             return dict(BASE)
         return {"ok": True, "enabled": True, "collection": {
             "scope": {"level": level, "levels": levels,

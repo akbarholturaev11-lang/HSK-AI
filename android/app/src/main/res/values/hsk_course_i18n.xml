@@ -247,6 +247,10 @@
     <string name="hsk_course_download_page_windows_security_title" formatted="false">Birinchi ochishda ogohlantirish chiqishi mumkin</string>
     <string name="hsk_course_download_page_windows_title" formatted="false">Windows uchun HSK AI</string>
     <string name="hsk_course_finish_prev" formatted="false">Avvalgi darsni tugating</string>
+    <string name="hsk_course_first_return_easier" formatted="false">Osonroq bo\'lsin</string>
+    <string name="hsk_course_first_return_go" formatted="false">Davom etaman</string>
+    <string name="hsk_course_first_return_harder" formatted="false">Men buni bilaman</string>
+    <string name="hsk_course_first_return_title" formatted="false">Davom etamizmi?</string>
     <string name="hsk_course_foundation_guided_repair_body" formatted="false">To\'g\'ri javobni ko\'ring va o\'zingiz tasdiqlang.</string>
     <string name="hsk_course_foundation_internet_retry" formatted="false">Internetni tekshiring va qayta yuklang.</string>
     <string name="hsk_course_foundation_natural_pronunciation" formatted="false">tabiiy talaffuzi</string>
@@ -364,8 +368,6 @@
     <string name="hsk_course_learning_loop_words_seen" formatted="false">Ko‘rgan so‘zlaringiz</string>
     <string name="hsk_course_learning_loop_words_title" formatted="false">So‘zlarim</string>
     <string name="hsk_course_learning_loop_your_turn" formatted="false">Sizning navbatingiz</string>
-    <string name="hsk_course_learning_pro_lesson" formatted="false">Pro bilan HSK darslarini davom ettiring.</string>
-    <string name="hsk_course_learning_pro_mistakes" formatted="false">Pro bilan xatolaringiz ustida yana mashq qiling.</string>
     <string name="hsk_course_learning_result_continue" formatted="false">O‘qishni davom ettirish</string>
     <string name="hsk_course_learning_result_next_hint" formatted="false">Keyingi mashqni bugungi rejadan toping.</string>
     <string name="hsk_course_learning_result_review" formatted="false">Takrorlash uchun</string>
@@ -417,6 +419,36 @@
     <string name="hsk_course_level_up_opened" formatted="false">ochildi</string>
     <string name="hsk_course_level_up_xp_h" formatted="false">5-daraja!</string>
     <string name="hsk_course_level_up_xp_p" formatted="false">Zo\'r! Yangi daraja — yangi imkoniyatlar.</string>
+    <string name="hsk_course_limit_pro_ask_lines" formatted="false">AI\'ga ko\'proq savol berish|So\'z va gaplarni tushuntirish|Yangi qismlar cheksiz</string>
+    <string name="hsk_course_limit_pro_ask_text" formatted="false">Pro bilan so\'rashda davom eting</string>
+    <string name="hsk_course_limit_pro_ask_title" formatted="false">AI savollari tugadi</string>
+    <string name="hsk_course_limit_pro_crown_lines" formatted="false">Cheksiz darslar|Xatolar ustida cheksiz mashq|Reklamasiz o\'rganish</string>
+    <string name="hsk_course_limit_pro_crown_text" formatted="false">Pro bilan istagancha o\'rganing</string>
+    <string name="hsk_course_limit_pro_crown_title" formatted="false">Kunlik limitsiz darslar</string>
+    <string name="hsk_course_limit_pro_lesson_lines" formatted="false">Cheksiz darslar|Xatolar ustida cheksiz mashq|Reklamasiz o\'rganish</string>
+    <string name="hsk_course_limit_pro_lesson_text" formatted="false">Pro bilan hozir davom eting</string>
+    <string name="hsk_course_limit_pro_lesson_title" formatted="false">Bugungi darslar tugadi</string>
+    <string name="hsk_course_limit_pro_memorize_lines" formatted="false">So\'z yodlash cheksiz|So\'zlarni cheksiz takrorlash|Ieroglif tanish cheksiz</string>
+    <string name="hsk_course_limit_pro_memorize_text" formatted="false">Pro bilan yana mashq qiling</string>
+    <string name="hsk_course_limit_pro_memorize_title" formatted="false">Yodlash mashqi tugadi</string>
+    <string name="hsk_course_limit_pro_mistakes_lines" formatted="false">Xatolar ustida cheksiz mashq|Qiyin so\'zlarni takrorlash|HSK testlari cheksiz</string>
+    <string name="hsk_course_limit_pro_mistakes_text" formatted="false">Pro bilan xatolar ustida ishlang</string>
+    <string name="hsk_course_limit_pro_mistakes_title" formatted="false">Bepul urinish tugadi</string>
+    <string name="hsk_course_limit_pro_pronunciation_lines" formatted="false">Talaffuz mashqlari cheksiz|Ohanglar ustida ishlash|Har kuni AI bilan jonli suhbat</string>
+    <string name="hsk_course_limit_pro_pronunciation_text" formatted="false">Pro bilan yana mashq qiling</string>
+    <string name="hsk_course_limit_pro_pronunciation_title" formatted="false">Talaffuz mashqi tugadi</string>
+    <string name="hsk_course_limit_pro_recognition_lines" formatted="false">Ieroglif tanish cheksiz|So\'zlarni cheksiz takrorlash|Xatolar ustida cheksiz mashq</string>
+    <string name="hsk_course_limit_pro_recognition_text" formatted="false">Pro bilan yana mashq qiling</string>
+    <string name="hsk_course_limit_pro_recognition_title" formatted="false">Ieroglif mashqi tugadi</string>
+    <string name="hsk_course_limit_pro_story_lines" formatted="false">Yangi qismlar cheksiz|Serialni kutmasdan ko\'rish|AI\'ga ko\'proq savol berish</string>
+    <string name="hsk_course_limit_pro_story_text" formatted="false">Davomini Pro bilan hozir ko\'ring</string>
+    <string name="hsk_course_limit_pro_story_title" formatted="false">Bugungi qismlar tugadi</string>
+    <string name="hsk_course_limit_pro_test_lines" formatted="false">HSK testlari cheksiz|Xatolar ustida cheksiz mashq|Cheksiz darslar</string>
+    <string name="hsk_course_limit_pro_test_text" formatted="false">Pro bilan yana test ishlang</string>
+    <string name="hsk_course_limit_pro_test_title" formatted="false">Bepul test tugadi</string>
+    <string name="hsk_course_limit_pro_voice_lines" formatted="false">Har kuni AI bilan jonli suhbat|Xitoycha gapirish va tinglash|Talaffuz mashqlari cheksiz</string>
+    <string name="hsk_course_limit_pro_voice_text" formatted="false">Pro bilan yana gaplashing</string>
+    <string name="hsk_course_limit_pro_voice_title" formatted="false">Bepul suhbat tugadi</string>
     <string name="hsk_course_listen" formatted="false">Tinglash</string>
     <string name="hsk_course_locked_lesson" formatted="false">Bu dars HSK AI Pro\'da</string>
     <string name="hsk_course_mashq_sub" formatted="false">Mustahkamlash va sinash</string>
@@ -895,6 +927,9 @@
     <string name="hsk_course_say" formatted="false">Talaffuz qiling</string>
     <string name="hsk_course_sheet_close_label" formatted="false">Yopish</string>
     <string name="hsk_course_sheet_dialog_label" formatted="false">HSK AI oynasi</string>
+    <string name="hsk_course_shop_advice_later" formatted="false">Keyinroq</string>
+    <string name="hsk_course_shop_advice_preorder" formatted="false">Buyurtma bilan keladi</string>
+    <string name="hsk_course_shop_advice_price" formatted="false">{n} somoniy</string>
     <string name="hsk_course_stage" formatted="false">bosqich</string>
     <string name="hsk_course_stories_again" formatted="false">Ko\'rganlarimni takrorlash</string>
     <string name="hsk_course_stories_ai_failed" formatted="false">AI javob bermadi. Savolni qayta yuboring.</string>
@@ -917,7 +952,6 @@
     <string name="hsk_course_stories_part" formatted="false">Qism</string>
     <string name="hsk_course_stories_pinyin" formatted="false">Pinyin</string>
     <string name="hsk_course_stories_play" formatted="false">Ijro yoki pauza</string>
-    <string name="hsk_course_stories_pro" formatted="false">Pro bilan hozir ko\'rish</string>
     <string name="hsk_course_stories_remember" formatted="false">Eslab qolishga yordam ber</string>
     <string name="hsk_course_stories_removed" formatted="false">Lug\'atdan olindi</string>
     <string name="hsk_course_stories_save" formatted="false">Lug\'atga saqlash</string>
@@ -1389,5 +1423,10 @@
     <string name="hsk_course_writer_loading" formatted="false">Yuklanmoqda...</string>
     <string name="hsk_course_wrong" formatted="false">Noto\'g\'ri</string>
     <string name="hsk_course_xp" formatted="false">XP</string>
+    <string name="hsk_course_year_goal_card" formatted="false">{year}-yilda kuniga {n} daqiqa xitoy tili</string>
+    <string name="hsk_course_year_goal_minutes" formatted="false">{n} daqiqa</string>
+    <string name="hsk_course_year_goal_next" formatted="false">Davom etamiz</string>
+    <string name="hsk_course_year_goal_promise" formatted="false">Va\'da beraman</string>
+    <string name="hsk_course_year_goal_title" formatted="false">{year}-yil uchun maqsad?</string>
     <string name="hsk_course_you" formatted="false">Siz</string>
 </resources>

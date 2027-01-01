@@ -1,0 +1,16 @@
+Stroke data of Chinese characters (assets/strokes/*.json)
+
+Source: hanzi-writer-data 2.0.1, https://github.com/chanind/hanzi-writer-data,
+which takes it from Make Me a Hanzi, https://github.com/skishore/makemeahanzi.
+The shapes are derived from the fonts AR PL KaitiM GB and AR PL UKai,
+Copyright (C) 1999 Arphic Technology Co., Ltd.
+
+License: Arphic Public License. The full text is in ARPHICPL.TXT beside this file.
+
+Changes made by HSK AI on 2026-09-20: only a part of the characters was kept, each
+in a file named by its Unicode number, and the "radStrokes" field was removed.
+"strokes" and "medians" are as in the source.
+
+The changed files are freely available under the same license:
+https://github.com/akbarholturaev11-lang/HSK-AI/tree/main/android/app/src/main/assets/strokes
+There is no warranty.

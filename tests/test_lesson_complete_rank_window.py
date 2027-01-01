@@ -12,6 +12,7 @@ import json
 import os
 import unittest
 from datetime import datetime, timedelta, timezone
+from types import SimpleNamespace
 from unittest.mock import patch
 from uuid import uuid4
 
@@ -139,6 +140,32 @@ class RankWindowChecks:
                     self.assertEqual(new_rows, old_rows)
             if size > 1:
                 self.assertLess(old_after, size, "the learner climbed past tied learners")
+
+    async def web_board(self, **query):
+        """The rating as the Mini App page of the learner gets it."""
+        request = SimpleNamespace(headers={"X-Telegram-Init-Data": "signed"}, query_params={"tz": "0", **query})
+        with patch.object(main, "async_session_maker", self.sessions), \
+             patch.object(main, "extract_verified_webapp_user_id", lambda *_: 50_000 + TARGET):
+            return await main.miniapp_gamification(request)
+
+    async def test_the_web_page_gets_the_places_it_asks_for_and_the_own_row(self):
+        for size in (5, 500):
+            await self.league(size)
+            everybody, asked = await self.web_board(), await self.web_board(limit="50")
+            with self.subTest(size=size):
+                rows = everybody["leaderboard"]
+                self.assertEqual([row["rank"] for row in rows], list(range(1, size + 1)))
+                self.assertEqual(asked["leaderboard"],
+                                 [row for row in rows if row["rank"] <= 50 or row["is_current_user"]])
+                self.assertEqual((asked["rank"], asked["league_size"]), (everybody["rank"], size))
+        # The learner stands far below the last place asked for, and still has their row with the real place.
+        self.assertGreater(asked["rank"], 51)
+        self.assertEqual(len(asked["leaderboard"]), 51)
+        self.assertEqual((asked["leaderboard"][-1]["is_current_user"], asked["leaderboard"][-1]["rank"]),
+                         (True, asked["rank"]))
+        # A page opened before the change sends no limit; nonsense counts as none.
+        for value in ("", "0", "-5", "all"):
+            self.assertEqual(len((await self.web_board(limit=value))["leaderboard"]), 500, value)
 
     async def test_rank_window_records_the_first_known_rank_like_leaderboard(self):
         await self.league(5)

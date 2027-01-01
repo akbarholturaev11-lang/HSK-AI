@@ -102,6 +102,22 @@ class RegistryTests(unittest.TestCase):
                 messages = json.loads((ROOT / f"localization/ui/{language}/course.json").read_text())
                 self.assertTrue(messages["messages"][door.benefit].strip(), (key, language))
 
+    def test_the_limit_screen_has_the_words_of_every_place(self):
+        """One limit screen for the whole app, each section with its own words (owner, 2026-12-27)."""
+        web = (ROOT / "app/static/course_v3_data/iphone-pwa-inline-pro.js").read_text(encoding="utf-8")
+        sections = dict(re.findall(r'(v3_[a-z_]+):"([a-z]+)"', re.search(r"var SECTIONS=\{(.*?)\};", web, re.S)[1]))
+        chrome = (ROOT / "android/app/src/direct/java/com/pomp/hskai/feature/subscription/CheckoutChrome.kt").read_text(encoding="utf-8")
+        android = re.search(r"private fun limitWords\(.*?\n\}", chrome, re.S)[0]
+        places = pro_offer.LIMIT_SOURCES | {"v3_lesson_icon", "course_icon"}
+        self.assertEqual({place for place in places if place.startswith("v3_")}, set(sections))
+        self.assertEqual({place for place in places if not place.startswith("v3_")} - {"practice_limit"},
+                         set(re.findall(r'"([a-z_]+)"', android)))
+        for language in ("uz", "ru", "tj"):
+            words = json.loads((ROOT / f"localization/ui/{language}/course.json").read_text(encoding="utf-8"))["messages"]
+            self.assertEqual({key.split(".")[1] for key in words if key.startswith("limitPro.")}, set(sections.values()))
+            for section in sections.values():
+                self.assertEqual(len(words[f"limitPro.{section}.lines"].split("|")), 3, (language, section))
+
     def test_no_text_promises_a_number_of_free_days(self):
         days = re.compile(r"(?<!\d)7[  ‑-]?(?:kun|дн|рӯз|бесплатн)", re.I)
         texts = [ROOT / f"localization/ui/{language}/{name}.json" for language in ("uz", "ru", "tj")

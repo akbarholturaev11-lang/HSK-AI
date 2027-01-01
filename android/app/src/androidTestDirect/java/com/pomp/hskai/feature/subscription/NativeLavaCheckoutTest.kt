@@ -2,6 +2,8 @@ package com.pomp.hskai.feature.subscription
 
 import android.content.res.Configuration
 import android.graphics.Bitmap
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.*
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.unit.Density
@@ -148,7 +150,7 @@ class NativeLavaCheckoutTest {
     @Test fun limitLoadingShowsTheOfferAtOnceWithoutASpinner() {
         val api = Fake(); show(api, limit = true)
         compose.onNodeWithTag("limit-panda").assertIsDisplayed()
-        compose.onNodeWithText(context.getString(R.string.checkout_limit_title)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.hsk_course_limit_pro_lesson_title)).assertIsDisplayed()
         compose.onAllNodesWithTag(com.pomp.hskai.core.design.components.HSK_SKELETON_TAG, useUnmergedTree = true)
             .onFirst().assertExists()
         compose.onAllNodes(SemanticsMatcher.expectValue(androidx.compose.ui.semantics.SemanticsProperties.ProgressBarRangeInfo,
@@ -156,6 +158,26 @@ class NativeLavaCheckoutTest {
             .assertCountEquals(0)
         ready(api)
         compose.onNodeWithTag("limit-panda").assertIsDisplayed()
+    }
+
+    /** One limit screen for the whole app; each section says its own words (owner, 2026-12-27). */
+    @Test fun everySectionSaysItsOwnWordsAtItsLimit() {
+        var source by androidx.compose.runtime.mutableStateOf("profile_subscription")
+        compose.setContent { PompHskAiTheme { LimitOfferHero(source) } }
+        compose.onNodeWithText(context.getString(R.string.checkout_limit_title)).assertIsDisplayed()
+        mapOf(
+            "course_lesson_limit" to R.string.hsk_course_limit_pro_lesson_title, "course_icon" to R.string.hsk_course_limit_pro_crown_title,
+            "story_limit" to R.string.hsk_course_limit_pro_story_title, "voice_limit" to R.string.hsk_course_limit_pro_voice_title,
+            "recognition_limit" to R.string.hsk_course_limit_pro_recognition_title,
+            "pronunciation_limit" to R.string.hsk_course_limit_pro_pronunciation_title,
+            "practice_mock" to R.string.hsk_course_limit_pro_test_title, "practice_mistakes" to R.string.hsk_course_limit_pro_mistakes_title,
+        ).forEach { (from, title) ->
+            source = from
+            compose.onNodeWithText(context.getString(title)).assertIsDisplayed()
+        }
+        source = "story_limit"
+        context.getString(R.string.hsk_course_limit_pro_story_lines).split('|').also { assertEquals(3, it.size) }
+            .forEach { compose.onNodeWithText(it).assertIsDisplayed() }
     }
 
     @Test fun limitLoadingKeepsThePrimaryGridAnchor() {
@@ -336,7 +358,7 @@ class NativeLavaCheckoutTest {
             setLocale(Locale.forLanguageTag(locale))
         })
         compose.onNodeWithTag("checkout-header").assertIsDisplayed()
-        compose.onNodeWithText(copy.getString(R.string.checkout_limit_title)).assertIsDisplayed()
+        compose.onNodeWithText(copy.getString(R.string.hsk_course_limit_pro_lesson_title)).assertIsDisplayed()
         compose.onNodeWithText(copy.getString(R.string.limit_sheet_get_pro)).assertIsDisplayed()
         screenshot("checkout-limit-$locale")
     }
@@ -359,7 +381,7 @@ class NativeLavaCheckoutTest {
         screenshot("checkout-exit-offer-$language-$fontScale")
         compose.onNodeWithContentDescription(copy.getString(R.string.action_back)).performClick()
         compose.onNodeWithTag("provider-plan:1_month").assertIsSelected()
-        compose.onNodeWithText(copy.getString(R.string.checkout_limit_title)).assertIsDisplayed()
+        compose.onNodeWithText(copy.getString(R.string.hsk_course_limit_pro_lesson_title)).assertIsDisplayed()
     }
 
     @Test fun largeTextKeepsLimitActionsAndHeaderReachable() {

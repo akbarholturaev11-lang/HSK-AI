@@ -983,6 +983,30 @@ before → after; 320 / 390 / 430 px):
 
 Other tabs are within run spread.
 
+## Rating list: fifty places and the learner's own row (2026-12-29)
+
+Both web hosts. Android and Desktop already asked for fifty. No new copy.
+
+- **Before:** every opening of Rating sent every learner with a course
+  profile (about 1,200 rows, 54 KB compressed) and drew a button for each.
+- **Now:** the page sends `limit=50` (`RATING_ROWS`) and gets the first fifty
+  rows and the learner's own row (3 KB on Android, which has the same rows).
+  The member count is still the whole league (`league_size`).
+- **The place is the server's `rank`**, never the row's position: the own row
+  can stand far below the last one drawn (`ratingPlace`).
+- **A person's sheet from Friends** needs that person's row. If they are not
+  in the list, `loadLatestRating(true)` reads everybody, as before; the list
+  itself keeps drawing fifty.
+- A page opened before this change sends no `limit` and gets everybody, so it
+  never counts a wrong place.
+- **Not changed:** the server still reads the whole league from the database
+  to rank it, for every client; `/api/miniapp/challenges` still accepts any
+  learner of the league.
+
+Tests: `tests/test_lesson_complete_rank_window.py` (Mini App route, SQLite and
+PostgreSQL), `tests/test_pwa_browser_auth.py` (PWA route) and
+`tests/e2e/test_course_friends_web.py` (both hosts, Chromium and WebKit).
+
 ## Pro sheet: no loading text, one request, plans at once on a repeat open (task 2.12, sheet)
 
 PWA path only (`iphone-pwa-inline-pro.js`). The checkout design, colours,

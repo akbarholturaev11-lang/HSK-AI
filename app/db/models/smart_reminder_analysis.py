@@ -24,7 +24,7 @@ MONTHLY_CHECK = "stage IN (" + ", ".join(repr(s) for s in STAGES + RESERVATION_S
 # ALR-12b: the Smart copy situation of the job (`<situation>.v<n>` content
 # key prefix) or `none` for Admin custom/default text and jobs without copy.
 # Kept in step with `smart_reminder_messages.POOLS` by a test.
-SITUATIONS = ("none", "daily", "streak", "comeback", "long_break", "review", "slipping", "habit")
+SITUATIONS = ("none", "daily", "streak", "comeback", "long_break", "review", "slipping", "habit", "unfinished")
 # Delivered attempts and the job-level study outcomes; nothing else is split.
 SITUATION_STAGES = ("provider_accepted", "client_posted_unverified", "study_day_after_attempt", "contact_study_24h")
 SITUATION_CHECK = "situation IN (" + ", ".join(repr(s) for s in SITUATIONS) + ")"

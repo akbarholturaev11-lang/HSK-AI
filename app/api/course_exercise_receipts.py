@@ -91,7 +91,8 @@ def create_course_exercise_receipts_router(*, session_factory, settings_obj, ser
     router = APIRouter(tags=["course-exercise-receipts"])
     cache = LearningLoopModeCache()
     make_service = service_factory or (lambda session: CourseExerciseReceiptService(session, mode_cache=cache))
-    make_collection = collection_factory or (lambda session: CourseKnowledgeCollectionService(session, mode_cache=cache))
+    make_collection = collection_factory or (lambda session: CourseKnowledgeCollectionService(
+        session, mode_cache=cache, for_everyone=getattr(settings_obj, "COURSE_WORD_LIST_ENABLED", False) is True))
 
     def collection_endpoint(surface):
         async def handle(request: Request):

@@ -1,5 +1,6 @@
 """Public-only shell contract. No provider/device/live account claims."""
 import json
+import re
 import unittest
 from types import SimpleNamespace
 from fastapi import FastAPI
@@ -125,9 +126,12 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         editor=script.split('async function editAdPlacement(placement){',1)[1].split('async function editSetting',1)[0]
         self.assertIn("api('settings/read',{kind:'ad_placements'})", editor)
         self.assertIn('data-ad-placement-client=', editor)
-        self.assertIn('disabled aria-describedby="adPlacementDesktopHint"', editor)
+        self.assertIn('disabled hidden aria-describedby="adPlacementDesktopHint"', editor)
         self.assertIn("btn('saveChanges','managementPrepare','primary')", editor)
-        self.assertIn("adPlacementViews(data.stats)", editor)
+        # Penpot A1: seven-day views and both states belong to the page itself.
+        page=script.split('function adPlacementsPage(){',1)[1].split('function managementView(){',1)[0]
+        self.assertIn('d?.stats?.placements', page)
+        self.assertIn("adPlacementsData={rules:data.settings.ad_placements.placements,stats:data.stats}", script)
         self.assertIn("||!!signing||placementInvalid",script)
         self.assertNotIn("/api/admin-miniapp/ad-placements",script)
         self.assertIn('"adPlacements":"Реклама жойлари"',catalog)
@@ -142,7 +146,7 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("state.route==='payments')state.financeTab='payments'",script)
         for tab in ('payments','prices','methods','portfolio'):
             self.assertIn("['"+tab+"'",finance)
-        self.assertIn("btn('newLedgerEntry','portfolioEditor','primary')",finance)
+        self.assertIn("btn('ledgerAdd','portfolioEditor','primary ledger-new')",finance)
         for selector in ('data-price-target=',
                          'data-action="deliveryList"', 'data-setting-kind="payment_details"',
                          'data-payment-qr-target=', 'data-qr-tariff=', 'data-qr-scope='):
@@ -152,9 +156,7 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
             self.assertNotIn(selector,finance)
         self.assertIn('financePortfolio?.items',finance)
         self.assertIn("api('portfolio/read'",finance)
-        self.assertIn("['alipay','wechat'].flatMap(method=>['10_days','1_month','3_months'].map(plan=>",finance)
-        self.assertIn("scopeRow('subscription','credit'",finance)
-        self.assertIn("scopeRow('subscription_20','gift'",finance)
+        self.assertIn("[['subscription','qrSubscription'],['subscription_20','qrDiscount20']]",finance)
         self.assertNotIn('<h3>',finance)
         for selector in ('data-action="priceSettings"', 'data-action="portfolioHistory"',
                          'data-action="deliveryList"', 'data-setting-kind="payment_details"'):
@@ -167,9 +169,8 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("api('payment-qr/read'",script)
         self.assertNotIn('fakePayments',finance)
         self.assertNotIn('demoBalance',finance)
-        self.assertIn('.finance-card-grid{display:grid;',styles)
-        self.assertIn('.finance-qr-actions{display:grid;',styles)
-        self.assertIn('.finance-qr-action+.finance-qr-action',styles)
+        self.assertIn('.method-grid,.bank-grid{display:grid;',styles)
+        self.assertIn('.qr-row{display:grid;',styles)
         self.assertIn('.finance-portfolio-inline{display:grid;',styles)
         self.assertIn("if(match)await priceSettings(match[1],match[2]);",script)
         self.assertNotIn("if(kind==='payment_details')body+=",script)
@@ -184,25 +185,25 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         self.assertIn("courseTrialDraft={enabled:committed.limits.trial.enabled", script)
         self.assertIn("confirmation=null;showSavedAndDismiss('changesSaved');void loadCourseData();", script)
 
-    async def test_user_directory_seven_column_visual_contract(self):
+    async def test_user_directory_penpot_column_contract(self):
         script = (await self.get('/admin/assets/app.js')).text
         stylesheet = (await self.get('/admin/assets/styles.css')).text
         catalog = (await self.get('/admin/assets/catalog.js')).text
-        self.assertIn("['directoryUserTariff','directoryAge','language','level','directoryPlanMethod','lastActive','status']", script)
+        self.assertIn("['directoryAccount','directoryPeriod','language','level','directoryPlanShort','directoryActivity','entryPlatform','status']", script)
         self.assertIn('function accountAge(value,clock=Date.now())', script)
         self.assertIn('userPaymentMethod(userDirectoryMethod(row))', script)
         self.assertIn('userSelectedDuration(userDirectoryPlan(row))', script)
         self.assertIn("row.access_state==='PRO_ACTIVE'?row.last_approved_plan_type:null",script)
         self.assertIn("row.access_state==='PRO_ACTIVE'?row.last_approved_payment_method:null",script)
-        self.assertIn('userPlanMethod(row)', script)
+        self.assertIn('userPlanMethodText(row)', script)
+        self.assertIn("entryPlatformNames[row.entry_platform]||t('analyticsUnknown')", script)
         self.assertIn("if(row.access_state==='TRIAL_ACTIVE')return t('userFilterTrial');", script)
         self.assertIn("return t('FREE');", script)
-        self.assertIn("type==='PRO_ACTIVE'||type==='TEMP_ACCESS'?'blue':'gray'", script)
+        self.assertIn("type==='PRO_ACTIVE'||type==='TEMP_ACCESS'?'green':'gray'", script)
         self.assertIn("esc(row.name||'—')", script)
         self.assertIn('.user-status-pill{', stylesheet)
-        self.assertIn('.pill.user-status-pill.blue:not(.green):not(.red):not(.amber):not(.gray){', stylesheet)
-        self.assertIn('.user-table{min-width:1020px;table-layout:fixed}', stylesheet)
-        self.assertIn('"directoryUserTariff":"Фойдаланувчи / тариф"', catalog)
+        self.assertIn('.user-table.directory-table,.payment-table.directory-table{min-width:0;', stylesheet)
+        self.assertIn('"entryPlatform":"Кириш платформаси"', catalog)
         self.assertIn('"directoryPlan1Month":"1 ой"', catalog)
 
     async def test_profile_shows_authoritative_course_once_and_separates_client_surfaces(self):
@@ -361,7 +362,7 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
     async def test_course_ab_sales_inline_metrics_replace_navigation_card(self):
         script=(await self.get('/admin/assets/app.js')).text
         css=(await self.get('/admin/assets/styles.css')).text
-        self.assertIn("courseCard(courseSalesCopy.title,courseSalesStats())",script)
+        self.assertIn("card(cx('last30'),'',courseSalesStats())",script)
         self.assertIn("api('analytics',{section:'experiments',period:'monthly',platform:'overall'})",script)
         self.assertIn("sales.arms?.control||!sales.arms?.treatment",script)
         self.assertIn("arm.matured>0?percent(arm.approval_rate):'—'",script)
@@ -373,6 +374,26 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("courseStatsHint",script)
         self.assertIn(".course-sales-comparison{display:grid;",css)
         self.assertIn("@media(max-width:760px)",css)
+
+    async def test_only_reviewed_reads_keep_the_section_cache(self):
+        """Every other request empties the in-memory answers, so a change can
+        never be followed by figures from before it."""
+        script=(await self.get('/admin/assets/app.js')).text
+        pattern=re.search(r"const readOnlyPath=/(.+)/;",script).group(1).replace('\\/','/')
+        paths=set(re.findall(r"\bapi\('([a-z0-9/_-]+)'",script))
+        self.assertGreater(len(paths),60)
+        self.assertEqual({path for path in paths if re.fullmatch(pattern.strip('^$'),path)},{
+            'analytics','auth/passkeys/list','campaigns/read','channels/read','course-access/read','economics/read',
+            'feedback/categories','hsk30/analytics','hsk30/read','inbox/feedback-detail','inbox/list',
+            'inbox/unread-count','lava/catalog','lava/read','limits/read','marketing/read','mcp/authorizations','me',
+            'messages/preview','messages/read','notifications/read','partner-payouts/read','partners/read',
+            'payment-deliveries/read','payment-qr/read','payments/inspect-review','portfolio/read','push/list',
+            'settings/read','shop/bridge/assertion','subscription-prices/read','users/detail','users/payments'})
+        # Memory only: cleared with the rest of the private state, never stored.
+        self.assertIn('epoch++;view++;sectionCache.clear();',script)
+        # The device keeps one word, the chosen business, and nothing else.
+        self.assertEqual(re.findall(r'localStorage\.setItem\(([^)]*)\)',script),['BUSINESS_KEY,workspaceContext'])
+        self.assertNotIn('sessionStorage.setItem',script)
 
     async def test_worker_scope_version_and_public_cache_allowlist(self):
         manifest=(await self.get('/admin/manifest.webmanifest')).json()
@@ -414,3 +435,38 @@ class AdminPwaShellTests(unittest.IsolatedAsyncioTestCase):
             response=await self.get('/admin/assets/'+filename)
             self.assertEqual(response.status_code,200,filename)
             self.assertNotIn('set-cookie',response.headers)
+
+    async def test_shop_workspace_keeps_only_agent_settings_external_and_wires_native_sections(self):
+        app_js = (await self.get('/admin/assets/app.js')).text
+        shop_js = (await self.get('/admin/assets/shop.js')).text
+        catalog_js = (await self.get('/admin/assets/catalog.js')).text
+        self.assertIn("const shopAdminSections=[['shopOther',['settings']]];", app_js)
+        self.assertIn("const shopAllNativeSections=[", app_js)
+        self.assertIn("['productViews','productViews']", app_js)
+        self.assertIn("['boundOrders','boundOrders']", app_js)
+        self.assertIn("as==='file'", app_js)
+        self.assertNotIn("ui.adminLink(", shop_js)
+        self.assertIn("item.monitor_interval_hours", shop_js)
+        self.assertIn("d.capabilityState", shop_js)
+        self.assertIn("x.rawCode", shop_js)
+        self.assertIn("s.verifiedSalesCount", shop_js)
+        self.assertIn("owner_approval_ref", shop_js)
+        self.assertIn("fbReplyCats", shop_js)
+        self.assertIn("fbSuppressReasons", shop_js)
+        self.assertIn("data.reason", app_js)
+        self.assertIn("/operations/history?view=audit", shop_js)
+        self.assertIn("/operations/history?view=reports", shop_js)
+        self.assertIn("/reports/experiments/evaluate", shop_js)
+        for verb in (
+            "editQuoteDraft:", "prepSource:", "editTracking:", "deliveryForm:",
+            "carriers:", "bundles:", "financeSummary:", "laklakFacts:",
+            "laklakCommissions:", "marketing:", "evaluateExperiment:",
+            "recommendations:", "rewards:", "feedback:", "opsReports:",
+        ):
+            self.assertIn(verb, shop_js)
+        for key in (
+            "shopFunnel_productViews", "shopFunnel_boundOrders",
+            "shopAdmin_finance_summary", "shopAdmin_bundles",
+            "shopAdmin_rewards", "shopAdmin_feedback", "shopAdmin_ops_reports",
+        ):
+            self.assertIn(f'"{key}"', catalog_js)

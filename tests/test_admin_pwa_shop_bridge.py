@@ -486,7 +486,9 @@ def test_fail_closed_when_disabled_or_misconfigured(enabled: bool, origin: str, 
 
         r_shell = client.get("/admin/")
         assert r_shell.status_code == 200
-        assert "connect-src 'self';" in r_shell.headers["content-security-policy"]
+        policy = r_shell.headers["content-security-policy"]
+        assert "connect-src 'self';" in policy
+        assert "script-src 'self';" in policy and "wasm" not in policy
     finally:
         session.close()
         engine.dispose()
@@ -507,10 +509,146 @@ def test_bootstrap_me_and_csp_expose_shop_origin_only_when_enabled():
 
         r_shell = client.get("/admin/")
         assert r_shell.status_code == 200
-        assert f"connect-src 'self' {SHOP_ORIGIN};" in r_shell.headers["content-security-policy"]
+        policy = r_shell.headers["content-security-policy"]
+        assert f"connect-src 'self' {SHOP_ORIGIN};" in policy
+        # The photo encoder is WebAssembly. Scripts still come from the panel
+        # only, and neither eval nor inline script is opened with it.
+        assert "script-src 'self' 'wasm-unsafe-eval';" in policy
+        assert "'unsafe-eval'" not in policy and "unsafe-inline" not in policy
     finally:
         session.close()
         engine.dispose()
+
+
+def _worker_version(**env) -> str:
+    client, _, _, session, engine = _build_env(**env)
+    try:
+        worker = client.get("/admin/sw.js")
+        assert worker.status_code == 200
+        return re.search(r"const VERSION = '([0-9a-f]{16})'", worker.text).group(1)
+    finally:
+        session.close()
+        engine.dispose()
+
+
+def test_worker_version_follows_the_shop_connection():
+    """The worker caches the shell with its CSP. If the version stayed the same,
+    an installed PWA would keep ``connect-src 'self'`` and block the Shop."""
+    off = _worker_version(bridge_enabled=False)
+    on = _worker_version(bridge_enabled=True)
+    assert off == _worker_version(bridge_enabled=False)
+    assert on == _worker_version(bridge_enabled=True)
+    assert on != off
+    # An incomplete setup leaves the policy, and so the version, unchanged.
+    assert _worker_version(bridge_enabled=True, shop_origin="http://insecure.example.com") == off
+
+
+def test_every_shop_count_and_queue_reason_has_an_owner_label():
+    """Names the Shop's ``/overview`` sends (HSK AI SHOP ``overview.ts`` and
+    ``QUEUE_REASONS``). An unlisted count is hidden and an unlisted reason
+    reads as unknown, so a missing label loses real work for the owner."""
+    labels = json.loads(Path("localization/ui/uz/miniapp.json").read_text(encoding="utf-8"))
+    flat: dict[str, str] = {}
+
+    def collect(node):
+        if isinstance(node, dict):
+            for key, value in node.items():
+                if isinstance(value, str):
+                    flat[key] = value
+                collect(value)
+
+    collect(labels)
+    counts = (
+        "products_draft", "products_published", "products_unpublished", "offers_published", "offers_stale",
+        "sources_need_check", "open", "to_quote", "to_purchase", "in_transit", "at_warehouse", "batches_open",
+        "support_open", "payments_to_confirm", "refunds_due", "requests_open", "unmet_searches",
+    )
+    reasons = ("effect_unknown", "blocked", "owner_holding", "receipt_pending", "refund_pending")
+    kinds = ("payment_receipt_review", "refund_review")
+    expected = [f"ui.admin_pwa.shop{group}_{name}" for group, names in
+                (("Count", counts), ("Reason", reasons), ("Kind", kinds)) for name in names]
+    assert [key for key in expected if not flat.get(key, "").strip()] == []
+
+
+def test_shop_sections_load_only_with_the_shop():
+    """An owner who stays in HSK AI downloads none of the Shop's screens."""
+    client, _, _, session, engine = _build_env(bridge_enabled=True)
+    try:
+        assert "shop.js" not in client.get("/admin/").text
+        for name, media_type in (("shop.js", "text/javascript"), ("webp-encoder.js", "text/javascript"),
+                                 ("webp-encoder.wasm", "application/wasm")):
+            asset = client.get("/admin/assets/" + name)
+            assert asset.status_code == 200 and asset.headers["content-type"].startswith(media_type), name
+        # One version of the shell and of the sections, also after an update.
+        # The encoder is read only when a photo is added.
+        worker = client.get("/admin/sw.js").text
+        assert "'/admin/assets/shop.js'" in worker and "webp-encoder" not in worker
+    finally:
+        session.close()
+        engine.dispose()
+    app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
+    assert app_js.count("'/admin/assets/shop.js'") == 1
+    # A lock drops the Shop's pictures, forms and approvals too.
+    assert app_js.count("shopUi?.reset();") == 2
+
+
+def test_every_shop_control_does_something():
+    shop_js = Path("app/static/admin-pwa/shop.js").read_text(encoding="utf-8")
+    verbs = set(re.findall(r"^    (\w+):(?:\(|arg=>|_=>)", shop_js.split("const verbs={", 1)[1], re.M))
+    used = set(re.findall(r'data-shop="(\w+)"', shop_js))
+    used |= set(re.findall(r"button\('\w+','(\w+)'", shop_js)) | set(re.findall(r"row\(w\('\w+'\),'(\w+)'", shop_js))
+    # The shell opens Shop screens too: the bell, the overview and the search.
+    app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
+    inner = app_js.split("const shopInner=[", 1)[1].split("];", 1)[0]
+    used |= set(re.findall(r'data-shop="(\w+)"', app_js)) | set(re.findall(r"\['[\w-]+','(\w+)','\w+'\]", inner))
+    assert {"letter", "letters", "returns"} <= used
+    assert len(used) > 40 and used <= verbs, sorted(used - verbs)
+    # What publishes or removes asks for a passkey bound to the exact content.
+    for action in ("offer.publish_website", "offer.set_status", "order.issue_reviewed_quote"):
+        assert f"action:'{action}'" in shop_js
+
+
+def test_money_asks_for_a_passkey_in_the_form_the_shop_checks():
+    shop_js = Path("app/static/admin-pwa/shop.js").read_text(encoding="utf-8")
+    verb = lambda name: re.search(rf"^    {name}:.*?(?=^    \w+:|^    // ---)", shop_js, re.M | re.S)[0]
+    # `exact`: the Shop spends the approval in the write itself. `create`: the key is
+    # part of what is approved. Neither: the Shop checks it before the write.
+    for name, approval in {
+        "saveBank": "{action:'payment.reconcile_bank',target:paying.instruction_id,exact:true}",
+        "refuseReceiptNow": "{action:'payment.reject_receipt',target:item.id}",
+        "savePayback": "{action:'refund.record_payback',target:debt.id,create:true}",
+        "saveAccountCheck": "{action:'refunds.destination_review',target:case_ref}",
+        "approveRefund": "{action:'refund.approve_reviewed_return',target:case_ref,exact:true}",
+        # The whole account is compared by the Shop and stays out of the approval.
+        "saveTransfer": "{action:'refund.record_reviewed_transfer',target:refund.id,exact:true,covers}",
+        "saveAccount": "{action:'receiving.prepare_draft',target:'shop-receiving-draft',create:true}",
+        "openAccount": "{action:'receiving.activate_method',target:method.id,exact:true}",
+        "closeAccount": "{action:'receiving.deactivate_method',target:method.id}",
+        "saveLimits": "{action:'finance.settings_update',target:'shop-finance-settings',create:true}",
+    }.items():
+        assert approval in verb(name), name
+    # The owner's own hours move no money.
+    assert "action:" not in verb("saveWork")
+
+
+def test_a_purchase_needs_a_passkey_for_exactly_what_was_typed():
+    shop_js = Path("app/static/admin-pwa/shop.js").read_text(encoding="utf-8")
+    verb = lambda name: re.search(rf"^    {name}:.*?(?=^    \w+:|^    // ---)", shop_js, re.M | re.S)[0]
+    # The Shop spends this approval inside its own write, so it covers the bare body.
+    assert "{action:'order.record_purchase',target,exact:true}" in verb("savePurchase")
+    assert "approve.exact?approve.covers??body:{purpose:approve.create?'guarded_create':'panel_approval',operation_key:key,body}" in shop_js
+    assert "{action:'checkout_terms.record',target:'shop-checkout-terms',exact:true}" in verb("saveTerms")
+    assert "{action:'checkout_terms.end',target:'shop-checkout-terms',exact:true}" in verb("endTermsNow")
+    # Saying that it is unclear, and the rate, move no money and ask for nothing.
+    for name in ("holdPurchase", "notBought", "saveRate"):
+        assert "await write(" in verb(name) and "action:" not in verb(name), name
+    # A fresh rate read from a bank leaves the owner nothing to type; the form is for a day without one.
+    rate = verb("rate")
+    assert rate.index("byBank(item)))return {body:") < rate.index("shopRateDoc") and "<864e5" in rate
+    # A paid order stands on the home screen itself and is not counted twice.
+    app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
+    assert "to_purchase:listed.filter(item=>item.to_purchase).length" in app_js
+    assert "order.quote_prepared||order.to_purchase" in shop_js
 
 
 def test_frontend_gates_shop_section_behind_flag_and_uses_owner_bridge_contract():
@@ -523,11 +661,13 @@ def test_frontend_gates_shop_section_behind_flag_and_uses_owner_bridge_contract(
     assert "/step-up/bridge" in app_js
 
 
-def test_frontend_shop_context_keeps_four_sections_and_seven_hsk_routes():
-    """S41/D27: one panel, two business contexts, no fifth Shop section."""
+def test_frontend_gives_each_business_its_own_sections():
+    """One panel, two equal businesses (openspec shop-workspace)."""
     app_js = Path("app/static/admin-pwa/app.js").read_text(encoding="utf-8")
-    assert ("const shopRoutes=[['shopProducts','bag'],['shopBatches','box'],"
-            "['shopFinance','wallet'],['shopDemand','chart']];") in app_js
+    assert ("const shopRoutes=[['shopHome','home'],['shopProducts','bag'],['shopBatches','box'],"
+            "['shopFinance','wallet'],['shopDemand','chart'],['shopSettings','settings']];") in app_js
+    # No Shop control moves the owner to HSK AI; only the business name does.
+    assert app_js.count("switchContext(") == 2
     assert ("const routes=[['home','home'],['stats','chart'],['users','users'],['payments','wallet'],"
             "['course','book'],['marketing','mega'],['system','settings']];") in app_js
     assert "function visibleRoutes(){return inShopContext()?shopRoutes:routes;}" in app_js
@@ -539,7 +679,7 @@ def test_frontend_shop_context_keeps_four_sections_and_seven_hsk_routes():
     assert "if(next==='shop'&&!shopBridgeAvailable())return;" in app_js
     # Switching never carries Shop reads, drawers or back steps across contexts.
     assert "closeDrawer();sectionBackStack.length=0;" in app_js
-    assert "shopBridgeState.me=null;shopBridgeState.overview=null;" in app_js
+    assert "shopBridgeState.overview=null;shopBridgeState.pauses=null;" in app_js
     # The separate /pauses read was folded into /overview (no duplicate read).
     assert "shopBridgeApi('/pauses')" not in app_js
     assert "shopBearerInFlight" in app_js

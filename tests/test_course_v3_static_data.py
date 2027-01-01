@@ -703,7 +703,7 @@ class CourseV3StaticMapTests(unittest.TestCase):
         # knopkasi ham yakuniy blokda ko'rinadi.
         self.assertIn("function renderLessonEndExternal(ad)", ads)
         # Tashqi CTA modalning o'z tugmasi orqali chiqadi.
-        self.assertIn("e.cta.onclick=function(){ openAppLink(ad.link_url); };", ads)
+        self.assertIn("openUrl(ad.link_url); };", ads)
         # Dars yakunida obuna taklifi ham bo'ladi — joyning butun ma'nosi shu.
         self.assertIn('var lessonEnd=placement==="lesson_end"', ads)
         self.assertIn("if(lessonEnd){", ads)

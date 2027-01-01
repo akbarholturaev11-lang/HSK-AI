@@ -6,6 +6,37 @@ from urllib.parse import urlsplit
 
 DOWNLOAD_PATH = "/download"
 
+# Browser return for the Shop customer issuer, not a learner or marketing page.
+SHOP_TELEGRAM_RETURN = {
+    "uz": {
+        "title": "Telegram orqali kirish",
+        "pending": "Kirish tasdiqlanmoqda…",
+        "opening": "Shop ochilmoqda…",
+        "owner_mismatch": "Bu Telegram hisobi faol HSK AI hisobingizga tegishli emas. Mos Telegram hisobidan foydalaning yoki eski hisobdan chiqib, Shop’da qayta kiring.",
+        "owner_collision": "Hisobni aniqlab bo‘lmadi. Shop’ga qayting yoki yordam xizmatiga murojaat qiling.",
+        "retry": "Kirish yakunlanmadi. Shop’ni kirishni boshlagan brauzeringizda ochib, qayta urinib ko‘ring.",
+        "back": "Shop’ga qaytish",
+    },
+    "ru": {
+        "title": "Вход через Telegram",
+        "pending": "Подтверждаем вход…",
+        "opening": "Открываем Shop…",
+        "owner_mismatch": "Этот Telegram не связан с активным аккаунтом HSK AI. Используйте подходящий Telegram или выйдите из прежнего аккаунта и войдите в Shop заново.",
+        "owner_collision": "Не удалось определить аккаунт. Вернитесь в Shop или обратитесь в поддержку.",
+        "retry": "Вход не завершён. Откройте Shop в браузере, где вы начали вход, и попробуйте ещё раз.",
+        "back": "Вернуться в Shop",
+    },
+    "tj": {
+        "title": "Воридшавӣ тавассути Telegram",
+        "pending": "Воридшавӣ тасдиқ мешавад…",
+        "opening": "Shop кушода мешавад…",
+        "owner_mismatch": "Ин Telegram ба ҳисоби фаъоли HSK AI тааллуқ надорад. Telegram-и мувофиқро истифода баред ё аз ҳисоби пешина баромада, ба Shop аз нав ворид шавед.",
+        "owner_collision": "Муайян кардани ҳисоб муяссар нашуд. Ба Shop баргардед ё ба дастгирӣ муроҷиат кунед.",
+        "retry": "Воридшавӣ анҷом нашуд. Shop-ро дар браузере, ки воридшавиро оғоз кардед, кушоед ва аз нав кӯшиш кунед.",
+        "back": "Бозгашт ба Shop",
+    },
+}
+
 # Legal notices are kept outside PAGES so they are not treated as marketing pages.
 AUTOMATIC_DIAGNOSTICS_DISCLOSURE = (
     "When enabled, Android and our browser apps automatically send technical error reports "
@@ -985,6 +1016,31 @@ REFERENCE_LINK_LABELS = {
 # Web releases are identified by source revision rather than an invented app version.
 PUBLIC_RELEASES = (
     {
+        "id": "android-1-7-39-lenta-trenirovka",
+        "date": "2026-12-28",
+        "kind": "major",
+        "version": "1.7.39",
+        "platform": "Android",
+        "source_url": "https://hskai.app/api/v3/apps/public-status",
+        "copy": {
+            "uz": {
+                "title": "Android ilovasida endi Lenta va Trenirovka bor",
+                "summary": "1.7.39 versiyasida xitoycha seriallar va hamma mashqlar alohida bo‘limga chiqdi.",
+                "body": "Lentada qisqa videolarni iyeroglif, pinyin va tarjimasi bilan ko‘rasiz: so‘zni bosib tinglash yoki lug‘atga saqlash mumkin. Trenirovkada AI bilan suhbat, lug‘at, HSK testi, iyeroglif tanish, talaffuz va xatolar bir joyda. Kurs yo‘lida darslar orasida mashq, video va AI suhbati qadamlari paydo bo‘ldi. 1.7.39 hskai.app’dagi rasmiy yuklab olish sahifasidan beriladi; Google Play’da yangilanish Google tekshiruvidan keyin chiqadi.",
+            },
+            "ru": {
+                "title": "В приложении для Android появились Лента и Тренировка",
+                "summary": "В версии 1.7.39 китайские сериалы и вся практика вынесены в отдельные разделы.",
+                "body": "В Ленте короткие видео идут с иероглифами, пиньинем и переводом: слово можно нажать, послушать и сохранить в словарь. В Тренировке собраны разговор с AI, словарь, тест HSK, распознавание иероглифов, произношение и работа над ошибками. На пути курса между уроками появились шаги: упражнение, видео и разговор с AI. Версия 1.7.39 доступна на официальной странице загрузки hskai.app; в Google Play обновление выйдет после проверки Google.",
+            },
+            "tg": {
+                "title": "Дар барномаи Android акнун Лента ва Тренировка ҳаст",
+                "summary": "Дар версияи 1.7.39 сериалҳои чинӣ ва ҳамаи машқҳо бахши алоҳида шуданд.",
+                "body": "Дар Лента видеоҳои кӯтоҳ бо иероглиф, пинйин ва тарҷума меоянд: калимаро пахш карда гӯш кардан ё ба луғат нигоҳ доштан мумкин аст. Дар Тренировка сӯҳбат бо AI, луғат, тести HSK, шинохти иероглиф, талаффуз ва кор бо хатоҳо дар як ҷо ҷамъ шудаанд. Дар роҳи курс байни дарсҳо қадамҳо пайдо шуданд: машқ, видео ва сӯҳбат бо AI. Версияи 1.7.39 дар саҳифаи расмии боргирии hskai.app дастрас аст; дар Google Play навсозӣ пас аз санҷиши Google мебарояд.",
+            },
+        },
+    },
+    {
         "id": "learn-in-computer-browser",
         "date": "2026-12-27",
         "kind": "major",
@@ -1237,6 +1293,22 @@ SITE_DESIGN = {
             ("O‘qing. Tinglang. Mashq qiling.", "Yangi so‘zlar, dialoglar, talaffuz va iyeroglif yozish. Xatolaringiz takrorlash uchun yig‘iladi."),
             ("Tushunmadingizmi? AI’dan so‘rang.", "Qiyin so‘zlarni o‘z tilingizda tushuning va AI bilan xitoycha ovozda gaplashing."),
         ),
+        "show_title": "Har bir bo‘lim qanday ishlaydi",
+        "show_intro": "Qisqa yozuvlar ilovaning o‘zidan olingan. Ismlar va ballar namuna uchun.",
+        "shows": (
+            ("path", "Kurs", "HSK 1–4 va HSK 3.0 bo‘yicha 118 ta dars. Kunlik reja nimadan boshlashni ko‘rsatadi."),
+            ("lesson", "Dars", "Yangi so‘zlar, talaffuz va dialoglar. Javob shu zahoti tekshiriladi."),
+            ("writing", "Iyeroglif yozish", "Chiziqlarni barmog‘ingiz bilan tartib bo‘yicha chizing. Uch marta adashsangiz, ilova chiziqni o‘zi ko‘rsatadi."),
+            ("lenta", "Lenta", "Xitoycha seriallar qisqa qismlarda. So‘zni bosing: ma’nosi, talaffuzi va AI yordami chiqadi."),
+            ("training", "Trenirovka", "Ovozli suhbat, lug‘at, HSK testi, iyeroglif tanish, talaffuz va xatolar bitta joyda."),
+            ("dictionary", "Lug‘at", "1600 dan ortiq so‘z. Ma’nosi, pinyin yoki iyeroglif bo‘yicha qidiring va yozilish tartibini ko‘ring."),
+            ("phrases", "Tayyor gaplar", "12 mavzuda 300 ta gap: pinyin, tarjima va ovoz. Keraklisini saqlab qo‘ying."),
+            ("test", "HSK testi", "HSK 1–4 bo‘yicha qisqa sinovlar: tinglash va o‘qish, HSK 3 dan boshlab yozish ham."),
+            ("mistakes", "Xatolar ustida ishlash", "Dars va testlardagi xatolar o‘zi yig‘iladi. Har birini uch xil mashqda takrorlaysiz."),
+            ("ai", "AI bilan suhbat", "Xitoycha gaplashing yoki yozing. AI javobiga pinyin va tarjimani yoqish mumkin."),
+            ("tasks", "Kunlik reja va vazifalar", "Kunlik rejani bajarib, sandiq oching. Haftalik va oylik vazifalar ham bor."),
+            ("rating", "Reyting va do‘stlar", "Haftalik reytingda o‘rningizni ko‘ring, do‘st chaqiring va natijalarni solishtiring."),
+        ),
         "final": "Xitoy tilini bugun boshlang", "learning": "O‘rganish", "information": "Ma’lumot",
         "trial": "Bepul sinab ko‘rish", "pro": "Pro olish",
         "trial_title": "Avval sinab ko‘ring", "pro_title": "HSK AI Pro bilan davom eting",
@@ -1254,6 +1326,22 @@ SITE_DESIGN = {
             ("Читайте. Слушайте. Практикуйтесь.", "Новые слова, диалоги, произношение и письмо иероглифов. Ваши ошибки собираются для повторения."),
             ("Не поняли? Спросите AI.", "Разбирайтесь в сложных словах на своём языке и говорите с AI по-китайски голосом."),
         ),
+        "show_title": "Как работает каждый раздел",
+        "show_intro": "Короткие записи сделаны в самом приложении. Имена и баллы — для примера.",
+        "shows": (
+            ("path", "Курс", "118 уроков по HSK 1–4 и HSK 3.0. План дня подсказывает, с чего начать."),
+            ("lesson", "Урок", "Новые слова, произношение и диалоги. Ответ проверяется сразу."),
+            ("writing", "Письмо иероглифов", "Проводите черты пальцем по порядку. Если трижды ошибётесь, приложение само покажет черту."),
+            ("lenta", "Лента", "Китайские сериалы короткими частями. Нажмите на слово: откроются значение, произношение и помощь AI."),
+            ("training", "Тренировка", "Голосовой разговор, словарь, тест HSK, распознавание иероглифов, произношение и ошибки в одном месте."),
+            ("dictionary", "Словарь", "Более 1600 слов. Ищите по значению, пиньиню или иероглифу и смотрите порядок черт."),
+            ("phrases", "Готовые фразы", "300 фраз в 12 темах: пиньинь, перевод и озвучка. Нужные можно сохранить."),
+            ("test", "Тест HSK", "Короткие проверки по HSK 1–4: аудирование и чтение, с HSK 3 ещё и письмо."),
+            ("mistakes", "Работа над ошибками", "Ошибки из уроков и тестов собираются сами. Каждую вы повторяете в трёх разных упражнениях."),
+            ("ai", "Разговор с AI", "Говорите или пишите по-китайски. К ответу AI можно включить пиньинь и перевод."),
+            ("tasks", "План дня и задания", "Выполните план дня и откройте сундук. Есть задания на неделю и на месяц."),
+            ("rating", "Рейтинг и друзья", "Смотрите своё место в рейтинге недели, зовите друзей и сравнивайте результаты."),
+        ),
         "final": "Начните учить китайский сегодня", "learning": "Обучение", "information": "Информация",
         "trial": "Попробовать бесплатно", "pro": "Оформить Pro",
         "trial_title": "Сначала попробуйте", "pro_title": "Продолжайте с HSK AI Pro",
@@ -1270,6 +1358,22 @@ SITE_DESIGN = {
             ("Аз сифр, қадам ба қадам", "118 дарс аз рӯи HSK 1–4 ва HSK 3.0. Барои ҳар рӯз нақшаи тайёр."),
             ("Хонед. Гӯш кунед. Машқ кунед.", "Калимаҳои нав, муколамаҳо, талаффуз ва навиштани иероглиф. Хатоҳоятон барои такрор ҷамъ мешаванд."),
             ("Нафаҳмидед? Аз AI пурсед.", "Калимаҳои душворро ба забони худ фаҳмед ва бо AI ба чинӣ овозӣ гап занед."),
+        ),
+        "show_title": "Ҳар бахш чӣ тавр кор мекунад",
+        "show_intro": "Сабтҳои кӯтоҳ аз худи барнома гирифта шудаанд. Номҳо ва холҳо барои намунаанд.",
+        "shows": (
+            ("path", "Курс", "118 дарс аз рӯи HSK 1–4 ва HSK 3.0. Нақшаи рӯз нишон медиҳад, ки аз чӣ сар кунед."),
+            ("lesson", "Дарс", "Калимаҳои нав, талаффуз ва муколамаҳо. Ҷавоб дарҳол санҷида мешавад."),
+            ("writing", "Навиштани иероглиф", "Хатҳоро бо ангушт аз рӯи тартиб кашед. Агар се бор хато кунед, барнома хатро худаш нишон медиҳад."),
+            ("lenta", "Лента", "Сериалҳои чинӣ бо қисмҳои кӯтоҳ. Калимаро пахш кунед: маъно, талаффуз ва ёрии AI кушода мешавад."),
+            ("training", "Тренировка", "Сӯҳбати овозӣ, луғат, тести HSK, шинохти иероглиф, талаффуз ва хатоҳо дар як ҷо."),
+            ("dictionary", "Луғат", "Зиёда аз 1600 калима. Аз рӯи маъно, пинйин ё иероглиф ҷустуҷӯ кунед ва тартиби навиштро бинед."),
+            ("phrases", "Ибораҳои омода", "300 ибора дар 12 мавзӯъ: пинйин, тарҷума ва овоз. Ибораҳои даркориро нигоҳ доред."),
+            ("test", "Тести HSK", "Санҷишҳои кӯтоҳ аз рӯи HSK 1–4: шунидан ва хондан, аз HSK 3 навиштан ҳам."),
+            ("mistakes", "Кор бо хатоҳо", "Хатоҳои дарсҳо ва тестҳо худашон ҷамъ мешаванд. Ҳар кадомро дар се машқи гуногун такрор мекунед."),
+            ("ai", "Сӯҳбат бо AI", "Ба чинӣ гап занед ё нависед. Ба ҷавоби AI пинйин ва тарҷумаро фаъол кардан мумкин аст."),
+            ("tasks", "Нақшаи рӯз ва вазифаҳо", "Нақшаи рӯзро иҷро карда, сандуқро кушоед. Вазифаҳои ҳафта ва моҳ ҳам ҳастанд."),
+            ("rating", "Рейтинг ва дӯстон", "Ҷойи худро дар рейтинги ҳафта бинед, дӯстонро даъват кунед ва натиҷаҳоро муқоиса кунед."),
         ),
         "final": "Омӯзиши забони чиниро имрӯз оғоз кунед", "learning": "Омӯзиш", "information": "Маълумот",
         "trial": "Ройгон санҷидан", "pro": "Гирифтани Pro",

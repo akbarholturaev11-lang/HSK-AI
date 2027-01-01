@@ -77,9 +77,11 @@ class WaitingTests(unittest.IsolatedAsyncioTestCase):
 
         async with self.sessions() as db:
             db.add_all([word(1, "你", "recognition", -3), word(1, "好", "recognition", 0), word(1, "我", "recognition", 1),
-                        word(1, "你", "pronunciation", 0), word(2, "他", "recognition", 0)])
+                        word(1, "你", "pronunciation", 0), word(2, "他", "recognition", 0),
+                        # Recognition asks single characters: a longer word of a lesson or of Lenta does not wait there.
+                        word(1, "今天", "recognition", 0), word(1, "今天", "pronunciation", 0)])
             await db.commit()
-        self.assertEqual(await self.payload(learner(1)), {"recognition": 2, "pronunciation": 1, "mistakes": 0})
+        self.assertEqual(await self.payload(learner(1)), {"recognition": 2, "pronunciation": 2, "mistakes": 0})
         self.assertEqual(await self.payload(learner(3)), {"recognition": 0, "pronunciation": 0, "mistakes": 0})
 
     async def test_two_reads_and_the_mistakes_of_the_learners_track(self):

@@ -554,7 +554,7 @@ def test_a_permission_given_in_the_onboarding_is_told_and_subscribed(browser):
     assert [event["event"] for event in view.events] == ["optin_shown", "optin_answered", "optin_system_result"]
     page.reload(wait_until="networkidle")
     assert len(about_onboarding(view)) == 3 and view.push == ["subscribe"], "once"
-    assert not view.errors, view.errors
+    assert not view.faults, view.faults
 
 
 def test_a_refusal_in_the_onboarding_is_told_and_nothing_is_asked_the_same_day(browser):
