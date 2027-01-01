@@ -31,7 +31,7 @@ position:relative;width:var(--w);height:var(--h);margin:0 auto;overflow:hidden;b
 .le-over:focus-within:has(:focus-visible){opacity:1;pointer-events:auto}
 .le-over button{position:absolute;display:grid;place-items:center;width:48px;height:48px;border-radius:50%;color:#fff}
 /* Back and the settings are the only signs with a card behind them (the owner, 2026-12-26). */
-.le-over .le-back,.le-over .le-gear{background:#1b0f0cb8}.le-gear i{font-size:26px}
+.le-over .le-back,.le-over .le-gear{background:#1b0f0cb8}.le-gear i{font-size:26px;margin-top:5px}
 .le-over .le-back{left:12px;top:calc(12px + var(--safe-t))}.le-over .le-gear{right:12px;top:calc(12px + var(--safe-t))}
 .le-over .le-pp{width:88px;height:88px;left:50%;top:50%;margin:-44px;background:radial-gradient(#0008,#0000004d 45%,transparent 70%)}.le-pp svg{width:52px}
 .le-pp .le-a{margin-left:4px}.le-pp .le-b,.le-pp .le-c,.le-done .le-pp .le-a,.le:not(.le-paused) .le-pp .le-a{display:none}.le-done .le-pp .le-c{display:block}.le:not(.le-paused) .le-pp .le-b{display:block}
