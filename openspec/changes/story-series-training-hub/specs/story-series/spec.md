@@ -57,6 +57,15 @@ The series screen SHALL cover the tab bar and SHALL NOT put text over the pictur
 - **WHEN** the learner swipes sideways over the text or the picture
 - **THEN** the part stops, its place is kept, and the previous screen with its tab bar is shown
 
+### Requirement: Speech can be made slower in two steps
+
+The settings SHALL offer the speeds 0.5×, 0.75× and 1×, keep the choice on the device and use it for every next part. A choice kept before the slower step SHALL stay what it was. The settings SHALL open with the settings sign of the app, on every client in the same place.
+
+#### Scenario: A learner who does not keep up
+
+- **WHEN** the learner chooses 0.5×
+- **THEN** the picture, the speech and the marked word go at half the speed in the same voice, in this part and in the next ones
+
 ### Requirement: The sign on the picture says what it does
 
 The sign in the middle SHALL be stop while the part plays, play while it stands, and «once more» when it has ended. «Once more» SHALL play the part from its beginning. No text SHALL be added to the sign.
@@ -256,12 +265,17 @@ Publishing SHALL refuse a part without all three translations, without its light
 
 ### Requirement: A part is long enough for a scene
 
-A part cut from a film SHALL take about one to one and a half minutes and SHALL end between two lines. The last part of a film MAY take up to 100 seconds, so that no crumb is left behind it. When a published series gets longer parts, it SHALL come out under a new id with every line, translation and frame of the old one, and the old parts SHALL leave the feed while their records stay.
+A part cut from a film SHALL take about one to one and a half minutes and SHALL end between two lines. The last part of a film MAY take up to 100 seconds, so that no crumb is left behind it. A clip that is a whole story by itself SHALL stay one part of a series of its own, up to 180 seconds and 80 lines. When a published series gets longer parts, it SHALL come out under a new id with every line, translation and frame of the old one, and the old parts SHALL leave the feed while their records stay.
 
 #### Scenario: A film of eleven and a half minutes
 
 - **WHEN** the tool divides a film of 692 seconds
 - **THEN** it makes nine parts, none of them shorter than a minute
+
+#### Scenario: Three clips of two minutes
+
+- **WHEN** the owner gives three clips and asks for each of them whole
+- **THEN** each comes out as its own series of one part, from its first second to its last, and none of them is divided or joined
 
 #### Scenario: A series gets longer parts
 

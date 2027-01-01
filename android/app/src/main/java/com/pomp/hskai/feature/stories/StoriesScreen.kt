@@ -56,10 +56,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -359,7 +359,7 @@ private fun StoryPicture(
             ) {
                 OverButton(Icons.Filled.ArrowBackIosNew, stringResource(R.string.hsk_common_action_back),
                     Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = top + 12.dp), onBack)
-                if (!state.none) OverButton(Icons.Filled.MoreVert, stringResource(R.string.hsk_course_voice_page_settings),
+                if (!state.none) OverButton(Icons.Filled.Settings, stringResource(R.string.hsk_course_voice_page_settings),
                     Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = top + 12.dp), actions::openSettings)
                 if (!state.loading && !state.slow && state.part?.video != null) Box(
                     // No card behind it: a soft shadow keeps it seen on a bright film.
@@ -383,7 +383,7 @@ private fun StoryPicture(
     }
 }
 
-/** Back and the three dots: the only signs of Lenta with a card behind them (the owner, 2026-12-26). */
+/** Back and the settings: the only signs of Lenta with a card behind them (the owner, 2026-12-26). */
 @Composable
 private fun OverButton(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     Box(

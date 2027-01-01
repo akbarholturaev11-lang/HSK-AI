@@ -24,7 +24,6 @@
   var RESEND_MS = 8000, TURNS_AT = 0.16, TURN_MS = 240;
   var ICON = {
     back: '<path d="M15 5l-7 7 7 7" stroke-width="2.6"/>',
-    dots: '<g fill="currentColor" stroke="none"><circle cx="12" cy="5" r="2.2"/><circle cx="12" cy="12" r="2.2"/><circle cx="12" cy="19" r="2.2"/></g>',
     play: '<path d="M6 4v16l13-8z" fill="currentColor"/>',
     stop: '<path d="M7 5v14M17 5v14" stroke-width="5"/>',
     replay: '<path d="M5 13a7 7 0 1 0 7-7H7M10.5 2.5L7 6l3.5 3.5" stroke-width="2.4"/>',
@@ -79,6 +78,7 @@
     var plain = { pinyin: 1, gloss: 1, tr: 1, slow: 0, light: 0, host: "" };
     try { return Object.assign(plain, JSON.parse(root.localStorage.getItem(KEEP) || "{}")); } catch (e) { return plain; }
   }
+  function speed() { return [1, 0.75, 0.5][look.slow] || 1; } // slower speech (the owner, 2027-01-02)
   function keep() { try { root.localStorage.setItem(KEEP, JSON.stringify(look)); } catch (e) {} }
   function id() {
     if (root.crypto && root.crypto.randomUUID) return root.crypto.randomUUID();
@@ -124,7 +124,7 @@
   function build(box) {
     box.innerHTML = '<div class="le" lang="' + (root.LANG === "tj" ? "tg" : root.LANG) + '"><h1 class="le-name">' + esc(say("nav.stories")) + '</h1><div class="le-main">'
       + '<div class="le-pic"><video playsinline webkit-playsinline preload="auto" tabindex="-1"></video><i class="le-spin" aria-hidden="true"></i>'
-      + '<div class="le-over">' + button("le-back", "back", common("action.back")) + button("le-dots", "dots", say("voicePage.settings"))
+      + '<div class="le-over">' + button("le-back", "back", common("action.back")) + '<button type="button" class="le-gear" aria-label="' + esc(say("voicePage.settings")) + '"><i class="ti ti-settings" aria-hidden="true"></i></button>'
       + '<button type="button" class="le-pp" aria-label="' + esc(say("stories.play")) + '"><span class="le-a">' + svg("play") + '</span><span class="le-b">' + svg("stop") + '</span><span class="le-c">' + svg("replay") + "</span></button></div>"
       + '<div class="le-bar" aria-hidden="true"><i></i></div><div class="le-last"></div></div>'
       + '<div class="le-low">' + HILLS + '<div class="le-text"></div><div class="le-end" role="group" tabindex="-1" hidden></div></div>'
@@ -136,7 +136,7 @@
       + button("le-ib le-x", "x", common("action.close")) + "</div>" + ask(say("stories.ask")) + "</section>"
       + '<section class="le-sheet le-set" role="dialog" aria-modal="true" aria-labelledby="le-title" tabindex="-1"><div class="le-h"><h2 id="le-title"></h2>' + button("le-ib le-x", "x", common("action.close")) + "</div>"
       + toggle("pinyin", say("stories.pinyin")) + toggle("gloss", say("stories.gloss")) + toggle("tr", say("stories.translation"))
-      + '<div class="le-sw"><span id="le-speed">' + esc(say("stories.speed")) + '</span><span class="le-pick" role="group" aria-labelledby="le-speed"><button type="button" data-slow="1">0.75×</button><button type="button" data-slow="">1×</button></span></div>'
+      + '<div class="le-sw"><span id="le-speed">' + esc(say("stories.speed")) + '</span><span class="le-pick" role="group" aria-labelledby="le-speed"><button type="button" data-slow="2">0.5×</button><button type="button" data-slow="1">0.75×</button><button type="button" data-slow="0">1×</button></span></div>'
       + '<div class="le-sw"><span id="le-parts">' + esc(say("stories.part")) + '</span><span class="le-pick"><button type="button" class="le-all" aria-pressed="true"></button>'
       + '<button type="button" class="le-all le-more" aria-expanded="false" aria-label="' + esc(say("stories.part")) + '">…</button></span></div>'
       + '<div class="le-pick le-parts" role="group" aria-labelledby="le-parts" hidden></div><p class="le-credit"></p></section></div>';
@@ -153,8 +153,8 @@
     el.le.classList.toggle("le-nogloss", !look.gloss);
     el.le.classList.toggle("le-notr", !look.tr);
     el.set.querySelectorAll("[data-look]").forEach(function (one) { one.setAttribute("aria-checked", String(!!look[one.dataset.look])); });
-    el.set.querySelectorAll("[data-slow]").forEach(function (one) { one.setAttribute("aria-pressed", String(!!one.dataset.slow === !!look.slow)); });
-    el.video.defaultPlaybackRate = el.video.playbackRate = look.slow ? 0.75 : 1;
+    el.set.querySelectorAll("[data-slow]").forEach(function (one) { one.setAttribute("aria-pressed", String(+one.dataset.slow === look.slow)); });
+    el.video.defaultPlaybackRate = el.video.playbackRate = speed();
   }
 
   /* ---------- the feed ---------- */
@@ -287,7 +287,7 @@
     el.video.setAttribute("aria-label", card.title + " · " + layer.part);
     still_picture(layer.poster);
     film(layer);
-    el.video.defaultPlaybackRate = el.video.playbackRate = look.slow ? 0.75 : 1;
+    el.video.defaultPlaybackRate = el.video.playbackRate = speed();
     el.text.removeAttribute("aria-busy");
     el.text.innerHTML = layer.lines.map(function (line, n) {
       return '<div class="le-ln" data-line="' + n + '"><div class="le-w" lang="zh">' + line.words.map(function (one) {
@@ -1195,7 +1195,7 @@
     video.addEventListener("error", function () { if (cur && video.getAttribute("src")) broken(); });
     q(".le-pp").onclick = function () { if (video.paused) play(); else { quiet(); over(true); } };
     q(".le-back").onclick = function () { root.NavBack.goBack(); };
-    q(".le-dots").onclick = settings;
+    q(".le-gear").onclick = settings;
     q(".le-ask button").onclick = function () { if (cur) ask_line(); };
     el.dim.onclick = function () { close(); };
     [el.ai, el.set].forEach(function (one) { one.querySelector(".le-x").onclick = function () { close(); }; });
@@ -1251,7 +1251,7 @@
       var one = event.target.closest("button");
       if (!one) return;
       if (one.dataset.look) { look[one.dataset.look] = look[one.dataset.look] ? 0 : 1; keep(); show_look(); }
-      else if ("slow" in one.dataset) { look.slow = one.dataset.slow ? 1 : 0; keep(); show_look(); }
+      else if ("slow" in one.dataset) { look.slow = +one.dataset.slow; keep(); show_look(); }
       else if (one.dataset.part) { close(true); delete places[key(chosen, one.dataset.part)]; open(chosen, Number(one.dataset.part), true); }
       else if (one.classList.contains("le-all") && !el.set.querySelector(".le-more").hidden) all_parts(el.set.querySelector(".le-parts").hidden);
     });

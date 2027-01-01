@@ -715,6 +715,12 @@ class StoryRules:
                 started_at=datetime(2026, 1, 5, tzinfo=timezone.utc), day=date(2026, 1, 5)))
         self.assertEqual((await self.admin(days=7))[0]["started"], 0)
         self.assertEqual((await self.admin(days=None))[0]["started"], 3)
+        # A clip of one part has nothing after it: watching it does not lower the share of those who went on.
+        self.show(film(), film("whole-clip", parts=1))
+        await self.watch(BEK, 1, series="whole-clip")
+        clip, _ = await self.admin(days=None)
+        self.assertEqual((clip["first_part"]["finished"], clip["first_part"]["continue_percent"]), (2, 100.0))
+        self.assertEqual({row["title"]: row["continue_percent"] for row in clip["by_series"]}, {"火焰山": 100.0, "whole-clip": None})
 
 
 class StoryRulesTests(StoryRules, unittest.IsolatedAsyncioTestCase):

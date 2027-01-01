@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -577,11 +578,26 @@ class StoriesViewModelTest {
         model.other(1)
         runCurrent()
         assertEquals("b", model.state.value.part?.series)
-        model.changeLook { it.copy(slow = true) }
+        model.changeLook { it.at(0.75f) }
         assertEquals(0.75f, player.speed)
         runCurrent()
         assertTrue(look.slow)
+        model.changeLook { it.at(0.5f) }
+        assertEquals("one step slower (the owner, 2027-01-02)", 0.5f, player.speed)
+        runCurrent()
+        assertEquals(listOf(false, true), listOf(look.slow, look.slowest))
+        model.other(1)
+        runCurrent()
+        assertEquals("the next film goes on with it", 0.5f, player.speed)
+        model.changeLook { it.at(1f) }
+        assertEquals(1f, player.speed)
         model.leave()
+    }
+
+    @Test
+    fun `the speed a phone kept before the slower step stays the same`() {
+        assertEquals(listOf(0.75f, 1f, 0.5f), listOf("""{"slow":true}""", """{"slow":false}""", """{"slowest":true}""")
+            .map { Json.decodeFromString<StoryLook>(it).speed })
     }
 
     /** A server that knows which parts of its films are watched. */

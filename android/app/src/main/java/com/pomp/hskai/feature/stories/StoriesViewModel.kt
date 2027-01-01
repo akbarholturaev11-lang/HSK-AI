@@ -343,7 +343,7 @@ class StoriesViewModel(
         part.ended = false
         moving = false
         _state.update { it.copy(picture = false) }
-        player.speed(if (_state.value.look.slow) SLOW_SPEED else 1f)
+        player.speed(_state.value.look.speed)
         player.open(url, part.at)
         follow(part.at)
         loaded()
@@ -875,7 +875,7 @@ class StoriesViewModel(
 
     override fun changeLook(change: (StoryLook) -> StoryLook) {
         look(change)
-        player?.speed(if (_state.value.look.slow) SLOW_SPEED else 1f)
+        player?.speed(_state.value.look.speed)
     }
 
     private fun look(change: (StoryLook) -> StoryLook) {
@@ -1017,7 +1017,6 @@ class StoriesViewModel(
 
         /** Bytes a millisecond at which the full copies come back. */
         const val FAST = 150L
-        const val SLOW_SPEED = 0.75f
         const val TICK_MILLIS = 100L
         const val SLOW_MILLIS = 500L
         const val STANDS_MILLIS = 2_500L

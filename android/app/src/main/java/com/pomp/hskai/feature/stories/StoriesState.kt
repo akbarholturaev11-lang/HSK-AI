@@ -6,16 +6,22 @@ import com.pomp.hskai.data.api.StoryCardDto
 import com.pomp.hskai.data.api.StoryPartDto
 import kotlinx.serialization.Serializable
 
-/** What the learner has chosen under the three dots; it stays on the device. */
+/** What the learner has chosen in the settings of Lenta; it stays on the device. */
 @Serializable
 data class StoryLook(
     val pinyin: Boolean = true,
     val gloss: Boolean = true,
     val translation: Boolean = true,
     val slow: Boolean = false,
+    /** Slower still (the owner, 2027-01-02); a phone that kept only [slow] goes on with it. */
+    val slowest: Boolean = false,
     /** The last part stood still here, so the next one begins with its light copy. */
     val light: Boolean = false,
-)
+) {
+    val speed: Float get() = if (slowest) 0.5f else if (slow) 0.75f else 1f
+
+    fun at(speed: Float) = copy(slow = speed == 0.75f, slowest = speed == 0.5f)
+}
 
 /** What the phone says about its connection. */
 data class StoryConnection(val online: Boolean = true, val saving: Boolean = false, val weak: Boolean = false)
@@ -39,7 +45,7 @@ data class StoriesUiState(
     val slow: Boolean = false,
     /** The film shows its own first picture; until then the poster is there. */
     val picture: Boolean = false,
-    /** Back, stop and the three dots over the picture. */
+    /** Back, stop and the settings over the picture. */
     val buttons: Boolean = true,
     /** The line that is said now, and its word. */
     val line: Int = 0,

@@ -12,6 +12,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertContentDescriptionEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsNotSelected
+import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -110,7 +112,7 @@ class StoriesScreenTest {
         compose.onNodeWithText("Men ichmoqchiman.", useUnmergedTree = true).assertIsDisplayed()
     }
 
-    @Test fun aWordTheLineAndTheThreeDotsAskForTheirSheets() {
+    @Test fun aWordTheLineAndTheSettingsAskForTheirSheets() {
         show()
         compose.onNodeWithText("想", useUnmergedTree = true).performClick()
         compose.onNodeWithTag("stories-ask").performClick()
@@ -236,6 +238,17 @@ class StoriesScreenTest {
         compose.onNodeWithText("2").performClick()
         compose.onNodeWithText(text(R.string.hsk_course_stories_pinyin)).performClick()
         assertEquals("a later part stays closed", listOf("choosePart:2", "changeLook"), asked.map { it.substringBefore(":com").substringBefore(":(") })
+    }
+
+    /** The owner, 2027-01-02: one more, slower step. */
+    @Test fun theThreeSpeedsStandInOneRowOnASmallPhone() {
+        state = state.copy(rolling = false, sheet = StorySheet.Settings, look = StoryLook(slow = true))
+        show(modifier = Modifier.size(320.dp, 568.dp))
+        val speeds = listOf("0.5×", "0.75×", "1×").map { compose.onNodeWithText(it).assertIsDisplayed() }
+        assertEquals("one row", 1, speeds.map { it.getUnclippedBoundsInRoot().top }.toSet().size)
+        speeds[1].assertIsSelected()
+        speeds[0].assertIsNotSelected().performClick()
+        assertEquals(listOf("changeLook"), asked.map { it.substringBefore(":") })
     }
 
     @Test fun thePartEndsWithOneQuestionAndTheWayOn() {
