@@ -195,11 +195,15 @@ def money_answer(path,query,request,sent):
         sent['refund']=body;return {'id':'rfnd_1','state':'verified_refund','paid':True}
     if path=='/receiving-methods':
         assert query=='include=permit', query
-        return {'methods':[{'id':RM,'bank_name':'QA Bank','account_or_card':'•••• 3141','active':'account' in sent,'verified':'account' in sent,'version':1,'revision':1,'permit_until':'2098-01-01T00:00:00.000Z' if 'account' in sent else None}],'more':False}
+        return {'methods':[{'id':RM,'bank_name':'QA Bank','account_or_card':'•••• 3141','active':'account' in sent,'verified':'account' in sent,'version':1,'revision':1,'permit_until':'2098-01-01T00:00:00.000Z' if 'account' in sent else None,'permit_document':bool('account' in sent and sent['account']['bank_authorization_ref'])}],'more':False}
     if path=='/receiving-methods/activation-policy':return {'policy':{'version':1,'seller_legal_name':'QA seller','valid_until':'2099-01-01T00:00:00.000Z'}}
     if path==f'/receiving-methods/{RM}/state':
-        until=body.pop('authorization_valid_until')
-        assert body=={'state':'active','expected_revision':1,'policy_version':1,'bank_authorization_ref':'ev_'+'f'*22,'checked_exact_bank_and_account':True,'approved_for_commercial_receipts':True} and until.startswith('2098-01-0') and approved(), (body,until)
+        if body['state']=='inactive':
+            assert body=={'state':'inactive','expected_revision':1}, body
+            sent.pop('account');return {'version':3,'revision':3,'active':False}
+        # Without the bank's paper the record holds none, nobody says that the bank allowed it, and the account lives as long as the terms.
+        until=body.pop('authorization_valid_until');paper=body['bank_authorization_ref'] is not None
+        assert body=={'state':'active','expected_revision':1,'policy_version':1,'bank_authorization_ref':'ev_'+'f'*22 if paper else None,'checked_exact_bank_and_account':True,'approved_for_commercial_receipts':paper} and until.startswith('2098-01-0' if paper else '2099-01-01T00:00:00') and approved(), (body,until)
         sent['account']=body;return {'version':2,'revision':2,'active':True}
     if path=='/finance/settings':
         if request.method=='GET':return {'settings':{'version':4,'budget_tjs_minor':sent.get('limits',{}).get('budget_tjs_minor'),'protected_reserve_tjs_minor':None,'min_margin_bps':2000,'target_margin_bps':3000,'effective_at':NOW.isoformat()},'liquidity_shortage':None}
@@ -232,10 +236,11 @@ def order_answer(path,query,request,sent):
     if path=='/api/v1/owner/checkout-terms':
         if request.method=='GET':return {'terms':None if 'no_terms' in sent else {**TERMS,**sent.get('terms',{})}}
         body=json.loads(request.post_data);until=body.pop('valid_until')
-        assert body=={'expected_version':1,'seller_legal_name':'QA seller','terms_tj':'Шартҳо','terms_ru':'Новые условия','review_evidence_ref':'ev_'+'f'*22,'seller_evidence_ref':'ev_'+'f'*22,
-            'payment_collection_approved':True,'entrusted_freight_approved':False,'reviewed_by_scholar_and_lawyer':True} and until.endswith('Z'), body
+        reviewed=body['reviewed_by_scholar_and_lawyer'];version=sent.get('terms',TERMS)['version']
+        assert body=={'expected_version':version,'seller_legal_name':'QA seller','terms_tj':'Шартҳо','terms_ru':'Новые условия',('review_evidence_ref' if reviewed else 'terms_evidence_ref'):'ev_'+'f'*22,
+            'seller_evidence_ref':'ev_'+'f'*22 if reviewed else None,'payment_collection_approved':True,'entrusted_freight_approved':False,'reviewed_by_scholar_and_lawyer':version==2} and until.endswith('Z'), body
         assert request.headers['x-step-up-receipt']=='receipt-1'
-        sent['terms']={'version':2,'terms_ru':'Новые условия'};return {'version':2}
+        sent['terms']={'version':version+1,'terms_ru':'Новые условия','reviewed_by_scholar_and_lawyer':reviewed,'seller_document':reviewed};return {'version':version+1}
     if path=='/api/v1/owner/finance/rates':
         if request.method=='GET':return {'rates':sent.get('banks') or ([sent['rate']] if 'rate' in sent else [])}
         body=json.loads(request.post_data);assert (body['currency'],body['rate_micros'],body['evidence_ref'])==('CNY',1480000,'ev_'+'f'*22) and body['observed_at'].endswith('Z'), body
@@ -426,17 +431,26 @@ async def orders_flow(page,output):
 
 
 async def terms_flow(page,output):
-    """New contract terms: both documents, the review and Face ID; the old text is the starting point."""
+    """New contract terms with Face ID; the old text is the starting point, and the record says whether anybody reviewed it."""
     drawer=page.locator('.drawer');verb=lambda name:drawer.locator(f'[data-shop={name}]').first
+    pick=lambda field:page.locator('#'+field).set_input_files({'name':field+'.pdf','mimeType':'application/pdf','buffer':b'%PDF-1.4 '+field.encode()})
     await page.locator('.shop-page [data-shop=terms]').click();await expect(drawer.locator('.shop-head .pill')).to_have_text('Амал қиляпти')
+    # An answer without the word on a review is shown as neither.
+    await expect(drawer).not_to_contain_text('Олим ва юрист кўриги')
     await verb('editTerms').click();await expect(page.locator('#shopTermsRu')).to_have_value('Условия');await page.locator('#shopTermsRu').fill('Новые условия')
-    for field in ('shopReviewDoc','shopSellerDoc'):await page.locator('#'+field).set_input_files({'name':field+'.pdf','mimeType':'application/pdf','buffer':b'%PDF-1.4 '+field.encode()})
     await page.locator('#shopTermsUntil').fill('2098-01-01')
-    # Nobody but the owner says that the terms were reviewed.
     await verb('saveTerms').click();await expect(page.locator('#shopProblem')).to_be_visible()
-    await page.locator('#shopSure').check();await page.screenshot(path=str(output/'shop-terms-1280.png'))
+    # Nobody reviewed them and the seller has no paper: saved as exactly that.
+    await expect(page.locator('#shopSure')).not_to_be_checked();await pick('shopTermsDoc');await page.screenshot(path=str(output/'shop-terms-1280.png'))
     await verb('saveTerms').click();await wait_step_up(page);await finish_step_up(page)
     await expect(page.locator('#notice.show')).to_have_text('Шартлар сақланди');await expect(drawer).to_contain_text('Новые условия')
+    await expect(drawer.locator('.shop-line',has_text='Олим ва юрист кўриги')).to_contain_text('Бўлмаган');await expect(drawer.locator('.shop-line',has_text='Сотувчи ҳужжати')).to_contain_text('Йўқ')
+    await page.screenshot(path=str(output/'shop-terms-not-reviewed-1280.png'))
+    # A conclusion that comes later is a new version; only the owner says that it came.
+    await verb('editTerms').click();await expect(page.locator('#shopSure')).not_to_be_checked();await pick('shopTermsDoc');await pick('shopSellerDoc')
+    await page.locator('#shopTermsUntil').fill('2098-01-01');await page.locator('#shopSure').check()
+    await verb('saveTerms').click();await wait_step_up(page);await finish_step_up(page)
+    await expect(drawer.locator('.shop-line',has_text='Олим ва юрист кўриги')).to_contain_text('Бўлган')
     await page.locator('.drawer-close').click();await expect(page.locator('#overlay')).to_have_count(0)
 
 
@@ -485,8 +499,13 @@ async def money_flow(page,output):
     await verb('saveTransfer').click();await face();await expect(drawer).to_contain_text('Қайтарилган пул')
     await verb('back').click();await expect(drawer).to_contain_text('Қайтариладиган пул йўқ.');await close()
     await page.locator('.shop-page [data-shop=accounts]').click();await verb('accountState').click();await verb('openAccount').click();await expect(page.locator('#shopProblem')).to_be_visible()
+    # A word of the bank without its paper is not taken; without both the account opens and says so.
+    await page.locator('#shopSure').check();await page.locator('#shopForShop').check();await verb('openAccount').click();await expect(page.locator('#shopProblem')).to_be_visible()
+    await page.locator('#shopForShop').uncheck();await page.screenshot(path=str(output/'shop-account-no-paper-1280.png'));await verb('openAccount').click();await face()
+    await expect(drawer.locator('.management-row .pill')).to_have_text('Ишлаяпти');await expect(drawer.locator('.management-row')).to_contain_text('Банк ҳужжати йўқ')
+    await verb('accountState').click();await verb('closeAccount').click();await face();await expect(drawer.locator('.management-row .pill')).to_have_text('Ёпиқ');await verb('accountState').click()
     await page.locator('#shopPermit').set_input_files(pdf('permit'));await page.locator('#shopPermitUntil').fill('2098-01-01');await page.locator('#shopSure').check();await page.locator('#shopForShop').check()
-    await verb('openAccount').click();await face();await expect(drawer.locator('.management-row .pill')).to_have_text('Ишлаяпти');await close()
+    await verb('openAccount').click();await face();await expect(drawer.locator('.management-row .pill')).to_have_text('Ишлаяпти');await expect(drawer.locator('.management-row')).not_to_contain_text('Банк ҳужжати йўқ');await close()
     await page.locator('.shop-page [data-shop=limits]').click();await page.locator('#shopBudget').fill('10000');await page.locator('#shopReserve').fill('100');await page.locator('#shopTargetMargin').fill('10')
     await verb('saveLimits').click();await expect(page.locator('#shopProblem')).to_be_visible();await page.locator('#shopTargetMargin').fill('30');await verb('saveLimits').click();await face();await told('Чегаралар сақланди');await close()
     await page.locator('.shop-page [data-shop=ledger]').click();await verb('ledgerMore').click();await expect(drawer.locator('.shop-sum')).to_have_text(['+135 сомони','−5 сомони']);await expect(verb('ledgerMore')).to_have_count(0);await close()

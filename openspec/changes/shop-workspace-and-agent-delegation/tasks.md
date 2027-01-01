@@ -22,7 +22,7 @@ Stages 1 and 2 are independent. Each section in stage 3 is built once, complete.
   Done 2026-12-28 with a real Claude connection: LakLak 78901 went live and was opened as a buyer. The owner also approved the seller's photo and saved the profit limits once; with the owner's own photo and limits already saved, neither is asked.
 - [ ] 2.5 [SHOP] Goods from China in the catalogue, bought for the customer and not sold in the Shop's name (owner decision 2026-12-29, the Shop's PLAN S01.03). One `product_save` with a `china` part: the seller's page, the yuan price, a screenshot. The server works out an approximate price; the card opens an order request, and the exact price, the fee and the terms come before payment. Verify: a buyer never sees the seller, a lost answer never makes a second order, the agent that quotes the order gets the seller's page.
   Built 2026-12-29 on the Shop's `feat/china-catalog-order-20261229`. In a real browser against the real local Worker, Tajik at 390 px and Russian at 1280 px: product, choice, sign-in, a lost answer, one order, the agent's view of it.
-  Before the first payment, from the owner: the reviewed terms and a receiving account.
+  Before the first payment, from the owner: the terms and a receiving account (2027-01-01: reviewed or not, with papers or without, see "Found on the way", item 1).
 
 ## 3. Every Shop section, each finished once
 
@@ -76,6 +76,11 @@ missing, in the order an order meets it:
    what keeps the China channel closed. The screen for them is built (3.4), and a draft
    of the text with questions for the scholar and the lawyer is in the Shop's
    `docs/handoff/china-order-terms-draft.md`. Only the owner can say that it is reviewed.
+   Owner decision 2027-01-01, after neither of them answered: sales open on the Shop's own
+   terms ("узинг ёзгани коип ишлат тавор сотишни оч"), and papers are no condition
+   ("Ортикча конунпараст булма"). The panel records terms with or without a review, and an
+   account with or without the bank's paper or the seller's, each as what it is. The tick
+   for a review stays off until there is one.
 2. Closed with 3.4, 2026-12-29 (PLAN S08.02b). Parts that reach the sum before the price
    expires complete the order, because the buyer accepted its exact terms; what is above
    the sum is a separate debt to the buyer. Late money never opens a purchase.
