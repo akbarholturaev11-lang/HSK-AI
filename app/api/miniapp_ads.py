@@ -18,7 +18,7 @@ from __future__ import annotations
 import logging
 
 from fastapi import APIRouter, Request
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
 
 from app.repositories.user_repo import UserRepository
 from app.services.ad_placement_service import (
@@ -28,6 +28,7 @@ from app.services.ad_placement_service import (
     AdPlacementService,
     normalize_placement,
 )
+from app.services import shop_advice, shop_scenes
 from app.services.conversion_funnel_service import ConversionFunnelService
 from app.services.telegram_webapp_auth import extract_verified_webapp_user_id
 
@@ -64,6 +65,15 @@ def create_miniapp_ads_router(
             return None
         return extract_verified_webapp_user_id(init_data, settings_obj.BOT_TOKEN)
 
+    @router.get("/shop-scenes/{rev}/{name}")
+    async def shop_scene_picture(rev: str, name: str):
+        """A picture of a product's screen. Its address changes with the picture, so a phone keeps it for good."""
+        path = shop_scenes.picture(rev, name)
+        if path is None:
+            return JSONResponse(status_code=404, content={"ok": False, "error": "not_found"})
+        return FileResponse(path, media_type="image/webp",
+                            headers={"Cache-Control": "public, max-age=31536000, immutable"})
+
     @router.get("/api/v3/pwa/ad")
     @router.post("/api/v3/pwa/ad/view")
     async def pwa_ad(request: Request):
@@ -81,10 +91,11 @@ def create_miniapp_ads_router(
                 if request.query_params or len(await request.body()) > 2048:
                     raise PwaAuthError("pwa_request_invalid", status_code=422)
                 payload = await _body(request)
-                if set(payload) - {"ad_id", "placement", "watched_seconds", "level", "lesson_order", "lang"}:
+                if set(payload) - {"ad_id", "placement", "watched_seconds", "level", "lesson_order", "lang",
+                                   "action", "offer", "view_id"}:
                     raise PwaAuthError("pwa_request_invalid", status_code=422)
             else:
-                if set(request.query_params) - {"placement", "lesson", "lang"}:
+                if set(request.query_params) - {"placement", "lesson", "lang", "offers"}:
                     raise PwaAuthError("pwa_request_invalid", status_code=422)
                 payload = dict(request.query_params)
             placement = payload.get("placement")
@@ -112,21 +123,33 @@ def create_miniapp_ads_router(
                 service = AdPlacementService(session)
                 # Same placements and account-wide caps as the Mini App; the
                 # Admin platform switch for the iPhone PWA is its own.
-                ad = await service.next_ad(
-                    user, placement=placement, client=CLIENT_PWA, lesson_order=lesson,
-                    language=payload.get("lang") if isinstance(payload.get("lang"), str) and payload["lang"] in {"uz", "ru", "tj"} else user.language,
-                )
-                if writing:
-                    if not ad or ad["id"] != ad_id:
+                language = payload.get("lang") if payload.get("lang") in ("uz", "ru", "tj") else user.language
+                card = await shop_advice.report(session, user, payload, client=CLIENT_PWA) if writing else None
+                if card is not None:
+                    if not card["ok"]:
+                        raise PwaAuthError("ad_not_available", status_code=409)
+                    result = card
+                    await session.commit()
+                elif writing:
+                    # The report asks whether this ad belongs here, not whether it would
+                    # be chosen again: a view on another device moves the turn on.
+                    if ad_id not in {ad.id for ad in await service.list_for_placement(
+                            placement, language=language, client=CLIENT_PWA)}:
                         raise PwaAuthError("ad_not_available", status_code=409)
                     result = await service.record_view(
                         user, placement=placement, ad_id=ad_id, watched_seconds=watched,
                         level=str(payload.get("level") or "hsk1")[:16], lesson_order=lesson,
-                        client=CLIENT_PWA,
+                        client=CLIENT_PWA, action=payload.get("action"),
                     )
+                    if not result.get("ok"):
+                        raise PwaAuthError("ad_not_available", status_code=409)
                     await session.commit()
                 else:
-                    result = {"ok": True, "ad": ad, "placement": placement}
+                    served = await service.serve(
+                        user, placement=placement, client=CLIENT_PWA, language=language,
+                        advice=shop_advice.asker(session, settings_obj, user, request, language=language))
+                    result = {"ok": True, "ad": next(iter(served["ads"]), None), "offer": served["offer"],
+                              "again_at": served["again_at"], "placement": placement}
                 headers["X-HSK-PWA-User-ID"] = str(user.id)
                 return JSONResponse(result, headers=headers)
         except PwaAuthError as exc:
@@ -146,11 +169,6 @@ def create_miniapp_ads_router(
             # Imzosiz chaqiruvga reklama berilmaydi: chegara akkauntga bog'liq.
             return JSONResponse(content={"ok": True, "ad": None, "placement": placement})
 
-        try:
-            lesson_order = int(request.query_params.get("lesson") or 0)
-        except (TypeError, ValueError):
-            lesson_order = 0
-
         async with session_factory() as session:
             user = await UserRepository(session).get_by_telegram_id(telegram_id)
             if not user:
@@ -163,18 +181,18 @@ def create_miniapp_ads_router(
             # esa interfeysning joriy tilidan olinadi.
             requested_lang = str(request.query_params.get("lang") or "").lower()
             chosen_lang = requested_lang if requested_lang in ("tj", "uz", "ru") else getattr(user, "language", None)
-            ad = await service.next_ad(
+            served = await service.serve(
                 user,
                 placement=placement,
                 client=CLIENT,
                 language=chosen_lang,
-                lesson_order=lesson_order,
+                advice=shop_advice.asker(session, settings_obj, user, request, language=chosen_lang),
             )
-            status = await service.status(user, placement=placement, client=CLIENT)
 
-        return JSONResponse(
-            content={"ok": True, "ad": ad, "placement": placement, "status": status}
-        )
+        return JSONResponse(content={
+            "ok": True, "ad": next(iter(served["ads"]), None), "offer": served["offer"],
+            "again_at": served["again_at"], "placement": placement,
+        })
 
     @router.post("/api/v3/ad/view")
     async def v3_ad_view(request: Request):
@@ -186,6 +204,15 @@ def create_miniapp_ads_router(
                 status_code=401,
                 content={"ok": False, "error": "invalid_telegram_init_data"},
             )
+
+        if payload.get("offer") is not None or payload.get("view_id") is not None:
+            async with session_factory() as session:
+                user = await UserRepository(session).get_by_telegram_id(telegram_id)
+                if not user:
+                    return JSONResponse(status_code=403, content={"ok": False, "error": "access_start_first"})
+                card = await shop_advice.report(session, user, payload, client=CLIENT)
+                await session.commit()
+            return JSONResponse(status_code=200 if card["ok"] else 404, content=card)
 
         placement = normalize_placement(payload.get("placement"))
         try:
@@ -216,6 +243,7 @@ def create_miniapp_ads_router(
                 level=str(payload.get("level") or "")[:16],
                 lesson_order=payload.get("lesson_order"),
                 client=CLIENT,
+                action=payload.get("action"),
             )
             if not result.get("ok"):
                 return JSONResponse(status_code=400, content=result)

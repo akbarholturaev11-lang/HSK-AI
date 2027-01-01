@@ -9,6 +9,15 @@
 - This applies to **every Admin PWA section**, new pages and future refactors on desktop and mobile. Do not undo it while updating demo parity, translations, automation or legacy tests. Tests must be updated to the accepted interaction, not the other way around.
 - Do not weaken security for visual minimalism. Explicit actions requiring WebAuthn and irreversible/high-risk flows keep their distinct security boundaries. Uncertain transactions still require a recoverable status/reread and **must not** display a success checkmark. A necessary new independent action or exceptional second control requires owner approval before it is introduced.
 
+## Penpot is the layout source — owner direction 2026-12-27
+
+Every Admin PWA screen, sheet and editor follows its board in the owner's Penpot
+file "Admin PWA" (index: planning §17.4). Matching the palette is not enough:
+compare structure, order, labels and sizes side by side at 390 and 1280 before
+calling a screen done. Where older text in this contract differs from a board
+(for example the 2026-10-26 title-only Inbox without filters), the board wins.
+A feature without a board reuses the nearest board's pattern and folds below it.
+
 ## One-line hints — owner direction 2026-11-05
 
 Explanatory text must not crowd a screen. Every hint (`.source-note`,
@@ -288,6 +297,39 @@ The receipt-loaded UI check is human-review assistance, not a new server-side
 receipt-view attestation. Security rests on server-owned snapshot validation,
 current authorization, signed per-operation consent, one-use proof and the
 existing atomic financial transaction.
+
+## Loading placeholders and section cache — 2026-12-28
+
+- The first read of a section shows placeholders with the geometry of that
+  screen (`skeleton(kind)`); its tabs, search and filters stay usable. Shapes
+  are `aria-hidden`; one `role=status` text names the wait. Saving keeps words.
+- Home, statistics, users, payments and the four Shop sections keep their last
+  answer for up to five minutes **in page memory**. Opening one again shows it at
+  once and always reads again behind it; the screen changes only if the answer
+  did. Typed text, focus and an open menu survive that change. A failed second
+  read shows the error, never unmarked old figures.
+- Any request outside the reviewed `readOnlyPath` list empties the cache before
+  and after it. `clearPrivate()` (sign-out, 401, offline, background) empties it
+  too; leaving the Shop drops Shop answers (S41). Nothing is written to disk or
+  to the service worker. Course forms are not cached: they hold unsaved drafts.
+
+- The chosen business (HSK AI or the Shop) and its section survive a lock, a
+  lost connection and, for the business, a reopened or updated app. The device
+  stores that one word and nothing else; after sign-in a missing bridge opens
+  HSK AI.
+
+## The Shop's own frame — 2026-12-28
+
+- Tabs: Асосий, Маҳсулот, Буюртма, Молия, Яна. The gear, bell, search and More
+  belong to the open business; only the business name switches it. The learner
+  policy, which HSK AI owns, opens over the Shop.
+- Асосий starts with what only the owner can do; each row opens its place.
+- A section the panel does not have yet is a link to the Shop's own admin under
+  one line that says so. Finishing it removes the link.
+- A count, reason or task the panel has no name for is shown neutrally.
+- Stopping new orders or agents is one confirmation; starting again takes a
+  passkey bound to that exact change. An unclear result is shown as unclear and
+  the state is read again, never repeated.
 
 ## Public cache, text and accessibility
 

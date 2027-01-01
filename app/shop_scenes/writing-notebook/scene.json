@@ -1,0 +1,199 @@
+{
+  "format": 1,
+  "products": [],
+  "skill": "characters",
+  "say": {
+    "uz": "«{char}»da {n} marta adashdingiz",
+    "ru": "Ошибок в «{char}»: {n}",
+    "tj": "Дар «{char}» {n} хато"
+  },
+  "tip": {
+    "uz": "Katakka 10 marta yozing, qo'lingiz eslab qoladi",
+    "ru": "Напишите 10 раз в клетках, рука запомнит",
+    "tj": "Дар хонаҳо 10 бор нависед, даст дар ёд мегирад"
+  },
+  "back": [
+    "#FFE9C9",
+    "#FFF7EA"
+  ],
+  "ink": "#211D17",
+  "soft": "#665D50",
+  "button": [
+    "#E04A40",
+    "#B23530"
+  ],
+  "panda": "read",
+  "seconds": 7,
+  "size": [
+    330,
+    330
+  ],
+  "turn": -5,
+  "layers": [
+    {
+      "kind": "image",
+      "file": "notebook.webp",
+      "box": [
+        0,
+        0,
+        330,
+        330
+      ]
+    },
+    {
+      "kind": "text",
+      "text": "{char}",
+      "at": [
+        80,
+        82
+      ],
+      "size": 62,
+      "width": 76,
+      "ink": "#E07A70"
+    },
+    {
+      "kind": "mark",
+      "good": false,
+      "at": [
+        112,
+        50
+      ],
+      "steps": [
+        {
+          "do": "pop",
+          "at": 0.25
+        }
+      ]
+    },
+    {
+      "kind": "strokes",
+      "id": "one",
+      "box": [
+        130,
+        46,
+        72
+      ],
+      "ink": "#211D17",
+      "steps": [
+        {
+          "do": "write",
+          "at": 0.9,
+          "lasts": 2.1
+        }
+      ]
+    },
+    {
+      "kind": "mark",
+      "good": true,
+      "at": [
+        198,
+        50
+      ],
+      "steps": [
+        {
+          "do": "pop",
+          "at": 3.0
+        }
+      ]
+    },
+    {
+      "kind": "strokes",
+      "id": "two",
+      "box": [
+        216,
+        46,
+        72
+      ],
+      "ink": "#211D17",
+      "steps": [
+        {
+          "do": "write",
+          "at": 3.35,
+          "lasts": 1.4
+        }
+      ]
+    },
+    {
+      "kind": "mark",
+      "good": true,
+      "at": [
+        284,
+        50
+      ],
+      "steps": [
+        {
+          "do": "pop",
+          "at": 4.75
+        }
+      ]
+    },
+    {
+      "kind": "strokes",
+      "id": "three",
+      "box": [
+        44,
+        134,
+        72
+      ],
+      "ink": "#211D17",
+      "steps": [
+        {
+          "do": "write",
+          "at": 5.05,
+          "lasts": 1.1
+        }
+      ]
+    },
+    {
+      "kind": "mark",
+      "good": true,
+      "at": [
+        112,
+        138
+      ],
+      "steps": [
+        {
+          "do": "pop",
+          "at": 6.15
+        }
+      ]
+    },
+    {
+      "kind": "tool",
+      "file": "pencil.webp",
+      "tip": [
+        8,
+        94
+      ],
+      "path": [
+        {
+          "to": [
+            300,
+            250
+          ],
+          "at": 0
+        },
+        {
+          "follow": "one"
+        },
+        {
+          "follow": "two"
+        },
+        {
+          "follow": "three"
+        },
+        {
+          "to": [
+            232,
+            262
+          ],
+          "at": 6.7
+        }
+      ],
+      "area": [
+        100,
+        100
+      ]
+    }
+  ]
+}

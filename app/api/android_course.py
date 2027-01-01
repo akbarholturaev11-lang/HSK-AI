@@ -103,6 +103,14 @@ class AndroidCourseTrackSwitchRequest(BaseModel):
 
     target_track: Literal["hsk20", "hsk30"]
     level: Literal["beginner", "hsk1", "hsk2", "hsk3", "hsk4", "nhsk1", "nhsk2", "nhsk3"] | None = None
+    # The same condition as the web's: the question about a left first lesson only.
+    only_if_nothing_finished: bool = False
+
+    @model_validator(mode="after")
+    def _condition_names_a_level(self):
+        if self.only_if_nothing_finished and self.level is None:
+            raise ValueError("a level is required")
+        return self
 
 
 class AndroidStudyPreferencesRequest(BaseModel):
@@ -403,6 +411,9 @@ def create_android_course_router(
             optional = {"widget_request": widget} if widget is not None else {}
             if request.headers.get(CAPABILITY_HEADER) is not None:
                 optional["learning_loop_capability"] = request.headers[CAPABILITY_HEADER]
+            # An older app would draw a task it does not know as an empty circle.
+            if request.query_params.get("steps") == "1":
+                optional["path_steps"] = True
             async with session_factory() as session:
                 result = await service_factory(session, settings_obj).course_map(
                     bearer_access_token(request),
@@ -496,6 +507,7 @@ def create_android_course_router(
                     bearer_access_token(request),
                     target_track=payload.target_track,
                     level=payload.level,
+                    **({"only_if_nothing_finished": True} if payload.only_if_nothing_finished else {}),
                 )
             return JSONResponse(content=result, headers={"Cache-Control": "no-store"})
         except (DesktopAuthError, DesktopCourseError) as exc:

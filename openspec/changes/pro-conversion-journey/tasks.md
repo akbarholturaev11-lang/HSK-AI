@@ -38,7 +38,7 @@ Nothing here starts before the owner's «ha». Each stage is its own draft PR, c
 ## 4. Shared caps, and the old places move in (question 5)
 
 - [ ] 4.1 Quiet time, the daily cap and growing pauses in `decide()`, counted for the account.
-- [ ] 4.2 The other seven limit places, one record each; `learning_pro_eligible` goes away in both routes; the `WAITING` list shrinks with each.
+- [ ] 4.2 The other seven limit places, one record each; the `WAITING` list shrinks with each. Done 2026-12-27: the Pro screen says the words of the section that opened it, on the web and in Android Direct, and `learning_pro_eligible` left both routes.
 - [ ] 4.3 Evidence: two devices, two time zones, a refusal at the limit, a day that goes back.
 
 ## 5. Quiet Trial offer after a good result (question 4)

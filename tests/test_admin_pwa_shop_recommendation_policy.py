@@ -22,6 +22,7 @@ from app.services.shop_recommendation_policy import (
     ShopRecommendationPolicy,
     SnapshotOffer,
     decide,
+    product_page,
 )
 from tests import test_admin_pwa_marketing as marketing_tests
 from tests import test_admin_pwa_payment_review as fixtures
@@ -54,6 +55,22 @@ class ShopRecommendationDecisionTests(unittest.TestCase):
             self.assertFalse(policy.china_preorder_enabled)
             self.assertEqual((policy.new_account_hours, policy.account_interval_days,
                               policy.product_repeat_days), (48, 3, 7))
+
+    def test_a_product_leads_only_to_its_own_sellers_page(self):
+        def page(source, url):
+            return product_page(SnapshotOffer("p", source, True, url), shop_origin="https://shop.hskai.app")
+
+        for url in ("https://laklak.tj/tg/products/501", "https://laklak.tj/ru/products/1", "https://laklak.tj/en/products/999999999999"):
+            self.assertEqual(page("laklak", url), url)
+            self.assertIsNone(page("china_preorder", url))
+        for url in ("https://laklak.tj/tg/products/501?ref=1", "https://laklak.tj/tg/products/501\n", "https://laklak.tj/tg/products/0",
+                    "https://laklak.tj/", "https://laklak.tj/tg/sellers/5", "http://laklak.tj/tg/products/501",
+                    "https://laklak.tj.evil.example/tg/products/5", "https://a@laklak.tj/tg/products/5",
+                    "https://shop.hskai.app/p/notebook"):
+            self.assertIsNone(page("laklak", url), url)
+        self.assertEqual(page("china_preorder", "https://shop.hskai.app/p/board"), "https://shop.hskai.app/p/board")
+        for url in ("http://shop.hskai.app/p/board", "https://shop.hskai.app.evil.example/p/board", "https://other.example/p/board", ""):
+            self.assertIsNone(page("china_preorder", url), url)
 
     def test_eligible_tj_learner_gets_the_first_ranked_available_offer(self):
         decision = evaluate()

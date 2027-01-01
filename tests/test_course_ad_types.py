@@ -212,7 +212,7 @@ class CentreAdFlowTests(unittest.TestCase):
         self.assertNotIn("slot=app_open", ADS_JS)
         # Foydalanuvchi O'ZI yopadi — avtomatik yopish yo'q.
         self.assertIn("appState.timer=setInterval", ADS_JS)
-        self.assertIn('e.x.classList.add("on")', ADS_JS)
+        self.assertIn("e.x.disabled=!open;", ADS_JS)
         # Uch tilda ham matn bor (CLAUDE.md talabi).
         for key in ("appCta", "appCloseIn"):
             self.assertEqual(

@@ -92,6 +92,18 @@ class CollectionAdapterTests(unittest.IsolatedAsyncioTestCase):
         for private in ("word_scope", "source_sha", "answer_index", "你", "1001"):
             self.assertNotIn(private, json.dumps(report))
 
+    async def test_the_open_switch_gives_the_list_on_every_surface_without_an_experiment(self):
+        async with self.sessions() as db:
+            await CourseLearningLoopService(db).save_settings(mode="off", veto=False)
+            await db.commit()
+        for opened in (False, True):
+            self.settings.COURSE_WORD_LIST_ENABLED = opened
+            for prefix, auth in zip(self.paths, self.auth):
+                answer = await self.call(prefix, auth, "collection", {"limit": 50})
+                self.assertEqual((answer.status_code, answer.json()["enabled"]), (200, opened), answer.text)
+        self.assertEqual(answer.json()["collection"]["exposed_words"], 0)
+        self.settings.COURSE_WORD_LIST_ENABLED = False
+
     async def test_collection_transport_guards_and_spoofing_are_retained(self):
         for prefix, auth in zip(self.paths, self.auth):
             self.assertGreaterEqual((await self.call(prefix, {}, "collection", {})).status_code, 400)

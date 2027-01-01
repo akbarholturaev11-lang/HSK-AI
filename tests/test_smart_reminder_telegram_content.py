@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from urllib.parse import parse_qs, urlsplit
 from unittest.mock import AsyncMock, patch
 from pathlib import Path
-from sqlalchemy import select, update
+from sqlalchemy import delete, select, update
 
 from app.db.models.course_user_notification import CourseUserNotification
 from app.db.models.notification_template import NotificationTemplate
@@ -25,6 +25,18 @@ from tests.test_smart_reminder_telegram import TelegramChecks
 
 JOB_ROW = {"id": "00000000-0000-4000-8000-000000000001", "local_day": date(2026, 11, 22),
            "course_key": "hsk1", "lesson_order": 5}
+
+
+async def leave_first_lesson(session, now, user_id=1):
+    """This learner opened the first lesson two hours before ``now`` and finished nothing."""
+    from app.db.models.course_miniapp_event import CourseMiniAppEvent
+    from app.db.models.course_miniapp_profile import CourseMiniAppProfile
+    from app.services.course_lesson_start_grant import LEFT_START_EVENT, LEFT_START_KEY
+
+    await session.execute(delete(CourseMiniAppProfile).where(CourseMiniAppProfile.user_id == user_id))
+    session.add(CourseMiniAppProfile(user_id=user_id, timezone_offset_minutes=0))
+    session.add(CourseMiniAppEvent(user_id=user_id, event_name=LEFT_START_EVENT, dedupe_key=LEFT_START_KEY, source="qa",
+                                   level="hsk1", lesson_order=1, created_at=now - timedelta(hours=2)))
 
 
 class ContentChecks:
@@ -114,6 +126,20 @@ class ContentChecks:
             self.assertEqual(rows[0].dedupe_key, "job:"+lease.job_id)
             self.assertEqual(rows[0].params, {"template_service": KEY_SMART_STUDY, "lesson": 5,
                                               "content_key": key, "streak": 0})
+
+    async def test_a_left_first_lesson_reaches_telegram_and_its_inbox(self):
+        lease = await self.planned()
+        async with self.sessions.begin() as s:
+            await leave_first_lesson(s, self.tick)
+        with patch("app.config.settings.COURSE_FIRST_LESSON_RETURN_ENABLED", True):
+            result = await self.dispatch(lease)
+        self.assertEqual(result.state, "provider_accepted")
+        key = (await self.rows(JOB))[0]["content_key"]
+        self.assertTrue(key.startswith("unfinished."), key)
+        async with self.sessions() as s:
+            language = await s.scalar(select(User.language).where(User.id == 1))
+        self.assertEqual(self.bot.send_message.call_args.kwargs["text"], library_text(key, language, streak=0))
+        self.assertEqual(self.bot.send_message.await_count, 1)
 
     async def test_admin_custom_copy_and_all_canonical_languages_use_real_consumer(self):
         async with self.sessions.begin() as s:

@@ -324,16 +324,12 @@ class TheAdVideoDoesNotOwnTimingOrLimitsTests(unittest.TestCase):
         self.assertNotIn('"daily_limit": cls.normalize_daily_limit', self.ADS)
 
     def test_the_placement_rule_is_the_only_source(self):
-        # Ikkala beruvchi yo'l ham yopish vaqtini joy qoidasidan qo'yadi.
-        self.assertIn(
-            'payload["skip_after_seconds"] = rule.skip_after_seconds', self.PLACEMENTS
-        )
-        self.assertIn(
-            'payload["skip_after_seconds"] = rule.skip_after_seconds', self.ANDROID
-        )
+        # Hamma klient bitta javobni oladi va u yopish vaqtini joy qoidasidan qo'yadi.
+        self.assertIn('"skip_after_seconds": rule.skip_after_seconds} for ad in ads]', self.PLACEMENTS)
+        self.assertIn('placements.serve(user, placement=slot, client="android", advice=advice)', self.ANDROID)
+        self.assertNotIn("skip_after_seconds", self.ANDROID)
         # Kunlik chegara esa ko'rilgan qatorlardan sanaladi.
-        self.assertIn("if rule.daily_cap:", self.PLACEMENTS)
-        self.assertIn("used >= rule.daily_cap", self.PLACEMENTS)
+        self.assertIn("if rule.daily_cap and await self.used_today(", self.PLACEMENTS)
 
 
 class ReadOnlyPlacementControlsTests(unittest.TestCase):

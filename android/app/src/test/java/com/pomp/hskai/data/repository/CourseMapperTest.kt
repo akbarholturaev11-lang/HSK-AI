@@ -11,6 +11,9 @@ import com.pomp.hskai.data.api.QuestMonthDto
 import com.pomp.hskai.data.api.QuestWeekDto
 import com.pomp.hskai.domain.model.LessonAccess
 import com.pomp.hskai.domain.model.LessonStatus
+import com.pomp.hskai.domain.model.PathStep
+import com.pomp.hskai.domain.model.PathStepKind
+import com.pomp.hskai.domain.model.PathStepState
 import com.pomp.hskai.domain.model.QuestChest
 import com.pomp.hskai.domain.model.QuestChestState
 import com.pomp.hskai.domain.model.QuestMonth
@@ -245,6 +248,24 @@ class CourseMapperTest {
         val unknown = CourseMapper.quests(CourseQuestsDto(chest = QuestChestDto(), week = QuestWeekDto(chest = "melted")))
         assertNull(unknown.chest)
         assertEquals(QuestChestState.LOCKED, unknown.week.chest)
+    }
+
+    @Test
+    fun `the steps between the lessons keep their order and an unknown one is left out`() {
+        val wire = Json { ignoreUnknownKeys = true }
+        val dto = wire.decodeFromString<CourseMapDto>("""{"path_steps":[
+            {"after":2,"kind":"recognition","state":"done"},{"after":4,"kind":"story","state":"open"},
+            {"after":5,"kind":"karaoke","state":"open"},{"after":7,"kind":"mistakes","state":"melted"},
+            {"after":15,"kind":"voice","state":"next"}]}""")
+        assertEquals(
+            listOf(
+                PathStep(2, PathStepKind.RECOGNITION, PathStepState.DONE),
+                PathStep(4, PathStepKind.STORY, PathStepState.OPEN),
+                PathStep(15, PathStepKind.VOICE, PathStepState.NEXT),
+            ),
+            CourseMapper.toDomain(dto).pathSteps,
+        )
+        assertTrue(CourseMapper.toDomain(map()).pathSteps.isEmpty())
     }
 
     private fun map(

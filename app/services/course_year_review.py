@@ -16,12 +16,16 @@ from __future__ import annotations
 import re
 from datetime import date, datetime, timedelta, timezone
 
-from sqlalchemy import func, select
+from sqlalchemy import case, func, select
 
 from app.db.models.course_progress import CourseProgress
 from app.db.models.course_word_mastery import CourseWordMastery
 from app.db.models.course_xp_event import CourseXpEvent
 from app.services import course_moments
+from app.services.course_lesson_start_grant import first_lesson_left
+from app.services.course_levels import content_level
+from app.services.course_miniapp_profile_service import COURSE_DAILY_MINUTES, CourseMiniAppProfileService
+from app.services.course_track_service import CourseTrackService
 
 MIN_ACTIVE_DAYS = 3
 # The window: 20 December to 31 December of the reviewed year (ALR-30).
@@ -30,6 +34,10 @@ STREAK_KEEPER_DAYS = 14
 
 # XP rows that are bonuses, not study: they never count as a day studied.
 BONUS_TYPES = frozenset({"streak_goal", "reward_chest", "quest_chest", "tomorrow_reward", "comeback_boost"})
+# What counts as a finished lesson for the goal of the year.
+FINISHED_LESSONS = ("lesson", "book_lesson")
+# The question about a left lesson waits this long after its last start.
+FIRST_LESSON_AFTER = timedelta(minutes=30)
 PERSONA_GROUPS = {
     "lessons": frozenset({"lesson", "section", "chapter", "book_lesson"}),
     "practice": frozenset({"training", "test", "mistake_review", "challenge", "challenge_win",
@@ -40,6 +48,14 @@ PERSONA_GROUPS = {
 PERSONA_ORDER = ("lessons", "practice", "voice")
 
 _LEVEL_LABELS = {"hsk4a": "HSK 4 上", "hsk4b": "HSK 4 下"}
+
+
+def year_goal_open(settings_obj, user_id: int) -> bool:
+    """Whether this learner is asked for a goal for the year; False is today's app."""
+    if getattr(settings_obj, "COURSE_YEAR_GOAL_ENABLED", False) is True:
+        return True
+    listed = str(getattr(settings_obj, "COURSE_YEAR_GOAL_ALLOWLIST", "") or "")
+    return str(int(user_id)) in listed.replace(" ", "").split(",")
 
 
 def review_year(day: date) -> int | None:
@@ -204,7 +220,58 @@ def _shown(profile, offer: dict) -> bool:
     return course_moments.recap_shown(profile, offer["key"])
 
 
-async def home_state(session, user_id: int, profile, day: date, current: dict | None) -> dict:
+async def first_lesson_offer(session, settings_obj, user, profile, day: date, *, completed: int = 0,
+                             now: datetime | None = None) -> dict | None:
+    """The question for a learner who left the first lesson (early-days-retention, R2).
+
+    ``starter`` tells what «go on» opens; ``choices`` has only the rows that work for
+    this learner. A learner with XP costs no statement.
+    """
+    start = await first_lesson_left(session, settings_obj, profile)
+    if start is None or not course_moments.first_lesson_due(profile, day):
+        return None
+    if (now or datetime.now(timezone.utc)) - start.at < FIRST_LESSON_AFTER:
+        return None
+    level = content_level(user.level)
+    basics = level == "hsk1" and not (
+        await CourseMiniAppProfileService(session).foundation_status(user))["completed"]
+    # A beginner must finish Starter 0 before any lesson, whatever was opened before.
+    required = basics and str(user.level or "").strip().lower() == "beginner"
+    starter = required or basics and start.starter
+    offer = {"kind": "first_lesson", "key": course_moments.first_lesson_key(day), "starter": starter}
+    if not starter:
+        same = start.level == level and 1 <= start.lesson_order <= completed + 1
+        offer["lesson"] = start.lesson_order if same else completed + 1
+    choices = [{"action": "done"}]
+    if not completed:  # Lessons passed by a skip test would be lost with the level.
+        lower, higher = await CourseTrackService(session).levels_around(user)
+        if required:
+            higher = [level, *higher]
+        if not starter and (lower or basics):
+            choices.append({"action": "easier", **({"level": lower} if lower else {"starter": True})})
+        if higher:
+            choices.append({"action": "harder", "levels": higher})
+    return {**offer, "choices": choices}
+
+
+async def year_goal_offer(session, settings_obj, user_id: int, profile, day: date) -> dict | None:
+    """The question about minutes a day for the new year (early-days-retention, R3)."""
+    if not year_goal_open(settings_obj, user_id) or not course_moments.year_goal_due(profile, day):
+        return None
+    first_lesson, first_study = (await session.execute(select(
+        func.min(case((CourseXpEvent.activity_type.in_(FINISHED_LESSONS), CourseXpEvent.activity_date))),
+        func.min(CourseXpEvent.activity_date),
+    ).where(CourseXpEvent.user_id == user_id, CourseXpEvent.xp > 0,
+            CourseXpEvent.activity_type.notin_(BONUS_TYPES)))).one()
+    if first_lesson is None or first_study >= day:
+        return None
+    year = course_moments.year_goal_year(day)
+    return {"kind": "year_goal", "key": course_moments.year_goal_key(year), "year": year,
+            "current": int(profile.daily_minutes), "choices": sorted(COURSE_DAILY_MINUTES)}
+
+
+async def home_state(session, user_id: int, profile, day: date, current: dict | None, *,
+                     user=None, settings_obj=None, completed: int = 0) -> dict:
     """ALR-30: the course home's ``moment`` and ``recap_badge``.
 
     The badge is the year in review in its window, otherwise the month's
@@ -212,6 +279,10 @@ async def home_state(session, user_id: int, profile, day: date, current: dict | 
     map until the window ends. The moment is today's pending moment first,
     then the badge once (until a client reports it shown), so the review or
     the recap opens by itself the first time only.
+
+    ``user`` and ``settings_obj`` come from the two maps whose clients know the two
+    questions of early-days-retention: the left first lesson stands before the badge,
+    the goal for the year after everything else.
     """
     badge = await year_offer(session, user_id, day)
     if badge is None:
@@ -220,7 +291,13 @@ async def home_state(session, user_id: int, profile, day: date, current: dict | 
         badge = await course_recap.offer(session, user_id, profile, day)
     # ALR-35: a learner who is back after a long pause today is greeted, not reviewed.
     quiet = course_moments.back_today(profile, day)
-    moment = current or (badge if badge is not None and not quiet and not _shown(profile, badge) else None)
+    asks = settings_obj is not None and user is not None
+    question = (await first_lesson_offer(session, settings_obj, user, profile, day, completed=completed)
+                if asks and not current else None)
+    moment = current or question or (
+        badge if badge is not None and not quiet and not _shown(profile, badge) else None)
+    if moment is None and asks and not quiet:
+        moment = await year_goal_offer(session, settings_obj, user_id, profile, day)
     return {"moment": moment, "recap_badge": badge}
 
 

@@ -122,7 +122,8 @@ sealed interface StoryPanel {
 
     data class More(val next: Int?, val left: Int?) : StoryPanel
 
-    data class Limit(val error: ApiError.LimitReached, val watched: Pair<String, Int>?) : StoryPanel
+    /** The day's new parts are watched. While [open], the limit window of the app stands over it. */
+    data class Limit(val error: ApiError.LimitReached, val watched: Pair<String, Int>?, val open: Boolean = true) : StoryPanel
 }
 
 sealed interface StorySheet {
@@ -202,6 +203,9 @@ interface StoriesActions {
     fun next()
     fun again(panel: StoryPanel.Trouble)
     fun watchAgain()
+
+    /** The learner has left the limit window. */
+    fun closeLimit()
 
     /** Pro came on at the limit. */
     fun opened()

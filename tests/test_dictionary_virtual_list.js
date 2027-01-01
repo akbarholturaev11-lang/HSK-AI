@@ -60,7 +60,8 @@ assert(fake.innerHTML.includes("Nothing saved")&&fake.innerHTML.includes("Tap th
 searchEl.value="x";ctx.renderList("x");
 assert(fake.innerHTML.includes("No words"));
 // 2026-12-26: the saved words add 63 lines.
-assert.equal(source.split("\n").length,2020,"frozen source line anchors preserved");
+// 2026-12-29: the drawing cards of a word add 19.
+assert.equal(source.split("\n").length,2039,"frozen source line anchors preserved");
 assert(source.includes("overflow-anchor:none"),"scroll anchoring cannot fight viewport replacement");
 assert(source.includes("listEl.scrollTop = scrollPos; renderVisibleWindow(true);"),"detail return repaints original position");
 console.log("Dictionary virtual list: 2400 words, bounded DOM, tail scroll, Chinese/pinyin/translation queries, empty results and back position PASS.");

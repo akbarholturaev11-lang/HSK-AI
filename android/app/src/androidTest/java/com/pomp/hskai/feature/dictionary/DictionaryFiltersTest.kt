@@ -89,8 +89,7 @@ class DictionaryFiltersTest {
             onToggleStrokePlayback = {}, onPauseStrokePlayback = {}, onPreviousStroke = {}, onNextStroke = {},
             onStrokeComplete = {}, onStrokeAnimationFinished = {}, onPlayAudio = {},
             onPreviousWord = {}, onNextWord = {}, onStartWriting = {}, onCloseWriting = {},
-            onWritingDemoAgain = {}, onBeginWriting = {}, onWritingStroke = {}, onWritingHint = {},
-            onRestartWritingRound = {}, onWriteAgain = {}, onWriteNextCharacter = {}, onBack = {},
+            onWritingStroke = {}, onWriteNext = {}, onBack = {},
         )
         compose.setContent {
             val state by vm.state.collectAsState()

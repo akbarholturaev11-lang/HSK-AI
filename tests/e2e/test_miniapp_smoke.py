@@ -1467,7 +1467,7 @@ def test_course_v3_checkpoint_exit_ticket_mastery_and_paywall_boundary(page):
     page.locator("#lu-cta").click()
     limit_sheet = page.locator("#hsk-inline-pro")
     expect(limit_sheet).to_be_visible()
-    expect(limit_sheet).to_contain_text("Limit tugadi")
+    expect(limit_sheet).to_contain_text("Bugungi darslar tugadi")
     expect(page.locator(".caa-ov.limit")).to_have_count(0)
     limit_sheet.locator(".hip-close").click()
     expect(limit_sheet).to_be_hidden()
@@ -1486,7 +1486,7 @@ def test_course_v3_checkpoint_exit_ticket_mastery_and_paywall_boundary(page):
         }"""
     )
     expect(page.locator("#hsk-inline-pro")).to_be_visible()
-    expect(page.locator("#hsk-inline-pro")).to_contain_text("Limit tugadi")
+    expect(page.locator("#hsk-inline-pro")).to_contain_text("Bugungi darslar tugadi")
 
 
 def test_course_v3_sales_bridge_preserves_server_denied_next_lesson(page):
@@ -1579,7 +1579,7 @@ def test_course_v3_sales_bridge_preserves_server_denied_next_lesson(page):
     # NXT-019 (package 3): the denied next part opens the shared inline Pro sheet.
     paywall = page.locator("#hsk-inline-pro")
     expect(paywall).to_be_visible()
-    expect(paywall).to_contain_text("Limit tugadi")
+    expect(paywall).to_contain_text("Bugungi darslar tugadi")
     expect(page.locator("#flow")).not_to_have_class(re.compile(r"\bon\b"))
     assert not any(entry.get("lesson_id") == 4 for entry in lesson_starts)
     paywall.locator(".hip-close").click()

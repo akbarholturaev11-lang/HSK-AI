@@ -20,6 +20,11 @@ ALLOWED = (
     # Android distribution channels as written in the Penpot "Admin PWA" file
     # ("Google Play сиёсати устувор", "PWA + Android Direct"), 2026-12-20.
     "Google Play", "Play", "Direct",
+    # Product and brand names exactly as the owner wrote them in the Penpot
+    # file ("macOS", "Windows", "Desktop тарғиботи", "Lava.top"), 2026-12-27.
+    "macOS", "Windows", "Desktop", "Lava.top", "USD", "TJS", "CNY",
+    # File formats and size units are written the way the picker names them.
+    "JPG", "PNG", "WebP", "MP4", "MOV", "WebM", "M4V", "MiB",
 )
 # These are structural spans, not extra UI words: interpolation, markup
 # syntax, entities and the actual URL/service address.
@@ -82,8 +87,8 @@ class AdminPwaSingleLocaleTests(unittest.TestCase):
         app = (ASSETS / "app.js").read_text(encoding="utf-8")
         self.assertNotIn("drawerLocale", app)
         self.assertNotIn("languageSelect(", app)
-        self.assertIn('id="noticeLanguage"', app)
-        self.assertIn("select('newAdLanguage','language',[['uz','UZ'],['ru','RU'],['tj','TJ']", app)
+        self.assertIn("segmentedSelect('noticeLanguage',['uz','ru','tj']", app)
+        self.assertIn("segmentedSelect('newAdLanguage',[['uz','UZ'],['ru','RU'],['tj','TJ']", app)
         self.assertIn("['uz','ru','tj']", app)
 
     def test_fixed_push_copy_keeps_the_category_and_never_uses_delivery_payload_text(self):

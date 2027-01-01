@@ -54,13 +54,14 @@ class Web:
     """One course page of one host with a small stateful friends server."""
 
     def __init__(self, playwright, host, *, lang="uz", width=390, people=None, open_=True,
-                 friends_on=True, child=False, query="", alias=None, waiting=None, switches=None):
+                 friends_on=True, child=False, query="", alias=None, waiting=None, switches=None, places=0):
         self.host, self.lang, self.open, self.friends_on, self.child = host, lang, open_, friends_on, child
         self.people = full() if people is None else people
         self.alias = alias or {}  # the rating's name of a protected learner
         # Who asked from the rating while this learner's age is unknown; None: it is known.
         self.waiting = waiting
         self.switches = switches  # friend quests and reminders, sent only to a learner who has Quests
+        self.places, self.limits = places, []  # a league of so many learners; the places each read asked for
         self.fail, self.hold, self.held = set(), set(), []
         self.calls, self.errors = [], []
         self.browser = getattr(playwright, os.getenv("PWA_E2E_ENGINE", "chromium")).launch()
@@ -96,7 +97,9 @@ class Web:
         elif path in ("/api/v3/map", "/api/miniapp/course-map"):
             route.fulfill(json=self.map(), headers=owner)
         elif path in ("/api/miniapp/gamification", "/api/v3/gamification"):
-            route.fulfill(json=self.rating(), headers=owner)
+            self.limits.append(int(json.loads(route.request.post_data or "{}").get("limit")
+                                   or parse_qs(url.query).get("limit", [0])[0]))
+            route.fulfill(json=self.rating(self.limits[-1]), headers=owner)
         elif path == "/api/v3/invite":
             self.calls.append(("invite", parse_qs(url.query)))
             route.fulfill(json=self.referrals(), headers=owner)
@@ -135,9 +138,18 @@ class Web:
                  "completed_lessons": 12, "is_paid": i in (0, 3), "is_current_user": i == ME, "league": "Silver",
                  **({"challenge_ref": f"r{i}"} if self.open else {})} for i, name in enumerate(NAMES)]
 
-    def rating(self):
-        return {"ok": True, "league": "Silver", "league_size": 191, "xp": 2400, "weekly_xp": 555, "daily_xp": 40,
-                "streak": 5, "weekly_reset_seconds": 300000, "leaderboard": self.rows(), "week_activity_dates": []}
+    def league(self, limit):
+        """`places` learners, this one second from the end; cut the way the server cuts it."""
+        rows = [{"rank": rank, "name": f"O'quvchi {rank}", "username": f"learner{rank}", "xp": 5 * (self.places - rank),
+                 "total_xp": 900, "course_level": "hsk1", "completed_lessons": 3, "is_paid": False, "league": "Silver",
+                 "is_current_user": rank == self.places - 1, "challenge_ref": f"p{rank}"}
+                for rank in range(1, self.places + 1)]
+        return [row for row in rows if not limit or row["rank"] <= limit or row["is_current_user"]]
+
+    def rating(self, limit=0):
+        return {"ok": True, "league": "Silver", "league_size": self.places or 191, "xp": 2400, "weekly_xp": 555,
+                "daily_xp": 40, "streak": 5, "weekly_reset_seconds": 300000, "week_activity_dates": [],
+                "leaderboard": self.league(limit) if self.places else self.rows()}
 
     def referrals(self):
         rows = self.rows()
@@ -358,6 +370,40 @@ def test_person_outside_the_loaded_rating_and_a_failed_command(web, host):
     page.locator('#s-rating [data-fr="add"][data-ref="r1"]').click()
     page.locator("#toast.on").wait_for()
     assert page.locator('#s-rating [data-fr="add"][data-ref="r1"]').count() == 1  # nothing pretended
+
+
+@hosts
+def test_the_rating_draws_fifty_places_and_the_own_row_with_its_real_place(web, host):
+    """The list asks for what it draws. A friend far below it opens from Friends with every fact as before."""
+    friend = {**card(6, "friend"), "person_ref": "p90", "name": "Умед"}
+    w = web(host, places=120, people=[friend])
+    page, rows = w.page, w.page.locator("#s-rating button.lr")
+    w.open_rating()
+    assert w.limits == [50]
+    assert rows.count() == 51
+    assert rows.locator(".rk, .med").all_inner_texts() == [str(place) for place in range(1, 51)] + ["119"]
+    assert rows.last.get_attribute("class") == "lr me"
+    assert "120" in page.locator("#s-rating .rating-podium-meta").inner_text()
+    w.shot("rating-fifty")
+    rows.last.click()
+    page.locator("#upov.on .stats").wait_for()
+    assert "#119" in page.locator("#upov .stats").inner_text()
+    w.back()
+    page.wait_for_function("() => !document.querySelector('#upov.on')")
+
+    w.open_friends()
+    page.locator('[data-fr="open"][data-ref="p90"]').click()
+    page.locator("#upov.on .stats").wait_for()
+    assert w.limits == [50, 0]  # one read of everybody, only for this sheet
+    assert "#90" in page.locator("#upov .stats").inner_text()
+    assert page.locator("#upov .riv").is_visible()
+    assert page.locator("#upov .upacts").count() == (1 if host == "telegram" else 0)  # a duel and a chat, as before
+    w.back()
+    page.wait_for_function("() => !document.querySelector('#upov.on')")
+    w.back()
+    page.locator("#s-rating .rating-podium").wait_for()
+    assert rows.count() == 51
+    assert rows.last.locator(".rk").inner_text() == "119"
 
 
 @hosts

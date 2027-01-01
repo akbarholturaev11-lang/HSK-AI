@@ -12,6 +12,7 @@ import com.pomp.hskai.data.api.AndroidTrialStartResponse
 import com.pomp.hskai.data.api.AndroidTrialStatusResponse
 import com.pomp.hskai.data.api.AndroidAdViewRequest
 import com.pomp.hskai.data.api.AndroidAdViewResponse
+import com.pomp.hskai.data.api.SHOP_SCENE_FORMAT
 import com.pomp.hskai.data.api.AndroidInboxResponse
 import com.pomp.hskai.data.api.AndroidFeatureApi
 import com.pomp.hskai.data.api.PaymentDecisionStatusResponse
@@ -514,7 +515,7 @@ class FeatureRepository(
     suspend fun drillWords(feature: String, limit: Int = 10): ApiResult<DrillWordsResponse> =
         authorized(DiagTags.PRACTICE) { api.drillWords(it, DrillWordsRequest(feature = feature, limit = limit)) }
 
-    /** Reports a client-built drill: what was missed and what was answered. */
+    /** Reports a client-built drill that reached its end: what was missed and what was answered. */
     suspend fun reportDrill(
         feature: String,
         level: String,
@@ -530,6 +531,7 @@ class FeatureRepository(
                 language = language,
                 mistakes = mistakes,
                 results = results,
+                finished = true,
             ),
         )
     }
@@ -569,34 +571,19 @@ class FeatureRepository(
      * what each channel may receive. A 404 here means "no ad to show", which
      * is an ordinary outcome, not a failure of the screen.
      */
-    /** The ads available in one place, or a failure meaning "none". */
-    suspend fun ads(placement: String): ApiResult<AndroidAdListResponse> = authorized {
-        api.ads(it, slot = placement, channel = BuildConfig.DISTRIBUTION_CHANNEL)
+    /** What one place shows now: a product's screen, an ad, or nothing and until when. */
+    suspend fun ads(placement: String): ApiResult<AndroidAdListResponse> = authorized(DiagTags.ADS) {
+        api.ads(it, slot = placement, channel = BuildConfig.DISTRIBUTION_CHANNEL, offers = SHOP_SCENE_FORMAT)
     }
 
     /**
-     * Reports that an ad was shown, and for how long.
+     * Reports an ad or a product's screen, and what the learner did with it.
      *
-     * Nothing is unlocked by this. It feeds the daily cap, which the server
-     * keeps per Telegram account rather than per device — so two ads seen on
-     * a phone are two ads gone on the desktop as well.
+     * Nothing is unlocked by this. It feeds the daily cap and the pauses, which
+     * the server keeps for the account and not for the device.
      */
-    suspend fun recordAdView(
-        adId: Int,
-        watchedSeconds: Int,
-        placement: String,
-        lessonOrder: Int = 0,
-    ): ApiResult<AndroidAdViewResponse> = authorized {
-        api.adView(
-            it,
-            AndroidAdViewRequest(
-                adId = adId,
-                watchedSeconds = watchedSeconds,
-                placement = placement,
-                lessonOrder = lessonOrder,
-            ),
-        )
-    }
+    suspend fun reportAd(report: AndroidAdViewRequest): ApiResult<AndroidAdViewResponse> =
+        authorized(DiagTags.ADS) { api.adView(it, report) }
 
     /** Puts one explanation block away for good. */
     suspend fun dismissHint(key: String): ApiResult<AndroidHintDismissResponse> =

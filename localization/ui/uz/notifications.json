@@ -195,6 +195,18 @@
     "smart.msg.habit.v7.title": "🐼 Panda kun tartibini taklif qiladi",
     "smart.msg.habit.v7.body": "Uyg‘ongach yoki uxlashdan oldin — {lesson}-dars uchun 5 daqiqa ajrating.",
     "smart.msg.habit.v8.title": "🎯 Bugungi kichik maqsad",
-    "smart.msg.habit.v8.body": "Bitta dars bugun uchun yetarli. {lesson}-darsni tugatib, odatni mustahkamlang."
+    "smart.msg.habit.v8.body": "Bitta dars bugun uchun yetarli. {lesson}-darsni tugatib, odatni mustahkamlang.",
+    "smart.msg.unfinished.v1.title": "📖 Darsingiz chala qoldi",
+    "smart.msg.unfinished.v1.body": "Davom etamizmi?",
+    "smart.msg.unfinished.v2.title": "🐼 Panda sizni kutyapti",
+    "smart.msg.unfinished.v2.body": "Birinchi darsni birga tugatamizmi?",
+    "smart.msg.unfinished.v3.title": "🔥 Birinchi olov yaqin",
+    "smart.msg.unfinished.v3.body": "Darsni tugatsangiz, seriyangiz boshlanadi.",
+    "smart.msg.unfinished.v4.title": "👋 Bir kirib o‘ting",
+    "smart.msg.unfinished.v4.body": "Boshlagan darsingizni yakunlab qo‘yamiz.",
+    "smart.msg.unfinished.v5.title": "🥟 Issig‘ida yeb qo‘ying",
+    "smart.msg.unfinished.v5.body": "Boshlagan darsingiz sizni kutyapti.",
+    "smart.msg.unfinished.v6.title": "🎯 Bitta dars yetadi",
+    "smart.msg.unfinished.v6.body": "Bugun faqat boshlaganingizni tugating."
   }
 }

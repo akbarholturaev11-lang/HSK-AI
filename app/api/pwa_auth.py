@@ -104,7 +104,7 @@ def _pwa_html(request: Request, path: str, headers: dict[str, str]) -> Response:
 # The reviewed shared HTML bytes MUST remain unchanged for source/translation
 # audit anchors. Inject PWA-only assets only after an authenticated route check.
 # The injected HTML is separately ETagged by its FULL bytes, not by file SHA.
-_PWA_INLINE_PRO_HTML = "\n<link rel=\"stylesheet\" href=\"/assets/characters/hsk-pro-panda.css?v=20261215-b3f5b7edf880\">\n<script defer src=\"/assets/characters/hsk-pro-panda.js?v=20261216-c8afc02e52de\"></script>\n<link rel=\"stylesheet\" href=\"/course_v3_data/iphone-pwa-inline-pro.css?v=20261225-04faa63ae741\">\n<script src=\"/course_v3_data/iphone-pwa-inline-pro.js?v=20261223-e90b2ccd58a2\"></script>\n<script src=\"/course_v3_data/iphone-pwa-inline-pro-bridge.js?v=20261217-9cea92dfec0d\"></script>\n".encode("utf-8")
+_PWA_INLINE_PRO_HTML = "\n<link rel=\"stylesheet\" href=\"/assets/characters/hsk-pro-panda.css?v=20261215-b3f5b7edf880\">\n<script defer src=\"/assets/characters/hsk-pro-panda.js?v=20261216-c8afc02e52de\"></script>\n<link rel=\"stylesheet\" href=\"/course_v3_data/iphone-pwa-inline-pro.css?v=20261227-df03a90ae9ed\">\n<script src=\"/course_v3_data/iphone-pwa-inline-pro.js?v=20261227-5bbe823b71ae\"></script>\n<script src=\"/course_v3_data/iphone-pwa-inline-pro-bridge.js?v=20261217-9cea92dfec0d\"></script>\n".encode("utf-8")
 
 # Scope only to the verified browser PWA. The native first-paint skeleton
 # stays in course-v3.html; these are ONLY independent secondary section states.
@@ -591,6 +591,8 @@ class PwaLanguagePreference(BaseModel):
 class PwaGamificationRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     timezone_offset_minutes: int
+    # As many places as the page draws; without it, everybody (as before).
+    limit: int | None = Field(default=None, ge=1, le=500)
 
 
 class PwaRewardChestRequest(BaseModel):
@@ -2087,7 +2089,6 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
 
     @router.post("/api/v3/pwa/subscription/overview")
     async def pwa_checkout_overview(request: Request):
-        from app.services.entitlements.state import EntitlementState, resolve_state
         from app.services.subscription_miniapp_service import SubscriptionMiniAppService
         from app.services.subscription_entry_analytics_service import (
             SubscriptionEntryAnalyticsService,
@@ -2113,16 +2114,6 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                     campaign_id=data.campaign_id,
                     feedback_id=data.feedback_id,
                 )
-                if (
-                    data.inline_preview
-                    and data.mode == "subscription"
-                    and data.source in {"v3_locked_lesson", "v3_mistake_review"}
-                    and result.get("ok")
-                ):
-                    result["learning_pro_eligible"] = (
-                        not result.get("pending_payment")
-                        and resolve_state(actor) in {EntitlementState.FREE, EntitlementState.EXPIRED}
-                    )
                 if result.get("ok") and not data.inline_preview:
                     await SubscriptionEntryAnalyticsService(db).record_entry(
                         user=actor, source=data.source or "iphone_pwa",
@@ -2927,6 +2918,7 @@ def create_pwa_auth_router(*, session_factory, settings_obj, bot=None, lava_runt
                 )
                 result = await CourseGamificationService(db).leaderboard(
                     actor,
+                    limit=payload.limit,
                     timezone_offset_minutes=learner_zone.learner_offset(
                         request, payload.timezone_offset_minutes, settings_obj),
                 )

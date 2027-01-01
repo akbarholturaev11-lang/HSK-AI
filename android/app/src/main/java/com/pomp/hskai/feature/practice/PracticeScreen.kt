@@ -136,6 +136,8 @@ fun PracticeScreen(
     onResetExam: () -> Unit,
     request: PracticeRequest? = null,
     onRequestConsumed: () -> Unit = {},
+    /** The mistakes list was left; the host may lead further than this screen's home. */
+    onMistakesLeft: () -> Unit = {},
     /** Without the server only bundled study tools work; the other tools say so. */
     offline: Boolean = false,
     hsk30Locked: Boolean = false,
@@ -201,10 +203,14 @@ fun PracticeScreen(
                 onSubmitTokens = onAnswerReviewTokens,
             ) }
             mistakesOpen -> {
-                BackHandler { mistakesOpen = false }
+                val leave = {
+                    mistakesOpen = false
+                    onMistakesLeft()
+                }
+                BackHandler(onBack = leave)
                 MistakesOverviewScreen(
                     state = state,
-                    onBack = { mistakesOpen = false },
+                    onBack = leave,
                     onStartReview = onStartMistakeReview,
                     onReload = onResetReview,
                     onSelectCategory = onSelectMistakeCategory,

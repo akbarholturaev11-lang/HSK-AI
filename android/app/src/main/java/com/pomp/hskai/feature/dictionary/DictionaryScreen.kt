@@ -38,7 +38,7 @@ import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.filled.VolumeUp
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Draw
-import androidx.compose.material.icons.filled.Edit
+import androidx.compose.material.icons.filled.FormatListNumbered
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -124,13 +124,8 @@ data class DictionaryActions(
     val onNextWord: () -> Unit,
     val onStartWriting: () -> Unit,
     val onCloseWriting: () -> Unit,
-    val onWritingDemoAgain: () -> Unit,
-    val onBeginWriting: () -> Unit,
     val onWritingStroke: (List<Offset>) -> Unit,
-    val onWritingHint: () -> Unit,
-    val onRestartWritingRound: () -> Unit,
-    val onWriteAgain: () -> Unit,
-    val onWriteNextCharacter: () -> Unit,
+    val onWriteNext: () -> Unit,
     val onToggleSavedOnly: () -> Unit = {},
     val onKeepWord: () -> Unit = {},
     val onBack: () -> Unit,
@@ -171,17 +166,13 @@ fun DictionaryScreen(
     HskSceneSurface(modifier = modifier.fillMaxSize()) {
         val writing = state.writing
         when {
-            writing != null -> HanziWritingScreen(
+            writing != null -> DictionaryWritingScreen(
                 writing = writing,
-                hasNextCharacter = state.hasNextCharacter,
-                onClose = actions.onCloseWriting,
-                onDemoAgain = actions.onWritingDemoAgain,
-                onBegin = actions.onBeginWriting,
+                isAudioLoading = state.isAudioLoading,
                 onStroke = actions.onWritingStroke,
-                onHint = actions.onWritingHint,
-                onRestart = actions.onRestartWritingRound,
-                onWriteAgain = actions.onWriteAgain,
-                onNextCharacter = actions.onWriteNextCharacter,
+                onNext = actions.onWriteNext,
+                onListen = actions.onPlayAudio,
+                onClose = actions.onCloseWriting,
             )
             state.selectedWord != null -> DictionaryDetail(state, actions)
             else -> DictionaryList(
@@ -691,7 +682,7 @@ private fun WordHeading(word: DictionaryWord) {
     }
 }
 
-/** Listen · stroke order · write it yourself. */
+/** Listen · stroke order · write it yourself: icons, no words under them (owner, 2026-12-29). */
 @Composable
 private fun ActionRow(
     isAudioLoading: Boolean,
@@ -707,21 +698,20 @@ private fun ActionRow(
     ) {
         EntryAction(
             icon = Icons.AutoMirrored.Filled.VolumeUp,
-            label = stringResource(R.string.dictionary_action_listen),
             description = stringResource(R.string.dictionary_listen),
             onClick = onListen,
             enabled = !isAudioLoading,
             loading = isAudioLoading,
         )
         EntryAction(
-            icon = Icons.Filled.Edit,
-            label = stringResource(R.string.dictionary_action_order),
+            icon = Icons.Filled.FormatListNumbered,
+            description = stringResource(R.string.dictionary_action_order),
             onClick = onOrder,
             enabled = canShowOrder,
         )
         EntryAction(
             icon = Icons.Filled.Draw,
-            label = stringResource(R.string.dictionary_action_write),
+            description = stringResource(R.string.dictionary_action_write),
             onClick = onWrite,
             enabled = canWrite,
         )
@@ -731,39 +721,30 @@ private fun ActionRow(
 @Composable
 private fun EntryAction(
     icon: ImageVector,
-    label: String,
+    description: String,
     onClick: () -> Unit,
     enabled: Boolean,
-    description: String = label,
     loading: Boolean = false,
 ) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Surface(
-            onClick = onClick,
-            enabled = enabled,
-            shape = CircleShape,
-            color = Color.Transparent,
-            modifier = Modifier.size(56.dp),
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (loading) {
-                    HskBrandLoader(compact = true)
-                } else {
-                    Icon(
-                        icon,
-                        contentDescription = description,
-                        tint = if (enabled) PompColors.CinnabarDark else PompColors.InkDisabled,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
+    Surface(
+        onClick = onClick,
+        enabled = enabled,
+        shape = CircleShape,
+        color = Color.Transparent,
+        modifier = Modifier.size(56.dp),
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            if (loading) {
+                HskBrandLoader(compact = true)
+            } else {
+                Icon(
+                    icon,
+                    contentDescription = description,
+                    tint = if (enabled) PompColors.CinnabarDark else PompColors.InkDisabled,
+                    modifier = Modifier.size(28.dp),
+                )
             }
         }
-        Text(
-            label,
-            style = MaterialTheme.typography.labelMedium,
-            color = PompColors.InkSecondary,
-            modifier = Modifier.padding(top = 6.dp),
-        )
     }
 }
 

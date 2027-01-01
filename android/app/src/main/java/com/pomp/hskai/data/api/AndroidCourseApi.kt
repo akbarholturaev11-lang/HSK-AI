@@ -18,8 +18,10 @@ interface AndroidCourseApi {
      */
     // Learning Loop (3.4): this client renders scenes, missions, their result
     // lines and the Profile words block; the server alone picks the arm.
+    // `steps=1`: this client draws the steps between the lessons and knows the
+    // video task. Without it the server sends neither (the widgets do not ask).
     @Headers(LEARNING_LOOP_CAPABILITY_HEADER)
-    @GET("api/v3/android/course/map")
+    @GET("api/v3/android/course/map?steps=1")
     suspend fun courseMap(
         @Header("Authorization") authorization: String,
         @Query("tz") timezoneOffsetMinutes: Int,

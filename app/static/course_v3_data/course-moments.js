@@ -390,6 +390,29 @@
     ".rcb{position:absolute;left:8px;top:54px;width:64px;height:80px;border:0;padding:0;border-radius:18px;overflow:hidden;background:linear-gradient(180deg,#BCDCF1,#2E86C1);box-shadow:0 4px 0 #1F6596,0 8px 18px rgba(33,29,23,.22);animation:stPop .45s cubic-bezier(.2,1.4,.4,1) both}",
     ".rcb .rcb-pd{position:absolute;left:4px;right:4px;top:3px;height:60px}.rcb .rcb-pd svg{width:100%;height:100%;display:block}",
     ".rcb .rcb-lb{position:absolute;left:0;right:0;bottom:0;height:24px;background:#1F6596;color:#fff;font-size:13px;font-weight:900;line-height:24px;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;padding:0 3px}",
+    /* The two questions of the course home (openspec/changes/early-days-retention):
+       the page's own sheet, the hybrid hero on top and the answers below. */
+    "#sheet:has(.hm-ask){align-items:flex-end;padding:0}#sheet:has(.hm-ask) .grip,#sheet:has(.hm-ask) .sx{display:none}",
+    "#sheet:has(.hm-ask) .si{max-width:480px;max-height:94dvh;margin:0 auto;padding:0 0 calc(16px + var(--safe-b));border-radius:28px 28px 0 0;background:#fff}",
+    ".hm-ask{color:#211D17;text-align:center}.hm-ask .mo-hy-top{height:min(290px,40vh);margin:0;overflow:hidden;border-radius:28px 28px 0 0}",
+    ".hm-ask .mo-hy-top .mo-st-pd{width:min(160px,40vw);margin-left:calc(min(160px,40vw) / -2)}",
+    ".hm-ask .hm-say{position:absolute;left:50%;top:20px;z-index:4;transform:translateX(-50%);box-sizing:border-box;width:max-content;max-width:calc(100% - 48px);margin:0;padding:11px 18px;border-radius:17px;background:#fff;color:#211D17;font-size:21px;line-height:1.25;font-weight:800;text-wrap:balance;box-shadow:0 3px 12px rgba(30,20,60,.18);animation:hmSay .34s cubic-bezier(.2,1.4,.4,1) .5s both}",
+    ".hm-ask .hm-say::after{content:'';position:absolute;left:62%;bottom:-8px;width:18px;height:18px;background:#fff;border-radius:0 0 5px 0;transform:rotate(45deg)}.hm-ask h2:focus{outline:none}",
+    ".hm-rows{display:flex;flex-direction:column;gap:10px;padding:14px 20px 4px}",
+    ".hm-row{display:flex;align-items:center;gap:14px;width:100%;min-height:62px;padding:8px 16px 8px 10px;border:2px solid #E2DACB;border-bottom-width:4px;border-radius:18px;background:#fff;color:#211D17;font-family:inherit;font-size:17px;line-height:1.25;font-weight:800;text-align:left}",
+    ".hm-row:active{transform:translateY(2px);border-bottom-width:2px;margin-bottom:2px}.hm-row span{flex:1;min-width:0}.hm-row small{flex-shrink:0;color:#665D50;font-size:14px;font-weight:700}",
+    ".hm-row i{display:flex;align-items:center;justify-content:center;flex-shrink:0;width:42px;height:42px;border-radius:13px;background:var(--hm-soft);color:var(--hm-ink)}",
+    ".hm-pick{display:flex;gap:8px;padding:18px 16px 0}.hm-min{flex:1;min-width:0;min-height:68px;padding:8px 0;border:2px solid #E2DACB;border-bottom-width:4px;border-radius:16px;background:#fff;color:#665D50;font-family:inherit;font-size:12px;line-height:1.2;font-weight:700}",
+    ".hm-min b{display:block;font-size:24px;line-height:1.15;font-weight:900;color:#211D17}.hm-min[aria-checked=true]{border-color:var(--st-top);background:var(--st-soft);color:var(--st-ink)}.hm-min[aria-checked=true] b{color:var(--st-ink)}",
+    ".hm-err{min-height:20px;margin:8px 20px 0;font-size:14px;line-height:20px;color:#C0392B}",
+    ".hm-main{display:block;width:calc(100% - 40px);min-height:56px;margin:4px 20px 0;padding:8px 16px;border:0;border-radius:16px;background:#E04A40;color:#fff;font-family:inherit;font-size:17px;line-height:1.2;font-weight:800;letter-spacing:.03em;text-transform:uppercase;box-shadow:0 5px 0 #B23530}",
+    ".hm-main:active{transform:translateY(3px);box-shadow:0 2px 0 #B23530}.hm-main:disabled{background:#EDE6DA;color:#8A8070;box-shadow:none}",
+    ".hm-later{display:block;min-height:44px;margin:10px auto 0;padding:0 20px;border:0;background:none;color:#665D50;font-family:inherit;font-size:16px;font-weight:700}",
+    ".hm-ask .hm-card{margin:-26px 20px 20px;position:relative;z-index:5;box-sizing:border-box;padding:20px 18px;border:2px solid var(--st-ped);border-bottom-width:5px;border-radius:22px;background:#fff;color:var(--st-ink);font-size:24px;line-height:1.25;font-weight:900;text-align:center;text-wrap:balance}",
+    "@media (max-height:640px){.hm-ask .mo-hy-top{height:min(226px,40vh)}.hm-ask .mo-hy-top .mo-st-pd{width:112px;margin-left:-56px}.hm-ask .hm-say{top:12px;padding:8px 14px;font-size:19px}.hm-rows{gap:8px;padding-top:12px}.hm-row{min-height:56px}}",
+    "@media (max-width:359px){.hm-pick{gap:6px;padding:18px 12px 0}.hm-min{font-size:11px}}",
+    "@keyframes hmSay{0%{opacity:0;transform:translateX(-50%) translateY(8px) scale(.9)}100%{opacity:1;transform:translateX(-50%)}}",
+    "@media (prefers-reduced-motion:reduce){.hm-ask *{animation:none!important;transition:none!important}}.hm-ask .calm *{animation:none!important}"
   ].join("\n");
 
   /* One rounded flame with a left tongue, as on Duolingo's streak screens. */
@@ -1783,6 +1806,7 @@
     var NavBack = root.NavBack;
     return !(NavBack && (NavBack.blocked() || NavBack.top()));
   }
+  function letAd() { if (typeof root.flushPendingCenterAd === "function") root.flushPendingCenterAd(); }
   /* The facts are fetched only when the server offers the review (the
      moment once, or the course map badge for the rest of the window). */
   function loadYear(moment, fromBadge) {
@@ -1797,7 +1821,7 @@
       if (owner !== ledger() || !review || review.key !== moment.key) return;
       if (!fromBadge && (isHandled(moment.key) || !homeIdle())) return;
       renderStory("year", review, closeOverlay);
-    }).catch(function () { loadYear.busy = false; });
+    }).catch(function () { loadYear.busy = false; }).then(letAd);
   }
   function candidate() {
     if (valid(pending) && !isHandled(pending.key)) return pending;
@@ -1845,6 +1869,185 @@
   if (root.document && root.document.addEventListener) root.document.addEventListener("animationstart", function (event) {
     if (event.animationName === "hskNtagHere") freshWatch(event.target, 0);
   });
+
+  /* ---------- Two questions of the course home (openspec/changes/early-days-retention) ----------
+     The left first lesson and the goal for the new year. The server decides who is asked, when and
+     with which rows. They are drawn on the page's own sheet, so back, a swipe and Escape close them. */
+  var LEFT_KEY = /^first-lesson:\d{4}-\d{2}-\d{2}$/, PLAN_KEY = /^year-goal:(\d{4})$/, LEVEL = /^n?hsk[1-9]$/;
+  /* asking: the open question; offered: the map that had its turn; busyDay: another moment came today. */
+  var asking = null, offered = null, turned = null, busyDay = "";
+  function mapDay() { return String((root.MAP && root.MAP.progress && root.MAP.progress.local_date) || ""); }
+  function homeMoment(kind, form) {
+    var moment = root.MAP && root.MAP.progress && root.MAP.progress.moment;
+    return moment && moment.kind === kind && form.test(String(moment.key)) && !isHandled(moment.key) ? moment : null;
+  }
+  function leftRows(moment) {
+    var seen = {};
+    return (Array.isArray(moment.choices) ? moment.choices : []).filter(function (row) {
+      var action = row && row.action, ok = action === "done"
+        || action === "easier" && (row.starter === true || LEVEL.test(String(row.level)))
+        || action === "harder" && Array.isArray(row.levels) && row.levels.length > 0 && row.levels.every(function (l) { return LEVEL.test(String(l)); });
+      return ok && !seen[action] && (seen[action] = true);
+    });
+  }
+  function leftMoment() {
+    var moment = homeMoment("first_lesson", LEFT_KEY);
+    if (moment && moment.key === "first-lesson:" + root.COURSE_CAME_FOR) return null; // opened for something named
+    return moment && leftRows(moment).length && (moment.starter === true || count(moment.lesson) > 0) ? moment : null;
+  }
+  function planMoment() {
+    var moment = homeMoment("year_goal", PLAN_KEY);
+    return moment && planChoices(moment).length ? moment : null;
+  }
+  function planChoices(moment) {
+    return (Array.isArray(moment.choices) ? moment.choices : []).filter(function (n) { return Number.isInteger(n) && n > 0; });
+  }
+  function askHero(palette, pose) {
+    var guide = root.HSKCharacters && root.HSKCharacters.pandaWardrobe ? root.HSKCharacters.pandaWardrobe("guide", pose, false) : panda("happy");
+    return hero({ pal: ST_PAL[palette], panda: guide });
+  }
+  function askHtml(h, bubble, body) {
+    return '<div class="hm-ask" style="' + h.vars + '"><div class="mo-hy' + (h.calm ? " calm" : "") + '">' + h.html + bubble + "</div>" + body + "</div>";
+  }
+  function askNode() { return document.querySelector("#sheet.on .hm-ask"); }
+  /* `left` runs once when the learner closes the sheet without an answer. */
+  function openAsk(html, left) {
+    ensureStyle();
+    var mine = asking = { left: left };
+    root._afterLessonSheetClose = null;
+    root.App.openSheet(html);
+    root._afterLessonSheetClose = function () { if (asking === mine) { asking = null; if (mine.left) mine.left(); } };
+    return askNode();
+  }
+  /* An answer: the sheet goes first, then what the learner chose. */
+  function answered(then) {
+    asking = null;
+    root._afterLessonSheetClose = null;
+    root.App.closeSheet();
+    root.setTimeout(then, 60);
+  }
+
+  var ASK_ICONS = {
+    done: ["#E3F4EA", "#175B3A", '<path d="M8 5.5v13l10.5-6.5z" fill="currentColor" stroke-linejoin="round"/>'],
+    easier: ["#E8F2FA", "#1D5F8C", '<path d="M12 5v13M6.5 12.5L12 18l5.5-5.5"/>'],
+    harder: ["#EFEAFC", "#4A3295", '<path d="M12 19V6M6.5 11.5L12 6l5.5 5.5"/>']
+  };
+  var ASK_WORDS = { done: ["firstReturn.go", "Davom etaman"], easier: ["firstReturn.easier", "Osonroq bo'lsin"], harder: ["firstReturn.harder", "Men buni bilaman"] };
+  function levelName(level) { return "HSK " + String(level).replace(/\D/g, ""); }
+  function askLeft(moment, boot) {
+    var h = askHero("jade", "wave");
+    markHandled(moment.key);
+    report(moment.key, "shown");
+    function stay() { report(moment.key, "close"); if (boot) boot.ready(); }
+    var node = openAsk(askHtml(h, '<h2 class="hm-say">' + esc(message("firstReturn.title", "Davom etamizmi?")) + "</h2>",
+      '<div class="hm-rows">' + leftRows(moment).map(function (row) {
+        var look = ASK_ICONS[row.action], word = ASK_WORDS[row.action];
+        var place = row.action !== "easier" ? "" : row.starter ? message("foundation.zeroTitle", "") : levelName(row.level);
+        return '<button type="button" class="hm-row" data-answer="' + row.action + '"><i style="--hm-soft:' + look[0] + ";--hm-ink:" + look[1] + '" aria-hidden="true">'
+          + '<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round">' + look[2] + "</svg></i>"
+          + "<span>" + esc(message(word[0], word[1])) + "</span>" + (place ? "<small>" + esc(place) + "</small>" : "") + "</button>";
+      }).join("") + "</div>"), stay);
+    if (!node) return;
+    haptic("light");
+    leftRows(moment).forEach(function (row) {
+      node.querySelector('[data-answer="' + row.action + '"]').addEventListener("click", function () {
+        haptic("light");
+        if (row.action === "done") answered(function () { report(moment.key, "done"); goOn(moment, boot); });
+        else if (row.starter) answered(function () { report(moment.key, "easier"); openStarter(boot); });
+        else if (row.action === "easier") answered(function () { change(row.level, "easier"); });
+        else answered(function () { pickLevel(row.levels); });
+      });
+    });
+    function pickLevel(levels) {
+      root.openCourseLevelPicker({ levels: levels, pick: function (level) { answered(function () { change(level, "harder"); }); } });
+      var mine = asking = { left: stay };
+      root._afterLessonSheetClose = function () { if (asking === mine) { asking = null; stay(); } };
+    }
+    /* The level changes only while nothing was finished; otherwise the course opens as it is. */
+    function change(level, action) {
+      if (boot) boot.ready();
+      root.switchCourseTrack(root.currentCourseTrack(), level, function (now) {
+        if (!now) return;
+        report(moment.key, action);
+        if (root.MAP && root.MAP.level === now) openPart(0);
+      });
+    }
+  }
+  function goOn(moment, boot) {
+    if (moment.starter) { openStarter(boot); return; }
+    if (boot) boot.ready();
+    openPart(count(moment.lesson));
+  }
+  /* The page's own opening already leads to a Starter 0 that must come first. */
+  function openStarter(boot) {
+    if (boot && root.foundationMustComeFirst()) { boot.go(); return; }
+    if (boot) boot.ready();
+    root.startFoundationFromMap(false);
+  }
+  function openPart(number) {
+    var lessons = root.allLessons(), at = -1;
+    lessons.forEach(function (lesson, i) { if (number ? Number(lesson.n) === number && lesson.status !== "locked" : lesson.status === "current") at = i; });
+    if (at < 0 && number) { openPart(0); return; }
+    if (at >= 0) root.startLesson(at);
+  }
+
+  function askPlan(moment) {
+    var year = PLAN_KEY.exec(moment.key)[1], minutes = 0, saving = false, h = askHero("flame", "cheer");
+    markHandled(moment.key);
+    report(moment.key, "shown");
+    var node = openAsk(askHtml(h, '<h2 class="hm-say">' + esc(fill(message("yearGoal.title", "{year}-yil uchun maqsad?"), { year: year })) + "</h2>",
+      '<div class="hm-pick" role="radiogroup" aria-labelledby="hsk-sheet-title">' + planChoices(moment).map(function (n) {
+        return '<button type="button" class="hm-min" role="radio" aria-checked="false" data-min="' + n + '">'
+          + esc(message("yearGoal.minutes", "{n} daqiqa")).replace("{n}", "<b>" + n + "</b>") + "</button>";
+      }).join("") + '</div><div class="hm-err" role="status"></div><button type="button" class="hm-main" disabled>' + esc(message("yearGoal.promise", "Va'da beraman"))
+      + '</button><button type="button" class="hm-later">' + esc(copy().later) + "</button>"), function () { if (!saving) report(moment.key, "close"); });
+    if (!node) return;
+    haptic("light");
+    var main = node.querySelector(".hm-main"), error = node.querySelector(".hm-err"), options = Array.from(node.querySelectorAll(".hm-min"));
+    function choose(n) {
+      minutes = n;
+      error.textContent = "";
+      options.forEach(function (option) { option.setAttribute("aria-checked", String(Number(option.dataset.min) === n)); });
+      main.disabled = false;
+    }
+    function lock(on) { options.concat(main, node.querySelector(".hm-later")).forEach(function (control) { control.disabled = on; }); }
+    options.forEach(function (option) { option.addEventListener("click", function () { haptic("light"); choose(Number(option.dataset.min)); }); });
+    if (planChoices(moment).indexOf(moment.current) >= 0) choose(moment.current);
+    node.querySelector(".hm-later").addEventListener("click", function () { root.App.closeSheet(); });
+    main.addEventListener("click", function () {
+      if (saving || !minutes) return;
+      saving = true;
+      lock(true);
+      error.textContent = "";
+      report(moment.key, "goal", { daily_minutes: minutes }).then(function (j) {
+        if (!j || !j.ok || !j.profile || Number(j.profile.daily_minutes) !== minutes) throw new Error("goal_rejected");
+        if (root.MAP && root.MAP.study_setup) root.MAP.study_setup.daily_minutes = minutes;
+        if (node.isConnected && askNode() === node) promised(moment, year, minutes);
+      }).catch(function () {
+        saving = false;
+        if (!node.isConnected) return;
+        lock(false);
+        error.textContent = copy().error;
+      });
+    });
+  }
+  /* The promise as a card. The learner may show it to others; nothing is sent without a tap. */
+  function promised(moment, year, minutes) {
+    var words = fill(message("yearGoal.card", "{year}-yilda kuniga {n} daqiqa xitoy tili"), { year: year, n: minutes }), h = askHero("gold", "cheer");
+    var node = openAsk(askHtml(h, "", '<h2 class="hm-card">' + esc(words) + '</h2><button type="button" class="hm-main">' + esc(message("yearGoal.next", "Davom etamiz"))
+      + "</button>" + (canShare() ? '<button type="button" class="hm-later hm-share">' + esc(copy().share) + "</button>" : "")), null);
+    if (!node) return;
+    haptic("heavy");
+    beep([523, 659, 784, 1046]);
+    node.querySelector(".hm-main").addEventListener("click", function () { root.App.closeSheet(); });
+    if (canShare()) node.querySelector(".hm-share").addEventListener("click", function () {
+      report(moment.key, "share");
+      var was = active;
+      active = { shareText: words };
+      share();
+      active = was;
+    });
+  }
 
   watchTop();
   root.HSKMoments = {
@@ -1894,11 +2097,20 @@
     home: function () {
       var owner = ledger();
       setTimeout(function () {
-        if (owner.ready) owner.ready.then(offer);
-        else offer();
+        if (owner.ready) owner.ready.then(turn);
+        else turn();
       }, 900);
+      function turn() { offer(); turned = root.MAP; letAd(); }
       function offer() {
-        if (owner !== ledger() || !homeIdle()) return;
+        if (owner !== ledger()) return;
+        /* A map has one turn for the left first lesson, when it arrives: never later, over another window
+           or right after a lesson that was just left. The page's own opening comes first (leftLesson). */
+        var opened = root.PRO_EXPIRY_BOOT_READY === true && document.visibilityState === "visible";
+        var fresh = opened && offered !== root.MAP, day = mapDay();
+        if (opened) offered = root.MAP;
+        if (!homeIdle()) return;
+        var before = busyDay;
+        busyDay = day; // each moment below takes this opening's turn from the goal for the year
         var moment = candidate();
         if (moment) { render(moment, { source: root.MAP && root.MAP.progress, done: closeOverlay }); return; }
         /* A streak won back elsewhere, then the learner's return after a long pause. */
@@ -1918,7 +2130,27 @@
         var year = root.MAP && root.MAP.progress && root.MAP.progress.moment;
         if (validYear(year) && !isHandled(year.key)) loadYear(year);
         else if (validRecap(year) && !isHandled(year.key)) renderStory("month", year, closeOverlay);
+        else {
+          busyDay = before;
+          if (fresh && leftMoment()) askLeft(leftMoment(), null);
+          else if (before !== day && planMoment()) askPlan(planMoment());
+        }
       }
+    },
+    /* The centre ad waits while the home has not been checked for this map, or a story is loading. */
+    due: function () { return turned !== root.MAP || !!loadYear.busy; },
+    /* The page's own opening asks here before Starter 0 opens by itself. True: the question takes it
+       from here, and `boot.go` (the ordinary opening) or `boot.ready` (nothing opens by itself)
+       follows the answer. */
+    leftLesson: function (boot) {
+      offered = root.MAP;
+      var moment = leftMoment(), owner = ledger();
+      if (!moment) return false;
+      Promise.resolve(owner.ready).then(function () {
+        if (owner === ledger() && homeIdle() && leftMoment() === moment) askLeft(moment, boot);
+        else boot.go();
+      });
+      return true;
     },
     /* For course-streak.js: the stage and its small helpers. */
     kit: {

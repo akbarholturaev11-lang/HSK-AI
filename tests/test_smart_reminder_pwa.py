@@ -21,6 +21,7 @@ from app.services.smart_reminder_pwa import SmartReminderPwaService
 from app.services.smart_reminder_preferences import SmartReminderActor
 from app.services.smart_reminder_shadow_queue import ATTEMPT, JOB
 from tests import test_smart_reminder_android as fixtures
+from tests.test_smart_reminder_telegram_content import leave_first_lesson
 
 
 def _b64(value):
@@ -141,6 +142,21 @@ class SmartReminderPwaDeliveryTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(job.content_key.startswith("review."))
         self.assertEqual(notice.params["words"], 5)
         self.assertIn("5", payload["body"] + payload["title"])
+
+    async def test_a_left_first_lesson_reaches_the_installed_web_app(self):
+        async with self.case.sessions.begin() as session:
+            await leave_first_lesson(session, self.tick)
+        sender = AsyncMock(return_value=201)
+        with patch("app.config.settings.COURSE_FIRST_LESSON_RETURN_ENABLED", True):
+            result = await self._dispatch(sender)
+        self.assertEqual(result.reason, "pwa_provider_accepted")
+        payload = json.loads(sender.await_args.args[1])
+        async with self.case.sessions() as session:
+            job = await session.get(SmartReminderJob, self.job_id)
+        self.assertTrue(job.content_key.startswith("unfinished."), job.content_key)
+        self.assertEqual((payload["title"], payload["body"]), push_copy(
+            library_text(job.content_key, payload["lang"], streak=0), title="", body=""))
+        self.assertEqual(payload["url"], "/iphone-pwa/course?notice=1")  # the lesson, not Practice
 
     async def test_job_is_not_sent_before_its_scheduled_time(self):
         # Regression: a future job must never dispatch early. A reminder

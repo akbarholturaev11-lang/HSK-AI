@@ -1,0 +1,39 @@
+/* The drawing layer of the dictionary (hsk-dictionary-writing.js). The card
+   comes from the lesson's own files; here is only the frame the course page
+   gives it, and the course's colour names. */
+.write-layer{--paper:var(--hsk-paper);--card:var(--hsk-paper-raised);--ink:var(--hsk-ink);--ink2:var(--hsk-ink-secondary);--ink3:var(--hsk-ink-secondary);
+  --line:var(--hsk-divider);--cin:var(--hsk-cinnabar);--cin2:var(--hsk-cinnabar-dark);--cin-ink:var(--hsk-on-cinnabar);--jade:var(--hsk-jade);--jade-ink:var(--hsk-jade-ink);
+  position:absolute;inset:0;z-index:55;display:flex;flex-direction:column;background:var(--paper);color:var(--ink)}
+/* The view already stands above the phone's own bottom bar. */
+html.hsk-shell .write-layer{--sh-blue:var(--hsk-blue);--sh-slot:16px}
+.write-layer>*{box-sizing:border-box;width:100%;max-width:480px;margin-inline:auto}
+.write-layer .ftop{display:flex;align-items:center;gap:12px;padding:14px 16px 4px}
+.write-layer .wr-x{flex:none;width:44px;height:44px;margin-left:-10px;display:flex;align-items:center;justify-content:center;color:var(--ink2)}
+.write-layer .fbody{flex:1;min-height:0;overflow-y:auto}
+/* The dictionary's wide layout sizes a practice page's heading; this column keeps the lesson's. */
+#app .write-layer .sh-ttl{width:auto;margin:0;font-size:clamp(20px,6.2vw,25px);text-align:left}
+.write-layer .wr-fail{margin:auto;padding:20px;text-align:center;line-height:1.4;color:var(--ink2)}
+/* No buttons below: the square takes the middle of what is left, nearer to the thumb. */
+html.hsk-shell .flow.write-layer .hw-box{margin-block:auto}
+
+/* a phone on its side: the word on the left, the square on the right */
+@media(max-height:500px) and (orientation:landscape){
+  .write-layer>*{max-width:620px}
+  html.hsk-shell .flow.write-layer .hw{display:grid;grid-template:auto auto 1fr/1fr auto;column-gap:20px;align-content:start}
+  html.hsk-shell .flow.write-layer .hw-box{grid-area:1/2/4/3;width:min(280px,calc(100dvh - 130px));min-width:150px;margin:0}
+}
+
+/* the two ways into the character, its order and one's own hand: icons, no words (owner, 2026-12-29) */
+.write-ways{display:flex;justify-content:center;gap:14px;margin-top:14px}
+#app .write-ways .order-open-btn{position:relative;flex:none;width:56px;height:52px;min-height:0;margin:0;padding:0}
+.write-ways svg{flex:none}
+@media(min-width:760px){.write-ways{justify-content:flex-start}}
+.wr-new{position:absolute;z-index:5;top:50%;left:100%;height:24px;margin-top:-12px;padding:0 5px;overflow:hidden;pointer-events:none;font-style:normal}
+.wr-new>b{display:block;height:24px;padding:0 10px;border-radius:12px;background:#1F7A4E;color:#fff;font-size:12px;font-weight:800;line-height:24px;white-space:nowrap;visibility:hidden;transform:translateX(-120%);transition:transform .34s cubic-bezier(.5,0,.75,0),visibility 0s .34s}
+.wr-new.on>b{visibility:visible;transform:none;transition:transform .42s cubic-bezier(.2,1.1,.4,1)}
+@media(prefers-reduced-motion:reduce){.wr-new>b,.wr-new.on>b{transition:none}}
+
+/* the course page drags the open layer when the learner swipes back */
+html.hsk-embedded .write-layer.nb-drag{transition:none!important;will-change:transform;box-shadow:-12px 0 28px rgba(20,17,13,.16)}
+html.hsk-embedded .write-layer.nb-snap{transition:transform .22s cubic-bezier(.32,.72,0,1)}
+@media(prefers-reduced-motion:reduce){html.hsk-embedded .write-layer.nb-snap{transition:none}}

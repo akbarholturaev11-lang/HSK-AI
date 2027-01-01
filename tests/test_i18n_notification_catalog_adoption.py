@@ -25,7 +25,8 @@ class NotificationCatalogTests(unittest.TestCase):
         catalogs = read_sources()
         # 136 + D36 review copy (six variants x title/body) and its Telegram button.
         # D37 (ALR-12): slipping (6) and habit (8) variants, title and body each.
-        self.assertEqual(len(catalogs["uz"]), 193)
+        # early-days-retention: unfinished (6) variants, title and body each.
+        self.assertEqual(len(catalogs["uz"]), 205)
         self.assertEqual(generate(check=True), [])
         tree = ast.parse((ROOT / TARGET).read_text(encoding="utf-8"))
         self.assertEqual(len(tree.body), 1)

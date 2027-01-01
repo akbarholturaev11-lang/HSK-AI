@@ -7,7 +7,7 @@
 <link rel="icon" href="/assets/hsk-ai-logo-256.png" type="image/png">
   <script defer src="/course_v3_data/hsk-diagnostics.js?v=20261222-4749860c54ef"></script>
 <script src="/assets/telegram-web-app.js?v=20261019-1"></script>
-<script src="/course_v3_data/hsk-course-i18n.js?v=20261224-c51b477d6b7a"></script><script src="/course_v3_data/hsk-miniapp-i18n.js?v=20261021-f1bc6deecc67"></script>
+<script src="/course_v3_data/hsk-course-i18n.js?v=20261227-410782cae9ff"></script><script src="/course_v3_data/hsk-miniapp-i18n.js?v=20261021-f1bc6deecc67"></script>
 <script defer src="/audio/words/index.js?v=20261014-offline-1"></script>
 <script defer src="/audio/words/client.js?v=20261014-persist-1"></script>
 <style>
@@ -55,7 +55,7 @@ html,body{background:var(--paper);color:var(--ink);font-family:-apple-system,"SF
 <script defer src="/course_v3_data/hsk30-words.js?v=20261227"></script>
 <script defer src="/course_v3_data/lesson_gate.js?v=20260905"></script>
 <script defer src="/course_v3_data/lesson_gate_hsk30.js?v=20260930"></script>
-<script defer src="/course_v3_data/ads.js?v=20261223-0ece8270439f"></script>
+<script defer src="/course_v3_data/ads.js?v=20261223-eb872861eda0"></script>
 <script defer src="/course_v3_data/desktop-download.js?v=20261021-7c7c08f4f975"></script>
 <script defer src="/assets/characters/hsk-character-pack.js?v=20261215-ba08df08344a"></script>
 <script defer src="/assets/characters/hsk-study-preparing.js?v=20261009-compact-1"></script>
@@ -288,11 +288,11 @@ var COACH="crane";
    qaytaradi). Server FAQAT ieroglifni qabul qiladi — savol va to'g'ri javobni
    o'z lug'atidan quradi, ya'ni soxta natija yozib bo'lmaydi. */
 var WRONG=[],RESULTS=[];
-function reportWrong(){
-  if(!WRONG.length&&!RESULTS.length)return;
+function reportWrong(){ var done=arguments[0]===true; /* only finish() says so: the server then keeps that the exercise was done */
+  if(!done&&!WRONG.length&&!RESULTS.length)return;
   var body={feature:"recognition",level:LV||"hsk1",language:LANG,initData:initData()};
   if(WRONG.length)body.mistakes=WRONG.slice(0,20);
-  if(RESULTS.length)body.results=RESULTS.slice(0,30);
+  if(RESULTS.length)body.results=RESULTS.slice(0,30);if(done)body.finished=true;
   WRONG=[];RESULTS=[];
   try{
     recognitionPost("/api/v3/practice/report",body,true).catch(function(){});
@@ -426,7 +426,7 @@ function pick(k){
 }
 function finish(){
   /* Reklama bilan kirilgan sessiya: oxirida majburiy yakuniy reklama. */
-  reportWrong();
+  reportWrong(true);
   document.getElementById("prog").style.width="100%";
   /* Yakuniy izoh endi personajning gapida — bu yerda takrorlanmaydi.
      Tugma yuqorisidagi bo'shliq `p` bilan birga ketmasligi uchun qo'lda. */

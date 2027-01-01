@@ -14,6 +14,7 @@ ambiguous input resolves to NO_SHOW so the lesson always continues untouched.
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
@@ -117,6 +118,10 @@ class SnapshotOffer:
     url: str
     tags: tuple[str, ...] = ()
     video: SnapshotVideo | None = None
+    #: Name by language, photo and price in the smallest unit of somoni: the real card of a product.
+    titles: Mapping[str, str] = field(default_factory=dict)
+    photo_url: str | None = None
+    price_tjs_minor: int | None = None
 
 
 @dataclass(frozen=True)
@@ -145,6 +150,28 @@ def _valid_destination(url: str) -> bool:
     except ValueError:
         return False
     return parts.scheme == "https" and bool(parts.hostname) and not parts.username and not parts.password
+
+
+# LakLak's own page of one product, never a seller, a search or a redirect. The Shop publishes a
+# LakLak offer by the same rule (``isDirectLaklakProductUrl``); the raw text is matched whole.
+_LAKLAK_PAGE = re.compile(r"https://laklak\.tj/(?:tg|ru|en)/products/[1-9][0-9]{0,11}")
+
+
+def product_page(offer: SnapshotOffer, *, shop_origin: str) -> str | None:
+    """Where every button of this product leads (owner, 2026-12-28): goods of LakLak straight to their
+    page at LakLak, the Shop's own goods to their page in the Shop. None when the address is of the
+    other seller or of nobody: such a product has no button."""
+    if offer.source == "laklak":
+        return offer.url if _LAKLAK_PAGE.fullmatch(offer.url) else None
+    parts = urlsplit(offer.url) if _valid_destination(offer.url) else None
+    return offer.url if parts and f"https://{parts.netloc}" == shop_origin else None
+
+
+def product_button(language: str) -> str:
+    """The words of that button: the same for every product, no seller is named (owner, 2026-12-28)."""
+    from app.bot.generated.bot_i18n import bot_message
+
+    return bot_message("shopProduct.open", language)
 
 
 def snapshot_fresh(policy: ShopRecommendationPolicy, snapshot: CatalogSnapshot | None, *, now: datetime) -> bool:

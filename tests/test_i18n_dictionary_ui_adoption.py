@@ -15,7 +15,7 @@ PLURAL_KEYS = [
     for name in ("countAll", "countResults", "strokeCount")
     for category in ("one", "few", "many")
 ]
-VERSION = "hsk-course-i18n.js?v=20261224-c51b477d6b7a"
+VERSION = "hsk-course-i18n.js?v=20261227-410782cae9ff"
 
 
 def source():
@@ -60,7 +60,7 @@ class DictionaryUIAdoptionTests(unittest.TestCase):
                 (ROOT / f"localization/ui/{locale}/course.json").read_text(encoding="utf-8")
             )["messages"]
             with self.subTest(locale=locale):
-                self.assertEqual(len(catalog), 1435)
+                self.assertEqual(len(catalog), 1474)
                 for namespace, required in EXPECTED.items():
                     data = original[locale][namespace]
                     self.assertEqual(len(data), required)
@@ -88,7 +88,8 @@ class DictionaryUIAdoptionTests(unittest.TestCase):
         # 2026-11-22: opaque dragged word page for swipe-back (+11 CSS lines).
         # The late examples handler (NXT-001 resource follow-up) adds lines without moving locale ownership.
         # 2026-12-26: the saved words of Lenta (story-series-training-hub).
-        self.assertEqual(len(html.split("\n")), 2020)
+        # 2026-12-29: the lesson's drawing cards in a word (hsk-dictionary-writing.js).
+        self.assertEqual(len(html.split("\n")), 2039)
         for marker in (
             "function initFastWriter(fastParams){",
             "function normalizeLevel(value){",

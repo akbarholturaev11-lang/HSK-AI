@@ -247,6 +247,10 @@
     <string name="hsk_course_download_page_windows_security_title" formatted="false">При первом запуске может появиться предупреждение</string>
     <string name="hsk_course_download_page_windows_title" formatted="false">HSK AI для Windows</string>
     <string name="hsk_course_finish_prev" formatted="false">Завершите предыдущий урок</string>
+    <string name="hsk_course_first_return_easier" formatted="false">Хочу полегче</string>
+    <string name="hsk_course_first_return_go" formatted="false">Продолжу</string>
+    <string name="hsk_course_first_return_harder" formatted="false">Я это знаю</string>
+    <string name="hsk_course_first_return_title" formatted="false">Продолжим?</string>
     <string name="hsk_course_foundation_guided_repair_body" formatted="false">Посмотрите на правильный ответ и подтвердите его.</string>
     <string name="hsk_course_foundation_internet_retry" formatted="false">Проверьте интернет и повторите загрузку.</string>
     <string name="hsk_course_foundation_natural_pronunciation" formatted="false">естественное произношение</string>
@@ -364,8 +368,6 @@
     <string name="hsk_course_learning_loop_words_seen" formatted="false">Встреченные слова</string>
     <string name="hsk_course_learning_loop_words_title" formatted="false">Мои слова</string>
     <string name="hsk_course_learning_loop_your_turn" formatted="false">Ваша очередь</string>
-    <string name="hsk_course_learning_pro_lesson" formatted="false">Продолжайте уроки HSK с Pro.</string>
-    <string name="hsk_course_learning_pro_mistakes" formatted="false">Продолжайте работу над ошибками с Pro.</string>
     <string name="hsk_course_learning_result_continue" formatted="false">Продолжить учиться</string>
     <string name="hsk_course_learning_result_next_hint" formatted="false">Следующее упражнение — в плане на сегодня.</string>
     <string name="hsk_course_learning_result_review" formatted="false">Что повторить</string>
@@ -417,6 +419,36 @@
     <string name="hsk_course_level_up_opened" formatted="false">открыт</string>
     <string name="hsk_course_level_up_xp_h" formatted="false">Уровень 5!</string>
     <string name="hsk_course_level_up_xp_p" formatted="false">Так держать! Новый уровень — новые возможности.</string>
+    <string name="hsk_course_limit_pro_ask_lines" formatted="false">Больше вопросов AI|Объяснение слов и фраз|Новые части без ограничений</string>
+    <string name="hsk_course_limit_pro_ask_text" formatted="false">Спрашивайте дальше с Pro</string>
+    <string name="hsk_course_limit_pro_ask_title" formatted="false">Вопросы AI закончились</string>
+    <string name="hsk_course_limit_pro_crown_lines" formatted="false">Уроки без ограничений|Разбор ошибок без лимита|Учёба без рекламы</string>
+    <string name="hsk_course_limit_pro_crown_text" formatted="false">С Pro учитесь сколько хотите</string>
+    <string name="hsk_course_limit_pro_crown_title" formatted="false">Уроки без дневного лимита</string>
+    <string name="hsk_course_limit_pro_lesson_lines" formatted="false">Уроки без ограничений|Разбор ошибок без лимита|Учёба без рекламы</string>
+    <string name="hsk_course_limit_pro_lesson_text" formatted="false">Продолжайте сейчас с Pro</string>
+    <string name="hsk_course_limit_pro_lesson_title" formatted="false">Уроки на сегодня закончились</string>
+    <string name="hsk_course_limit_pro_memorize_lines" formatted="false">Заучивание слов без лимита|Повторение слов без лимита|Иероглифы без ограничений</string>
+    <string name="hsk_course_limit_pro_memorize_text" formatted="false">Тренируйтесь дальше с Pro</string>
+    <string name="hsk_course_limit_pro_memorize_title" formatted="false">Заучивание на сегодня закончилось</string>
+    <string name="hsk_course_limit_pro_mistakes_lines" formatted="false">Разбор ошибок без лимита|Повторение трудных слов|Тесты HSK без ограничений</string>
+    <string name="hsk_course_limit_pro_mistakes_text" formatted="false">Разбирайте ошибки дальше с Pro</string>
+    <string name="hsk_course_limit_pro_mistakes_title" formatted="false">Бесплатная попытка закончилась</string>
+    <string name="hsk_course_limit_pro_pronunciation_lines" formatted="false">Произношение без ограничений|Работа над тонами|Разговор с AI каждый день</string>
+    <string name="hsk_course_limit_pro_pronunciation_text" formatted="false">Тренируйтесь дальше с Pro</string>
+    <string name="hsk_course_limit_pro_pronunciation_title" formatted="false">Произношение на сегодня закончилось</string>
+    <string name="hsk_course_limit_pro_recognition_lines" formatted="false">Иероглифы без ограничений|Повторение слов без лимита|Разбор ошибок без лимита</string>
+    <string name="hsk_course_limit_pro_recognition_text" formatted="false">Тренируйтесь дальше с Pro</string>
+    <string name="hsk_course_limit_pro_recognition_title" formatted="false">Иероглифы на сегодня закончились</string>
+    <string name="hsk_course_limit_pro_story_lines" formatted="false">Новые части без ограничений|Сериал без ожидания|Больше вопросов AI</string>
+    <string name="hsk_course_limit_pro_story_text" formatted="false">Смотрите дальше с Pro</string>
+    <string name="hsk_course_limit_pro_story_title" formatted="false">Части на сегодня закончились</string>
+    <string name="hsk_course_limit_pro_test_lines" formatted="false">Тесты HSK без ограничений|Разбор ошибок без лимита|Уроки без ограничений</string>
+    <string name="hsk_course_limit_pro_test_text" formatted="false">Решайте тесты дальше с Pro</string>
+    <string name="hsk_course_limit_pro_test_title" formatted="false">Бесплатный тест закончился</string>
+    <string name="hsk_course_limit_pro_voice_lines" formatted="false">Разговор с AI каждый день|Живая речь на китайском|Произношение без ограничений</string>
+    <string name="hsk_course_limit_pro_voice_text" formatted="false">Говорите дальше с Pro</string>
+    <string name="hsk_course_limit_pro_voice_title" formatted="false">Бесплатный разговор закончился</string>
     <string name="hsk_course_listen" formatted="false">Послушать</string>
     <string name="hsk_course_locked_lesson" formatted="false">Этот урок в HSK AI Pro</string>
     <string name="hsk_course_mashq_sub" formatted="false">Закрепление и проверка</string>
@@ -895,6 +927,9 @@
     <string name="hsk_course_say" formatted="false">Произнесите</string>
     <string name="hsk_course_sheet_close_label" formatted="false">Закрыть</string>
     <string name="hsk_course_sheet_dialog_label" formatted="false">Диалог HSK AI</string>
+    <string name="hsk_course_shop_advice_later" formatted="false">Позже</string>
+    <string name="hsk_course_shop_advice_preorder" formatted="false">Под заказ</string>
+    <string name="hsk_course_shop_advice_price" formatted="false">{n} сомони</string>
     <string name="hsk_course_stage" formatted="false">этап</string>
     <string name="hsk_course_stories_again" formatted="false">Пересмотреть прошлые части</string>
     <string name="hsk_course_stories_ai_failed" formatted="false">AI не ответил. Отправьте вопрос ещё раз.</string>
@@ -917,7 +952,6 @@
     <string name="hsk_course_stories_part" formatted="false">Часть</string>
     <string name="hsk_course_stories_pinyin" formatted="false">Пиньинь</string>
     <string name="hsk_course_stories_play" formatted="false">Пуск или пауза</string>
-    <string name="hsk_course_stories_pro" formatted="false">Смотреть сейчас с Pro</string>
     <string name="hsk_course_stories_remember" formatted="false">Помоги запомнить</string>
     <string name="hsk_course_stories_removed" formatted="false">Убрано из словаря</string>
     <string name="hsk_course_stories_save" formatted="false">Сохранить в словарь</string>
@@ -1389,5 +1423,10 @@
     <string name="hsk_course_writer_loading" formatted="false">Загрузка...</string>
     <string name="hsk_course_wrong" formatted="false">Неверно</string>
     <string name="hsk_course_xp" formatted="false">XP</string>
+    <string name="hsk_course_year_goal_card" formatted="false">{n} минут китайского в день в {year} году</string>
+    <string name="hsk_course_year_goal_minutes" formatted="false">{n} минут</string>
+    <string name="hsk_course_year_goal_next" formatted="false">Продолжаем</string>
+    <string name="hsk_course_year_goal_promise" formatted="false">Обещаю</string>
+    <string name="hsk_course_year_goal_title" formatted="false">Цель на {year} год?</string>
     <string name="hsk_course_you" formatted="false">Вы</string>
 </resources>

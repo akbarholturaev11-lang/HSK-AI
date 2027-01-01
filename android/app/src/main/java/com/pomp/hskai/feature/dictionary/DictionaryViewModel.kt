@@ -15,6 +15,7 @@ import com.pomp.hskai.data.repository.DictionaryRepository
 import com.pomp.hskai.data.repository.DictionaryWord
 import com.pomp.hskai.data.api.SavedWordsDto
 import com.pomp.hskai.data.repository.SavedWordsSource
+import com.pomp.hskai.feature.lesson.LessonWritingState
 import com.pomp.hskai.data.repository.CourseRepository
 import com.pomp.hskai.data.repository.ExampleSentence
 import kotlinx.coroutines.Job
@@ -52,7 +53,7 @@ data class DictionaryUiState(
     val breakdowns: List<CharacterBreakdown> = emptyList(),
     val isInsightsLoading: Boolean = false,
     /** The handwriting practice, while it is open. */
-    val writing: WritingUiState? = null,
+    val writing: DictionaryWritingState? = null,
     /** Entries last opened from a search, newest first; shown when the search box is focused. */
     val history: List<DictionaryWord> = emptyList(),
     /** Words kept with the star here and in Lenta, newest first; null while there is no star. */
@@ -69,7 +70,6 @@ data class DictionaryUiState(
     private val selectedIndex: Int get() = words.indexOfFirst { it.hanzi == selectedWord?.hanzi }
     val previousWord: DictionaryWord? get() = selectedIndex.takeIf { it > 0 }?.let { words[it - 1] }
     val nextWord: DictionaryWord? get() = selectedIndex.takeIf { it >= 0 }?.let { words.getOrNull(it + 1) }
-    val hasNextCharacter: Boolean get() = characterIndex < characters.lastIndex
 
     /** Writing needs the brush's route, not only the finished shape. */
     val canWrite: Boolean get() = strokes.isNotEmpty() && strokes.medians.size == strokes.size
@@ -93,7 +93,7 @@ class DictionaryViewModel(
     private var strokeJob: Job? = null
     private var audioJob: Job? = null
     private var insightJob: Job? = null
-    private var roundJob: Job? = null
+    private var writingJob: Job? = null
 
     /** Every entry by its characters, so the history can be shown in the current language. */
     private var entries: Map<String, DictionaryWord> = emptyMap()
@@ -324,7 +324,7 @@ class DictionaryViewModel(
         strokeJob?.cancel()
         audioJob?.cancel()
         insightJob?.cancel()
-        roundJob?.cancel()
+        writingJob?.cancel()
         audioPlayer.release()
         _state.update {
             it.copy(
@@ -346,7 +346,7 @@ class DictionaryViewModel(
     fun previousCharacter() = moveCharacter(-1)
     fun nextCharacter() = moveCharacter(1)
 
-    private fun moveCharacter(offset: Int, thenWrite: Boolean = false) {
+    private fun moveCharacter(offset: Int) {
         val current = _state.value
         val next = (current.characterIndex + offset).coerceIn(0, current.characters.lastIndex)
         if (next == current.characterIndex) return
@@ -360,7 +360,7 @@ class DictionaryViewModel(
                 replayKey = it.replayKey + 1,
             )
         }
-        loadCurrentCharacter(thenWrite)
+        loadCurrentCharacter()
     }
 
     /** Writes the character stroke by stroke in the big card. */
@@ -420,7 +420,7 @@ class DictionaryViewModel(
         _state.update { it.copy(isStrokePlaying = false) }
     }
 
-    private fun loadCurrentCharacter(thenWrite: Boolean = false) {
+    private fun loadCurrentCharacter() {
         val character = _state.value.currentCharacter ?: return
         strokeJob?.cancel()
         _state.update {
@@ -442,7 +442,6 @@ class DictionaryViewModel(
                             completedStrokeCount = if (it.isStrokePlaying) 0 else result.value.size,
                         )
                     }
-                    if (thenWrite) startWriting()
                 }
             }
         }
@@ -485,48 +484,45 @@ class DictionaryViewModel(
 
     // --- handwriting practice ---
 
+    /** Every character of the word, on the lesson's own cards. */
     fun startWriting() {
         val current = _state.value
-        val character = current.currentCharacter ?: return
+        val word = current.selectedWord ?: return
+        val shown = current.currentCharacter ?: return
         if (!current.canWrite) return
-        roundJob?.cancel()
-        _state.update { it.copy(writing = HanziWriting.start(character, current.strokes)) }
-    }
-
-    fun closeWriting() {
-        roundJob?.cancel()
-        _state.update { it.copy(writing = null) }
-    }
-
-    fun playWritingDemoAgain() = updateWriting(HanziWriting::playDemoAgain)
-    fun beginWriting() = updateWriting(HanziWriting::beginWriting)
-    fun showWritingHint() = updateWriting(HanziWriting::hint)
-    fun restartWritingRound() = updateWriting(HanziWriting::restartRound)
-    fun writeAgain() = updateWriting(HanziWriting::again)
-
-    /** [points] are in the character's grid, as the writing canvas reports them. */
-    fun submitWritingStroke(points: List<Offset>) {
-        updateWriting { HanziWriting.submitStroke(it, points) }
-        val writing = _state.value.writing ?: return
-        if (!writing.isRoundComplete) return
-        roundJob?.cancel()
-        roundJob = viewModelScope.launch {
-            // The finished character stays on screen for a beat before the
-            // next round clears it; otherwise the last stroke never shows.
-            delay(ROUND_PAUSE_MS)
-            updateWriting(HanziWriting::nextRound)
+        writingJob?.cancel()
+        writingJob = viewModelScope.launch {
+            val strokes = buildMap {
+                current.characters.distinct().forEach { char ->
+                    if (char == shown) put(char, current.strokes)
+                    else (courseRepository.strokes(char) as? ApiResult.Success)?.let { put(char, it.value) }
+                }
+            }
+            _state.update { if (it.selectedWord == word) it.copy(writing = DictionaryWritingState.of(word, strokes)) else it }
         }
     }
 
-    /** From the finished practice straight to the word's next character. */
-    fun writeNextCharacter() {
-        if (!_state.value.hasNextCharacter) return
-        roundJob?.cancel()
-        moveCharacter(1, thenWrite = true)
+    fun closeWriting() {
+        writingJob?.cancel()
+        _state.update { it.copy(writing = null) }
     }
 
-    private fun updateWriting(change: (WritingUiState) -> WritingUiState) {
-        _state.update { current -> current.writing?.let { current.copy(writing = change(it)) } ?: current }
+    /** [points] are in the character's grid, as the square reports them. */
+    fun drawWritingStroke(points: List<Offset>) {
+        _state.update { it.copy(writing = it.writing?.judge(points)) }
+        if (_state.value.writing?.card?.telling != true) return
+        // Three tries are enough: the card shows this stroke and goes on.
+        writingJob?.cancel()
+        writingJob = viewModelScope.launch {
+            delay(LessonWritingState.REVEAL_MILLIS)
+            _state.update { it.copy(writing = it.writing?.told()) }
+        }
+    }
+
+    /** The next card, or back to the word after the last one. */
+    fun writeNext() {
+        writingJob?.cancel()
+        _state.update { it.copy(writing = it.writing?.next()) }
     }
 
     private suspend fun runSearch(query: String) {
@@ -585,7 +581,6 @@ class DictionaryViewModel(
 
     private companion object {
         const val SEARCH_DEBOUNCE_MS = 180L
-        const val ROUND_PAUSE_MS = 650L
         val VERSION_FILTERS = setOf("all", "hsk20", "hsk30")
         val HSK20_LEVEL_FILTERS = setOf("all", "hsk1", "hsk2", "hsk3", "hsk4")
         val HSK30_LEVEL_FILTERS = setOf("all", "nhsk1", "nhsk2", "nhsk3")

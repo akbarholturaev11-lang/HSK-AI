@@ -334,7 +334,7 @@ from app.repositories.course_lesson_repo import CourseLessonRepository
 from app.repositories.course_progress_repo import CourseProgressRepository
 from app.repositories.course_pilot_event_repo import CoursePilotEventRepository
 from app.services.course_miniapp_profile_service import CourseMiniAppProfileService
-from app.services import course_optin, course_training_hub
+from app.services import course_optin, course_path_steps, course_training_hub, story_content
 from app.services.course_quests_service import CourseQuestsService
 from app.services.course_today_service import CourseTodayService
 from app.services.course_lesson_plan_service import card_shell_fields
@@ -727,6 +727,9 @@ async def lifespan(app: FastAPI):
     # a worker thread loads it now, so the first voice request finds it ready.
     provider_preload_task = (asyncio.create_task(asyncio.to_thread(preload_provider_sdk))
                              if getattr(settings, "PROVIDER_SDK_PRELOAD_ENABLED", False) is True else None)
+    # Reading the series of Lenta takes half a second: the first learner after a start does not wait for it.
+    stories_task = (asyncio.create_task(asyncio.to_thread(story_content.published, False))
+                    if getattr(settings, "COURSE_STORIES_ENABLED", False) is True else None)
     seed_task = asyncio.create_task(_seed_lessons())        # background seeding
     polling_task = asyncio.create_task(dp.start_polling(bot))
     scheduler_task = asyncio.create_task(_background_scheduler(bot))
@@ -776,6 +779,8 @@ async def lifespan(app: FastAPI):
             await loop_watchdog.stop()
         if provider_preload_task is not None and not provider_preload_task.done():
             provider_preload_task.cancel()                # the thread finishes on its own
+        if stories_task is not None:
+            stories_task.cancel()
         seed_task.cancel()
         polling_task.cancel()
         scheduler_task.cancel()
@@ -979,6 +984,8 @@ app.include_router(create_admin_pwa_inbox_attachment_router(
     loader=lambda reference: download_receipt_image(bot, reference),
 ))
 app.include_router(create_admin_pwa_push_router(settings_obj=settings, session_factory=async_session_maker))
+# The two OAuth protocol paths are shared; dispatch exact Shop intent first.
+app.include_router(create_shop_customer_router(session_factory=async_session_maker, settings_obj=settings, shared_dispatch=True))
 app.include_router(create_admin_pwa_mcp_http_router(settings_obj=settings, session_factory=async_session_maker,
     statistics_reader=admin_pwa_statistics_reader))
 app.include_router(create_admin_pwa_mcp_consent_router(settings_obj=settings, session_factory=async_session_maker))
@@ -1081,7 +1088,7 @@ app.include_router(
 )
 # P7 HSK AI ⇄ Shop learner bridge (§11.3/§11.4): OFF until SHOP_P7_* is valid.
 app.include_router(create_shop_learner_router(
-    session_factory=async_session_maker, settings_obj=settings,
+    session_factory=async_session_maker, settings_obj=settings, bot=bot, admin_ids=settings.admin_id_list,
 ))
 # One lesson back for a watched video: OFF until the owner turns it on in the admin.
 app.include_router(create_limit_restore_router(
@@ -1180,7 +1187,7 @@ app.include_router(
 # Separate, default-OFF learner browser sessions; no legacy Mini App cookie bypass.
 app.include_router(create_pwa_auth_router(session_factory=async_session_maker, settings_obj=settings, bot=bot,
                                             lava_runtime_getter=lambda: lava_runtime))
-app.include_router(create_shop_customer_router(session_factory=async_session_maker, settings_obj=settings))
+app.include_router(create_shop_customer_router(session_factory=async_session_maker, settings_obj=settings, shared_dispatch=False))
 app.include_router(create_lava_router(runtime_getter=lambda: lava_runtime,
                                      session_factory=async_session_maker, settings_obj=settings))
 app.include_router(
@@ -1220,6 +1227,12 @@ DESKTOP_DOWNLOAD_HTML_HEADERS = {
     # as an HTTP response header for the download page to resist framing.
     "Content-Security-Policy": "frame-ancestors 'none'",
     "X-Frame-Options": "DENY",
+}
+SHOP_REWARDS_HTML_HEADERS = {
+    "Cache-Control": "no-store",
+    "Referrer-Policy": "no-referrer",
+    "X-Robots-Tag": "noindex, nofollow, noarchive",
+    "Content-Security-Policy": "frame-ancestors 'self' https://web.telegram.org https://*.telegram.org",
 }
 # Heavy, version-busted static assets (loaded as `file.js?v=YYYYMMDD`) can be cached
 # long-term: a content change bumps the `?v=` query and busts the cache. Without this
@@ -2256,6 +2269,11 @@ async def subscription_miniapp():
     return miniapp_file_response("app/static/subscription.html")
 
 
+@app.get("/shop-rewards")
+async def shop_rewards_page():
+    return FileResponse("app/static/shop-rewards.html", headers=SHOP_REWARDS_HTML_HEADERS)
+
+
 @app.get("/course_data/{level}.json")
 async def course_data_file(level: str):
     path = COURSE_DATA_FILES.get(str(level or "").strip().lower())
@@ -2654,6 +2672,9 @@ async def course_v3_data_file(filename: str):
         "course-moments.js": "application/javascript",
         # The sounds of the small moments, loaded on demand by course-v3.html.
         "hsk-cues.js": "application/javascript",
+        # The lesson's drawing cards in the dictionary: loaded by hsk-lugat.html.
+        "hsk-dictionary-writing.js": "application/javascript",
+        "hsk-dictionary-writing.css": "text/css",
         # Course friends: loaded by course-v3.html only for learners who have it.
         "course-friends.js": "application/javascript",
         "course-friends.css": "text/css",
@@ -2683,6 +2704,9 @@ async def course_v3_data_file(filename: str):
         # The Pro offer at a limit: loaded only when a refusal carries it.
         "hsk-pro-offer.js": "application/javascript",
         "hsk-pro-offer.css": "text/css",
+        # A product advised after a lesson: loaded only when the server names one.
+        "shop-scene.js": "application/javascript",
+        "shop-scene.css": "text/css",
         # The streak journey: loaded by course-v3.html only for learners who have it.
         "course-streak.js": "application/javascript",
         "course-streak.css": "text/css",
@@ -2848,9 +2872,10 @@ async def v3_clientlog(request: Request):
     return JSONResponse(content={"ok": True})
 
 
-async def _course_year_review_home_state(session, user_id, profile, local_date, current):
+async def _course_year_review_home_state(session, user, profile, local_date, current, completed):
     """ALR-19/30: the map's moment (today's pending moment first, then the year
-    in review or the month's recap once) and the recap badge for its window."""
+    in review or the month's recap once) and the recap badge for its window.
+    early-days-retention adds two questions, each behind its own closed switch."""
     from datetime import date as _date
 
     from app.services import course_year_review
@@ -2858,7 +2883,8 @@ async def _course_year_review_home_state(session, user_id, profile, local_date, 
     if not local_date:
         return {"moment": current, "recap_badge": None}
     return await course_year_review.home_state(
-        session, user_id, profile, _date.fromisoformat(local_date), current,
+        session, user.id, profile, _date.fromisoformat(local_date), current,
+        user=user, settings_obj=settings, completed=completed,
     )
 
 
@@ -2991,8 +3017,8 @@ async def _course_v3_map_for_user(
         # ALR-19/30: otherwise the year in review or the month's recap, once;
         # ``recap_badge`` keeps it on the course map for the rest of its window.
         **(await _course_year_review_home_state(
-            session, user.id, profile, gamification.get("local_date"),
-            gamification.get("moment"),
+            session, user, profile, gamification.get("local_date"),
+            gamification.get("moment"), completed,
         )),
     }
     # Holat markaziy dvigateldan: profil ekrani "sinov muddati" (trial),
@@ -3050,6 +3076,8 @@ async def _course_v3_map_for_user(
     quests = CourseQuestsService(session, settings)
     await quests.keep_last_plan(user, profile=profile, progress=progress)
     today_service = CourseTodayService(session)
+    path = (course_path_steps.PathSteps(session, settings, user, level=resolved_level)
+            if course_path_steps.is_open(settings, user) else None)
     today = await today_service.payload(
         user,
         profile=profile,
@@ -3057,7 +3085,13 @@ async def _course_v3_map_for_user(
         level=resolved_level,
         is_paid=is_paid,
         access_policy=access_policy,
+        path=path,
     )
+    if path is not None:
+        steps = await path.payload(data["units"], completed=completed,
+                                   mistakes=data["training"].get("mistakes", 0), site="v3_course_map")
+        if steps:
+            data["path_steps"] = steps
     if today:
         data["today"] = today
         # Quests adds only chests to this same plan; absent = today's app.
@@ -5994,7 +6028,9 @@ async def serve_course_ad_media(filename: str):
         ".png": "image/png",
         ".webp": "image/webp",
     }.get(ext, "application/octet-stream")
-    return FileResponse(path, media_type=media_type, headers={"Accept-Ranges": "bytes"})
+    # Every upload gets a name of its own, so a phone loads an ad once and then plays its own copy.
+    return FileResponse(path, media_type=media_type, headers={
+        "Accept-Ranges": "bytes", "Cache-Control": "public, max-age=31536000, immutable"})
 
 
 @app.post("/api/miniapp/access")
@@ -6394,8 +6430,12 @@ async def miniapp_gamification(request: Request):
                 tz_offset = int(tz_raw)
             except (TypeError, ValueError):
                 tz_offset = None
+        # The page asks for as many places as it draws. Without `limit` (a page
+        # opened before that, or somebody's sheet from Friends) it is everybody.
         result = await CourseGamificationService(session).leaderboard(
-            user, timezone_offset_minutes=learner_zone.learner_offset(request, tz_offset, settings)
+            user,
+            limit=_positive_int(request.query_params.get("limit")),
+            timezone_offset_minutes=learner_zone.learner_offset(request, tz_offset, settings),
         )
         await session.commit()
         add_rating_refs(result, user, settings)
@@ -6669,21 +6709,10 @@ async def subscription_miniapp_overview(request: Request):
             campaign_id=_positive_int(payload.get("campaign_id")),
             feedback_id=_positive_int(payload.get("feedback_id")),
         )
-        inline_preview = payload.get("inline_preview") is True
-        if result.get("ok") and inline_preview:
+        if result.get("ok") and payload.get("inline_preview") is True:
             # NXT-019: the shared inline Pro sheet only asks for prices here;
             # its real opening is recorded by /inline-opened below.
             user = await UserRepository(session).get_by_telegram_id(telegram_id)
-            if (
-                user is not None
-                and str(payload.get("mode") or "") == "subscription"
-                and payload.get("source") in {"v3_locked_lesson", "v3_mistake_review"}
-            ):
-                from app.services.entitlements.state import EntitlementState, resolve_state
-                result["learning_pro_eligible"] = (
-                    not result.get("pending_payment")
-                    and resolve_state(user) in {EntitlementState.FREE, EntitlementState.EXPIRED}
-                )
         elif result.get("ok"):
             user = await UserRepository(session).get_by_telegram_id(telegram_id)
             source = _checkout_text(payload.get("source") or payload.get("mode") or "subscription_miniapp", 80)

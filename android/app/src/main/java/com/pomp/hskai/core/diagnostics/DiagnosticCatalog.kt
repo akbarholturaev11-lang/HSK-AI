@@ -22,6 +22,7 @@ enum class DiagFeature(val code: String) {
     MONITORING(code = "monitoring"),
     NOTIFICATIONS(code = "notifications"),
     STORY_SERIES(code = "story_series"),
+    COURSE_ADS(code = "course_ads"),
     FRIENDS(code = "friends"),
     FEEDBACK(code = "feedback"),
 }
@@ -52,6 +53,9 @@ enum class DiagSite(val code: String) {
     HANDOFF(code = "handoff"),
     STORIES(code = "stories"),
     STORIES_MEDIA(code = "stories_media"),
+    ADS(code = "ads"),
+    ADS_MEDIA(code = "ads_media"),
+    SHOP_SCENE(code = "shop_scene"),
     FRIENDS(code = "friends"),
     FEEDBACK(code = "feedback"),
 
@@ -94,6 +98,7 @@ object DiagTags {
     val HANDOFF = DiagTag(DiagFeature.SUBSCRIPTION_ENTRIES, DiagSite.HANDOFF)
     val PAYMENT = DiagTag(DiagFeature.CHECKOUT_PAYMENTS, DiagSite.PAYMENT)
     val STORIES = DiagTag(DiagFeature.STORY_SERIES, DiagSite.STORIES)
+    val ADS = DiagTag(DiagFeature.COURSE_ADS, DiagSite.ADS)
     val FRIENDS = DiagTag(DiagFeature.FRIENDS, DiagSite.FRIENDS)
 }
 

@@ -114,6 +114,7 @@ jobs:
           tests/test_practice_section_opens.py
           tests/test_practice_section_opens_postgres.py
           tests/test_course_training_hub.py
+          tests/test_course_path_steps.py
           tests/test_story_content.py
           tests/test_bears_song_content.py
           tests/test_tutu_story_content.py
@@ -129,6 +130,7 @@ jobs:
           tests/test_monitoring_pwa_chain.py
           tests/test_course_quests_service.py
           tests/test_course_quests_postgres.py
+          tests/test_early_days_platforms.py
           tests/test_monitoring_admin_inbox.py
           tests/test_monitoring_push.py
           tests/test_monitoring_telegram_chain.py
@@ -154,6 +156,7 @@ jobs:
           tests/test_android_lava_checkout.py
           tests/test_admin_pwa_report_freshness.py
           tests/test_admin_pwa_analytics.py
+          tests/test_admin_pwa_campaign_outcomes.py
           tests/test_android_analytics_service.py
           tests/test_subscription_entry_analytics_service.py
           tests/test_subscription_entry_client_0155_migration.py
@@ -163,3 +166,21 @@ jobs:
         # Every covered monitoring entry must have been proven by the shared
         # chain helper in the pytest run above; skipped tests leave no proof.
         run: python scripts/check_analytics_coverage.py --chain-proof "$MONITORING_CHAIN_PROOF"
+      - name: Verify the early days on SQLite and a disposable PostgreSQL database
+        env:
+          SMART_REMINDER_TEST_DATABASE_URL: postgresql+asyncpg://qa:qa-only@127.0.0.1:5432/smart_reminder_qa_early
+        run: |
+          python - <<'PY'
+          import asyncio
+          import asyncpg
+
+          async def create():
+              connection = await asyncpg.connect("postgresql://qa:qa-only@127.0.0.1:5432/analytics_test")
+              try:
+                  await connection.execute("CREATE DATABASE smart_reminder_qa_early")
+              finally:
+                  await connection.close()
+
+          asyncio.run(create())
+          PY
+          python -m pytest -q --tb=short tests/test_early_days_return.py

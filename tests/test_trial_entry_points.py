@@ -168,7 +168,11 @@ class AndroidOffersTheSameTrialTests(unittest.TestCase):
         self.assertIn("limit.actions.onDismissed()", ANDROID_LIMIT_OVERLAY)
         self.assertIn("app.appSettings.unlockAdsAfterLimit()", ANDROID_MAIN)
         self.assertIn("adsUnlockedAfterLimit &&", ANDROID_MAIN)
-        self.assertIn("completed && adsUnlockedAfterLimit", ANDROID_MAIN)
+        # At a lesson's end only a product for the learner's own difficulty may come before that;
+        # the ordinary ads of the answer are dropped (AdViewModelTest, "before the first limit").
+        self.assertIn("adsStarted = adsUnlockedAfterLimit", ANDROID_MAIN)
+        self.assertIn("val ads = if (adsStarted) listing.ads else emptyList()",
+                      (ANDROID / "feature/ad/AdViewModel.kt").read_text(encoding="utf-8"))
         # Qaror restartdan keyin ham qoladi, ammo boshqa accountga oqib o'tмайди.
         self.assertIn("ADS_UNLOCKED_AFTER_LIMIT_KEY", ANDROID_SETTINGS)
         self.assertIn("clearAdsUnlockedAfterLimit()", ANDROID_APPLICATION)

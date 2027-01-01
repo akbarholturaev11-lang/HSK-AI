@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow,noarchive">
+<script defer src="/assets/telegram-web-app.js?v=20261019-1"></script>
+<link rel="stylesheet" href="/course_v3_data/design-tokens.css?v=20261005">
+<title>HSK AI · Shop Rewards</title>
+<style>
+:root{
+  color-scheme:light;
+  --bg:var(--hsk-paper,#FAF6EE);
+  --card:var(--hsk-paper-raised,#FFFFFF);
+  --line:var(--hsk-divider,#E6DCCB);
+  --text:var(--hsk-ink,#211D17);
+  --muted:var(--hsk-ink-secondary,#6A6052);
+  --accent:var(--hsk-cinnabar,#C93B2B);
+  --accent-ink:var(--hsk-cinnabar-ink,#9E2A1E);
+  --accent-soft:var(--hsk-cinnabar-soft,#FDEEEB);
+  --gold-soft:var(--hsk-gold-soft,#FFF6DF);
+  --gold-line:#E6C97E;
+  --jade-soft:var(--hsk-jade-soft,#E8F5EE);
+  --jade-ink:#1D5C3B;
+  --radius:16px;
+  --font:var(--hsk-font-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif);
+}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{min-height:100%;background:var(--bg);color:var(--text);font-family:var(--font)}
+.wrap{max-width:520px;margin:0 auto;padding:calc(18px + env(safe-area-inset-top,0px)) 16px calc(48px + env(safe-area-inset-bottom,0px));display:grid;gap:16px}
+.top{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.kicker{font-size:11px;font-weight:800;letter-spacing:.12em;text-transform:uppercase;color:var(--accent-ink)}
+h1{font-size:24px;line-height:1.15;font-weight:900;margin-top:3px}
+.langs{display:flex;gap:4px;background:var(--card);border:1px solid var(--line);border-radius:999px;padding:3px}
+.langs button{border:0;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:800;padding:6px 10px;border-radius:999px;cursor:pointer}
+.langs button.active{background:var(--text);color:var(--bg)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);padding:16px;display:grid;gap:10px}
+.card.offer{background:var(--gold-soft);border-color:var(--gold-line)}
+.card.ok{background:var(--jade-soft);border-color:#A5D6BC}
+.card h2{font-size:16px;font-weight:850}
+.muted{font-size:13px;line-height:1.45;color:var(--muted)}
+.alert{font-size:13px;line-height:1.45;color:var(--accent-ink);font-weight:700}
+.badge{display:inline-flex;align-items:center;width:fit-content;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:800;background:var(--accent-soft);color:var(--accent-ink)}
+.card.ok .badge{background:#CBEAD8;color:var(--jade-ink)}
+.btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 16px;border-radius:12px;border:0;font:inherit;font-size:14px;font-weight:800;text-decoration:none;cursor:pointer;background:var(--accent);color:#fff}
+.btn.secondary{background:var(--bg);color:var(--text);border:1px solid var(--line)}
+.list{display:grid;gap:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg)}
+.row strong{display:block;font-size:14px;font-weight:850}
+.row small{display:block;font-size:12px;color:var(--muted);margin-top:2px}
+.row .btn{min-height:38px;padding:8px 12px;font-size:13px;flex:0 0 auto}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div>
+      <div class="kicker">HSK AI ⇄ HSK AI Shop</div>
+      <h1 id="pageTitle"></h1>
+    </div>
+    <nav class="langs" aria-label="Language">
+      <button type="button" data-lang="tj">TJ</button>
+      <button type="button" data-lang="ru">RU</button>
+      <button type="button" data-lang="uz">UZ</button>
+    </nav>
+  </header>
+
+  <section id="authCard" class="card" hidden>
+    <h2 id="authTitle"></h2>
+    <p id="authBody" class="muted"></p>
+    <a id="authLink" class="btn" href="/iphone-pwa"></a>
+  </section>
+
+  <section id="qrCard" class="card" hidden aria-live="polite">
+    <h2 id="qrTitle"></h2>
+    <p id="qrBody" class="muted"></p>
+    <div id="qrMeta" class="badge" hidden></div>
+    <a id="qrAction" class="btn" href="/subscription.html" hidden></a>
+  </section>
+
+  <section id="msCard" class="card" aria-live="polite">
+    <h2 id="msTitle"></h2>
+    <p id="msSubtitle" class="muted"></p>
+    <div id="msStatus" class="muted"></div>
+    <div id="msList" class="list"></div>
+  </section>
+</main>
+<script>
+(async function(){
+  "use strict";
+  const COPY={
+    tj:{
+      title:"Мукофотҳои HSK AI Shop",
+      authTitle:"Ба ҳисоби HSK AI ворид шавед",
+      authBody:"Барои фаъолсозии рамзи QR ё дидани купонҳои LakLak аввал ба ҳисоби худ ворид шавед.",
+      authBodyQr:"Аввал ба ҳисоби HSK AI ворид шавед. Рамзи QR-и шумо сарф нашудааст — пас аз ворид шудан пайвандро аз HSK AI Shop дубора кушоед.",
+      authBtn:"Ворид шудан ба HSK AI",
+      qrTitle:"Рамзи QR барои HSK AI PRO",
+      qrClaiming:"Рамз санҷида ва фаъол карда мешавад…",
+      qrClaimed:"Тахфифи шахсии HSK AI PRO фаъол шуд!",
+      qrAlready:"Ин тахфиф аллакай дар ҳисоби шумо фаъол аст.",
+      qrOffer:"Тахфиф: {pct}% · Эътибор то {until}",
+      qrGoPro:"Гузаштан ба обунаи PRO",
+      qrErr_shop_unavailable:"Хизмати мукофотҳо ҳоло дастрас нест.",
+      qrErr_offer_unavailable:"Ин пешниҳоди QR ҳоло фаъол нест.",
+      qrErr_offer_ineligible:"Ҳисоби ҷории шумо ба шартҳои ин тахфиф мувофиқ нест (обунаи ҷории шумо бетағйир мемонад).",
+      qrErr_code_used:"Ин рамзи QR аллакай истифода шудааст.",
+      qrErr_offer_already_active:"Шумо аллакай тахфифи фаъоли QR доред.",
+      qrErr_offer_budget_exhausted:"Лимити ин аксия ба анҷом расидааст.",
+      qrErr_p7_token_expired:"Мӯҳлати пайванди QR гузашт. Рамзро аз нав дар HSK AI Shop санҷед.",
+      qrErr_p7_token_invalid:"Рамзи QR нодуруст аст.",
+      msTitle:"Купонҳои LakLak барои ютуқҳо",
+      msSub:"Ютуқҳои омӯзишии тасдиқшудаи шумо метавонанд ба купони LakLak дар HSK AI Shop иваз шаванд.",
+      msLoading:"Санҷиши ютуқҳо…",
+      msOff:"Барномаи купонҳои ютуқӣ ҳоло фаъол нест.",
+      msRegion:"Купонҳои LakLak танҳо дар Тоҷикистон дастрасанд.",
+      msNone:"Ҳоло ютуқи мувофиқ барои купон нест. Омӯзишро идома диҳед!",
+      msError:"Ютуқҳоро санҷида натавонистем.",
+      msClaimBtn:"Гирифтан дар Shop",
+      msStreak:"Силсилаи {n} рӯз",
+      msXp:"{n} XP",
+      msLevel:"Хатми {n}",
+      msReady:"Тасдиқшуда — барои гирифтани купон ба HSK AI Shop гузаред"
+    },
+    ru:{
+      title:"Награды HSK AI Shop",
+      authTitle:"Войдите в аккаунт HSK AI",
+      authBody:"Чтобы активировать QR-код или получить купоны LakLak, сначала войдите в свой аккаунт.",
+      authBodyQr:"Сначала войдите в аккаунт HSK AI. Ваш QR-код не потрачен — после входа откройте ссылку из HSK AI Shop ещё раз.",
+      authBtn:"Войти в HSK AI",
+      qrTitle:"QR-код для HSK AI PRO",
+      qrClaiming:"Проверяем и активируем QR-код…",
+      qrClaimed:"Персональная скидка HSK AI PRO активирована!",
+      qrAlready:"Эта скидка уже активирована в вашем аккаунте.",
+      qrOffer:"Скидка: {pct}% · Действует до {until}",
+      qrGoPro:"Перейти к подписке PRO",
+      qrErr_shop_unavailable:"Сервис наград временно недоступен.",
+      qrErr_offer_unavailable:"Эта акция по QR сейчас не активна.",
+      qrErr_offer_ineligible:"Ваш текущий тариф не подходит для этой скидки (текущий доступ сохранён).",
+      qrErr_code_used:"Этот QR-код уже использован.",
+      qrErr_offer_already_active:"У вас уже есть активная QR-скидка.",
+      qrErr_offer_budget_exhausted:"Лимит акции исчерпан.",
+      qrErr_p7_token_expired:"Срок действия ссылки истёк. Откройте QR-код в HSK AI Shop ещё раз.",
+      qrErr_p7_token_invalid:"Недействительный QR-токен.",
+      msTitle:"Купоны LakLak за достижения",
+      msSub:"Подтверждённые учебные достижения можно обменять на купон LakLak в HSK AI Shop.",
+      msLoading:"Проверяем достижения…",
+      msOff:"Программа купонов за достижения сейчас отключена.",
+      msRegion:"Купоны LakLak доступны только в Таджикистане.",
+      msNone:"Подходящих достижений пока нет. Продолжайте учиться!",
+      msError:"Не удалось проверить достижения.",
+      msClaimBtn:"Получить в Shop",
+      msStreak:"Серия {n} дн.",
+      msXp:"{n} XP",
+      msLevel:"Завершён {n}",
+      msReady:"Подтверждено — перейдите в HSK AI Shop для получения купона"
+    },
+    uz:{
+      title:"HSK AI Shop мукофотлари",
+      authTitle:"HSK AI аккаунтига киринг",
+      authBody:"QR-кодни фаоллаштириш ёки LakLak купонларини олиш учун аввал аккаунтингизга киринг.",
+      authBodyQr:"Аввал HSK AI аккаунтингизга киринг. QR-кодингиз сарфланмади — киргандан кейин HSK AI Shop’даги ҳаволани қайта очинг.",
+      authBtn:"HSK AI’га кириш",
+      qrTitle:"HSK AI PRO учун QR-код",
+      qrClaiming:"QR-код текширилмоқда ва фаоллаштирилмоқда…",
+      qrClaimed:"Шахсий HSK AI PRO чегирмаси фаоллаштирилди!",
+      qrAlready:"Бу чегирма аккаунтингизда аллақачон фаол.",
+      qrOffer:"Чегирма: {pct}% · Амал муддати: {until}",
+      qrGoPro:"PRO обунасига ўтиш",
+      qrErr_shop_unavailable:"Мукофот хизмати вақтинча ишламаяпти.",
+      qrErr_offer_unavailable:"Ушбу QR акцияси ҳозирча фаол эмас.",
+      qrErr_offer_ineligible:"Жорий тарифингиз бу чегирмага мос эмас (мавжуд обунангиз сақланди).",
+      qrErr_code_used:"Бу QR-код аллақачон ишлатилган.",
+      qrErr_offer_already_active:"Сизда аллақачон фаол QR чегирмаси бор.",
+      qrErr_offer_budget_exhausted:"Акция лимити тугаган.",
+      qrErr_p7_token_expired:"QR ҳаволаси муддати тугади. HSK AI Shop’дан қайта очинг.",
+      qrErr_p7_token_invalid:"QR-токен нотўғри.",
+      msTitle:"Ютуқлар учун LakLak купонлари",
+      msSub:"Тасдиқланган ўқув ютуқларингизни HSK AI Shop’да LakLak купонига алмаштиришингиз мумкин.",
+      msLoading:"Ютуқлар текширилмоқда…",
+      msOff:"Ютуқ купонлари дастури ҳозирча ўчиқ.",
+      msRegion:"LakLak купонлари фақат Тожикистонда амал қилади.",
+      msNone:"Ҳозирча купонга мос ютуқ йўқ. Ўқишни давом этинг!",
+      msError:"Ютуқларни текшириб бўлмади.",
+      msClaimBtn:"Shop’да олиш",
+      msStreak:"{n} кунлик серия",
+      msXp:"{n} XP",
+      msLevel:"{n} тугатилди",
+      msReady:"Тасдиқланди — купонни олиш учун HSK AI Shop’га ўтинг"
+    }
+  };
+
+  const qs=new URLSearchParams(location.search);
+  const rawHash=location.hash.startsWith("#")?location.hash.slice(1):"";
+  const hashParams=new URLSearchParams(rawHash);
+  const incomingQrToken=(hashParams.get("qr")||"").trim();
+  // The SDK saves the initial fragment in sessionStorage. Keep the claim
+  // only in this closure and leave Telegram's own launch data for the SDK.
+  if(hashParams.has("qr")){
+    hashParams.delete("qr");
+    const rest=hashParams.toString();
+    const clean=location.pathname+location.search+(rest?"#"+rest:"");
+    try{history.replaceState(history.state,"",clean);}
+    catch(_){location.replace(clean);return;}
+  }
+  await new Promise(resolve=>document.addEventListener("DOMContentLoaded",resolve,{once:true}));
+  const tg=window.Telegram&&window.Telegram.WebApp;
+  const initData=tg&&typeof tg.initData==="string"?tg.initData:"";
+  if(incomingQrToken&&location.hash){
+    try{history.replaceState(null,"",location.pathname+location.search);}catch(_){}
+  }
+
+  function detectLang(){
+    const q=(qs.get("lang")||"").toLowerCase();
+    if(COPY[q])return q;
+    const tgLang=(tg&&tg.initDataUnsafe&&tg.initDataUnsafe.user&&tg.initDataUnsafe.user.language_code||"").toLowerCase();
+    if(tgLang.startsWith("ru"))return "ru";
+    if(tgLang.startsWith("tg")||tgLang.startsWith("tj"))return "tj";
+    return "tj";
+  }
+
+  let lang=detectLang();
+  let pwaCsrf=null;
+  let state={authNeeded:false,qrState:null,msState:{kind:"loading"}};
+
+  const $=id=>document.getElementById(id);
+  const T=()=>COPY[lang]||COPY.tj;
+  function fmtDate(iso){
+    const ms=Date.parse(iso);
+    if(!Number.isFinite(ms))return String(iso||"");
+    try{return new Date(ms).toLocaleDateString(lang==="ru"?"ru-RU":lang==="uz"?"uz-UZ":"tg-TJ",{year:"numeric",month:"short",day:"numeric",hour:"2-digit",minute:"2-digit"});}
+    catch(_){return String(iso).slice(0,16);}
+  }
+  function safeShopOrigin(raw){
+    try{
+      const u=new URL(String(raw||""));
+      if(u.protocol==="https:"||(u.protocol==="http:"&&(u.hostname==="localhost"||u.hostname==="127.0.0.1"))){
+        return u.origin;
+      }
+    }catch(_){}
+    return null;
+  }
+  function milestoneLabel(code){
+    const t=T();
+    const parts=String(code||"").split(":");
+    if(parts[0]==="streak"&&parts[1])return t.msStreak.replace("{n}",parts[1]);
+    if(parts[0]==="xp"&&parts[1])return t.msXp.replace("{n}",parts[1]);
+    if(parts[0]==="level"&&parts[1])return t.msLevel.replace("{n}",parts[1].toUpperCase());
+    return String(code||"");
+  }
+
+  async function ensureTransport(){
+    if(initData)return {mode:"telegram"};
+    if(pwaCsrf)return {mode:"pwa",csrf:pwaCsrf};
+    const r=await fetch("/api/v3/pwa-auth/session",{credentials:"same-origin",cache:"no-store",redirect:"error"});
+    if(r.status===401)return {mode:"guest"};
+    if(!r.ok)throw new Error("session_unavailable");
+    const data=await r.json();
+    if(!data||data.ok!==true||typeof data.csrf!=="string"||!data.csrf)return {mode:"guest"};
+    pwaCsrf=data.csrf;
+    return {mode:"pwa",csrf:pwaCsrf};
+  }
+
+  async function callLearnerShop(endpoint,payload){
+    const tr=await ensureTransport();
+    if(tr.mode==="guest")return {authNeeded:true};
+    const path=tr.mode==="telegram"?"/api/v3/shop/"+endpoint:"/api/v3/pwa/shop/"+endpoint;
+    const headers={"Content-Type":"application/json"};
+    if(tr.mode==="telegram")headers["X-Telegram-Init-Data"]=initData;
+    else headers["X-HSK-PWA-CSRF"]=tr.csrf;
+    const res=await fetch(path,{
+      method:"POST",
+      credentials:"same-origin",
+      cache:"no-store",
+      redirect:"error",
+      headers,
+      body:JSON.stringify(payload)
+    });
+    const data=await res.json().catch(()=>({ok:false,error:"shop_unavailable"}));
+    if(res.status===401)return {authNeeded:true};
+    return {ok:res.ok&&data.ok===true,status:res.status,data};
+  }
+
+  function render(){
+    const t=T();
+    document.documentElement.lang=lang==="tj"?"tg":lang;
+    $("pageTitle").textContent=t.title;
+    document.querySelectorAll(".langs button").forEach(b=>b.classList.toggle("active",b.dataset.lang===lang));
+
+    $("authCard").hidden=!state.authNeeded;
+    $("authTitle").textContent=t.authTitle;
+    $("authBody").textContent=incomingQrToken?t.authBodyQr:t.authBody;
+    $("authLink").textContent=t.authBtn;
+
+    const qrCard=$("qrCard");
+    if(!state.qrState){
+      qrCard.hidden=true;
+    }else{
+      qrCard.hidden=false;
+      qrCard.className="card"+(state.qrState.kind==="ok"?" offer":"");
+      $("qrTitle").textContent=t.qrTitle;
+      const body=$("qrBody"),meta=$("qrMeta"),action=$("qrAction");
+      meta.hidden=true;action.hidden=true;body.className="muted";
+      if(state.qrState.kind==="loading"){
+        body.textContent=t.qrClaiming;
+      }else if(state.qrState.kind==="ok"){
+        body.textContent=state.qrState.status==="already_claimed"?t.qrAlready:t.qrClaimed;
+        if(state.qrState.offer){
+          meta.hidden=false;
+          meta.textContent=t.qrOffer.replace("{pct}",String(state.qrState.offer.percent)).replace("{until}",fmtDate(state.qrState.offer.ends_at));
+        }
+        action.hidden=false;
+        action.href=initData?"/subscription.html":"/iphone-pwa/checkout";
+        action.textContent=t.qrGoPro;
+      }else{
+        body.className="alert";
+        body.textContent=t["qrErr_"+state.qrState.error]||t.qrErr_shop_unavailable;
+      }
+    }
+
+    $("msTitle").textContent=t.msTitle;
+    $("msSubtitle").textContent=t.msSub;
+    const msStatus=$("msStatus"),msList=$("msList");
+    msList.textContent="";
+    if(state.authNeeded){
+      msStatus.textContent=t.authBody;
+      return;
+    }
+    const ms=state.msState;
+    if(ms.kind==="loading"){msStatus.textContent=t.msLoading;return;}
+    if(ms.kind==="error"){msStatus.className="alert";msStatus.textContent=t.msError;return;}
+    msStatus.className="muted";
+    if(ms.status==="off"){msStatus.textContent=t.msOff;return;}
+    if(ms.status==="region"){msStatus.textContent=t.msRegion;return;}
+    if(ms.status==="none"||!ms.items.length){msStatus.textContent=t.msNone;return;}
+    msStatus.textContent="";
+    const origin=safeShopOrigin(ms.shopOrigin);
+    for(const item of ms.items){
+      const row=document.createElement("div");
+      row.className="row";
+      const left=document.createElement("div");
+      const strong=document.createElement("strong");
+      strong.textContent=milestoneLabel(item.milestone);
+      const small=document.createElement("small");
+      small.textContent=t.msReady;
+      left.append(strong,small);
+      row.append(left);
+      if(origin&&typeof item.proof==="string"&&item.proof.length>10){
+        const a=document.createElement("a");
+        a.className="btn";
+        a.rel="noopener noreferrer";
+        const shopLangPath=lang==="ru"?"/ru/rewards":"/rewards";
+        a.href=origin+shopLangPath+"#milestone="+encodeURIComponent(item.proof);
+        a.textContent=t.msClaimBtn;
+        row.append(a);
+      }
+      msList.append(row);
+    }
+  }
+
+  document.querySelectorAll(".langs button").forEach(btn=>{
+    btn.addEventListener("click",()=>{lang=btn.dataset.lang;render();});
+  });
+
+  async function init(){
+    if(incomingQrToken)state.qrState={kind:"loading"};
+    render();
+    try{
+      if(incomingQrToken){
+        const qrRes=await callLearnerShop("qr/claim",{token:incomingQrToken});
+        if(qrRes.authNeeded){state.authNeeded=true;state.qrState=null;render();return;}
+        if(qrRes.ok){
+          state.qrState={kind:"ok",status:qrRes.data.status,offer:qrRes.data.offer||null};
+        }else{
+          state.qrState={kind:"error",error:String(qrRes.data&&qrRes.data.error||"shop_unavailable")};
+        }
+        render();
+      }
+      const msRes=await callLearnerShop("milestones",{});
+      if(msRes.authNeeded){state.authNeeded=true;render();return;}
+      if(msRes.ok){
+        state.msState={
+          kind:"ok",
+          status:msRes.data.status||"none",
+          shopOrigin:msRes.data.shop_origin||null,
+          items:Array.isArray(msRes.data.milestones)?msRes.data.milestones:[]
+        };
+      }else{
+        state.msState={kind:"error"};
+      }
+    }catch(_){
+      if(incomingQrToken&&state.qrState&&state.qrState.kind==="loading"){
+        state.qrState={kind:"error",error:"shop_unavailable"};
+      }
+      state.msState={kind:"error"};
+    }
+    render();
+  }
+
+  void init();
+})();
+</script>
+</body>
+</html>
