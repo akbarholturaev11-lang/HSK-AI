@@ -28,6 +28,8 @@ from app.admin_api.pwa_shop_bridge import create_admin_pwa_shop_bridge_router
 from app.db.base import Base
 from app.db.models.admin_pwa_step_up import AdminPwaStepUp
 from app.db.models.bot_setting import BotSetting
+from app.db.models.payment import Payment
+from app.db.models.portfolio import PortfolioTransaction
 from app.services.limit_restore import LIMIT_RESTORE_KEY, LimitRestoreSettings
 from app.services.shop_recommendation_policy import SHOP_RECOMMENDATION_POLICY_KEY, ShopRecommendationPolicy
 from sqlalchemy import select, update
@@ -500,6 +502,15 @@ async def check(output):
     async with fixture.engine.begin() as conn: await conn.run_sync(Base.metadata.create_all)
     fixture.sessions=async_sessionmaker(fixture.engine,expire_on_commit=False)
     await fixture.seed_payment()
+    # Real HSK cash flow, separate from the synthetic Shop response.
+    async with fixture.sessions() as db:
+        db.add_all([
+            Payment(user_id=1, amount=100, currency='TJS', plan_type='1_month', payment_status='approved'),
+            Payment(user_id=1, amount=10, currency='USD', plan_type='1_month', payment_status='approved'),
+            PortfolioTransaction(transaction_type='expense', source='manual_expense', amount_usd=3.0,
+                                 original_amount=30.0, original_currency='TJS'),
+        ])
+        await db.commit()
     raw=Ed25519PrivateKey.generate().private_bytes(Encoding.Raw,PrivateFormat.Raw,NoEncryption())
     fixture.settings.ADMIN_PWA_SHOP_BRIDGE_ENABLED=True
     fixture.settings.ADMIN_PWA_SHOP_API_ORIGIN=SHOP
@@ -1034,6 +1045,11 @@ async def check(output):
             await expect(cons).to_contain_text('4850.00 TJS')
             await expect(cons).to_contain_text('45.00 TJS')
             await expect(cons).to_contain_text('2.50')
+            # HSK 100 − 30 = 70 TJS. Add only the Shop's TJS net of 1120.
+            net = cons.locator('tbody tr td:nth-child(4)')
+            await expect(net).to_have_text(['70.00 TJS', '1120.00 TJS', '1190.00 TJS'])
+            await expect(cons).to_contain_text('10.00 USD')
+            await expect(cons).not_to_contain_text('[object Object]')
             await page.screenshot(path=str(output/'consolidated-finance-390.png'))
             broken['finance']=True
             await page.locator('#finance-tab-payments').click()
@@ -1044,6 +1060,7 @@ async def check(output):
             broken['finance']=False
             await cons.locator('[data-action=shopEconomicsRetry]').click()
             await expect(cons).to_contain_text('4850.00 TJS')
+            await expect(net).to_have_text(['70.00 TJS', '1120.00 TJS', '1190.00 TJS'])
             assert not errors, (errors,failures)
             assert not failures, failures
             # Assertions are complete; a section read still in flight after the

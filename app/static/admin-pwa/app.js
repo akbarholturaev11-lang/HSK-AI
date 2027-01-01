@@ -1463,7 +1463,8 @@ function consolidatedFinanceSection(d){
   const hskExp=hskFlowReady?parseDecimal(flow.manual_expenses?.by_currency?.TJS):null;
   const hskPayout=hskFlowReady?parseDecimal(flow.partner_payouts?.by_currency?.TJS):null;
   const hskTotalExp=hskFlowReady&&(hskExp!==null||hskPayout!==null)?(hskExp||0)+(hskPayout||0):null;
-  const hskNet=hskFlowReady?parseDecimal(flow.net_by_currency?.TJS):null;
+  const netByCurrency=flow.net_by_currency?.by_currency||{};
+  const hskNet=hskFlowReady?parseDecimal(netByCurrency.TJS):null;
   const hskCash=hskFlowReady?(parseDecimal(period.by_currency?.TJS?.cash_profit)??hskNet):null;
   const shopRev=typeof rep.recognizedRevenueMinor==='number'?rep.recognizedRevenueMinor/100:null;
   const shopCost=typeof rep.recognizedCostMinor==='number'?rep.recognizedCostMinor/100:null;
@@ -1485,8 +1486,8 @@ function consolidatedFinanceSection(d){
       [t('consolidatedCombinedTjs'),fmtTjs(combRev),fmtTjs(combExp),fmtTjs(combNet),fmtTjs(combCash)],
     ],
   );
-  const otherCodes=[...new Set([...Object.keys(flow.receipts?.by_currency||{}),...Object.keys(flow.manual_expenses?.by_currency||{}),...Object.keys(flow.net_by_currency||{})])].filter(c=>c!=='TJS').sort();
-  const otherNet=otherCodes.map(c=>`${flow.net_by_currency?.[c]??'—'} ${c}`).join(' · ')||'—';
+  const otherCodes=[...new Set([...Object.keys(flow.receipts?.by_currency||{}),...Object.keys(flow.manual_expenses?.by_currency||{}),...Object.keys(netByCurrency)])].filter(c=>c!=='TJS').sort();
+  const otherNet=otherCodes.map(c=>`${netByCurrency[c]??'—'} ${c}`).join(' · ')||'—';
   const hskOwnerTime=(period.owner_time?.hours??'0.00')+' · '+economicsMoney(period.owner_time?.value_by_currency?.by_currency);
   const shopTime=s.owner_work_time;
   const shopOwnerTime=shopTime?`${Number(shopTime.hours||0).toFixed(2)} · ${shopTime.time_cost_tjs_minor===null?t('analyticsUnknown'):consolidatedMinor(shopTime.time_cost_tjs_minor)}`:t('analyticsStateNoData');
