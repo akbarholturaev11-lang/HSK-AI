@@ -322,18 +322,24 @@ class LavaCheckoutViewModelTest {
         val fake = Fake()
         fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(pending_checkout_id = 7))
         val vm = fake.model(); runCurrent()
-        for (reply in listOf(LavaReply(ok = false, status = "failed"), LavaReply(ok = true, status = "unknown"))) {
+        for (reply in listOf(
+            LavaReply(ok = false, checkout_id = 7, status = "failed"),
+            LavaReply(ok = true, checkout_id = 7, status = "unknown"),
+            LavaReply(ok = true, status = "paid"), // missing identity
+            LavaReply(ok = true, checkout_id = 8, status = "paid"), // another invoice
+        )) {
             fake.statusReply = reply; vm.refresh(); runCurrent()
             assertEquals(7, vm.state.value.checkoutId)
             assertEquals("pending", vm.state.value.status)
             assertFalse(vm.state.value.paymentFailed)
             assertEquals(1, fake.overviewReads)
         }
-        fake.statusReply = LavaReply(ok = true, status = "paid"); vm.refresh(); runCurrent()
-        fake.statusReply = LavaReply(ok = true, status = "failed"); vm.refresh(); runCurrent()
+        fake.statusReply = LavaReply(ok = true, checkout_id = 7, status = "paid"); vm.refresh(); runCurrent()
+        assertEquals("paid", vm.state.value.status)
+        fake.statusReply = LavaReply(ok = true, checkout_id = 7, status = "failed"); vm.refresh(); runCurrent()
         assertEquals("paid", vm.state.value.status)
         assertFalse(vm.state.value.paymentFailed)
-        assertEquals(3, fake.checks)
+        assertEquals(5, fake.checks) // no sixth network read once this invoice is verified paid
     }
     @Test fun offerBackPreservesCheckoutAndFirstStepXExits() = runTest(dispatcher) {
         val fake = Fake(); val vm = fake.model(); runCurrent()
