@@ -931,7 +931,8 @@ def test_after_the_question_of_a_last_part_the_next_video_comes_by_itself(lenta,
     it.playing()
     turns, height = page.evaluate("turns"), page.viewport_size["height"]
     way = [(top, come) for top, come in turns if come is not None and -height < top < 0]
-    assert way and all(abs(come - top - height) < 2 for top, come in way), "the look of a swipe: it comes from below, right behind"
+    # WebKit reads the running clock anew for each of the two, and a pixel takes a quarter of a millisecond here.
+    assert way and all(abs(come - top - height) < 24 for top, come in way), "the look of a swipe: it comes from below, right behind"
     assert [top for top, _ in way] == sorted((top for top, _ in way), reverse=True)
     assert it.answers == [1 if answer == "right" else 0] and it.page_at() == [0, True]
     it.shot(f"by-itself-{answer}")

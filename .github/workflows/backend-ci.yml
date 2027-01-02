@@ -613,21 +613,6 @@ jobs:
           python -m playwright install --with-deps ${{ matrix.engine }}
       - name: Verify the size of Lenta and its screen in Telegram and PWA
         run: python -m pytest -q tests/test_stories_web_assets.py tests/e2e/test_stories_web.py
-      # For the review of PR "Lenta" of 2027-01-02 only; removed before it is ready.
-      - name: Keep pictures and a film of the feed that goes on by itself
-        if: always()
-        env:
-          QUESTS_REVIEW_DIR: /tmp/lenta-review
-          QUESTS_REVIEW_SCALE: "2"
-        run: |
-          mkdir -p /tmp/lenta-review
-          python -m pytest -q tests/e2e/test_stories_web.py -k "by_itself or nothing_new or swiped_away"
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: lenta-review-${{ matrix.engine }}
-          path: /tmp/lenta-review
-          retention-days: 5
 
   # The course home beside quests-ui and stories-ui: a slow browser download already takes most of their time.
   course-home-ui:
