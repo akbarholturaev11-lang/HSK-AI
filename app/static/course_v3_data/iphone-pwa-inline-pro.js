@@ -646,10 +646,10 @@
     var source=state.source, mode=state.mode;
     var checkout=state;
     var owner=verifiedOwner(), key=previewKey(owner,source,state.plan), pending=mode==="subscription"&&previews.get(key);
-    var read=pending ? sessionFor(checkout).then(function(a){
-      if (Number(a.user_id)!==owner) throw Error("checkout_owner_changed");
-      return pending;
-    }) : readOverview(function(){return sessionFor(checkout)},source,mode,state.plan,state.attempt);
+    var read=pending ? boundOverview(Promise.all([sessionFor(checkout),pending]).then(function(pair){
+      if (Number(pair[0].user_id)!==owner) throw Error("checkout_owner_changed");
+      return pair[1];
+    })) : readOverview(function(){return sessionFor(checkout)},source,mode,state.plan,state.attempt);
     read.then(function(data) {
       if (!state||current!==run||checkout!==state) return;
       if (owner!==null&&verifiedOwner()!==owner) {close();return;}
@@ -686,11 +686,15 @@
   // a fetch while this source's last overview is younger than that.
   function previewKey(owner,source,plan) { return JSON.stringify([owner,source,plan]); }
   // Only bound reads time out. Never automatically retry an invoice or a payment.
-  function readOverview(getActor,source,mode,plan,attempt) {
-    var controller=new AbortController(), timer;
+  function boundOverview(read,controller) {
+    var timer;
     var deadline=new Promise(function(_,reject){
-      timer=setTimeout(function(){controller.abort();reject(Error("overview_timeout"));},10000);
+      timer=setTimeout(function(){if(controller)controller.abort();reject(Error("overview_timeout"));},10000);
     });
+    return Promise.race([read,deadline]).finally(function(){clearTimeout(timer)});
+  }
+  function readOverview(getActor,source,mode,plan,attempt) {
+    var controller=new AbortController();
     var read=getActor().then(function(a){
       if (controller.signal.aborted) throw Error("overview_timeout");
       return send(a,API.overview,{source:source,mode:mode,plan:plan,supports_lava:true,
@@ -704,7 +708,7 @@
         return data;
       });
     });
-    return Promise.race([read,deadline]).finally(function(){clearTimeout(timer)});
+    return boundOverview(read,controller);
   }
   function prefetch(opts) {
     opts=opts||{};
@@ -842,7 +846,7 @@
   function navigateBack(){
     if(state&&state.screen==="manual"){
       var frame=body.querySelector("iframe");
-      try{if(frame&&typeof frame.contentWindow.hskPwaCheckoutBack==="function"){
+      try{if(frame&&frame.style.visibility!=="hidden"&&typeof frame.contentWindow.hskPwaCheckoutBack==="function"){
         frame.contentWindow.hskPwaCheckoutBack();return;
       }}catch(_){}
     }
@@ -997,7 +1001,10 @@
     if(document.visibilityState==="visible")recheckOwner(true);
   });
   window.addEventListener("pageshow",function(e){if(e.persisted)recheckOwner(true);});
-  window.HSKPwaInlinePro={open:open,close:close,discount:discount,prefetch:prefetch,prefetched:prefetched,closeEmbeddedCheckout:closeEmbeddedCheckout,manualReady:function(child){
+  window.HSKPwaInlinePro={open:open,close:close,discount:discount,prefetch:prefetch,prefetched:prefetched,closeEmbeddedCheckout:closeEmbeddedCheckout,manualAttempt:function(child){
+    var frame=state&&state.screen==="manual"&&body.querySelector(".hip-checkout");
+    return frame&&frame.contentWindow===child?state.attempt:null;
+  },manualReady:function(child){
     var frame=state&&state.screen==="manual"&&body.querySelector(".hip-checkout");
     if(frame&&frame.contentWindow===child&&frame._showVerifiedManual)frame._showVerifiedManual();
   },safeArea:safeArea,trialPandaSvg:function(){return pandaSvg('pro')}};

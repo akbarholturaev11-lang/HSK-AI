@@ -99,6 +99,7 @@
   }
   function hide(restoreFocus) {
     if (!sheet) return;
+    if(view.cancelBuy)view.cancelBuy();
     stop();
     sheet.remove(); sheet = null;
     doc.documentElement.classList.remove("po-open");
@@ -111,7 +112,9 @@
 
   /* ---------- the three ways on ---------- */
   function later() {
-    if (!sheet || view.busy) return;
+    if (!sheet) return;
+    if (view.cancelBuy) { view.cancelBuy(); hide(); return; }
+    if (view.busy) return;
     // The 20% offer belongs to a limit only.
     var price = view.offer.offer === "price" && view.offer.door !== "lesson_icon", source = SOURCES[view.offer.door], place = part() ? "stories" : "course";
     report("later");
@@ -132,16 +135,21 @@
     var currentSheet=sheet, previous=returnFocus, active=true, timeout;
     function show() {
       if(!active||sheet!==currentSheet)return;
-      active=false;clearTimeout(timeout);view.busy=false;
+      active=false;clearTimeout(timeout);view.busy=false;view.cancelBuy=null;
       if(root.openLimitPro(source,function(){if(previous&&previous.isConnected)previous.focus({preventScroll:true})},
         function(){back(idx)},true))hide(false);
       else draw("plans");
     }
     if(root.HSKPwaInlinePro){show();return;}
     view.busy=true;
+    var button=sheet.querySelector(".po-go");
+    button.setAttribute("aria-busy","true");
+    button.disabled=true;
+    button.textContent=root.courseMessage("subscriptionPage.pricesLoading",button.textContent);
+    view.cancelBuy=function(){active=false;clearTimeout(timeout);view.cancelBuy=null;view.busy=false;};
     function failed(){
       if(!active||sheet!==currentSheet)return;
-      active=false;clearTimeout(timeout);view.busy=false;draw("plans");
+      view.cancelBuy();draw("plans");
     }
     timeout=setTimeout(failed,10000);
     root.CHECKOUT_LAYER_HOST.sheet().then(show,failed);

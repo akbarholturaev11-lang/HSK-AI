@@ -432,3 +432,22 @@ def test_the_window_opens_without_a_network(course):
     host.page.context.set_offline(True)
     host.page.unroute_all(behavior="ignoreErrors")
     assert host.tap().locator(".po-card").count() == 3
+
+
+def test_pending_price_module_keeps_back_and_cannot_open_after_cancellation(course):
+    host=course(offered("price"))
+    sheet=host.tap()
+    page=host.page
+    # An offered price is already on screen; hold the module needed by Buy.
+    page.evaluate("""() => { const pro=window.HSKPwaInlinePro;window.HSKPwaInlinePro=null;
+      const loading=new Promise(resolve=>window.__releasePro=()=>{window.HSKPwaInlinePro=pro;resolve(pro)});
+      CHECKOUT_LAYER_HOST.sheet=()=>loading; }""")
+    sheet.locator(".po-go").click()
+    assert sheet.locator(".po-go").is_disabled()
+    assert sheet.locator(".po-go").text_content()==words("uz")["subscriptionPage.pricesLoading"]
+    sheet.locator(".po-later").click()
+    sheet.wait_for(state="detached")
+    page.evaluate("window.__releasePro()")
+    page.wait_for_timeout(150)
+    assert not page.locator("#hsk-inline-pro:visible").count()
+    assert not host.discounts

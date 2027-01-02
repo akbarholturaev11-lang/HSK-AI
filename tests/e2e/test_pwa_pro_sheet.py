@@ -329,3 +329,24 @@ def test_pending_preview_times_out_with_local_retry(browser):
     root.get_by_role("button",name="Повторить",exact=True).click()
     root.locator("button.hip-plan").first.wait_for()
     assert len(fixture.payloads)==2
+
+
+def test_joined_preview_deadline_includes_rechecking_the_actor(browser):
+    fixture=ProPage("ru")
+    page=fixture.open(browser)
+    fixture.hold=True
+    page.clock.install()
+    page.evaluate("HSKPwaInlinePro.prefetch({source:'v3_locked_lesson'})")
+    wait_for_reads(page,fixture,1)
+    page.evaluate("""() => { const actor=pwaCourseActor; window.__useActor=()=>{pwaCourseActor=actor};
+        pwaCourseActor=()=>new Promise(()=>{}); HSKPwaInlinePro.open({source:'v3_locked_lesson',fromOffer:true}); }""")
+    fixture.release()
+    page.clock.fast_forward(10001)
+    root=page.locator("#hsk-inline-pro")
+    root.get_by_role("button",name="Повторить",exact=True).wait_for()
+    assert not root.locator("button.hip-plan").count()
+    page.evaluate("window.__useActor()")
+    fixture.hold=False
+    root.get_by_role("button",name="Повторить",exact=True).click()
+    root.locator("button.hip-plan").first.wait_for()
+    assert len(fixture.payloads)==2
