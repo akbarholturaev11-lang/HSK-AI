@@ -439,10 +439,15 @@ def test_pending_price_module_keeps_back_and_cannot_open_after_cancellation(cour
     sheet=host.tap()
     page=host.page
     # An offered price is already on screen; hold the module needed by Buy.
-    page.evaluate("""() => { const pro=window.HSKPwaInlinePro;window.HSKPwaInlinePro=null;
+    # Telegram starts installing its real lazy script as soon as the offer is
+    # shown. Settle that install before we hold the Buy loader; otherwise the
+    # untouched script can restore the global between setup and the user's tap.
+    page.evaluate("""async () => { const pro=await CHECKOUT_LAYER_HOST.sheet();window.HSKPwaInlinePro=null;
+      window.__heldBuyLoads=0;
       const loading=new Promise(resolve=>window.__releasePro=()=>{window.HSKPwaInlinePro=pro;resolve(pro)});
-      CHECKOUT_LAYER_HOST.sheet=()=>loading; }""")
+      CHECKOUT_LAYER_HOST.sheet=()=>{window.__heldBuyLoads++;return loading}; }""")
     sheet.locator(".po-go").click()
+    assert page.evaluate("window.__heldBuyLoads")==1
     assert sheet.locator(".po-go").is_disabled()
     assert sheet.locator(".po-go").text_content()==words("uz")["subscriptionPage.pricesLoading"]
     sheet.locator(".po-later").click()
