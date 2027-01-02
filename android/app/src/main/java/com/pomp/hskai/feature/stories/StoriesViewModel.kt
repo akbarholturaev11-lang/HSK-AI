@@ -713,7 +713,7 @@ class StoriesViewModel(
             delay(if (check.right == option) RIGHT_MILLIS else WRONG_MILLIS)
             if (part !== cur) return@launch
             val next = following(part)
-            val spot = if (next == null) goesOn() else null
+            val spot = if (next == null) turnsFrom() else null
             _state.update { if (spot != null) it.copy(turns = true, spot = spot) else it.copy(panel = StoryPanel.More(next, left)) }
         }
     }
@@ -723,7 +723,7 @@ class StoriesViewModel(
      * Never into the limit: its window is for those who ask for one more. What was there after this part already can be
      * watched or left by now: it is passed over. The place in the trail it turns from, or null when it stays.
      */
-    private fun goesOn(): Int? {
+    private fun turnsFrom(): Int? {
         val state = _state.value
         if (!here || state.sheet != null) return null
         fun old(one: Pair<String, Int>) = card(one.first).let { it == null || it.next != one.second || it.left && !state.rest }
