@@ -204,9 +204,9 @@ class SubscriptionEntryAnalyticsService:
             return False
 
     async def confirms_android_provider_entry(
-        self, *, entry_id: int, user_id: int, source: str,
+        self, *, entry_id: int, user_id: int, source: str, mode: str = "subscription",
     ) -> bool:
-        """Verify a committed Android Lava opening for the same owner and source.
+        """Verify a committed Android Lava opening for the same owner, source and mode.
 
         This is advisory analytics, never checkout authorization.
         """
@@ -217,7 +217,7 @@ class SubscriptionEntryAnalyticsService:
                     SubscriptionEntryEvent.user_id == user_id,
                     SubscriptionEntryEvent.source == self.normalize_source(source),
                     SubscriptionEntryEvent.client == "android",
-                    SubscriptionEntryEvent.mode == "subscription",
+                    SubscriptionEntryEvent.mode == self.normalize_mode(mode),
                     SubscriptionEntryEvent.payment_method == "lava",
                     SubscriptionEntryEvent.created_at >= datetime.now(timezone.utc) - timedelta(hours=24),
                 ))

@@ -2,6 +2,7 @@ package com.pomp.hskai.feature.subscription
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.pomp.hskai.core.network.ApiError
 import com.pomp.hskai.core.network.ApiResult
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.asSharedFlow
@@ -22,6 +23,10 @@ internal fun safeLavaPaymentUrl(value: String?): String? = runCatching {
 internal fun validCheckoutEmail(value: String): Boolean =
     value.trim().let { it.length <= 254 && Regex("^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$").matches(it) }
 
+private fun LavaSubscription.confirmsPaidManagement(): Boolean =
+    has_paid_access != false && ((status == "active" && active_count > 0) ||
+        (status == "cancelled" && has_paid_access == true))
+
 data class NativeLavaState(
     val loading: Boolean = true, val block: LavaBlock? = null, val busy: Boolean = false,
     val plan: String = "", val email: String = "", val mode: String = "subscription",
@@ -39,7 +44,21 @@ data class NativeLavaState(
     val currency: String = "",
     val providerEntryId: Int? = null,
     val analyticsSupported: Boolean = false,
+    val overviewVerified: Boolean = false,
 ) {
+    /** Paid management takes precedence only for this opening account's verified active subscription. */
+    val hasVerifiedActiveSubscription: Boolean
+        get() = overviewVerified && block?.subscription?.let {
+            it.status == "active" && it.active_count > 0 && it.has_paid_access != false
+        } == true
+    val hasVerifiedPaidManagement: Boolean
+        get() = overviewVerified && block?.subscription?.confirmsPaidManagement() == true
+    val needsLinkedPaymentReview: Boolean
+        get() = hasVerifiedPaidManagement && block?.subscription?.recovery_needs_review == true
+    val hasOtherPendingPayment: Boolean
+        get() = hasVerifiedPaidManagement && ((checkoutId > 0 && status == "pending") ||
+            (block?.subscription?.recovery_pending_count ?: 0) > 0 || needsLinkedPaymentReview)
+
     val visiblePlans: List<LavaPlan> get() = block?.let {
         if (mode == "exit_discount" || currency.isBlank()) it.plans.filter { row -> row.amount != null }
         else it.providerPlans(currency)
@@ -65,6 +84,9 @@ class LavaCheckoutViewModel(
     private var waitingInvoice = 0
     private var overviewInFlight = false
     private var refreshAfterOverview = false
+    // IDs are server-confirmed and stay only inside this mounted owner/mode.
+    // A genuine new checkout screen always starts with an empty map.
+    private val providerEntries = mutableMapOf<String, Int>()
     private val _closeEvents = MutableSharedFlow<Unit>(extraBufferCapacity = 1)
     val closeEvents = _closeEvents.asSharedFlow()
     init { if (exitOffer == null) load() else telemetry?.record("exit_offered", method = "lava") }
@@ -73,23 +95,35 @@ class LavaCheckoutViewModel(
         if (_state.value.busy || overviewInFlight) return
         overviewInFlight = true
         val current = ++generation
+        val mode = state.value.mode
+        val priorEntry = providerEntries[mode]
         _state.update { it.copy(loading = true, error = false) }
         viewModelScope.launch {
             val region = _state.value.region.ifBlank {
                 runCatching { savedRegion() }.getOrNull()?.takeIf { it in CHECKOUT_REGIONS } ?: regionHint()
             }
-            val result = repository.providerOverview(_state.value.mode)
+            val result = repository.providerOverview(mode, priorEntry)
             overviewInFlight = false
+            if (result is ApiResult.Success && current == generation && result.value.ok) {
+                result.value.provider_entry_id?.takeIf { it > 0 }?.let { providerEntries[mode] = it }
+            } else if (result is ApiResult.Failure && result.error is ApiError.SessionExpired) providerEntries.clear()
             when (result) {
                 is ApiResult.Success -> if (current == generation) _state.update { old ->
+                    if (!result.value.ok) return@update old.copy(loading = false, error = true,
+                        recoveryAllowed = false, providerEntryId = null)
                     // An unresolved invoice remains canonical even when the learner browses other plans.
                     val block = result.value.lava
                     val canonical = block?.pending_checkout_id
-                    val id = if (old.uncertainStart && result.value.ok && canonical != null) canonical
+                    val paidManagement = block?.subscription?.confirmsPaidManagement() == true
+                    // A paid status is terminal for that ID, but another linked
+                    // invoice may still be pending. Keep that distinct ID, never sell again.
+                    val settledPaid = paidManagement && old.status == "paid"
+                    val id = if (paidManagement) canonical?.takeIf { !settledPaid || it != old.checkoutId } ?: 0
+                        else if (old.uncertainStart && result.value.ok && canonical != null) canonical
                         else old.checkoutId.takeIf { it > 0 } ?: canonical ?: 0
-                    val recoveryAllowed = result.value.ok && id > 0 && id == canonical &&
+                    val recoveryAllowed = !paidManagement && result.value.ok && id > 0 && id == canonical &&
                         (result.value.recovery_allowed || block?.recovery_allowed == true)
-                    val selected = old.copy(loading = false, block = block, region = old.region.ifBlank { region },
+                    val selected = old.copy(loading = false, block = block, overviewVerified = result.value.ok, region = old.region.ifBlank { region },
                         analyticsSupported = result.value.ok && result.value.pro_analytics_version == 1,
                         providerEntryId = result.value.provider_entry_id?.takeIf { it > 0 && result.value.ok && old.mode == "subscription" },
                         currency = if (old.mode == "exit_discount") "" else block?.currencyFor(old.region.ifBlank { region }).orEmpty())
@@ -101,13 +135,19 @@ class LavaCheckoutViewModel(
                         paymentUrl = old.paymentUrl.takeIf { id > 0 && id == old.checkoutId },
                         waitTimedOut = recoveryAllowed || (id == old.checkoutId && old.waitTimedOut),
                         recoveryAllowed = recoveryAllowed,
-                        previousCheckoutId = if (old.checkoutId > 0 && id != old.checkoutId) old.checkoutId
+                        previousCheckoutId = if (paidManagement) 0
+                            else if (old.checkoutId > 0 && id != old.checkoutId) old.checkoutId
                             else old.previousCheckoutId.takeIf { it != id } ?: 0,
-                        previousPaymentNotice = old.previousPaymentNotice && id == old.checkoutId,
+                        choosingPlans = !paidManagement && old.choosingPlans,
+                        previousPaymentNotice = !paidManagement && old.previousPaymentNotice && id == old.checkoutId,
                         uncertainStart = old.uncertainStart && !result.value.ok,
                         error = !result.value.ok || (old.mode == "exit_discount" && block == null))
                 }
-                is ApiResult.Failure -> if (current == generation) _state.update { it.copy(loading = false, error = true) }
+                is ApiResult.Failure -> if (current == generation) _state.update {
+                    if (result.error is ApiError.SessionExpired) it.copy(loading = false, error = true, block = null,
+                        overviewVerified = false, paymentUrl = null, launchUrl = null, recoveryAllowed = false)
+                    else it.copy(loading = false, error = true)
+                }
             }
             armPendingWait()
             if (refreshAfterOverview) {
@@ -157,7 +197,7 @@ class LavaCheckoutViewModel(
     fun confirmNewPayment(recoveryCheckoutId: Int) {
         val old = state.value
         // Confirmation is tied to the exact invoice on the warning, never a stale account or newer invoice.
-        if (!old.previousPaymentNotice || !old.recoveryAllowed || old.checkoutId != recoveryCheckoutId ||
+        if (old.hasVerifiedPaidManagement || !old.previousPaymentNotice || !old.recoveryAllowed || old.checkoutId != recoveryCheckoutId ||
             old.uncertainStart || old.status != "pending") return
         start(recoveryCheckoutId)
     }
@@ -227,14 +267,14 @@ class LavaCheckoutViewModel(
     /** Browse freely, keeping the existing invoice alive and new charges fenced. */
     fun chooseOtherPlans() {
         val old = _state.value
-        if (old.checkoutId <= 0 || old.status == "paid" || old.closeRequested) return
+        if (old.hasVerifiedPaidManagement || old.checkoutId <= 0 || old.status == "paid" || old.closeRequested) return
         _state.update { it.copy(choosingPlans = true) }
     }
 
     /** An explicit new-payment choice checks the same invoice before enabling a sale. */
     fun requestNewPayment() {
         val old = state.value
-        if (old.checkoutId <= 0 || old.status == "paid" || old.closeRequested) return
+        if (old.hasVerifiedPaidManagement || old.checkoutId <= 0 || old.status == "paid" || old.closeRequested) return
         _state.update { it.copy(previousPaymentNotice = true, choosingPlans = true) }
         refresh()
     }
@@ -243,7 +283,7 @@ class LavaCheckoutViewModel(
 
     fun resumeExisting() {
         val old = state.value
-        if (old.checkoutId <= 0 || old.status == "paid") return
+        if (old.hasVerifiedPaidManagement || old.checkoutId <= 0 || old.status == "paid") return
         _state.update { it.copy(choosingPlans = false, previousPaymentNotice = false) }
         resumeAfterStatus = true
         refresh()
@@ -251,7 +291,7 @@ class LavaCheckoutViewModel(
 
     fun refresh() {
         val old = _state.value
-        if (old.busy || old.checkoutId <= 0 || old.status == "paid" || old.closeRequested) return
+        if (old.loading || old.busy || old.checkoutId <= 0 || old.status == "paid" || old.closeRequested) return
         _state.update { it.copy(busy = true, error = false) }
         viewModelScope.launch {
             if (old.previousCheckoutId > 0 && old.previousCheckoutId != old.checkoutId) {
@@ -264,6 +304,7 @@ class LavaCheckoutViewModel(
                             paymentUrl = null, launchUrl = null,
                             previousPaymentNotice = false, choosingPlans = false, error = false) }
                         armPendingWait()
+                        load()
                         return@launch
                     }
                     if (previous.value.status in setOf("failed", "cancelled", "expired"))
@@ -283,7 +324,7 @@ class LavaCheckoutViewModel(
                     if (failed) telemetry?.record("checkout_failed", old.plan, "lava")
                     if (verified && returnToAppAfterStatus) {
                         returnToAppAfterStatus = false
-                        if (reply.value.status == "paid") {
+                        if (reply.value.status == "paid" && !old.hasVerifiedPaidManagement && old.previousCheckoutId == 0) {
                             _state.update { it.copy(status = "paid", error = false) }
                             armPendingWait()
                             close()
@@ -305,21 +346,30 @@ class LavaCheckoutViewModel(
                             launchUrl = if (resume) safeLavaPaymentUrl(reply.value.payment_url) ?: safeLavaPaymentUrl(it.paymentUrl) else it.launchUrl,
                             choosingPlans = if (verified && reply.value.status == "paid") false else it.choosingPlans,
                             previousPaymentNotice = if (verified && reply.value.status == "paid") false else it.previousPaymentNotice,
-                            recoveryAllowed = verified && reply.value.status == "pending" && reply.value.recovery_allowed,
+                            recoveryAllowed = !it.hasVerifiedPaidManagement && verified && reply.value.status == "pending" && reply.value.recovery_allowed,
                             waitTimedOut = it.waitTimedOut || (verified && reply.value.recovery_allowed),
                             error = !verified)
                     }
                     armPendingWait()
+                    if (verified && reply.value.status == "paid" && (old.hasVerifiedPaidManagement || old.previousCheckoutId > 0)) load()
                 }
                 is ApiResult.Failure -> {
                     resumeAfterStatus = false
-                    _state.update { it.copy(busy = false, error = true, recoveryAllowed = false) }
+                    if (reply.error is ApiError.SessionExpired) providerEntries.clear()
+                    _state.update {
+                        if (reply.error is ApiError.SessionExpired) it.copy(busy = false, error = true, block = null,
+                            overviewVerified = false, paymentUrl = null, launchUrl = null, recoveryAllowed = false)
+                        else it.copy(busy = false, error = true, recoveryAllowed = false)
+                    }
                 }
             }
         }
     }
     fun cancelRenewal() {
-        if (_state.value.busy || (_state.value.block?.subscription?.active_count ?: 0) > 1) return
+        val old = state.value
+        if (old.busy || old.loading || old.error || !old.overviewVerified || old.hasOtherPendingPayment ||
+            old.block?.subscription?.let { it.status == "active" && it.auto_renew && it.active_count == 1 &&
+                it.has_paid_access != false } != true) return
         _state.update { it.copy(busy = true, error = false) }
         viewModelScope.launch {
             when (val reply = repository.cancel()) {

@@ -211,5 +211,37 @@ class LavaPostgresConcurrencyTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(invoices[-1].granted_until, user.end_date)
 
 
+    async def test_concurrent_recovery_after_catalog_failure_releases_only_prepost_slot(self):
+        from datetime import datetime
+        from app.services.lava.checkout import LavaCheckoutError
+        checkout=LavaCheckoutService(self.runtime)
+        args=dict(user_id=1,plan_type="1_month",email="native@example.com",source="android",language="uz")
+        first=await checkout.start(self.sessions,**args)
+        parent=first["checkout_id"]
+        async with self.sessions() as db:
+            (await db.get(LavaInvoice,parent)).created_at=datetime.now(timezone.utc)-timedelta(seconds=130)
+            await db.commit()
+        recovery=dict(recovery_checkout_id=parent,confirm_new_payment=True)
+        with patch.object(self.runtime,"products",new=AsyncMock(return_value=[])):
+            with self.assertRaises(LavaCheckoutError) as failure:
+                await checkout.start(self.sessions,**args,**recovery)
+            self.assertEqual("plan_unavailable",failure.exception.code)
+        self.assertEqual(1,len(self.fake.invoices))
+        async with self.sessions() as db:
+            failed=await db.scalar(select(LavaInvoice).where(LavaInvoice.recovery_preflight_parent_id==parent))
+            self.assertEqual(("failed","catalog_price_unavailable",None,None),
+                             (failed.status,failed.review_reason,failed.recovery_parent_id,failed.expected_amount))
+        contenders=await asyncio.gather(*[checkout.start(self.sessions,**args,**recovery) for _ in range(3)],
+                                        return_exceptions=True)
+        self.assertEqual(1,sum(isinstance(r,dict) for r in contenders),contenders)
+        self.assertTrue(all(isinstance(r,(dict,LavaCheckoutError)) for r in contenders),contenders)
+        self.assertEqual(2,len(self.fake.invoices))
+        async with self.sessions() as db:
+            self.assertEqual(1,await db.scalar(select(func.count(LavaInvoice.id)).where(
+                LavaInvoice.recovery_parent_id==parent)))
+            self.assertEqual(1,await db.scalar(select(func.count(LavaInvoice.id)).where(
+                LavaInvoice.recovery_preflight_parent_id==parent)))
+
+
 if __name__ == "__main__":
     unittest.main()

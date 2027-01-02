@@ -566,17 +566,33 @@ def test_the_limit_window_is_ready_before_the_video_ends(lenta, offer):
     assert not page.evaluate("!!window.HskProOffer")
     it.to(5.2)
     it.wait("window.asked.length")
-    assert not page.evaluate("document.querySelector('.le video').ended")
     if offer:
-        it.wait("window.HskProOffer")
-    # From here the server is silent, and the window opens all the same.
-    it.to_end()
+        it.wait("""window.HskProOffer && document.querySelector('link[href*="/hsk-pro-offer.css"]')?.sheet && (typeof PRO_OFFER_READY === 'undefined' || PRO_OFFER_READY)""")
+    expected_prices = [] if (offer or {}).get("offer") == "trial" else ["v3_story_limit"]
+    if expected_prices:
+        it.wait("window.HSKPwaInlinePro && HSKPwaInlinePro.prefetched('v3_story_limit')")
+    # The prefetch must finish during real playback, not after an artificial
+    # end event. WebKit may report HAVE_CURRENT_DATA (2) after the first seek
+    # even while its media clock advances. Repeating to_end() here would seek
+    # back to 5.2 and wait needlessly for HAVE_FUTURE_DATA (3).
+    before = page.evaluate("document.querySelector('.le video').currentTime")
+    page.wait_for_function("""before => { const v = document.querySelector('.le video');
+        return v && Number.isFinite(v.duration) && v.currentTime > before + .08 &&
+            !v.seeking && !v.paused && !v.ended && !v.error && !document.querySelector('.le').classList.contains('le-paused'); }""",
+                           arg=before)
+    assert it.prices == expected_prices
+    page.evaluate("""() => { const v = document.querySelector('.le video');
+        v.currentTime = v.duration - .2; }""")
+    it.wait("document.querySelector('.le video').ended")
+    # The actual ended event, server-backed question and real answer remain
+    # required. Only the redundant second start/seek/readiness gate is removed.
+    page.locator(".le-end:not([hidden]) .le-opts button").first.wait_for()
     it.answer()
     page.locator(".le-go").wait_for()
     it.wait("!document.querySelector('.le-end p')")
     it.silent = True
     window = "#hsk-pro-offer" if offer else "#hsk-inline-pro:not([hidden]) button.hip-plan"  # with its prices
-    assert it.prices == ([] if (offer or {}).get("offer") == "trial" else ["v3_story_limit"])
+    assert it.prices == expected_prices
     # In frames, not in milliseconds: it opens inside the tap itself, and how long that takes is up to the machine (a busy one: 120-150 ms).
     frames, took = page.evaluate("""async window => { const from = performance.now(); let frames = 0; document.querySelector('.le-go').click();
         while (!document.querySelector(window) && frames < 200) { await new Promise(requestAnimationFrame); frames += 1 }
@@ -585,6 +601,7 @@ def test_the_limit_window_is_ready_before_the_video_ends(lenta, offer):
     assert page.locator(".le-end .le-spin").count() == 0
     page.wait_for_timeout(NEVER)
     it.shot(f"ready-{(offer or {}).get('offer')}")
+    assert it.prices == expected_prices  # the foreground opens the warmed offer without another overview
     page.evaluate("NavBack.goBack()")
     it.wait(f"!document.querySelector('{window}')")
     assert page.locator(".le-end h2").inner_text() == text("uz", "stories.limit")

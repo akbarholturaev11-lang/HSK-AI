@@ -346,6 +346,9 @@
   function statusKind() {
     var d=state.data;
     if (!d) return "";
+    var count=d.lava&&d.lava.subscription&&d.lava.subscription.active_count;
+    if(Number.isSafeInteger(count)&&count>1)return "multiple";
+    if(d.lava&&d.lava.subscription&&d.lava.subscription.recovery_needs_review===true)return "review";
     if (d.access && d.access.is_paid) return "paid";
     if (d.pending_payment) return "pending";
     if (d.lava && d.lava.blocked_reason) return "blocked";
@@ -545,6 +548,15 @@
       return;
     }
     if (view==="status") {
+      if(status==="multiple"||status==="review"){
+        var words=window.HSKAI_MINIAPP_I18N?.[state.lang]||window.HSKAI_MINIAPP_I18N?.ru||{};
+        var title=words[status==="multiple"?"ui.subscription.lava.multipleTitle":"ui.subscription.lava.renewalUnknownTitle"]||txt("blocked");
+        var summary=status==="multiple"?(words["ui.subscription.lava.multipleText"]||"").replace("{count}",state.data.lava.subscription.active_count):(words["ui.subscription.lava.renewalUnknownText"]||"");
+        header("read",title,summary);
+        if(state.data.support_url)actions.appendChild(btn(txt("supportButton"),"hip-primary",function(){supportButton.click()}));
+        actions.appendChild(btn(txt("return"),"hip-secondary",close));
+        return;
+      }
       header(status==="paid"?"celebrate":"read",txt(status),"");
       actions.appendChild(btn(txt("return"),"hip-primary",close));
       if (status==="pending") {

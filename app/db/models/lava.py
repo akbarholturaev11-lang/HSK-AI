@@ -65,6 +65,9 @@ class LavaInvoice(Base):
     # Explicit Direct recovery consent links at most one successor to the
     # authenticated user's original first checkout. Never a billing identity.
     recovery_parent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("lava_invoices.id"), unique=True, nullable=True)
+    # Audit only: the exact local reservation failed before any invoice POST.
+    # It is not a live successor and therefore cannot hold the unique slot.
+    recovery_preflight_parent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("lava_invoices.id"), nullable=True)
     # Authenticated provider failure evidence, unlike local age-based TTL.
     provider_failed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     provider_completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)

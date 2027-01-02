@@ -82,6 +82,8 @@ class AndroidLavaContext(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mode: Literal["subscription", "exit_discount"] = "subscription"
     origin: str = Field(default="", max_length=40)
+    # Server-issued committed entry; analytics reuse only within same view.
+    provider_entry_id: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
 
 
 class ExitAction(BaseModel):
@@ -396,11 +398,18 @@ def create_lava_router(*, runtime_getter, session_factory, settings_obj) -> APIR
                                                    or pending.provider_completed_at is not None
                                                    else "checkout_in_progress")
                     from app.services.subscription_entry_analytics_service import SubscriptionEntryAnalyticsService
-                    entry = await SubscriptionEntryAnalyticsService(db).record_entry(
-                        user=user, source=ANDROID_CHECKOUT_ORIGIN_SOURCES.get(data.origin, "android_subscription"),
-                        mode=data.mode, payment_method="lava", client="android", return_entry_id=True)
-                    if type(entry) is int and entry > 0 and data.mode == "subscription":
-                        provider_entry_id = entry
+                    analytics = SubscriptionEntryAnalyticsService(db)
+                    entry_source = ANDROID_CHECKOUT_ORIGIN_SOURCES.get(data.origin, "android_subscription")
+                    if data.provider_entry_id is not None and await analytics.confirms_android_provider_entry(
+                            entry_id=data.provider_entry_id, user_id=user.id, source=entry_source, mode=data.mode):
+                        # Automatic refresh is not a new paywall opening.
+                        provider_entry_id = data.provider_entry_id
+                    else:
+                        entry = await analytics.record_entry(
+                            user=user, source=entry_source, mode=data.mode,
+                            payment_method="lava", client="android", return_entry_id=True)
+                        if type(entry) is int and entry > 0:
+                            provider_entry_id = entry
             return JSONResponse({"ok": True, "lava": block, "provider_entry_id": provider_entry_id,
                                  "pro_analytics_version": 1}, headers=_NO_STORE)
         except LavaCheckoutError as exc:

@@ -15,7 +15,7 @@ import retrofit2.http.Headers
 import retrofit2.http.POST
 
 @Serializable
-data class LavaContext(val mode: String = "subscription", val origin: String = "")
+data class LavaContext(val mode: String = "subscription", val origin: String = "", val provider_entry_id: Int? = null)
 @Serializable
 data class LavaStart(val plan_type: String, val email: String, val mode: String, val language: String, val currency: String? = null,
     val attempt_id: String? = null, val ui_source: String? = null,
@@ -28,7 +28,7 @@ data class ExitAction(val action: String, val source: String? = null)
 data class LavaPlan(val plan_type: String = "", val months: Int = 0, val days: Int = 0,
     val amount: String? = null, val currency: String = "", val base_amount: String? = null, val discount_percent: Int? = null)
 @Serializable
-data class LavaSubscription(val status: String = "", val auto_renew: Boolean = false, val pro_until: String? = null, val active_count: Int = 1)
+data class LavaSubscription(val status: String = "", val auto_renew: Boolean = false, val pro_until: String? = null, val active_count: Int = 1, val recovery_pending_count: Int = 0, val has_paid_access: Boolean? = null, val recovery_needs_review: Boolean = false)
 @Serializable
 data class LavaBlock(val mode: String = "manual_only", val plans: List<LavaPlan> = emptyList(),
     val blocked_reason: String? = null, val subscription: LavaSubscription? = null, val email: String? = null,
@@ -114,7 +114,8 @@ class LavaCheckoutRepository(private val api: AndroidLavaApi,
     suspend fun canLaunchForOpeningSession(): Boolean =
         if (sessionProof == null) true else openingGeneration?.let { sessionCurrent(it) } == true
 
-    suspend fun providerOverview(mode: String) = call { api.providerOverview(it, LavaContext(mode, origin)) }
+    suspend fun providerOverview(mode: String, providerEntryId: Int? = null) =
+        call { api.providerOverview(it, LavaContext(mode, origin, providerEntryId?.takeIf { value -> value > 0 })) }
     suspend fun start(plan: String, email: String, mode: String, language: String, currency: String? = null,
         telemetry: ProCheckoutTelemetry? = null, recoveryCheckoutId: Int? = null) =
         call { bearer ->

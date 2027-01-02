@@ -40,8 +40,10 @@ class NativeLavaCheckoutTest {
         @Volatile var cancels = 0
         var afterCancel: LavaOverview? = null
         var afterFailure: LavaOverview? = null
+        var afterPaid: LavaOverview? = null
         override suspend fun providerOverview(auth: String, body: LavaContext) =
-            (afterCancel?.takeIf { cancels > 0 } ?: afterFailure?.takeIf { statusValue == "failed" })
+            (afterCancel?.takeIf { cancels > 0 } ?: afterFailure?.takeIf { statusValue == "failed" }
+                ?: afterPaid?.takeIf { statusValue == "paid" })
                 ?.let { Response.success(it) } ?: reply.await()
         override suspend fun start(auth: String, body: LavaStart): Response<LavaReply> { starts++; return Response.success(startReply) }
         override suspend fun status(auth: String, body: LavaId): Response<LavaReply> {
@@ -317,6 +319,95 @@ class NativeLavaCheckoutTest {
         assertEquals(1, closes)
         assertEquals(1, api.starts)
         compose.onNodeWithText(context.getString(R.string.checkout_paid_title)).assertDoesNotExist()
+    }
+
+    @Test fun restoredInvoiceWithoutHostedUrlShowsCheckButNeverResume() {
+        val api = Fake()
+        show(api)
+        ready(api, pending = 7)
+        compose.onNodeWithText(context.getString(R.string.lava_resume_payment)).assertDoesNotExist()
+        compose.onNodeWithTag("provider-other-plans").performClick()
+        compose.onNodeWithText(context.getString(R.string.lava_check)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.lava_resume_payment)).assertDoesNotExist()
+        compose.onNodeWithTag("checkout-navigation").performClick()
+        compose.onNodeWithText(context.getString(R.string.checkout_pending_title)).assertExists()
+        assertEquals(0, api.starts)
+    }
+
+    @Test fun otherPlansWithKnownHostedUrlResumesExistingInvoiceNotANewSale() {
+        val api = Fake()
+        api.startReply = LavaReply(ok = true, checkout_id = 7, payment_url = "https://pay.lava.top/synthetic")
+        var launches = 0
+        show(api, launchPayment = { launches++; true })
+        ready(api, email = "learner@example.com")
+        compose.onNodeWithText(context.getString(R.string.lava_pay)).performClick()
+        compose.waitUntil(5_000) { launches == 1 }
+        compose.onNodeWithText(context.getString(R.string.lava_resume_payment)).assertExists()
+        compose.onNodeWithTag("provider-other-plans").performClick()
+        compose.onNodeWithText(context.getString(R.string.lava_resume_payment)).assertExists().performClick()
+        compose.waitUntil(5_000) { launches == 2 }
+        assertEquals(1, api.starts)
+    }
+
+    @Test fun paidAccountWithUnresolvedOtherInvoiceShowsManagementNotAnotherPurchase() {
+        val api = Fake()
+        show(api)
+        api.reply.complete(Response.success(LavaOverview(true, LavaBlock(mode = "both", plans = plans,
+            subscription = LavaSubscription("active", true, "2027-03-01T00:00:00Z", 1, 1), pending_checkout_id = 7))))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(context.getString(R.string.checkout_paid_title)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("linked-payment-pending").assertExists()
+        compose.onNodeWithTag("linked-payment-check").assertExists()
+        compose.onNodeWithText(context.getString(R.string.sub_return_app)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.checkout_pending_title)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertDoesNotExist()
+        compose.onNodeWithTag("provider-other-plans").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_pay)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_cancel)).assertDoesNotExist()
+        assertEquals(0, api.starts)
+        assertEquals(0, api.cancels)
+    }
+
+    @Test fun linkedChargedPaymentReviewShowsSupportInsteadOfCheckOrPurchase() {
+        val api = Fake()
+        show(api)
+        api.reply.complete(Response.success(LavaOverview(true, LavaBlock(mode = "both", plans = plans,
+            subscription = LavaSubscription("active", true, "2027-03-01T00:00:00Z", 1, 1,
+                has_paid_access = true, recovery_needs_review = true), pending_checkout_id = 7))))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(context.getString(R.string.lava_linked_payment_review)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(context.getString(R.string.checkout_paid_title)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.hsk_course_help)).assertExists()
+        compose.onNodeWithTag("linked-payment-check").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_cancel)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertDoesNotExist()
+        assertEquals(0, api.starts)
+        assertEquals(0, api.cancels)
+    }
+
+    @Test fun latePaidOtherInvoiceUpdatesMultipleActiveManagementWithoutCancelOrPurchase() {
+        val api = Fake()
+        val active = LavaSubscription("active", true, "2027-03-01T00:00:00Z", 1, 1)
+        show(api)
+        api.reply.complete(Response.success(LavaOverview(true, LavaBlock(mode = "both", plans = plans,
+            subscription = active, pending_checkout_id = 8))))
+        compose.waitUntil(5_000) { api.checks >= 1 }
+        api.afterPaid = LavaOverview(true, LavaBlock(mode = "both", plans = plans,
+            subscription = active.copy(active_count = 2, recovery_pending_count = 0)))
+        api.statusValue = "paid"
+        compose.onNodeWithTag("linked-payment-check").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(context.getString(R.string.lava_multiple_active, 2)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(context.getString(R.string.checkout_paid_title)).assertExists()
+        compose.onNodeWithTag("linked-payment-pending").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_cancel)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertDoesNotExist()
+        assertEquals(0, api.starts)
+        assertEquals(0, api.cancels)
     }
 
     @Test fun pendingStatusReadDoesNotBlockReturningToTheApp() {

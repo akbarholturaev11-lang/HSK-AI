@@ -108,6 +108,12 @@ def explicit_recovery_member_clause(user_id: int):
                 or_(LavaInvoice.recovery_parent_id.is_not(None), LavaInvoice.id.in_(parents)))
 
 
+async def linked_provider_completed_pending(session, user_id: int) -> bool:
+    return bool(await session.scalar(select(LavaInvoice.id).where(
+        explicit_recovery_member_clause(user_id), android_unresolved_first_clause(user_id),
+        LavaInvoice.provider_completed_at.is_not(None)).limit(1)))
+
+
 async def android_unresolved_first(session, user_id: int):
     return (await session.execute(select(LavaInvoice).where(
         android_unresolved_first_clause(user_id)
@@ -160,7 +166,8 @@ class LavaCheckoutService:
     async def _subscription(self, session, user, *, android: bool = False) -> dict | None:
         active_count = 0
         recovery_member = await session.scalar(select(LavaInvoice.id).where(
-            explicit_recovery_member_clause(user.id), _active_subscription_clause(user.id)).limit(1))
+            explicit_recovery_member_clause(user.id),
+            LavaInvoice.status.in_(ledger.GRANTED_STATUSES)).limit(1))
         if android or recovery_member:
             active_count = await session.scalar(select(func.count(LavaInvoice.id)).where(
                 _active_subscription_clause(user.id)))
@@ -182,8 +189,18 @@ class LavaCheckoutService:
             "auto_renew": status == "active",
             "pro_until": _iso(getattr(user, "end_date", None)),
         }
-        if android:
+        # Linked recovery accounts may have paid on either client and in
+        # either order. Publish only counts, never provider/payer identities.
+        # Ordinary web subscriptions retain their original response shape.
+        if android or recovery_member:
             result["active_count"] = active_count
+        if recovery_member:
+            result["has_paid_access"] = UserAccessStateService.is_paid(user, now=_now())
+            pending_count, charged_ungranted = (await session.execute(select(
+                func.count(LavaInvoice.id), func.count(LavaInvoice.provider_completed_at)).where(
+                    explicit_recovery_member_clause(user.id), android_unresolved_first_clause(user.id)))).one()
+            result["recovery_pending_count"] = pending_count
+            result["recovery_needs_review"] = bool(charged_ungranted)
         return result
 
     async def _buyer_email(self, session, user_id: int) -> str | None:
@@ -314,6 +331,15 @@ class LavaCheckoutService:
         if mode == "manual_only" and subscription is None:
             return None
         blocked_reason = await self._blocked_reason(session, user)
+        if not blocked_reason and source in {"pwa", "miniapp"}:
+            # The linked-pair-only start guard already prevents an unrelated
+            # third checkout while another authorized attempt is unresolved.
+            # Show the same reason in fresh web overviews, without altering
+            # normal one-payment behavior or hiding paid subscription state.
+            if await session.scalar(select(LavaInvoice.id).where(
+                    explicit_recovery_member_clause(user.id),
+                    android_unresolved_first_clause(user.id)).limit(1)):
+                blocked_reason = "checkout_in_progress"
         email = await self._buyer_email(session, user.id) if plans and not blocked_reason else None
         return {"mode": mode, "currency": config.currency, "plans": plans,
                 "blocked_reason": blocked_reason, "subscription": subscription, "email": email}
@@ -504,10 +530,27 @@ class LavaCheckoutService:
                 raise LavaCheckoutError("plan_unavailable")
         except (LavaError, LavaCheckoutError) as exc:
             async with session_factory() as session, session.begin():
+                # Serialize releasing the one recovery slot with every new
+                # reservation for this accountable user (same lock order).
+                if recovery_parent is not None:
+                    await UserRepository(session).get_by_user_id(user_id, lock=True)
                 row = await session.get(LavaInvoice, reserved_id, with_for_update=True)
-                if row is not None:
+                if (row is not None and row.user_id == user_id
+                        and row.contract_id == reservation and row.status == "created"
+                        and row.review_reason == "reserving" and row.expected_amount is None):
                     row.status = "failed"
                     row.review_reason = "catalog_unavailable" if isinstance(exc, LavaError) else "catalog_price_unavailable"
+                    if (source == "android" and recovery_parent is not None
+                            and row.recovery_parent_id == recovery_parent
+                            and row.recovery_preflight_parent_id is None
+                            and row.contract_id.startswith(LOCAL_CONTRACT_PREFIX)):
+                        # This exact code path has not reached expected-amount
+                        # persistence or provider POST. Keep the failed row's
+                        # consent ancestry, but let the learner explicitly try
+                        # again once the catalog is back. Never do this from
+                        # the later POST exception/uncertain paths.
+                        row.recovery_preflight_parent_id = recovery_parent
+                        row.recovery_parent_id = None
             if isinstance(exc, LavaError):
                 logger.warning("lava catalog unavailable: code=%s status=%s", exc.code, exc.http_status)
                 self._report_catalog_failure(source)
@@ -612,11 +655,18 @@ class LavaCheckoutService:
             if row is None or row.user_id != user_id:
                 raise LavaCheckoutError("checkout_not_found", 404)
             contract_id, status, checked = row.contract_id, row.status, row.last_checked_at
-            unresolved = android_recovery and row.kind == "first" and status in ledger.APPLICABLE_STATUSES and (
+            # A PWA/Telegram checkout that became an explicit Direct recovery
+            # pair must keep the same authoritative pending/terminal semantics
+            # on every owner-authenticated surface, not the legacy local TTL.
+            linked = row.kind == "first" and (row.recovery_parent_id is not None or bool(await session.scalar(
+                select(LavaInvoice.id).where(LavaInvoice.user_id == user_id,
+                    LavaInvoice.recovery_parent_id == row.id).limit(1))))
+            recovery_aware = android_recovery or linked
+            unresolved = recovery_aware and row.kind == "first" and status in ledger.APPLICABLE_STATUSES and (
                 row.review_reason not in ANDROID_TERMINAL_REASONS and row.provider_failed_at is None)
         recheck = (
             ((unresolved or force_recheck and status in ledger.APPLICABLE_STATUSES)
-             if android_recovery and row.kind == "first" else status in ledger.APPLICABLE_STATUSES)
+             if recovery_aware and row.kind == "first" else status in ledger.APPLICABLE_STATUSES)
             and not contract_id.startswith(LOCAL_CONTRACT_PREFIX)
             and (force_recheck or checked is None or _now() - (checked if checked.tzinfo else checked.replace(tzinfo=timezone.utc))
                  > timedelta(seconds=STATUS_RECHECK_SECONDS))
@@ -625,19 +675,19 @@ class LavaCheckoutService:
             async with session_factory() as session, session.begin():
                 locked = await session.get(LavaInvoice, checkout_id, with_for_update=True)
                 locked.last_checked_at = _now()
-            result, _, _ = await events.verify_and_apply(self.runtime, contract_id, android_recovery=android_recovery)
+            result, _, _ = await events.verify_and_apply(self.runtime, contract_id, android_recovery=recovery_aware)
             logger.info("lava.top status recheck for checkout %s: %s", checkout_id, result)
         async with session_factory() as session:
             row = await session.get(LavaInvoice, checkout_id)
             user = await UserRepository(session).get_by_user_id(user_id)
             public = {"paid": "paid", "chargeback_won": "paid", "failed": "failed", "expired": "failed"}
             state = public.get(row.status, "pending" if row.status == "created" else row.status)
-            if android_recovery and row.kind == "first" and row.status in ledger.APPLICABLE_STATUSES:
+            if recovery_aware and row.kind == "first" and row.status in ledger.APPLICABLE_STATUSES:
                 if row.review_reason not in ANDROID_TERMINAL_REASONS and row.provider_failed_at is None:
                     state = "pending"
             result = {"ok": True, "checkout_id": checkout_id, "status": state,
                       "plan_type": row.plan_type,
-                      "pro_until": _iso(getattr(user, "end_date", None)) if (row.status == "paid" or (android_recovery and row.status == "chargeback_won")) else None}
+                      "pro_until": _iso(getattr(user, "end_date", None)) if (row.status == "paid" or (recovery_aware and row.status == "chargeback_won")) else None}
             if android_recovery:
                 result["recovery_allowed"] = await android_recovery_allowed(session, row)
                 if state == "pending" and (not is_uuid(row.contract_id)
@@ -654,6 +704,11 @@ class LavaCheckoutService:
             if linked_active and await session.scalar(select(func.count(LavaInvoice.id)).where(
                     _active_subscription_clause(user_id))) > 1:
                 raise LavaCheckoutError("multiple_active_subscriptions")
+            if await linked_provider_completed_pending(session, user_id):
+                # A linked contract is already provider-confirmed charged,
+                # but local grant/review is unresolved. Do not imply one
+                # unambiguous recurring contract or offer a generic cancel.
+                raise LavaCheckoutError("checkout_needs_review")
             row = (await session.execute(select(LavaInvoice).where(
                 _active_subscription_clause(user_id)).order_by(LavaInvoice.paid_at.desc()).limit(1)
             )).scalar_one_or_none()
@@ -678,11 +733,18 @@ class LavaCheckoutService:
             result = {"ok": True, "status": "cancelled", "pro_until": _iso(getattr(user, "end_date", None))}
             linked = await session.scalar(select(LavaInvoice.id).where(
                 explicit_recovery_member_clause(user_id), _active_subscription_clause(user_id)).limit(1))
-            if android or linked:
+            completed_pending = await linked_provider_completed_pending(session, user_id)
+            if android or linked or completed_pending:
                 remaining = await session.scalar(select(func.count(LavaInvoice.id)).where(
                     _active_subscription_clause(user_id)))
                 result["remaining_active_subscriptions"] = remaining
-                if remaining:
+                if completed_pending:
+                    # A different linked provider charge was confirmed
+                    # during cancellation, even though its grant is pending.
+                    # Refuse "all cancelled"; allow fresh overview/support.
+                    result.update(ok=False, error="checkout_needs_review",
+                                  status="active" if remaining else "pending")
+                elif remaining:
                     result["status"] = "active"
                     if linked:
                         # The chosen contract was successfully cancelled,

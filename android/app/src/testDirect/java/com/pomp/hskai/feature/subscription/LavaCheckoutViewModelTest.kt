@@ -25,6 +25,7 @@ class LavaCheckoutViewModelTest {
         var offer = ExitReply(true, true, false, 20, "2026-11-12T00:00:00Z")
         var starts = 0
         var overviewReads = 0
+        val overviewContexts = mutableListOf<LavaContext>()
         var overviewFailure = false
         var lastStart: LavaStart? = null
         var checks = 0
@@ -33,6 +34,7 @@ class LavaCheckoutViewModelTest {
         var lastExit: ExitAction? = null
         override suspend fun providerOverview(auth: String, body: LavaContext): Response<LavaOverview> {
             overviewReads++
+            overviewContexts += body
             return if (overviewFailure) Response.error(503, "{}".toResponseBody()) else Response.success(overview)
         }
         override suspend fun start(auth: String, body: LavaStart): Response<LavaReply> { starts++; lastStart = body; return startReply.await() }
@@ -216,6 +218,12 @@ class LavaCheckoutViewModelTest {
         vm.chooseRegion("cn"); runCurrent()
         assertEquals(42, vm.state.value.providerEntryId)
         assertEquals(2, fake.overviewReads)
+        assertEquals(listOf(null, null), fake.overviewContexts.map { it.provider_entry_id })
+        vm.load(); runCurrent()
+        assertEquals(42, fake.overviewContexts.last().provider_entry_id)
+        val fresh = fake.model(); runCurrent()
+        assertNull(fake.overviewContexts.last().provider_entry_id)
+        assertEquals(42, fresh.state.value.providerEntryId)
     }
     @Test fun manualPendingCanRecoverWithoutOverridingProviderRecovery() {
         val pending = NativeLavaState(loading = false, block = LavaBlock(mode = "both", blocked_reason = "payment_pending"))
@@ -522,6 +530,193 @@ class LavaCheckoutViewModelTest {
         assertNull(vm.state.value.launchUrl)
         assertFalse(repo.canLaunchForOpeningSession())
         assertEquals(1, fake.starts)
+    }
+
+    @Test fun freshOwnerUsesVerifiedActiveManagementForEitherLinkedPendingOrdering() = runTest(dispatcher) {
+        for (pendingId in listOf(7, 8)) { // older pending/new paid and older paid/new pending
+            val fake = Fake()
+            fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+                subscription = LavaSubscription("active", true, "2027-03-01T00:00:00Z", 1, 1),
+                email = "learner@example.com", pending_checkout_id = pendingId, recovery_allowed = true))
+            fake.statusReply = LavaReply(ok = true, checkout_id = pendingId, status = "pending", recovery_allowed = true)
+            val vm = fake.model(); runCurrent()
+            assertTrue(vm.state.value.hasVerifiedActiveSubscription)
+            assertTrue(vm.state.value.hasOtherPendingPayment)
+            assertEquals(pendingId, vm.state.value.checkoutId)
+            assertFalse(vm.state.value.recoveryAllowed)
+            vm.chooseOtherPlans(); vm.requestNewPayment(); vm.confirmNewPayment(pendingId); vm.start(); vm.cancelRenewal(); runCurrent()
+            assertFalse(vm.state.value.choosingPlans)
+            assertEquals(0, fake.starts)
+            assertEquals(0, fake.cancels)
+            vm.refresh(); runCurrent()
+            assertEquals(1, fake.checks)
+            assertTrue(vm.state.value.hasVerifiedActiveSubscription)
+            assertTrue(vm.state.value.hasOtherPendingPayment)
+        }
+    }
+
+    @Test fun lateSecondPaidStatusRefreshesActiveCountAndDisallowsAmbiguousCancellation() = runTest(dispatcher) {
+        val fake = Fake()
+        val active = LavaSubscription("active", true, "2027-03-01T00:00:00Z", 1, 1)
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            subscription = active, pending_checkout_id = 8))
+        val vm = fake.model(); runCurrent()
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            subscription = active.copy(active_count = 2, recovery_pending_count = 0), pending_checkout_id = null))
+        fake.statusReply = LavaReply(ok = true, checkout_id = 8, status = "paid")
+        vm.refresh(); runCurrent()
+        assertTrue(vm.state.value.hasVerifiedActiveSubscription)
+        assertFalse(vm.state.value.hasOtherPendingPayment)
+        assertEquals(2, vm.state.value.block?.subscription?.active_count)
+        assertEquals(0, vm.state.value.checkoutId)
+        assertEquals(2, fake.overviewReads)
+        vm.cancelRenewal(); vm.start(); runCurrent()
+        assertEquals(0, fake.cancels)
+        assertEquals(0, fake.starts)
+    }
+
+    @Test fun failedOtherInvoiceDoesNotDiscardVerifiedActiveManagement() = runTest(dispatcher) {
+        val fake = Fake()
+        val active = LavaSubscription("active", true, "2027-03-01T00:00:00Z", 1, 1)
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            subscription = active, pending_checkout_id = 7))
+        val vm = fake.model(); runCurrent()
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            subscription = active.copy(recovery_pending_count = 0), pending_checkout_id = null))
+        fake.statusReply = LavaReply(ok = true, checkout_id = 7, status = "failed")
+        vm.refresh(); runCurrent()
+        assertTrue(vm.state.value.hasVerifiedActiveSubscription)
+        assertFalse(vm.state.value.hasOtherPendingPayment)
+        assertEquals(0, vm.state.value.checkoutId)
+        assertEquals(0, fake.starts)
+    }
+
+    @Test fun cancelledExpiredOrZeroActiveAndUnacknowledgedOverviewNeverClaimActivePrecedence() = runTest(dispatcher) {
+        for (subscription in listOf(
+            LavaSubscription("cancelled", false, active_count = 0),
+            LavaSubscription("expired", false, active_count = 0),
+            LavaSubscription("active", true, active_count = 0))) {
+            val fake = Fake()
+            fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+                subscription = subscription, pending_checkout_id = 7))
+            val vm = fake.model(); runCurrent()
+            assertFalse(vm.state.value.hasVerifiedActiveSubscription)
+            assertEquals(7, vm.state.value.checkoutId)
+        }
+        val fake = Fake()
+        fake.overview = fake.overview.copy(ok = false, lava = fake.overview.lava!!.copy(
+            subscription = LavaSubscription("active", true, active_count = 1), pending_checkout_id = 7))
+        val vm = fake.model(); runCurrent()
+        assertFalse(vm.state.value.hasVerifiedActiveSubscription)
+        assertNull(vm.state.value.block)
+    }
+
+    @Test fun verifiedManagementIsNotReusedAcrossAccountGeneration() = runTest(dispatcher) {
+        val fake = Fake()
+        var generation = 1L
+        val repo = LavaCheckoutRepository(fake, { ApiResult.Success("token") },
+            sessionProof = { ApiResult.Success("token-$generation" to generation) },
+            sessionCurrent = { it == generation })
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            subscription = LavaSubscription("active", true, active_count = 1), pending_checkout_id = 7))
+        val vm = LavaCheckoutViewModel(repo, "uz"); runCurrent()
+        assertTrue(vm.state.value.hasVerifiedActiveSubscription)
+        generation++
+        vm.refresh(); runCurrent()
+        assertFalse(vm.state.value.hasVerifiedActiveSubscription)
+        assertNull(vm.state.value.block)
+        assertEquals(0, fake.checks)
+        assertEquals(0, fake.starts)
+    }
+
+    @Test fun verifiedPaidThroughCancelledLinkedSubscriptionRemainsManagementNotActiveOrRenewing() = runTest(dispatcher) {
+        val fake = Fake()
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            subscription = LavaSubscription("cancelled", false, "2027-03-01T00:00:00Z", 0, 1, has_paid_access = true),
+            pending_checkout_id = 7))
+        val vm = fake.model(); runCurrent()
+        assertTrue(vm.state.value.hasVerifiedPaidManagement)
+        assertFalse(vm.state.value.hasVerifiedActiveSubscription)
+        assertTrue(vm.state.value.hasOtherPendingPayment)
+        vm.cancelRenewal(); vm.start(); vm.requestNewPayment(); runCurrent()
+        assertEquals(0, fake.cancels)
+        assertEquals(0, fake.starts)
+    }
+
+    @Test fun verifiedCanonicalNoPendingClearsStaleRememberedSiblingAfterBothPay() = runTest(dispatcher) {
+        val fake = Fake()
+        val active = LavaSubscription("active", true, "2027-03-01T00:00:00Z", 2, 0, has_paid_access = true)
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            pending_checkout_id = 7, recovery_allowed = true, email = "learner@example.com"))
+        val vm = fake.model(); runCurrent()
+        fake.statusReply = LavaReply(ok = true, checkout_id = 7, status = "pending", recovery_allowed = true)
+        vm.requestNewPayment(); runCurrent()
+        fake.startReply.complete(Response.success(LavaReply(ok = true, checkout_id = 8, payment_url = "https://pay.lava.top/new")))
+        vm.confirmNewPayment(7); runCurrent()
+        assertEquals(7, vm.state.value.previousCheckoutId)
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            subscription = active, pending_checkout_id = null, recovery_allowed = false))
+        fake.perInvoiceStatus[7] = LavaReply(ok = true, checkout_id = 7, status = "paid")
+        vm.refresh(); runCurrent()
+        assertTrue(vm.state.value.hasVerifiedPaidManagement)
+        assertFalse(vm.state.value.hasOtherPendingPayment)
+        assertEquals(0, vm.state.value.checkoutId)
+        assertEquals(0, vm.state.value.previousCheckoutId)
+        assertEquals(2, vm.state.value.block?.subscription?.active_count)
+    }
+
+    @Test fun automaticOverviewReloadReusesAcknowledgedEntryButModeChangeAndFreshOwnerDoNot() = runTest(dispatcher) {
+        val fake = Fake()
+        fake.overview = fake.overview.copy(provider_entry_id = 42)
+        val vm = fake.model(); runCurrent()
+        vm.load(); runCurrent()
+        assertEquals(listOf(null, 42), fake.overviewContexts.map { it.provider_entry_id })
+        vm.requestProviderClose(); runCurrent()
+        fake.offer = fake.offer.copy(accepted = true)
+        fake.overview = fake.overview.copy(provider_entry_id = 43)
+        vm.claim(); runCurrent()
+        assertEquals("exit_discount", fake.overviewContexts.last().mode)
+        assertNull(fake.overviewContexts.last().provider_entry_id)
+        assertNull(vm.state.value.providerEntryId) // never forward a discount opening to manual subscription.
+        vm.load(); runCurrent()
+        assertEquals(43, fake.overviewContexts.last().provider_entry_id)
+        fake.model(); runCurrent()
+        assertEquals("subscription", fake.overviewContexts.last().mode)
+        assertNull(fake.overviewContexts.last().provider_entry_id)
+    }
+
+    @Test fun paidManagementWithRemoteLinkedPendingCountDoesNotInventLocalId() = runTest(dispatcher) {
+        val fake = Fake()
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            subscription = LavaSubscription("active", true, active_count = 1,
+                recovery_pending_count = 1, has_paid_access = true), pending_checkout_id = null))
+        val vm = fake.model(); runCurrent()
+        assertTrue(vm.state.value.hasVerifiedPaidManagement)
+        assertTrue(vm.state.value.hasOtherPendingPayment)
+        assertEquals(0, vm.state.value.checkoutId)
+        vm.cancelRenewal(); vm.refresh(); runCurrent()
+        assertEquals(0, fake.cancels)
+        assertEquals(0, fake.checks)
+        fake.overview = fake.overview.copy(ok = false)
+        vm.load(); runCurrent()
+        assertTrue(vm.state.value.hasVerifiedPaidManagement)
+        assertTrue(vm.state.value.error)
+        vm.cancelRenewal(); runCurrent()
+        assertEquals(0, fake.cancels)
+    }
+
+    @Test fun linkedReviewIsNeverTreatedAsClearToBuyOrCancelEvenWithoutLocalId() = runTest(dispatcher) {
+        val fake = Fake()
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            subscription = LavaSubscription("active", true, active_count = 1,
+                has_paid_access = true, recovery_needs_review = true)))
+        val vm = fake.model(); runCurrent()
+        assertTrue(vm.state.value.hasVerifiedPaidManagement)
+        assertTrue(vm.state.value.needsLinkedPaymentReview)
+        assertTrue(vm.state.value.hasOtherPendingPayment)
+        vm.cancelRenewal(); vm.requestNewPayment(); vm.start(); runCurrent()
+        assertEquals(0, fake.cancels)
+        assertEquals(0, fake.starts)
     }
 
 }
