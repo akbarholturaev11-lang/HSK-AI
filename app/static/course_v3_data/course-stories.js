@@ -807,11 +807,15 @@
     };
   }
   /* A film that is over goes on by itself with the next one (the owner, 2027-01-02): only under the eyes of the learner, and
-     never into the limit, whose window is for those who ask for one more. */
+     never into the limit, whose window is for those who ask for one more. What was there after this part already can be
+     watched or left by now: it is passed over. */
   function moves() {
-    var to = beside(1), layer = to && layers[key(to.card.series, to.part)];
-    return here && !doc.hidden && !sheet && !pull && !turning && !root.NavBack.top()
-      && (!to || left !== 0 || round === "again" || !!(layer && layer.place));
+    var was = spot, one = trail[spot + 1];
+    while (one && round !== "again" && (cards[one[0]].next !== one[1] || cards[one[0]].left && !round)) { spot += 1; one = trail[spot + 1]; }
+    var to = beside(1), layer = to && layers[key(to.card.series, to.part)], yes = here && !doc.hidden && !sheet && !pull && !turning
+      && !root.NavBack.top() && (!to || left !== 0 || round === "again" || !!(layer && layer.place));
+    if (!yes) spot = was;
+    return yes;
   }
   function more() {
     var part = cur, next = following(), others = another();

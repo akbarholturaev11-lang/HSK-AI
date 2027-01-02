@@ -691,6 +691,20 @@ class StoriesViewModelTest {
     }
 
     @Test
+    fun `it does not turn to a watched one by itself`() = runTest(dispatcher) {
+        films("a" to 1, "b" to 1, "c" to 1)
+        val model = entered()
+        swipe(model, 1)
+        ended(model)
+        swipe(model, -1)
+        assertEquals("back to the first one, with the second watched behind it", "a" to 1, model.shows())
+        ended(model)
+        goesOn(model)
+        assertEquals("c" to 1, model.shows())
+        model.leave()
+    }
+
+    @Test
     fun `it does not run into the limit by itself`() = runTest(dispatcher) {
         films("a" to 1, "b" to 2)
         source.start = { ApiResult.Success(started(remaining = 0)) }

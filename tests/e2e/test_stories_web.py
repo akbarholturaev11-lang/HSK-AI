@@ -943,6 +943,21 @@ def test_after_the_question_of_a_last_part_the_next_video_comes_by_itself(lenta,
     assert page.locator(".le-go").is_visible() and it.page_at() == [0, True]
 
 
+def test_it_does_not_turn_to_a_watched_one_by_itself(lenta):
+    it = lenta(left=None, parts=((FIRE, 1), (MOON, 1), ("easy-tea", 1)))
+    it.enter()
+    it.playing()
+    up(it)
+    it.series(MOON)
+    it.to_end()
+    down(it)  # back to the first one, with the second watched behind it
+    it.series(FIRE)
+    it.to_end()
+    it.answer()
+    it.series("easy-tea")
+    assert it.finished == {(FIRE, 1), (MOON, 1)}
+
+
 def test_the_feed_does_not_run_into_the_limit_by_itself(lenta):
     it = lenta(left=1, parts=((FIRE, 1), (MOON, 2)))
     it.page.evaluate(PRO_SPY)

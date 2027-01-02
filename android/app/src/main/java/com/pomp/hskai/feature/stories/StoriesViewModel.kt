@@ -713,19 +713,24 @@ class StoriesViewModel(
             delay(if (check.right == option) RIGHT_MILLIS else WRONG_MILLIS)
             if (part !== cur) return@launch
             val next = following(part)
-            _state.update { if (next == null && moves()) it.copy(turns = true) else it.copy(panel = StoryPanel.More(next, left)) }
+            val spot = if (next == null) goesOn() else null
+            _state.update { if (spot != null) it.copy(turns = true, spot = spot) else it.copy(panel = StoryPanel.More(next, left)) }
         }
     }
 
     /**
      * A film that is over goes on by itself with the next one (the owner, 2027-01-02), or to the page that nothing new is left.
-     * Never into the limit: its window is for those who ask for one more.
+     * Never into the limit: its window is for those who ask for one more. What was there after this part already can be
+     * watched or left by now: it is passed over. The place in the trail it turns from, or null when it stays.
      */
-    private fun moves(): Boolean {
+    private fun goesOn(): Int? {
         val state = _state.value
-        if (!here || state.sheet != null) return false
-        val to = state.beside(1) ?: return true
-        return left != 0 || state.again || parts[key(to.card.series, to.part)]?.place != null
+        if (!here || state.sheet != null) return null
+        fun old(one: Pair<String, Int>) = card(one.first).let { it == null || it.next != one.second || it.left && !state.rest }
+        var spot = state.spot
+        while (!state.again && state.trail.getOrNull(spot + 1)?.let(::old) == true) spot += 1
+        val to = state.copy(spot = spot).beside(1)
+        return spot.takeIf { to == null || left != 0 || state.again || parts[key(to.card.series, to.part)]?.place != null }
     }
 
     private fun over(part: Playing) = part.part.part in card(part.part.series)?.done.orEmpty()
