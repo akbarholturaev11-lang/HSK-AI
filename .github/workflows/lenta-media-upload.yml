@@ -1,0 +1,69 @@
+name: Lenta media upload
+
+on:
+  workflow_dispatch:
+    inputs:
+      media_commit:
+        description: Reviewed immutable Git commit SHA containing the media blobs
+        required: true
+        type: string
+      manifest_sha256:
+        description: Reviewed SHA-256 of SHA256SUMS
+        required: true
+        type: string
+      file_count:
+        description: Expected number of media files
+        required: true
+        type: number
+
+permissions:
+  contents: read
+concurrency:
+  group: lenta-media-upload
+  cancel-in-progress: false
+
+jobs:
+  upload:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    environment: lenta-media-upload
+    env:
+      MEDIA_COMMIT: ${{ inputs.media_commit }}
+      MANIFEST_SHA256: ${{ inputs.manifest_sha256 }}
+      FILE_COUNT: ${{ inputs.file_count }}
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+          ref: ${{ github.sha }}
+      - name: Fetch data, never execute source-branch code
+        shell: bash
+        run: |
+          [[ "$MEDIA_COMMIT" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$MANIFEST_SHA256" =~ ^[0-9a-f]{64}$ ]]
+          [[ "$FILE_COUNT" =~ ^[1-9][0-9]*$ ]]
+          git -c protocol.file.allow=never fetch --depth=1 --no-tags origin "$MEDIA_COMMIT"
+          python3 scripts/lenta_media_upload.py validate "$MEDIA_COMMIT" "$MANIFEST_SHA256" "$FILE_COUNT"
+          python3 -m unittest discover -s tests -p test_lenta_media_upload.py
+      - name: Upload verified blobs without overwriting objects
+        shell: bash
+        env:
+          LENTA_R2_ACCOUNT_ID: ${{ secrets.LENTA_R2_ACCOUNT_ID }}
+          AWS_ACCESS_KEY_ID: ${{ secrets.LENTA_R2_ACCESS_KEY_ID }}
+          AWS_SECRET_ACCESS_KEY: ${{ secrets.LENTA_R2_SECRET_ACCESS_KEY }}
+          AWS_DEFAULT_REGION: auto
+          AWS_REGION: auto
+          AWS_EC2_METADATA_DISABLED: "true"
+          AWS_REQUEST_CHECKSUM_CALCULATION: when_required
+          AWS_RESPONSE_CHECKSUM_VALIDATION: when_required
+          AWS_RETRY_MODE: standard
+          AWS_MAX_ATTEMPTS: "4"
+        run: python3 scripts/lenta_media_upload.py upload "$MEDIA_COMMIT" "$MANIFEST_SHA256" "$FILE_COUNT"
+      - name: Verify phone range requests and whole object hashes
+        shell: bash
+        run: |
+          if ! python3 scripts/lenta_media_upload.py check "$MEDIA_COMMIT" "$MANIFEST_SHA256" "$FILE_COUNT"; then
+            sleep 300
+            python3 scripts/lenta_media_upload.py check "$MEDIA_COMMIT" "$MANIFEST_SHA256" "$FILE_COUNT"
+          fi
