@@ -294,6 +294,13 @@ class DesktopSubscriptionService:
         context = await self._context(access_token)
         mode = self._checkout_mode(plan_type=plan_type)
         self._ensure_checkout_allowed(context.user, mode=mode)
+        if self.source == "android_subscription" and mode == DESKTOP_SUBSCRIPTION_MODE:
+            from app.services.lava.checkout import android_unresolved_first
+            if await android_unresolved_first(self.session, context.user.id):
+                # The Direct UI recovers/checks Lava first, before displaying
+                # manual bank instructions. Existing submitted receipts stay
+                # reviewable; no receipt is cancelled or changed here.
+                raise DesktopSubscriptionError("checkout_in_progress", status_code=409)
         if payment_method != "visa" and (card_country is not None or card_bank is not None):
             raise DesktopSubscriptionError(
                 "desktop_subscription_request_invalid",

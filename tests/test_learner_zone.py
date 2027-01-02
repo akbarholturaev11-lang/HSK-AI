@@ -133,8 +133,21 @@ hearServer({headers:{get:()=>new Date(at).toUTCString()}});said.push(serverNow()
 hearServer({});hearServer({headers:{get:()=>null}});said.push(serverNow()-at);process.stdout.write(said.join(" "));"""
         out = subprocess.run(["node", "-e", script], capture_output=True, text=True, timeout=30, check=True).stdout
         self.assertEqual(out, "7200000 0 0")
-        # The short access, the trial's time left and the daily lesson limit.
-        self.assertEqual(course.count("serverNow()"), 1 + 3)
+        # Access expiry, trial time, daily quota, and the unopened cold offer
+        # all follow the same signed-in server timeline, not the phone's clock.
+        for guard in ("until-serverNow()", "new Date(ends)-serverNow()",
+                      "reset<=serverNow()", "Date.parse(offer.opens_at)>serverNow()"):
+            self.assertIn(guard, course)
+        self.assertEqual(course.count("serverNow()"), 1 + 4)
+        eligibility = course[course.index("function proOfferEligible(ctx)"):course.index("function proOfferModule()")]
+        exercise = source + eligibility + """
+var at=1766552400000; Date.now=()=>at+7200000;
+hearServer({headers:{get:()=>new Date(at).toUTCString()}});
+function allowed(delta) { var offer={door:'lesson_limit',offer:'trial',opens_at:new Date(at+delta).toISOString()};
+  return proOfferEligible({limit:{offer:offer}})===offer; }
+process.stdout.write([allowed(1),allowed(0),allowed(-1)].join(" "));"""
+        result = subprocess.run(["node", "-e", exercise], capture_output=True, text=True, timeout=30, check=True)
+        self.assertEqual(result.stdout, "true false false")
 
 
 if __name__ == "__main__":

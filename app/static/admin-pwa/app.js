@@ -4519,11 +4519,23 @@ function lavaInvoiceRow(row,actions){
     ?'<small>'+esc(t('lavaRenewalStatus'))+': '+esc(renewalKey?t(renewalKey):'—')+'</small>':'';
   const plan=LAVA_TERMS.find(([plan])=>plan===row.plan_type);
   const reasonKey='lavaReviewReason_'+row.review_reason;
-  const reason=row.review_reason?(adminCopy[reasonKey]?t(reasonKey):t('lavaTechnicalReview')):'';
-  return '<article class="lava-row" data-lava-invoice-state="'+esc(row.status)+'"><div><strong>'+esc(lavaStatusLabel(row.status))+'</strong>'
+  const recon=Boolean(row.reconciliation_state), recurring=row.recurring_review===true;
+  const reconKey='lavaReconciliation_'+row.reconciliation_state;
+  const label=recon?t(adminCopy[reconKey]?reconKey:'lavaReconciliation_unconfirmed'):lavaStatusLabel(row.status);
+  const reason=row.review_reason&&(!recon||row.review_reason!=='reserving')?(adminCopy[reasonKey]?t(reasonKey):t('lavaTechnicalReview')):'';
+  const supportRefs=(recon||recurring)
+    ?'<small>'+esc(t('lavaLocalInvoiceRef'))+': #'+esc(row.id)
+      +((recurring||row.can_recheck===true)&&row.contract?' · '+esc(t('lavaContractRef'))+': '+esc(row.contract):'')+'</small>':'';
+  const evidence=recon
+    ?(row.reconcile_requested_at?'<small>'+esc(t('lavaReconcileRequested'))+': '+esc(date(row.reconcile_requested_at))+'</small>':'')
+      +(row.last_checked_at?'<small>'+esc(t('lavaReconcileLastChecked'))+': '+esc(date(row.last_checked_at))+'</small>':'')
+      +(row.can_recheck!==true?'<small>'+esc(t('lavaReconcileNoProviderRef'))+'</small>':''):'';
+  return '<article class="lava-row" data-lava-invoice-state="'+esc(row.status)+'"'
+    +(recon?' data-lava-reconciliation-state="'+esc(row.reconciliation_state)+'"':'')
+    +(recurring?' data-lava-recurring-review="1"':'')+'><div><strong>'+esc(label)+'</strong>'
     +'<small>'+esc(t(amountLabel))+': '+esc(money)+'</small>'
     +'<small>'+esc(who)+(plan?' · '+esc(t(plan[1])):'')+' · '+esc(date(row.paid_at||row.created_at))+'</small>'
-    +renewal+(reason?'<small>'+esc(reason)+'</small>':'')+'</div>'
+    +supportRefs+evidence+renewal+(reason?'<small>'+esc(reason)+'</small>':'')+'</div>'
     +(actions?'<div class="lava-row-actions">'+actions+'</div>':'')+'</article>';
 }
 function lavaRowButton(label,kind,row,extra=''){
@@ -4537,7 +4549,9 @@ async function lavaPayments(){
     if(current!==drawerId||at!==epoch||!state.actor)return;
     const lava=data.lava,c=lava.counts||{};
     const metric=(label,value)=>'<div class="lava-metric"><span>'+esc(t(label))+'</span><strong>'+esc(String(value??'—'))+'</strong></div>';
-    const metrics='<div class="lava-metrics">'+metric('lavaActiveSubs',c.active_subscriptions)+metric('lavaPaid30',c.paid_30d)+metric('lavaAwaitingCount',c.awaiting_payment)+metric('lavaUnsuccessfulCount',c.unsuccessful_payments)+metric('lavaQueued',c.queued_events)+metric('lavaReviewEvents',c.review_events)+'</div>';
+    const extraMetrics=(Object.hasOwn(c,'reconciliation_pending')?metric('lavaReconciliationCount',c.reconciliation_pending):'')
+      +(Object.hasOwn(c,'recurring_review')?metric('lavaRecurringReviewCount',c.recurring_review):'');
+    const metrics='<div class="lava-metrics">'+metric('lavaActiveSubs',c.active_subscriptions)+metric('lavaPaid30',c.paid_30d)+metric('lavaAwaitingCount',c.awaiting_payment)+metric('lavaUnsuccessfulCount',c.unsuccessful_payments)+extraMetrics+metric('lavaQueued',c.queued_events)+metric('lavaReviewEvents',c.review_events)+'</div>';
     const attention=(lava.attention||[]).map(row=>{
       let actions='';
       if(row.status==='unmatched')actions=lavaRowButton('lavaLink','link',row);
@@ -4546,14 +4560,19 @@ async function lavaPayments(){
       return lavaInvoiceRow(row,actions);
     }).join('');
     const recent=(lava.recent||[]).map(row=>lavaInvoiceRow(row,
-      row.status==='paid'&&row.kind!=='renewal'&&row.user_id&&(!row.subscription_status||row.subscription_status==='active')
+      !row.recurring_review&&!row.reconciliation_state&&row.status==='paid'&&row.kind!=='renewal'&&row.user_id&&(!row.subscription_status||row.subscription_status==='active')
         ?lavaRowButton('lavaCancelRenewal','cancel',row):'')).join('');
     const awaiting=(lava.awaiting||[]).map(row=>lavaInvoiceRow(row,'')).join('');
     const unsuccessful=(lava.unsuccessful||[]).map(row=>lavaInvoiceRow(row,'')).join('');
+    const reconciliation=(lava.reconciliation||[]).map(row=>lavaInvoiceRow(row,
+      row.can_recheck===true?lavaRowButton('lavaRecheck','recheck',row):'')).join('');
+    const recurringReview=(lava.recurring_review||[]).map(row=>lavaInvoiceRow(row,'')).join('');
     const group=(heading,hint,rows)=>rows?'<section class="lava-list"><h3>'+esc(t(heading))+'</h3>'
       +'<p class="source-note">'+esc(t(hint))+'</p>'+rows+'</section>':'';
     const body=metrics+lavaWebhookWarning(lava.status)
       +(attention?'<section class="lava-list"><h3>'+esc(t('lavaAttention'))+'</h3>'+attention+'</section>':'')
+      +group('lavaReconciliation','lavaReconciliationHint',reconciliation)
+      +group('lavaRecurringReview','lavaRecurringReviewHint',recurringReview)
       +group('lavaAwaiting','lavaAwaitingHint',awaiting)
       +group('lavaUnsuccessful','lavaUnsuccessfulHint',unsuccessful)
       +'<section class="lava-list"><h3>'+esc(t('lavaRecent'))+'</h3>'+(recent||statePanel('empty'))+'</section>';

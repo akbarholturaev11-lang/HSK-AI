@@ -23,7 +23,9 @@ from app.bot.utils.i18n import t
 from app.repositories.user_repo import UserRepository
 from app.services import pro_offer
 from app.services.lava import events
-from app.services.lava.checkout import LavaCheckoutError, LavaCheckoutService
+from app.services.lava.checkout import (LavaCheckoutError, LavaCheckoutService,
+                                        android_unresolved_first, android_recovery_allowed,
+                                        request_legacy_android_reconciliation, legacy_android_pending_count)
 from app.services.lava.terms import LAVA_PLAN_TYPES
 from app.services.telegram_webapp_auth import extract_verified_webapp_user_id
 
@@ -72,10 +74,17 @@ class LavaStartBody(BaseModel):
     ui_source: str | None = Field(default=None, max_length=80, pattern=r"^[a-z0-9_]+$")
 
 
+class AndroidLavaStartBody(LavaStartBody):
+    recovery_checkout_id: int | None = Field(default=None, gt=0)
+    confirm_new_payment: bool = Field(default=False, strict=True)
+
+
 class AndroidLavaContext(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mode: Literal["subscription", "exit_discount"] = "subscription"
     origin: str = Field(default="", max_length=40)
+    # Server-issued committed entry; analytics reuse only within same view.
+    provider_entry_id: int | None = Field(default=None, gt=0, le=2147483647, strict=True)
 
 
 class ExitAction(BaseModel):
@@ -171,6 +180,8 @@ def create_lava_router(*, runtime_getter, session_factory, settings_obj) -> APIR
             analytics_attempt_id=data.attempt_id if is_inline or android_inline else None,
             analytics_source=data.ui_source if is_inline or android_inline else None,
             pwa_inline_return=is_inline, currency=data.currency,
+            recovery_checkout_id=getattr(data, "recovery_checkout_id", None),
+            confirm_new_payment=getattr(data, "confirm_new_payment", False),
         )
         if is_inline and result.get("ok"):
             from app.services.conversion_funnel_service import ConversionFunnelService
@@ -368,38 +379,49 @@ def create_lava_router(*, runtime_getter, session_factory, settings_obj) -> APIR
             from app.api.android_features import ANDROID_CHECKOUT_ORIGIN_SOURCES
             if data.origin and (data.origin not in ANDROID_CHECKOUT_ORIGIN_SOURCES or data.origin.startswith("hsk30")):
                 raise LavaCheckoutError("invalid_request", 422)
-            block = await LavaCheckoutService(runtime_getter()).overview_block(
+            # Only authenticated Direct account opening requests this
+            # narrow historical collision reconciliation; no provider IO.
+            await request_legacy_android_reconciliation(session_factory, user.id)
+            service = LavaCheckoutService(runtime_getter())
+            block = await service.overview_block(
                 session_factory, user, supports_lava=True, context_mode=data.mode, source="android")
             async with session_factory() as db:
-                from sqlalchemy import select
-                from datetime import datetime, timedelta, timezone
-                from app.db.models.lava import LavaInvoice
-                # Existing invoices/reservations remain recoverable even if
-                # sales are disabled after the first request was committed.
-                pending_id = await db.scalar(select(LavaInvoice.id).where(
-                    LavaInvoice.user_id == user.id, LavaInvoice.source == "android",
-                    LavaInvoice.kind == "first", LavaInvoice.status == "created",
-                    LavaInvoice.created_at > datetime.now(timezone.utc) - timedelta(hours=24),
-                ).order_by(LavaInvoice.id.desc()).limit(1))
-                uncertain = await db.scalar(select(LavaInvoice.id).where(
-                    LavaInvoice.user_id == user.id, LavaInvoice.source == "android",
-                    LavaInvoice.review_reason == "create_uncertain",
-                ).limit(1))
-                if block is None and (pending_id or uncertain):
+                # Recover even if the provider sales flag was disabled after
+                # the original request, and never hide by age or source.
+                pending = await android_unresolved_first(db, user.id)
+                if block is None and pending:
                     block = {"mode": "manual_only", "plans": [], "subscription": None}
                 provider_entry_id = None
                 if block is not None:
-                    block["pending_checkout_id"] = pending_id
-                    if uncertain:
-                        block["blocked_reason"] = "checkout_needs_review"
+                    block["pending_checkout_id"] = pending.id if pending else None
+                    legacy_pending = await legacy_android_pending_count(db, user.id)
+                    if legacy_pending:
+                        block["legacy_pending_count"] = legacy_pending
+                    block["recovery_allowed"] = await android_recovery_allowed(db, pending)
+                    if pending:
+                        from app.services.lava.terms import LOCAL_CONTRACT_PREFIX
+                        block["blocked_reason"] = ("checkout_needs_review" if pending.review_reason == "create_uncertain"
+                                                   or pending.contract_id.startswith(LOCAL_CONTRACT_PREFIX)
+                                                   or pending.provider_completed_at is not None
+                                                   else "checkout_in_progress")
+                    if legacy_pending >= 2:
+                        block["blocked_reason"] = "legacy_payments_under_review"
+                        block["recovery_allowed"] = False
                     from app.services.subscription_entry_analytics_service import SubscriptionEntryAnalyticsService
-                    entry = await SubscriptionEntryAnalyticsService(db).record_entry(
-                        user=user, source=ANDROID_CHECKOUT_ORIGIN_SOURCES.get(data.origin, "android_subscription"),
-                        mode=data.mode, payment_method="lava", client="android", return_entry_id=True)
-                    if type(entry) is int and entry > 0 and data.mode == "subscription":
-                        provider_entry_id = entry
+                    analytics = SubscriptionEntryAnalyticsService(db)
+                    entry_source = ANDROID_CHECKOUT_ORIGIN_SOURCES.get(data.origin, "android_subscription")
+                    if data.provider_entry_id is not None and await analytics.confirms_android_provider_entry(
+                            entry_id=data.provider_entry_id, user_id=user.id, source=entry_source, mode=data.mode):
+                        # Automatic refresh is not a new paywall opening.
+                        provider_entry_id = data.provider_entry_id
+                    else:
+                        entry = await analytics.record_entry(
+                            user=user, source=entry_source, mode=data.mode,
+                            payment_method="lava", client="android", return_entry_id=True)
+                        if type(entry) is int and entry > 0:
+                            provider_entry_id = entry
             return JSONResponse({"ok": True, "lava": block, "provider_entry_id": provider_entry_id,
-                                 "pro_analytics_version": 1}, headers=_NO_STORE)
+                                 "pro_analytics_version": 1, "supports_provider_entry_refresh": True}, headers=_NO_STORE)
         except LavaCheckoutError as exc:
             return _checkout_error(exc)
 
@@ -407,7 +429,7 @@ def create_lava_router(*, runtime_getter, session_factory, settings_obj) -> APIR
     async def android_lava_start(request: Request):
         try:
             user = await _android_user(request)
-            data = await _parse(request, LavaStartBody)
+            data = await _parse(request, AndroidLavaStartBody)
             if (bool(data.attempt_id) != bool(data.ui_source)
                     or (data.ui_source and data.ui_source not in _ANDROID_INLINE_SOURCES)
                     or (data.attempt_id and len(data.attempt_id) > 60)):
@@ -422,7 +444,7 @@ def create_lava_router(*, runtime_getter, session_factory, settings_obj) -> APIR
             user = await _android_user(request)
             data = await _parse(request, LavaStatusBody)
             result = await LavaCheckoutService(runtime_getter()).status(
-                session_factory, user_id=user.id, checkout_id=data.checkout_id)
+                session_factory, user_id=user.id, checkout_id=data.checkout_id, android_recovery=True)
             return JSONResponse(result, headers=_NO_STORE)
         except LavaCheckoutError as exc:
             return _checkout_error(exc)
@@ -432,7 +454,7 @@ def create_lava_router(*, runtime_getter, session_factory, settings_obj) -> APIR
         try:
             user = await _android_user(request)
             await _parse(request, LavaEmptyBody)
-            result = await LavaCheckoutService(runtime_getter()).cancel(session_factory, user_id=user.id)
+            result = await LavaCheckoutService(runtime_getter()).cancel(session_factory, user_id=user.id, android=True)
             return JSONResponse(result, status_code=200 if result.get("ok") else 409, headers=_NO_STORE)
         except LavaCheckoutError as exc:
             return _checkout_error(exc)

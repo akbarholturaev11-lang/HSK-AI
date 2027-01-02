@@ -246,6 +246,72 @@ class AdminPwaLavaTests(fixtures.PaymentFixtures, unittest.IsolatedAsyncioTestCa
         self.assertEqual(result["status"]["last_auth_failure_reason"], "key_mismatch")
         self.assertNotIn("buyer@example.com", str(result))
 
+    async def test_read_scoped_unresolved_is_not_provider_failure_and_support_refs_are_distinct(self):
+        now=datetime.now(timezone.utc)
+        old=now-timedelta(days=4)
+        def invoice(**kwargs):
+            fields=dict(contract_id=str(uuid4()),kind="first",plan_type="1_month",currency="USD",
+                expected_amount=Decimal("7.90"),buyer_email="private@example.com",source="pwa",
+                status="created",created_at=old,updated_at=now,user_id=2)
+            fields.update(kwargs)
+            return LavaInvoice(**fields)
+        async with self.sessions.begin() as db:
+            direct=invoice(source="android",status="expired",last_checked_at=now)
+            parent=invoice(source="miniapp",status="expired",user_id=3)
+            db.add_all([direct,parent]);await db.flush()
+            successor=invoice(source="android",recovery_parent_id=parent.id,user_id=3)
+            marked1=invoice(source="miniapp",status="expired",user_id=4,android_reconcile_requested_at=now)
+            marked2=invoice(user_id=4,android_reconcile_requested_at=now)
+            completed=invoice(source="android",status="expired",user_id=5,provider_completed_at=now)
+            provider_failed=invoice(source="android",status="expired",user_id=6,provider_failed_at=now)
+            ordinary_expired=invoice(status="expired",user_id=7)
+            ordinary_created=invoice(user_id=7)
+            terminal=invoice(source="android",status="failed",user_id=8,review_reason="create_rejected")
+            local_unknown=invoice(source="android",status="failed",user_id=9,review_reason="create_uncertain",
+                contract_id="local-"+str(uuid4())[:30])
+            active1=invoice(source="android",status="paid",user_id=2,paid_at=old,subscription_status="active")
+            active2=invoice(status="paid",user_id=2,paid_at=now,subscription_status="active")
+            marked_active1=invoice(status="paid",user_id=4,paid_at=old,subscription_status="active",android_reconcile_requested_at=now)
+            marked_active2=invoice(source="miniapp",status="paid",user_id=4,paid_at=now,subscription_status="active",android_reconcile_requested_at=now)
+            ordinary_active=invoice(status="paid",user_id=7,paid_at=now,subscription_status="active")
+            db.add_all([successor,marked1,marked2,completed,provider_failed,ordinary_expired,ordinary_created,
+                terminal,local_unknown,active1,active2,marked_active1,marked_active2,ordinary_active])
+            await db.flush()
+            ids={name:row.id for name,row in locals().copy().items() if isinstance(row,LavaInvoice)}
+            refs={row.id:row.contract_id[:8] for row in (direct,parent,successor,marked1,marked2,completed,local_unknown,active1,active2,marked_active1,marked_active2)}
+        before=len(self.fake.calls)
+        async with self.sessions() as db:
+            data=(await read_lava(db,session_cookie=fixtures.COOKIE,settings_obj=self.settings))["lava"]
+        self.assertEqual(len(self.fake.calls),before)
+        reconciliation={r["id"]:r for r in data["reconciliation"]}
+        self.assertEqual(set(reconciliation),{ids[n] for n in ("direct","parent","successor","marked1","marked2","completed","local_unknown")})
+        self.assertEqual(data["counts"]["reconciliation_pending"],7)
+        self.assertEqual(reconciliation[ids["direct"]]["reconciliation_state"],"local_expiry")
+        self.assertEqual(reconciliation[ids["direct"]]["status"],"expired") # read never rewrites ledger
+        self.assertIsNone(reconciliation[ids["direct"]]["reconcile_requested_at"])
+        self.assertIsNotNone(reconciliation[ids["direct"]]["last_checked_at"])
+        self.assertEqual(reconciliation[ids["marked1"]]["reconciliation_state"],"local_expiry")
+        self.assertIsNotNone(reconciliation[ids["marked1"]]["reconcile_requested_at"])
+        self.assertEqual(reconciliation[ids["completed"]]["reconciliation_state"],"provider_completed")
+        self.assertTrue(reconciliation[ids["completed"]]["can_recheck"])
+        self.assertFalse(reconciliation[ids["local_unknown"]]["can_recheck"])
+        self.assertEqual({r["id"] for r in data["unsuccessful"]},{ids["provider_failed"],ids["ordinary_expired"]})
+        self.assertEqual(data["counts"]["unsuccessful_payments"],2)
+        self.assertEqual([r["id"] for r in data["awaiting"]],[ids["ordinary_created"]])
+        self.assertEqual(data["counts"]["awaiting_payment"],1)
+        self.assertEqual([r["id"] for r in data["attention"]],[ids["terminal"]])
+        self.assertEqual({r["id"] for r in data["recurring_review"]},{ids[n] for n in ("active1","active2","marked_active1","marked_active2")})
+        self.assertEqual(data["counts"]["recurring_review"],4)
+        self.assertEqual([r["id"] for r in data["recent"]],[ids["ordinary_active"]])
+        self.assertNotIn("recurring_review",data["recent"][0])
+        for row in data["reconciliation"]+data["recurring_review"]:
+            self.assertEqual(row["contract"],refs[row["id"]])
+            self.assertLessEqual(len(row["contract"]),8)
+        self.assertNotIn("private@example.com",str(data))
+        async with self.sessions() as db:
+            self.assertEqual((await db.get(LavaInvoice,ids["direct"])).status,"expired")
+            self.assertEqual(await db.scalar(select(func.count()).select_from(AdminPwaCommandAudit)),0)
+
     async def test_lava_read_catalog_and_amount_basis_do_not_write(self):
         before=datetime.now(timezone.utc)
         async with self.sessions.begin() as db:
@@ -304,11 +370,85 @@ class AdminPwaLavaTests(fixtures.PaymentFixtures, unittest.IsolatedAsyncioTestCa
             await self._action(kind="chargeback", invoice_id=1)
 
 
+    async def test_signed_single_marked_legacy_recheck_preserves_unknown_then_grants_paid(self):
+        now=datetime.now(timezone.utc)
+        contracts=[self.fake.add_external(), self.fake.add_external()]
+        for contract in contracts:self.fake.invoices[contract]["status"]="IN_PROGRESS"
+        async with self.sessions() as db:
+            rows=[LavaInvoice(contract_id=contract,kind="first",user_id=2,plan_type="1_month",currency="USD",
+                expected_amount=Decimal("10.00"),buyer_email="buyer@example.com",source="pwa",
+                status="expired",created_at=now-timedelta(days=4),android_reconcile_requested_at=now)
+                for contract in contracts]
+            db.add_all(rows);await db.flush();ids=[row.id for row in rows];await db.commit()
+        prepared=LavaActionCommand(kind="recheck",invoice_id=ids[0])
+        proof=await self.proof(prepared.operation())
+        async with self.sessions() as db:
+            with self.assertRaises(CommandError):
+                await execute_lava_action(db,session_cookie=fixtures.COOKIE,
+                    request=ExecuteLavaAction(kind="recheck",invoice_id=ids[1],step_up_id=proof),
+                    settings_obj=self.settings,runtime_getter=lambda:self.runtime)
+        self.assertFalse(self.fake.calls)
+        result=await self._action(kind="recheck",invoice_id=ids[0])
+        self.assertEqual("retry",result["outcome"])
+        async with self.sessions() as db:
+            row=await db.get(LavaInvoice,ids[0]);self.assertEqual("expired",row.status)
+            self.assertIsNone(row.provider_failed_at);self.assertIsNotNone(row.last_checked_at)
+            self.assertIsNone((await db.get(LavaInvoice,ids[1])).last_checked_at)
+        self.fake.complete(contracts[0])
+        result=await self._action(kind="recheck",invoice_id=ids[0])
+        self.assertEqual("applied",result["outcome"])
+        async with self.sessions() as db:
+            self.assertEqual("paid",(await db.get(LavaInvoice,ids[0])).status)
+            self.assertEqual("expired",(await db.get(LavaInvoice,ids[1])).status)
+        self.assertTrue(all(method=="GET" and path.endswith(contracts[0]) for method,path in self.fake.calls))
+
+
 if __name__ == "__main__":
     unittest.main()
 
 
+
 class LavaCurrencyPolicyFrontendTests(unittest.TestCase):
+    def test_reconciliation_rows_show_truthful_labels_and_existing_signed_action_only(self):
+        import json, subprocess
+        from pathlib import Path
+        source=Path("app/static/admin-pwa/app.js").read_text()
+        helpers=source[source.index("function lavaInvoiceRow("):source.index("let lavaLinkInvoice=")]
+        catalog=Path("app/static/admin-pwa/catalog.js").read_text()
+        script="var window={};"+catalog+helpers+r"""
+const adminCopy=window.HSKAI_ADMIN_I18N.uz, t=k=>adminCopy[k]||k;
+const esc=value=>String(value??'').replaceAll('&','&amp;').replaceAll('<','&lt;');
+const date=x=>String(x||'—'),LAVA_TERMS=[['1_month','1_month']];
+const lavaStatusLabel=s=>t('lavaStatus_'+s),state={actor:true},drawerId=1,epoch=1;
+function closeDrawer(){} function statePanel(){return ''} function btn(){return ''} function lavaWebhookWarning(){return ''}
+let output='';function drawer(key,body){output=body};
+const common={status:'expired',kind:'first',user_id:2,amount:'7.90',currency:'USD',created_at:'2026-12-29',contract:'abcdefgh'};
+const lava={counts:{reconciliation_pending:3,recurring_review:2},reconciliation:[
+ {...common,id:11,reconciliation_state:'local_expiry',can_recheck:true,reconcile_requested_at:'2027-01-02'},
+ {...common,id:12,reconciliation_state:'provider_completed',can_recheck:true},
+ {...common,id:13,reconciliation_state:'unconfirmed',can_recheck:false,contract:'local-xx'}],
+ recurring_review:[{...common,id:21,status:'paid',subscription_status:'active',recurring_review:true},
+ {...common,id:22,status:'paid',subscription_status:'active',recurring_review:true,contract:'ijklmnop'}],
+ recent:[{...common,id:31,status:'paid',user_id:99,subscription_status:'active'}]};
+async function api(){return {lava}};
+lavaPayments().then(()=>console.log(JSON.stringify({output,copy:adminCopy})));
+"""
+        result=json.loads(subprocess.check_output(["node","-"],input=script,text=True))
+        html,copy=result["output"],result["copy"]
+        self.assertIn(copy["lavaReconciliation_local_expiry"],html)
+        self.assertIn(copy["lavaReconciliation_provider_completed"],html)
+        self.assertIn(copy["lavaReconcileNoProviderRef"],html)
+        self.assertIn(copy["lavaRecurringReviewHint"],html)
+        self.assertIn(copy["lavaLocalInvoiceRef"]+": #21",html)
+        self.assertIn(copy["lavaLocalInvoiceRef"]+": #22",html)
+        self.assertIn("ijklmnop",html)
+        self.assertNotIn("local-xx",html)
+        self.assertEqual(html.count('data-lava-act="recheck"'),2)
+        self.assertEqual(html.count('data-lava-act="cancel"'),1)
+        self.assertIn('data-lava-invoice="31"',html)
+        self.assertNotIn('data-lava-invoice="13"',html)
+        self.assertNotIn('data-lava-invoice="21"',html)
+
     def test_three_choices_preserve_the_legacy_default_and_only_real_edits_enable_save(self):
         import json
         import subprocess

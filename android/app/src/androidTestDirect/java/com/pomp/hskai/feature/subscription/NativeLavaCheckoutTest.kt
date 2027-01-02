@@ -38,15 +38,20 @@ class NativeLavaCheckoutTest {
         var offer = ExitReply(ok = true)
         @Volatile var starts = 0
         @Volatile var cancels = 0
+        @Volatile var overviews = 0
         var afterCancel: LavaOverview? = null
         var afterFailure: LavaOverview? = null
-        override suspend fun providerOverview(auth: String, body: LavaContext) =
-            (afterCancel?.takeIf { cancels > 0 } ?: afterFailure?.takeIf { statusValue == "failed" })
+        var afterPaid: LavaOverview? = null
+        override suspend fun providerOverview(auth: String, body: LavaContext): Response<LavaOverview> {
+            overviews++
+            return (afterCancel?.takeIf { cancels > 0 } ?: afterFailure?.takeIf { statusValue == "failed" }
+                ?: afterPaid?.takeIf { statusValue == "paid" })
                 ?.let { Response.success(it) } ?: reply.await()
+        }
         override suspend fun start(auth: String, body: LavaStart): Response<LavaReply> { starts++; return Response.success(startReply) }
         override suspend fun status(auth: String, body: LavaId): Response<LavaReply> {
             checks++
-            return deferredStatus?.await() ?: Response.success(LavaReply(ok = true, status = statusValue))
+            return deferredStatus?.await() ?: Response.success(LavaReply(ok = true, checkout_id = body.checkout_id, status = statusValue))
         }
         override suspend fun cancel(auth: String, body: Map<String, String>): Response<LavaReply> { cancels++; return deferredCancel?.await() ?: Response.success(LavaReply(ok = true)) }
         override suspend fun exitOffer(auth: String, body: ExitAction) = Response.success(offer)
@@ -89,6 +94,38 @@ class NativeLavaCheckoutTest {
         requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()).let { bitmap ->
             File(context.getExternalFilesDir(null), "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+    }
+
+    @Test fun multipleLegacyPaymentsAllowVerifiedBrowseCheckBackAndSupportButNeverNewInvoice() {
+        val api=Fake()
+        var closed=false
+        show(api,limit=true,onClose={closed=true})
+        // Historical multi-legacy state may still carry a latest pending ID.
+        // It is NOT a safe singular invoice to resume or use for recovery.
+        api.reply.complete(Response.success(LavaOverview(true, LavaBlock(mode="both", plans=plans,
+            email="learner@example.com", pending_checkout_id=77,
+            blocked_reason="legacy_payments_under_review", recovery_allowed=false))))
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("legacy-payment-review").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("legacy-payment-review").assertExists()
+        compose.onNodeWithTag("legacy-review-support").assertHasClickAction()
+        compose.onNodeWithTag("checkout-support").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_resume_payment)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_pay)).assertDoesNotExist()
+        compose.onNodeWithTag("provider-email").assertDoesNotExist()
+        compose.onNodeWithTag("legacy-other-plans").performClick()
+        compose.onNodeWithText("27.00 USD").assertExists()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.action_back)).performClick()
+        compose.onNodeWithTag("legacy-other-plans").assertExists()
+        compose.onNodeWithText(context.getString(R.string.lava_check)).performClick()
+        compose.waitUntil(5_000) { api.overviews>=2 }
+        compose.waitForIdle()
+        assertEquals(0,api.starts)
+        assertEquals(0,api.cancels)
+        assertEquals(0,api.checks) // refresh the canonical overview, not the arbitrary latest ID
+        compose.onNodeWithText(context.getString(R.string.sub_return_app)).performClick()
+        compose.waitUntil(5_000) { closed }
     }
 
     @Test fun providerUsesTheSharedCenteredHeaderAndEmailIsASingleBackStep() {
@@ -291,7 +328,7 @@ class NativeLavaCheckoutTest {
         compose.onNodeWithText(context.getString(R.string.sub_return_app)).assertIsDisplayed()
     }
 
-    @Test fun unpaidBrowserReturnLeavesCheckoutWithoutStartingAnotherInvoice() {
+    @Test fun unpaidBrowserReturnKeepsPendingStatusWithoutStartingAnotherInvoice() {
         val lifecycle = object : LifecycleOwner {
             val registry = LifecycleRegistry(this)
             override val lifecycle: Lifecycle get() = registry
@@ -310,10 +347,102 @@ class NativeLavaCheckoutTest {
         compose.runOnUiThread { lifecycle.registry.currentState = Lifecycle.State.CREATED }
         val before = api.checks
         compose.runOnUiThread { lifecycle.registry.currentState = Lifecycle.State.RESUMED }
-        compose.waitUntil(5_000) { closes == 1 }
-        assertTrue(api.checks > before)
+        compose.waitUntil(5_000) { api.checks > before }
+        assertEquals(0, closes)
+        compose.onNodeWithText(context.getString(R.string.checkout_pending_title)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.sub_return_app)).performClick()
+        assertEquals(1, closes)
         assertEquals(1, api.starts)
         compose.onNodeWithText(context.getString(R.string.checkout_paid_title)).assertDoesNotExist()
+    }
+
+    @Test fun restoredInvoiceWithoutHostedUrlShowsCheckButNeverResume() {
+        val api = Fake()
+        show(api)
+        ready(api, pending = 7)
+        compose.onNodeWithText(context.getString(R.string.lava_resume_payment)).assertDoesNotExist()
+        compose.onNodeWithTag("provider-other-plans").performClick()
+        compose.onNodeWithText(context.getString(R.string.lava_check)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.lava_resume_payment)).assertDoesNotExist()
+        compose.onNodeWithTag("checkout-navigation").performClick()
+        compose.onNodeWithText(context.getString(R.string.checkout_pending_title)).assertExists()
+        assertEquals(0, api.starts)
+    }
+
+    @Test fun otherPlansWithKnownHostedUrlResumesExistingInvoiceNotANewSale() {
+        val api = Fake()
+        api.startReply = LavaReply(ok = true, checkout_id = 7, payment_url = "https://pay.lava.top/synthetic")
+        var launches = 0
+        show(api, launchPayment = { launches++; true })
+        ready(api, email = "learner@example.com")
+        compose.onNodeWithText(context.getString(R.string.lava_pay)).performClick()
+        compose.waitUntil(5_000) { launches == 1 }
+        compose.onNodeWithText(context.getString(R.string.lava_resume_payment)).assertExists()
+        compose.onNodeWithTag("provider-other-plans").performClick()
+        compose.onNodeWithText(context.getString(R.string.lava_resume_payment)).assertExists().performClick()
+        compose.waitUntil(5_000) { launches == 2 }
+        assertEquals(1, api.starts)
+    }
+
+    @Test fun paidAccountWithUnresolvedOtherInvoiceShowsManagementNotAnotherPurchase() {
+        val api = Fake()
+        show(api)
+        api.reply.complete(Response.success(LavaOverview(true, LavaBlock(mode = "both", plans = plans,
+            subscription = LavaSubscription("active", true, "2027-03-01T00:00:00Z", 1, 1), pending_checkout_id = 7))))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(context.getString(R.string.checkout_paid_title)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("linked-payment-pending").assertExists()
+        compose.onNodeWithTag("linked-payment-check").assertExists()
+        compose.onNodeWithText(context.getString(R.string.sub_return_app)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.checkout_pending_title)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertDoesNotExist()
+        compose.onNodeWithTag("provider-other-plans").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_pay)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_cancel)).assertDoesNotExist()
+        assertEquals(0, api.starts)
+        assertEquals(0, api.cancels)
+    }
+
+    @Test fun linkedChargedPaymentReviewShowsSupportInsteadOfCheckOrPurchase() {
+        val api = Fake()
+        show(api)
+        api.reply.complete(Response.success(LavaOverview(true, LavaBlock(mode = "both", plans = plans,
+            subscription = LavaSubscription("active", true, "2027-03-01T00:00:00Z", 1, 1,
+                has_paid_access = true, recovery_needs_review = true), pending_checkout_id = 7))))
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(context.getString(R.string.lava_linked_payment_review)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(context.getString(R.string.checkout_paid_title)).assertExists()
+        compose.onNodeWithText(context.getString(R.string.hsk_course_help)).assertExists()
+        compose.onNodeWithTag("linked-payment-check").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_cancel)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertDoesNotExist()
+        assertEquals(0, api.starts)
+        assertEquals(0, api.cancels)
+    }
+
+    @Test fun latePaidOtherInvoiceUpdatesMultipleActiveManagementWithoutCancelOrPurchase() {
+        val api = Fake()
+        val active = LavaSubscription("active", true, "2027-03-01T00:00:00Z", 1, 1)
+        show(api)
+        api.reply.complete(Response.success(LavaOverview(true, LavaBlock(mode = "both", plans = plans,
+            subscription = active, pending_checkout_id = 8))))
+        compose.waitUntil(5_000) { api.checks >= 1 }
+        api.afterPaid = LavaOverview(true, LavaBlock(mode = "both", plans = plans,
+            subscription = active.copy(active_count = 2, recovery_pending_count = 0)))
+        api.statusValue = "paid"
+        compose.onNodeWithTag("linked-payment-check").performClick()
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText(context.getString(R.string.lava_multiple_active, 2)).fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithText(context.getString(R.string.checkout_paid_title)).assertExists()
+        compose.onNodeWithTag("linked-payment-pending").assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_cancel)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertDoesNotExist()
+        assertEquals(0, api.starts)
+        assertEquals(0, api.cancels)
     }
 
     @Test fun pendingStatusReadDoesNotBlockReturningToTheApp() {
@@ -327,7 +456,7 @@ class NativeLavaCheckoutTest {
         compose.onNodeWithTag("checkout-navigation").performClick()
         assertEquals(1, closes)
         assertEquals(0, api.starts)
-        api.deferredStatus!!.complete(Response.success(LavaReply(ok = true, status = "pending")))
+        api.deferredStatus!!.complete(Response.success(LavaReply(ok = true, checkout_id = 7, status = "pending")))
     }
 
     @Test fun pendingInvoiceBackLeavesInOneStepAfterTheEmailForm() {

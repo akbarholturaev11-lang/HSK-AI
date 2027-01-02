@@ -249,6 +249,7 @@ import com.pomp.hskai.core.design.components.rememberHskCues
 import com.pomp.hskai.feature.course.QuestBeganDialog
 import com.pomp.hskai.feature.course.drill
 import com.pomp.hskai.feature.course.studySetupMayShow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
 import com.pomp.hskai.widget.*
 import kotlinx.coroutines.async
@@ -967,15 +968,36 @@ private fun AppRoot(
             // access. Re-read spent sections when the server confirms it.
             val accessActive = profileState.trial?.active == true ||
                 profileState.profile?.subscription?.isPaid == true
+            val accessRecheck = remember(sessionOwner) { com.pomp.hskai.feature.limit.AccessRecheckController() }
+            val recheckState by accessRecheck.state.collectAsStateWithLifecycle()
+            DisposableEffect(accessRecheck) { onDispose { accessRecheck.cancel() } }
             val limitGate = rememberLimitGate(
                 repository = app.featureRepository,
                 viewModelStoreOwner = sessionOwner,
                 supportUrl = profileState.profile?.supportUrl.orEmpty(),
-                isRefreshing = courseState.isLoading || profileState.isLoading || websiteOpening,
+                isRefreshing = courseState.isLoading || courseState.isRefreshing || profileState.isLoading ||
+                    profileState.trialLoading || websiteOpening || recheckState.running,
+                recheckError = recheckState.error,
+                recheckFoundNothing = recheckState.foundNoAccess(accessActive),
                 onRefreshAccess = {
-                    courseViewModel.load()
-                    profileViewModel.load()
-                    voiceViewModel.refreshStatusIfLoaded()
+                    accessRecheck.start(scope) {
+                        val proof = when (val session = authRepository.authenticatedSession()) {
+                            is ApiResult.Success -> session.value
+                            is ApiResult.Failure -> return@start session.error
+                        }
+                        // Join already-running reads instead of cancelling or queuing copies.
+                        if (!courseViewModel.state.value.isRefreshing) courseViewModel.load()
+                        if (!profileViewModel.state.value.isLoading && !profileViewModel.state.value.trialLoading)
+                            profileViewModel.load()
+                        voiceViewModel.refreshStatusIfLoaded()
+                        combine(courseViewModel.state, profileViewModel.state) { course, profile -> course to profile }
+                            .first { (course, profile) ->
+                                !course.isRefreshing && !course.isLoading && !profile.isLoading && !profile.trialLoading
+                            }.let { (course, profile) ->
+                                if (!authRepository.sessionIsCurrent(proof.generation)) ApiError.SessionExpired
+                                else course.error ?: course.snapshot?.refreshError ?: profile.error ?: profile.trialStatusError
+                            }
+                    }
                 },
                 onOpenSubscription = { origin ->
                     checkoutOrigin = origin
@@ -994,6 +1016,7 @@ private fun AppRoot(
                 proInBrowser = courseState.map?.proInBrowser == true,
                 onOpenProInBrowser = { openWithAccount(com.pomp.hskai.core.auth.PRO_IN_BROWSER_URL) },
                 onLimitPresented = {
+                    accessRecheck.clearResult()
                     limitOverlayVisible = true
                     if (!adsUnlockedAfterLimit) {
                         scope.launch { app.appSettings.unlockAdsAfterLimit() }
@@ -1013,11 +1036,18 @@ private fun AppRoot(
                     profileViewModel.load()
                 }
             }
-            var accessWasActive by remember { mutableStateOf<Boolean?>(null) }
-            LaunchedEffect(accessActive) {
-                val previous = accessWasActive
-                accessWasActive = accessActive
-                if (previous == false && accessActive) {
+            // Trial status is intentionally cleared during its server read. That
+            // unresolved interval is not a verified loss (or new grant) of access.
+            val verifiedAccess = when {
+                profileState.isLoading || profileState.trialLoading -> null
+                profileState.error == null && profileState.profile?.subscription?.isPaid == true -> true
+                profileState.trialStatusError == null && profileState.trial?.active == true -> true
+                profileState.error == null && profileState.trialStatusError == null -> false
+                else -> null
+            }
+            val accessTransition = remember(sessionOwner) { com.pomp.hskai.feature.limit.VerifiedAccessTransition() }
+            LaunchedEffect(verifiedAccess) {
+                if (accessTransition.observe(verifiedAccess)) {
                     courseViewModel.load()
                     voiceViewModel.refreshStatusIfLoaded()
                     // Limit bloki O'ZI yo'qolishi kerak. Aks holda odam

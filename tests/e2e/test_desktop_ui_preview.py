@@ -208,7 +208,7 @@ def _install_native_fixture(
                     ok: true,
                     status: "pending",
                     source: "desktop_subscription",
-                    mode: "subscription",
+                    mode: args.plan === "hsk30_unlock" ? "hsk30_unlock" : "subscription",
                     payment_id: 77,
                     already_pending: false,
                     access: {{ state: "free", is_paid: false, expires_at: null }}

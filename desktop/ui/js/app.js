@@ -139,6 +139,7 @@ const dom = {
 
 const state = {
   bootstrap: null,
+  logoutPending: false,
   map: null,
   appVersion: "",
   view: "today",
@@ -262,13 +263,7 @@ const subscription = new DesktopSubscriptionController({
     showAuth({ expired: true });
     return true;
   },
-  onAccessChanged: async (access) => {
-    if (state.map?.user) {
-      state.map.user.is_paid = Boolean(access?.is_paid);
-      state.map.user.access_state = String(access?.state || "free");
-    }
-    await loadCourseMap({ keepView: true });
-  },
+  onAccessChanged: () => loadCourseMap({ keepView: true }),
   onToast: showToast,
 });
 
@@ -902,8 +897,8 @@ function showAuth({ expired = false } = {}) {
   state.ratingBoard = null;
   state.ratingError = "";
   state.notificationInitialized = false;
-  subscription.overview = null;
-  subscription.setUser(null);
+  subscription.setUser(null, { newSession: true });
+  subscription.deactivate();
   resetAuthForm();
   applyStaticText();
   if (expired) {
@@ -1233,7 +1228,8 @@ async function enterWorkspace(bootstrap) {
     throw new Error("desktop_bootstrap_invalid");
   }
   state.bootstrap = bootstrap;
-  subscription.setUser(bootstrap.user);
+  state.logoutPending = false;
+  subscription.setUser(bootstrap.user, { newSession: true });
   const serverLanguage = normalizeLanguage(bootstrap.user.language);
   setUiLanguage(serverLanguage);
   saveLanguage(serverLanguage);
@@ -1242,6 +1238,7 @@ async function enterWorkspace(bootstrap) {
   renderUpdateBanner();
   dom.contentTitle.focus();
   await loadCourseMap();
+  if (state.bootstrap !== bootstrap || state.logoutPending) return;
   startNotificationRefresh();
   // Asked here and nowhere else: the profile only displays the result.
   await maybeOpenOnboarding();
@@ -1256,9 +1253,11 @@ async function loadCourseMap({ keepView = false } = {}) {
   state.ratingBoard = null;
   state.ratingError = "";
   dom.refreshMap.disabled = true;
-  setContentLoading();
+  const session = state.bootstrap;
+  if (!keepView || state.view !== "subscription") setContentLoading();
   try {
     const map = await desktopBridge.courseMap();
+    if (session !== state.bootstrap || state.logoutPending) return;
     if (
       !map ||
       map.ok !== true ||
@@ -1280,13 +1279,15 @@ async function loadCourseMap({ keepView = false } = {}) {
     renderRail();
     renderActiveView();
   } catch (error) {
+    if (session !== state.bootstrap || state.logoutPending) return;
     if (isSessionError(error)) {
       showAuth({ expired: true });
       return;
     }
-    renderCourseError(error);
+    if (keepView && state.view === "subscription") showToast(errorMessage(error));
+    else renderCourseError(error);
   } finally {
-    dom.refreshMap.disabled = false;
+    if (session === state.bootstrap) dom.refreshMap.disabled = false;
   }
 }
 
@@ -1444,6 +1445,7 @@ function renderActiveView() {
   if (state.view !== "course") {
     disposeCourseTrack();
   }
+  if (state.view !== "subscription") subscription.deactivate();
 
   if (state.view === "today") renderToday();
   else if (state.view === "course") renderCourseHome();
@@ -3052,8 +3054,8 @@ function renderSubscription() {
     dom.content.insertBefore(allowance, host);
   }
   subscription.host = host;
-  subscription.setUser(state.map?.user);
-  void subscription.open({ refresh: true, mode: state.subscriptionMode });
+  subscription.setUser(state.logoutPending ? null : state.map?.user || state.bootstrap?.user);
+  void subscription.open({ mode: state.subscriptionMode });
 }
 
 /**
@@ -4851,6 +4853,9 @@ async function changeLanguage(language) {
 
 async function logoutDesktop(button) {
   button.disabled = true;
+  state.logoutPending = true;
+  subscription.setUser(null, { newSession: true });
+  subscription.deactivate();
   try {
     await desktopBridge.logout();
   } catch {

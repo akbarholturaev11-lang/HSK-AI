@@ -140,6 +140,7 @@ jobs:
               tests/e2e/test_practice_section_opens.py
               tests/e2e/test_pwa_pro_sheet.py
               tests/e2e/test_pwa_checkout_cover.py
+              tests/e2e/test_pwa_checkout_prefetch.py
               tests/e2e/test_pwa_pull_refresh.py
               tests/e2e/test_pwa_session_back.py
               tests/e2e/test_learning_loop_renderers.py

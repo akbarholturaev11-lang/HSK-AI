@@ -65,8 +65,8 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
     if (origin.startsWith("hsk30") || origin.contains("discount")) return NativeLavaRoute(false)
     val context = LocalContext.current
     val app = context.applicationContext as HskAiApplication
-    val repository = remember(app, repositoryOverride, origin) { repositoryOverride ?: LavaCheckoutRepository(app.nativeApi(AndroidLavaApi::class.java),
-        app.authRepository::accessToken, app.authRepository::invalidateSession, origin) }
+    val repository = remember(owner, app, repositoryOverride, origin) { repositoryOverride ?: LavaCheckoutRepository.forSession(
+        app.nativeApi(AndroidLavaApi::class.java), app.authRepository, origin) }
     // One provider model per visible host. A reused session model could expose
     // its previous manual fallback before the next provider read starts, mounting
     // and loading the manual host twice on reopen.
@@ -95,7 +95,7 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
     var browserBackgrounded by rememberSaveable(origin) { mutableStateOf(false) }
     var browserReturned by rememberSaveable(origin) { mutableStateOf(false) }
     LaunchedEffect(state.choosingPlans, state.checkoutId) {
-        if (state.choosingPlans && state.checkoutId == 0) {
+        if (state.choosingPlans) {
             emailStep = false
             emailInvalid = false
             awaitingBrowserReturn = false
@@ -107,6 +107,7 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
     var emailFocused by remember { mutableStateOf(false) }
     var manual by rememberSaveable(origin) { mutableStateOf(false) }
     val block = state.block
+    val legacyReview = block?.blocked_reason == "legacy_payments_under_review"
     val effectiveRegion = regionOverride ?: state.region
     val regionReady = state.checkoutId > 0 || block?.subscription != null || state.mode != "subscription" || state.region == effectiveRegion
     val canChooseRoute = !state.loading && !state.busy && !state.error && state.mode == "subscription" &&
@@ -135,16 +136,22 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
         lifecycle.lifecycle.addObserver(observer)
         onDispose { lifecycle.lifecycle.removeObserver(observer) }
     }
-    LaunchedEffect(browserReturned, state.loading, state.checkoutId) {
+    LaunchedEffect(browserReturned, state.loading, state.checkoutId, legacyReview) {
         if (browserReturned && !state.loading) {
             browserReturned = false
-            model.browserReturned()
+            if (legacyReview) model.load() else model.browserReturned()
         }
     }
-    LaunchedEffect(state.launchUrl) {
+    LaunchedEffect(state.launchUrl, legacyReview) {
         state.launchUrl?.let { url ->
+            if (legacyReview) {
+                model.urlOpened(false)
+                model.load()
+                return@let
+            }
             val success = runCatching {
                 val allowed = safeLavaPaymentUrl(url) ?: error("invalid_provider_url")
+                check(repository.canLaunchForOpeningSession()) { "checkout_session_changed" }
                 launchPaymentOverride?.invoke(allowed) ?: run {
                     context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(allowed)))
                     true
@@ -160,17 +167,27 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
     val automaticManual = block?.prefersManual(effectiveRegion) == true
     if ((canUseManual && (routeOverride == "manual" ||
             (routeOverride != "lava" && (manual || automaticManual)))) ||
-        (!state.loading && block == null && state.mode == "subscription" && !state.uncertainStart)) return NativeLavaRoute(false, state.providerEntryId)
+        (!state.loading && state.overviewVerified && !state.error && block == null &&
+            state.mode == "subscription" && !state.uncertainStart)) return NativeLavaRoute(false, state.providerEntryId)
     if (block?.mode == "manual_only" && block.subscription == null && state.checkoutId == 0 &&
         block.blocked_reason == null && !state.error) return NativeLavaRoute(false, state.providerEntryId)
     var supportOpen by remember { mutableStateOf(false) }
     var cancelConfirm by remember { mutableStateOf(false) }
     val primaryPlans = providerDisplayPlans(state.visiblePlans, limitOffer && !allPlans)
     LaunchedEffect(primaryPlans.map { it.plan_type }, emailStep, state.loading) {
-        if (!state.loading && !emailStep && primaryPlans.isNotEmpty() && primaryPlans.none { it.plan_type == state.plan })
+        if (!state.loading && !emailStep && (!legacyReview || state.overviewVerified) &&
+            primaryPlans.isNotEmpty() && primaryPlans.none { it.plan_type == state.plan })
             model.chooseProviderPlan(primaryPlans.first().plan_type, userAction = false)
     }
-    val terminal = state.checkoutId > 0 || block?.subscription != null
+    val subscription = block?.subscription
+    val allowCancel = state.overviewVerified && !state.loading && !state.busy && !state.error &&
+        !legacyReview && !state.hasOtherPendingPayment && subscription?.let {
+            it.status == "active" && it.active_count == 1 && it.auto_renew && it.has_paid_access != false
+        } == true
+    LaunchedEffect(allowCancel) { if (!allowCancel) cancelConfirm = false }
+    val manageSubscription = subscription != null &&
+        (state.hasVerifiedPaidManagement || (!state.loading && state.checkoutId == 0))
+    val terminal = state.checkoutId > 0 || subscription != null
     val firstStep = state.mode == "subscription" && state.offer == null && !terminal && !emailStep && !(limitOffer && allPlans)
     val focus = androidx.compose.ui.platform.LocalFocusManager.current
     val keyboard = androidx.compose.ui.platform.LocalSoftwareKeyboardController.current
@@ -178,24 +195,28 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
         focus.clearFocus()
         keyboard?.hide()
         when {
+            legacyReview && limitOffer && allPlans -> setAllPlans(false)
+            legacyReview -> model.close()
             state.offer != null -> model.dismissOffer()
+            !state.hasVerifiedPaidManagement && state.checkoutId > 0 && state.choosingPlans -> model.showExisting()
             terminal -> model.close()
             emailStep -> emailStep = false
             limitOffer && allPlans -> setAllPlans(false)
             else -> model.requestProviderClose()
         }
     }
-    val canNavigate = !state.busy || state.checkoutId > 0
+    val canNavigate = !state.busy || state.checkoutId > 0 || legacyReview
     BackHandler { if (canNavigate) navigate() }
-    // A return before the webhook is normal. Keep checking the same invoice,
-    // only in the foreground; backgrounding cancels the timer, never starts a sale.
-    LaunchedEffect(lifecycle, model, state.checkoutId, state.uncertainStart) {
+    // A return before the webhook is normal. Poll the same invoice for up to
+    // the UX deadline while foregrounded. Deadline expiry never rejects a payment.
+    LaunchedEffect(lifecycle, model, state.checkoutId, state.uncertainStart, state.waitTimedOut, state.needsLinkedPaymentReview, legacyReview) {
         lifecycle.lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             if (model.state.value.uncertainStart && !model.state.value.loading) model.load()
-            if (model.state.value.checkoutId > 0) {
-                repeat(180) {
+            if (!legacyReview && model.state.value.checkoutId > 0 && !model.state.value.waitTimedOut &&
+                !model.state.value.needsLinkedPaymentReview) {
+                repeat(24) {
                     val current = model.state.value
-                    if (current.status !in setOf("pending", "")) return@repeatOnLifecycle
+                    if (current.status !in setOf("pending", "") || current.waitTimedOut) return@repeatOnLifecycle
                     model.refresh()
                     kotlinx.coroutines.delay(5_000)
                 }
@@ -211,11 +232,40 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
             Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(vertical = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)) {
                 when {
-                    state.offer != null -> {
+                    state.offer != null && !legacyReview -> {
                         CheckoutPanda(Modifier.align(Alignment.CenterHorizontally).size(172.dp), pose = "gift")
                         Text(stringResource(R.string.checkout_exit_title), fontSize = 28.sp,
                             fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center,
                             color = com.pomp.hskai.core.design.ProColors.Ink, modifier = Modifier.fillMaxWidth())
+                    }
+                    manageSubscription -> {
+                        val managed = requireNotNull(subscription)
+                        CheckoutPanda(Modifier.align(Alignment.CenterHorizontally).size(148.dp))
+                        Text(stringResource(R.string.checkout_paid_title), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
+                            color = com.pomp.hskai.core.design.ProColors.Ink, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth())
+                        val endDate = managed.pro_until?.let { value -> runCatching {
+                            java.time.Instant.parse(value).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
+                                .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
+                        }.getOrNull() }
+                        val autoRenewing = managed.status == "active" && managed.active_count > 0 && managed.auto_renew
+                        if (endDate != null) Text(stringResource(if (autoRenewing)
+                            R.string.checkout_subscription_active_body else R.string.checkout_subscription_cancelled_body, endDate),
+                            color = com.pomp.hskai.core.design.ProColors.Muted)
+                        if (managed.active_count > 1) {
+                            Text(stringResource(R.string.lava_multiple_active, managed.active_count), color = com.pomp.hskai.core.design.ProColors.Ink)
+                        } else if (allowCancel) TextButton(onClick = { cancelConfirm = true }) {
+                            Text(stringResource(R.string.lava_cancel), color = com.pomp.hskai.core.design.ProColors.CtaDeep)
+                        }
+                        if (state.hasOtherPendingPayment) Text(stringResource(if (state.needsLinkedPaymentReview)
+                            R.string.lava_linked_payment_review else R.string.lava_linked_payment_pending),
+                            color = com.pomp.hskai.core.design.ProColors.Muted, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().testTag("linked-payment-pending"))
+                        if (legacyReview) Text(stringResource(R.string.lava_legacy_payments_under_review),
+                            color = com.pomp.hskai.core.design.ProColors.Muted, textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().testTag("legacy-payment-review"))
+                        if (managed.active_count > 1 || state.hasOtherPendingPayment || legacyReview)
+                            TextButton(onClick = { supportOpen = true }) { Text(stringResource(R.string.hsk_course_help)) }
                     }
                     state.loading || !regionReady -> {
                         if (limitOffer && !allPlans) LimitOfferHero(origin)
@@ -223,26 +273,10 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
                             fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                         ProviderPlanSkeleton(limitOffer && !allPlans)
                     }
-                    state.checkoutId > 0 -> {
+                    state.checkoutId > 0 && !state.choosingPlans && !legacyReview -> {
                         ProviderStatus(state)
                     }
-                    block?.subscription != null -> {
-                        CheckoutPanda(Modifier.align(Alignment.CenterHorizontally).size(148.dp))
-                        Text(stringResource(R.string.checkout_paid_title), fontSize = 28.sp, fontWeight = FontWeight.ExtraBold,
-                            color = com.pomp.hskai.core.design.ProColors.Ink, textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth())
-                        val endDate = block.subscription.pro_until?.let { value -> runCatching {
-                            java.time.Instant.parse(value).atZone(java.time.ZoneId.systemDefault()).toLocalDate()
-                                .format(java.time.format.DateTimeFormatter.ofPattern("dd.MM.yyyy"))
-                        }.getOrNull() }
-                        if (endDate != null) Text(stringResource(if (block.subscription.auto_renew)
-                            R.string.checkout_subscription_active_body else R.string.checkout_subscription_cancelled_body, endDate),
-                            color = com.pomp.hskai.core.design.ProColors.Muted)
-                        if (block.subscription.auto_renew) TextButton(onClick = { cancelConfirm = true }, enabled = !state.busy) {
-                            Text(stringResource(R.string.lava_cancel), color = com.pomp.hskai.core.design.ProColors.CtaDeep)
-                        }
-                    }
-                    block != null && emailStep -> {
+                    block != null && emailStep && !legacyReview -> {
                         val plan = state.visiblePlans.firstOrNull { it.plan_type == state.plan }
                         Text(stringResource(R.string.checkout_email), fontSize = 24.sp,
                             fontWeight = FontWeight.ExtraBold, color = com.pomp.hskai.core.design.ProColors.Ink)
@@ -283,12 +317,17 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
                         if (state.mode == "exit_discount") Text(stringResource(R.string.checkout_exit_body),
                             textAlign = TextAlign.Center, color = com.pomp.hskai.core.design.ProColors.Muted,
                             modifier = Modifier.fillMaxWidth())
-                        val plans = providerDisplayPlans(state.visiblePlans, limitOffer && !allPlans)
-                        if (plans.isEmpty()) {
+                        val plans = if (legacyReview && !state.overviewVerified) emptyList()
+                            else providerDisplayPlans(state.visiblePlans, limitOffer && !allPlans)
+                        if (legacyReview) Text(stringResource(R.string.lava_legacy_payments_under_review),
+                            color = com.pomp.hskai.core.design.ProColors.Muted,
+                            modifier = Modifier.fillMaxWidth().testTag("legacy-payment-review"))
+                        if (plans.isEmpty() && !legacyReview) {
                             Text(stringResource(R.string.sub_unavailable), color = com.pomp.hskai.core.design.ProColors.Muted)
                             TextButton(onClick = model::load, enabled = !state.busy) { Text(stringResource(R.string.sub_retry)) }
                         }
-                        ProviderPlans(plans, state.plan, !state.busy, limitOffer,
+                        ProviderPlans(plans, state.plan, if (legacyReview) state.overviewVerified && !state.busy
+                            else !state.busy || state.checkoutId > 0, limitOffer,
                             { model.chooseProviderPlan(it) })
                         if (state.mode == "subscription") ProviderRegionSelector(effectiveRegion, canChooseRoute) {
                             model.chooseRegion(it); manual = false; onRegionSelected(it)
@@ -305,12 +344,12 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
                                 }
                             }
                         }
-                        if (block.blocked_reason != null) Text(stringResource(R.string.lava_blocked),
+                        if (!legacyReview && block.blocked_reason != null && state.checkoutId == 0) Text(stringResource(R.string.lava_blocked),
                             color = com.pomp.hskai.core.design.ProColors.Muted)
                     }
                 }
-                if (state.paymentFailed) Text(stringResource(R.string.sub_pro_rejected_title), color = MaterialTheme.colorScheme.error)
-                if (state.uncertainStart && !state.paymentFailed) Text(stringResource(R.string.lava_uncertain), color = com.pomp.hskai.core.design.ProColors.Muted)
+                if (state.paymentFailed && !state.hasVerifiedPaidManagement && !legacyReview) Text(stringResource(R.string.sub_pro_rejected_title), color = MaterialTheme.colorScheme.error)
+                if (state.uncertainStart && !state.paymentFailed && !legacyReview) Text(stringResource(R.string.lava_uncertain), color = com.pomp.hskai.core.design.ProColors.Muted)
                 if (state.error) {
                     Text(stringResource(R.string.lava_error), color = MaterialTheme.colorScheme.error)
                     if (state.checkoutId == 0) TextButton(onClick = model::load, enabled = !state.busy) {
@@ -321,25 +360,73 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
             Column(Modifier.fillMaxWidth().padding(top = 12.dp, bottom = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 when {
-                    state.offer != null -> {
+                    state.offer != null && !legacyReview -> {
                         CheckoutPrimary(stringResource(R.string.checkout_exit_accept), busy = state.busy, onClick = model::claim)
                         TextButton(onClick = model::declineOffer, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
                             Text(stringResource(R.string.checkout_exit_decline), color = com.pomp.hskai.core.design.ProColors.Muted)
                         }
                     }
+                    manageSubscription -> {
+                        CheckoutPrimary(stringResource(R.string.sub_return_app), onClick = onClose)
+                        if (!legacyReview && state.hasOtherPendingPayment && !state.needsLinkedPaymentReview) TextButton(
+                            onClick = {
+                                if (state.checkoutId > 0 && state.status == "pending") model.refresh()
+                                else model.load()
+                            },
+                            enabled = !state.busy && !state.loading,
+                            modifier = Modifier.fillMaxWidth().testTag("linked-payment-check")) {
+                            Text(stringResource(R.string.lava_check))
+                        }
+                        if (legacyReview) TextButton(onClick = model::load, enabled = !state.busy && !state.loading,
+                            modifier = Modifier.fillMaxWidth().testTag("legacy-payment-review-check")) {
+                            Text(stringResource(R.string.lava_check))
+                        }
+                    }
+                    legacyReview -> {
+                        if (limitOffer && !allPlans) TextButton(onClick = { setAllPlans(true) },
+                            enabled = !state.loading, modifier = Modifier.fillMaxWidth().testTag("legacy-other-plans")) {
+                            Text(stringResource(R.string.lava_other_plans))
+                        }
+                        CheckoutPrimary(stringResource(R.string.lava_check), busy = state.busy,
+                            enabled = !state.busy && !state.loading, onClick = model::load)
+                        TextButton(onClick = { supportOpen = true },
+                            modifier = Modifier.fillMaxWidth().testTag("legacy-review-support")) {
+                            Text(stringResource(R.string.hsk_course_help))
+                        }
+                        TextButton(onClick = model::close, modifier = Modifier.fillMaxWidth()) {
+                            Text(stringResource(R.string.sub_return_app))
+                        }
+                    }
                     state.checkoutId > 0 -> {
                         if (state.status == "paid") {
                             CheckoutPrimary(stringResource(R.string.sub_return_app), onClick = onClose)
+                        } else if (state.choosingPlans) {
+                            if (state.previousPaymentNotice && !state.recoveryAllowed) Text(stringResource(R.string.lava_previous_pending),
+                                color = com.pomp.hskai.core.design.ProColors.Muted)
+                            CheckoutPrimary(stringResource(R.string.lava_new_payment), onClick = model::requestNewPayment)
+                            // A recovered invoice ID is enough to check status, not to reopen
+                            // a hosted payment page. Only offer Resume for an actual safe URL.
+                            if (safeLavaPaymentUrl(state.paymentUrl) != null) TextButton(
+                                onClick = model::resumeExisting, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.lava_resume_payment))
+                            }
+                            TextButton(onClick = model::refresh, enabled = !state.busy, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.lava_check))
+                            }
                         } else {
-                            CheckoutPrimary(stringResource(if (state.busy) R.string.sub_payment_checking else R.string.lava_check),
-                                busy = state.busy, onClick = model::refresh)
-                            TextButton(onClick = model::chooseOtherPlans, enabled = !state.busy,
+                            CheckoutPrimary(stringResource(R.string.lava_check),
+                                busy = state.busy && !state.waitTimedOut, enabled = !state.busy, onClick = model::refresh)
+                            if (safeLavaPaymentUrl(state.paymentUrl) != null) TextButton(onClick = model::resumeExisting,
+                                modifier = Modifier.fillMaxWidth()) { Text(stringResource(R.string.lava_resume_payment)) }
+                            TextButton(onClick = model::chooseOtherPlans,
                                 modifier = Modifier.fillMaxWidth().testTag("provider-other-plans")) {
                                 Text(stringResource(R.string.lava_other_plans))
                             }
+                            TextButton(onClick = model::close, modifier = Modifier.fillMaxWidth()) {
+                                Text(stringResource(R.string.sub_return_app))
+                            }
                         }
                     }
-                    block?.subscription != null -> CheckoutPrimary(stringResource(R.string.sub_return_app), onClick = onClose)
                     else -> {
                         CheckoutPrimary(stringResource(if (limitOffer && !emailStep) R.string.limit_sheet_get_pro else R.string.lava_pay),
                             busy = state.busy, enabled = !state.loading && !state.uncertainStart &&
@@ -362,7 +449,35 @@ internal fun NativeLavaCheckout(owner: ViewModelStoreOwner, origin: String, onCl
         }
     }
     if (supportOpen) ProviderSupportSheet(onDismiss = { supportOpen = false })
-    if (cancelConfirm) {
+    if (!legacyReview && !state.hasVerifiedPaidManagement && state.previousPaymentNotice && state.recoveryAllowed && state.checkoutId > 0 &&
+        state.status == "pending" && !state.busy && !state.uncertainStart) {
+        val recoveryId = state.checkoutId
+        HskCenteredModal(
+            onDismissRequest = model::dismissNewPayment,
+            title = stringResource(R.string.lava_new_payment),
+            subtitle = stringResource(R.string.lava_recovery_warning),
+            icon = Icons.Filled.WarningAmber,
+            tone = HskModalTone.DESTRUCTIVE,
+            centeredHeader = true,
+            adjustResize = true,
+            body = {
+                state.visiblePlans.firstOrNull { it.plan_type == state.plan }?.let { plan ->
+                    Text("${plan.amount.orEmpty()} ${plan.currency}", fontWeight = FontWeight.Bold)
+                }
+                OutlinedTextField(value = state.email, onValueChange = model::email,
+                    label = { Text(stringResource(R.string.lava_email)) }, singleLine = true,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
+                    modifier = Modifier.fillMaxWidth().testTag("recovery-email"))
+            },
+            footer = {
+                HskModalDestructiveButton(text = stringResource(R.string.lava_confirm_new_payment),
+                    enabled = validCheckoutEmail(state.email) && state.visiblePlans.any { it.plan_type == state.plan && it.amount != null },
+                    onClick = { model.confirmNewPayment(recoveryId) })
+                HskModalSecondaryButton(text = stringResource(R.string.action_back), onClick = model::dismissNewPayment)
+            },
+        )
+    }
+    if (cancelConfirm && allowCancel) {
         HskCenteredModal(
             onDismissRequest = { cancelConfirm = false },
             title = stringResource(R.string.lava_cancel),
@@ -434,17 +549,17 @@ private fun ProviderStatus(state: NativeLavaState) {
         CheckoutPanda(Modifier.size(148.dp), pose = if (state.status == "paid") "celebrate" else "read")
         Text(stringResource(when (state.status) {
             "paid" -> R.string.checkout_paid_title
-            "pending", "" -> R.string.checkout_pending_title
+            "pending", "" -> if (state.waitTimedOut) R.string.lava_not_confirmed else R.string.checkout_pending_title
             else -> R.string.sub_pro_rejected_title
         }), color = com.pomp.hskai.core.design.ProColors.Ink, fontSize = 24.sp,
             lineHeight = 30.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
         Text(stringResource(when (state.status) {
             "paid" -> R.string.sub_pro_approved_body
-            "pending", "" -> R.string.lava_pending
+            "pending", "" -> if (state.waitTimedOut) R.string.lava_wait_timeout else R.string.lava_pending
             else -> R.string.lava_failed
         }),
             color = com.pomp.hskai.core.design.ProColors.Muted, textAlign = TextAlign.Center)
-        if (state.busy) CircularProgressIndicator(Modifier.size(24.dp),
+        if (state.busy && !state.waitTimedOut) CircularProgressIndicator(Modifier.size(24.dp),
             color = com.pomp.hskai.core.design.ProColors.Cta, strokeWidth = 2.dp)
     }
 }

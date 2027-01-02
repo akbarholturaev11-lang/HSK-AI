@@ -61,6 +61,13 @@ function fileDataUrl(file) {
   });
 }
 
+// Course access also includes trials and bonuses. Only confirmed billing state
+// can be compared to an actual subscription result.
+function billingPaid(user) {
+  const state = String(user?.access_state || "").toLowerCase();
+  return state ? ["paid", "pro_active"].includes(state) : Boolean(user?.is_paid);
+}
+
 export class DesktopSubscriptionController {
   constructor({
     host,
@@ -91,6 +98,15 @@ export class DesktopSubscriptionController {
     this.quoting = false;
     this.submitting = false;
     this.errorCode = "";
+    this.sessionGeneration = 0;
+    this.contextGeneration = 0;
+    this.selectionGeneration = 0;
+    this.screenshotGeneration = 0;
+    this.overviewFresh = false;
+    this.overviewRequest = null;
+    this.submitRequest = null;
+    this.entered = false;
+    this.lastUserPaid = false;
   }
 
   setLanguage(language) {
@@ -98,11 +114,47 @@ export class DesktopSubscriptionController {
     if (this.host?.isConnected) this.render();
   }
 
-  setUser(user) {
+  // Bootstrapping and logout are explicit session boundaries. The native
+  // bridge does not expose a canonical user ID to this webview; names are not IDs.
+  setUser(user, { newSession = false } = {}) {
+    if (newSession || Boolean(user) !== Boolean(this.user)) {
+      this.sessionGeneration++;
+      this.submitRequest = null;
+      this.submitting = false;
+      this.entered = false;
+      this.mode = "subscription";
+      this.plan = "1_month";
+      this.method = "visa";
+      this.country = "tj";
+      this.invalidateContext();
+      this.host?.replaceChildren();
+    } else if (user && billingPaid(user) !== this.lastUserPaid &&
+        this.overview && billingPaid(user) !== Boolean(this.overview.access?.is_paid) && !this.submitting) {
+      // The lightweight account sync found a real entitlement change elsewhere.
+      this.invalidateContext();
+    }
     this.user = user || null;
+    this.lastUserPaid = billingPaid(user);
+  }
+
+  deactivate() {
+    this.entered = false;
+    this.host = null;
+  }
+
+  invalidateContext() {
+    this.contextGeneration++;
+    this.overviewRequest = null;
+    this.overview = null;
+    this.overviewFresh = false;
+    this.loading = false;
+    this.resetCheckout();
   }
 
   resetCheckout() {
+    this.selectionGeneration++;
+    this.screenshotGeneration++;
+    this.quoting = false;
     this.quote = null;
     this.screenshotDataUrl = "";
     this.screenshotName = "";
@@ -116,41 +168,72 @@ export class DesktopSubscriptionController {
     if (!plans.includes(this.plan)) this.plan = plans[0] || "1_month";
   }
 
+  canCheckout() {
+    return Boolean(
+      this.user && this.overviewFresh && !this.loading && this.overview &&
+      !this.overview?.access?.is_paid && this.overview?.access?.state !== "blocked" &&
+      !this.overview.pending_payment && this.overview.checkout_allowed !== false &&
+      !this.overview.read_only_reason &&
+      availablePlans(this.overview, this.method).includes(this.plan)
+    );
+  }
+
   async open({ refresh = false, mode = "subscription" } = {}) {
     const nextMode = mode === "hsk30_unlock" ? "hsk30_unlock" : "subscription";
-    if (this.mode !== nextMode) {
+    const entering = !this.entered;
+    this.entered = true;
+    const modeChanged = this.mode !== nextMode;
+    if (modeChanged) {
       this.mode = nextMode;
-      this.overview = null;
       this.plan = nextMode === "hsk30_unlock" ? "hsk30_unlock" : "1_month";
-      this.resetCheckout();
+      this.invalidateContext();
     }
-    if (!this.overview || refresh) await this.refresh();
-    else this.render();
+    if (this.user && !this.submitting && (entering || modeChanged || refresh || (!this.overview && !this.errorCode))) {
+      await this.refresh();
+    } else this.render();
   }
 
   async refresh() {
-    if (this.loading || this.submitting) return;
-    this.loading = true;
-    this.errorCode = "";
-    this.render();
-    try {
-      const previousPaid = Boolean(this.overview?.access?.is_paid);
-      const result = await this.bridge.subscriptionOverview(this.mode);
-      if (!result || result.ok !== true || !result.access) {
-        throw new Error("desktop_subscription_payload_invalid");
-      }
-      this.overview = result;
-      this.ensureSelection();
-      if (Boolean(result.access.is_paid) !== previousPaid) {
-        this.onAccessChanged?.(result.access);
-      }
-    } catch (error) {
-      if (this.isSessionError(error)) return;
-      this.errorCode = error?.code || error?.message || "desktop_subscription_unavailable";
-    } finally {
-      this.loading = false;
+    if (!this.user || this.submitting) return;
+    // Join one real opening for this session/mode. Rerender is not an entry.
+    if (this.overviewRequest) {
       this.render();
+      return this.overviewRequest.promise;
     }
+    const request = { context: this.contextGeneration, mode: this.mode };
+    this.overviewRequest = request;
+    const current = () => this.overviewRequest === request && this.contextGeneration === request.context;
+    const previousPaid = this.overview ? Boolean(this.overview.access?.is_paid) : billingPaid(this.user);
+    this.overviewFresh = false;
+    this.resetCheckout();
+    this.loading = true;
+    this.render();
+    request.promise = (async () => {
+      try {
+        const result = await this.bridge.subscriptionOverview(request.mode);
+        if (!current()) return;
+        if (!result || result.ok !== true || !result.access || result.mode !== request.mode) {
+          throw new Error("desktop_subscription_payload_invalid");
+        }
+        this.overview = result;
+        this.overviewFresh = true;
+        this.ensureSelection();
+        if (Boolean(result.access.is_paid) !== previousPaid) {
+          this.onAccessChanged?.(result.access);
+        }
+      } catch (error) {
+        if (!current() || this.isSessionError(error)) return;
+        this.overview = null;
+        this.errorCode = error?.code || error?.message || "desktop_subscription_unavailable";
+      } finally {
+        if (current()) {
+          this.overviewRequest = null;
+          this.loading = false;
+          this.render();
+        }
+      }
+    })();
+    return request.promise;
   }
 
   isSessionError(error) {
@@ -159,71 +242,93 @@ export class DesktopSubscriptionController {
   }
 
   choosePlan(plan) {
-    if (!availablePlans(this.overview, this.method).includes(plan)) return;
+    if (this.loading || this.submitting || plan === this.plan ||
+        !availablePlans(this.overview, this.method).includes(plan)) return;
     this.plan = plan;
     this.resetCheckout();
     this.render();
   }
 
   chooseMethod(method) {
-    if (!availableMethods(this.overview).includes(method)) return;
+    if (this.loading || this.submitting || method === this.method ||
+        !availableMethods(this.overview).includes(method)) return;
     this.method = method;
     this.ensureSelection();
     this.resetCheckout();
     this.render();
   }
 
+  chooseCountry(country) {
+    if (this.loading || this.submitting || this.method !== "visa" || country === this.country ||
+        !["tj", "uz", "ru", "other"].includes(country)) return;
+    this.country = country;
+    this.resetCheckout();
+    this.render();
+  }
+
   async loadQuote() {
-    if (this.quoting || this.submitting || this.overview?.access?.is_paid) return;
+    if (this.quoting || this.submitting || !this.canCheckout()) return;
+    this.resetCheckout();
+    const context = this.contextGeneration, selection = this.selectionGeneration;
+    const plan = this.plan, method = this.method, mode = this.mode;
+    const country = method === "visa" ? this.country : null;
+    const current = () => this.contextGeneration === context && this.selectionGeneration === selection;
     this.quoting = true;
-    this.errorCode = "";
-    this.quote = null;
     this.render();
     try {
-      const result = await this.bridge.subscriptionQuote(
-        this.plan,
-        this.method,
-        this.method === "visa" ? this.country : null,
-      );
-      if (!result || result.ok !== true || !result.quote) {
+      const result = await this.bridge.subscriptionQuote(plan, method, country);
+      if (!current()) return;
+      if (!result || result.ok !== true || !result.quote || result.mode !== mode ||
+          result.quote.plan_type !== plan || result.quote.payment_method !== method ||
+          (result.quote.card_country ?? null) !== country) {
         throw new Error("desktop_subscription_quote_invalid");
       }
       this.quote = result.quote;
     } catch (error) {
-      if (this.isSessionError(error)) return;
+      if (!current() || this.isSessionError(error)) return;
       this.errorCode = error?.code || error?.message || "desktop_subscription_quote_failed";
     } finally {
-      this.quoting = false;
-      this.render();
+      if (current()) {
+        this.quoting = false;
+        this.render();
+      }
     }
   }
 
   async selectScreenshot(file) {
+    if (!this.quote || this.submitting || !this.canCheckout()) return;
+    const generation = ++this.screenshotGeneration;
+    const quote = this.quote;
+    const current = () => generation === this.screenshotGeneration && this.quote === quote;
+    this.screenshotDataUrl = "";
+    this.screenshotName = "";
+    this.render();
     try {
-      this.screenshotDataUrl = await fileDataUrl(file);
+      const data = await fileDataUrl(file);
+      if (!current()) return;
+      this.screenshotDataUrl = data;
       this.screenshotName = String(file.name || this.t("paymentScreenshot"));
       this.errorCode = "";
     } catch (error) {
-      this.screenshotDataUrl = "";
-      this.screenshotName = "";
+      if (!current()) return;
       this.errorCode = error?.message || "desktop_payment_file_invalid";
     }
     this.render();
   }
 
   async submit() {
-    if (
-      this.submitting ||
-      !this.quote ||
-      !this.screenshotDataUrl ||
-      this.overview?.access?.is_paid
-    ) {
-      if (!this.screenshotDataUrl) this.onToast?.(this.t("paymentScreenshotRequired"));
+    if (this.submitting || this.quoting || !this.canCheckout() || !this.quote || !this.screenshotDataUrl) {
+      if (!this.screenshotDataUrl && !this.submitting) this.onToast?.(this.t("paymentScreenshotRequired"));
       return;
     }
+    const request = { session: this.sessionGeneration, context: this.contextGeneration, mode: this.mode };
+    this.submitRequest = request;
+    const current = () => request === this.submitRequest && request.session === this.sessionGeneration;
+    const sameContext = () => current() && request.context === this.contextGeneration;
     this.submitting = true;
     this.errorCode = "";
     this.render();
+    let submitted = false;
     try {
       const result = await this.bridge.subscriptionSubmit(
         this.plan,
@@ -232,22 +337,27 @@ export class DesktopSubscriptionController {
         this.screenshotDataUrl,
         this.overview?.attempt_id || null,
       );
-      if (!result || result.ok !== true || result.status !== "pending") {
+      if (!current()) return;
+      if (!result || result.ok !== true || result.status !== "pending" || result.mode !== request.mode) {
         throw new Error("desktop_subscription_submit_invalid");
       }
-      this.quote = null;
-      this.screenshotDataUrl = "";
-      this.screenshotName = "";
-      this.overview = null;
-      this.submitting = false;
-      await this.refresh();
-      this.onToast?.(this.t("paymentSent"));
+      submitted = true;
+      // Clear the receipt/quote and require verified payment state before
+      // allowing any further action, even if the user switched product tabs.
+      this.invalidateContext();
     } catch (error) {
-      if (this.isSessionError(error)) return;
-      this.errorCode = error?.code || error?.message || "desktop_subscription_submit_failed";
+      if (!current() || this.isSessionError(error)) return;
+      if (sameContext()) this.errorCode = error?.code || error?.message || "desktop_subscription_submit_failed";
     } finally {
-      this.submitting = false;
-      this.render();
+      if (current()) {
+        this.submitRequest = null;
+        this.submitting = false;
+        if ((submitted || request.context !== this.contextGeneration) && this.entered) {
+          await this.refresh();
+        }
+        if (submitted && request.session === this.sessionGeneration) this.onToast?.(this.t("paymentSent"));
+        if (request.session === this.sessionGeneration) this.render();
+      }
     }
   }
 
@@ -256,7 +366,7 @@ export class DesktopSubscriptionController {
     this.host.replaceChildren();
     this.host.dataset.loading = String(this.loading || this.quoting || this.submitting);
 
-    if (this.loading && !this.overview) {
+    if ((this.loading || this.submitting) && !this.overview) {
       const loading = node("section", "subscription-state card-panel");
       loading.append(node("div", "spinner"), node("p", "", this.t("subscriptionLoading")));
       this.host.append(loading);
@@ -338,6 +448,7 @@ export class DesktopSubscriptionController {
     );
     const refresh = node("button", "secondary-button", this.t("subscriptionRefresh"));
     refresh.type = "button";
+    refresh.disabled = this.loading || this.submitting;
     refresh.addEventListener("click", () => this.refresh());
     card.append(seal, copy, refresh);
     return card;
@@ -358,6 +469,7 @@ export class DesktopSubscriptionController {
     );
     const refresh = node("button", "primary-button", this.t("subscriptionRefresh"));
     refresh.type = "button";
+    refresh.disabled = this.loading || this.submitting;
     refresh.addEventListener("click", () => this.refresh());
     card.append(refresh);
     return card;
@@ -380,6 +492,7 @@ export class DesktopSubscriptionController {
       button.type = "button";
       button.dataset.testid = "subscription-plan";
       button.dataset.plan = plan;
+      button.disabled = this.loading || this.submitting || !this.overviewFresh;
       button.classList.toggle("is-active", plan === this.plan);
       button.classList.toggle("current", plan === this.plan);
       if (plan === "hsk30_unlock") button.classList.add("featured");
@@ -415,6 +528,7 @@ export class DesktopSubscriptionController {
       button.type = "button";
       button.dataset.testid = "payment-method";
       button.dataset.method = method;
+      button.disabled = this.loading || this.submitting || !this.overviewFresh;
       button.classList.toggle("is-active", method === this.method);
       button.textContent = this.t(`method_${method}`);
       button.addEventListener("click", () => this.chooseMethod(method));
@@ -430,7 +544,7 @@ export class DesktopSubscriptionController {
       this.quoting ? this.t("subscriptionQuoteLoading") : this.t("subscriptionContinue"),
     );
     quoteButton.type = "button";
-    quoteButton.disabled = this.quoting || this.submitting;
+    quoteButton.disabled = this.quoting || this.submitting || !this.canCheckout();
     quoteButton.addEventListener("click", () => this.loadQuote());
     chooser.append(quoteButton);
 
@@ -447,11 +561,8 @@ export class DesktopSubscriptionController {
       const button = node("button", "payment-country", this.t(`country_${country}`));
       button.type = "button";
       button.classList.toggle("is-active", this.country === country);
-      button.addEventListener("click", () => {
-        this.country = country;
-        this.resetCheckout();
-        this.render();
-      });
+      button.disabled = this.loading || this.submitting || !this.overviewFresh;
+      button.addEventListener("click", () => this.chooseCountry(country));
       choices.append(button);
     });
     wrap.append(choices);
@@ -529,6 +640,7 @@ export class DesktopSubscriptionController {
     input.id = "payment-screenshot";
     input.type = "file";
     input.accept = "image/jpeg,image/png,image/webp";
+    input.disabled = this.submitting || !this.canCheckout();
     input.addEventListener("change", () => this.selectScreenshot(input.files?.[0]));
     upload.append(input);
     card.append(upload);
@@ -541,7 +653,7 @@ export class DesktopSubscriptionController {
     );
     submit.id = "payment-submit";
     submit.type = "button";
-    submit.disabled = this.submitting || !this.screenshotDataUrl;
+    submit.disabled = this.submitting || !this.canCheckout() || !this.screenshotDataUrl;
     submit.addEventListener("click", () => this.submit());
     const status = node("p", "payment-status muted");
     status.id = "payment-status";

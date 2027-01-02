@@ -6,7 +6,7 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
   <script defer src="/course_v3_data/hsk-diagnostics.js?v=20261223-4749860c54ef"></script>
-<script src="/assets/telegram-web-app.js?v=20261019-1"></script><script src="/course_v3_data/hsk-course-i18n.js?v=20261227-7843e8a0cb75"></script><script src="/course_v3_data/hsk-miniapp-i18n.js?v=20261021-f1bc6deecc67"></script>
+<script src="/assets/telegram-web-app.js?v=20261019-1"></script><script src="/course_v3_data/hsk-course-i18n.js?v=20261227-7843e8a0cb75"></script><script src="/course_v3_data/hsk-miniapp-i18n.js?v=20261021-a93f4ab39857"></script>
 <link rel="stylesheet" href="/course_v3_data/design-tokens.css?v=20261005">
 <script src="/course_v3_data/hsk-subscription-presentation.js?v=20261128-fb4f323eb5f7"></script>
 <title>HSK AI Pro</title>
@@ -291,6 +291,8 @@ html.hsk-pwa-browser body.pwa-qr-preview #supportSheet{z-index:32}
     <strong id="lavaManageTitle"></strong>
     <span id="lavaManageText"></span>
     <button type="button" id="lavaCancelBtn" hidden></button>
+    <button type="button" id="lavaManageRetryBtn" hidden></button>
+    <button type="button" id="lavaManageSupportBtn" hidden></button>
   </div>
 
   <section class="screen" data-screen="card">
@@ -1232,7 +1234,8 @@ const state={
   lavaEmail:"",
   lavaCheckout:null,
   lavaStatus:"",
-  lavaPaidUntil:""
+  lavaPaidUntil:"",
+  lavaCancelAmbiguous:false
 };
 
 function $(selector){return document.querySelector(selector)}
@@ -1451,7 +1454,7 @@ function openLavaPayment(){
   window.open(url,"_blank","noopener");
 }
 async function startLavaPayment(prefilledEmail){
-  if(state.busy||!lavaPlanInfo()||lavaInfo()?.blocked_reason)return;
+  if(state.busy||lavaManagementBlocked()||!lavaPlanInfo()||lavaInfo()?.blocked_reason)return;
   const input=$("#lavaEmail");
   const email=String(prefilledEmail||input.value||"").trim();
   if(email.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)){toast(lavaText("emailInvalid"));input.focus();return}
@@ -1538,36 +1541,67 @@ function confirmLava(message){
     backButton.focus();
   });
 }
+function lavaActiveCount(){
+  const n=lavaInfo()?.subscription?.active_count;
+  return Number.isSafeInteger(n)&&n>0?n:0;
+}
+function lavaRecoveryNeedsReview(){
+  return lavaInfo()?.subscription?.recovery_needs_review===true;
+}
+function lavaManagementBlocked(){
+  return (lavaActiveCount()>1||state.lavaCancelAmbiguous||lavaRecoveryNeedsReview())&&!state.lavaStatus&&!state.pending&&!state.done&&!state.paymentDecision;
+}
+function canCancelLavaRenewal(){
+  return !state.busy&&!state.preview&&!state.loadError&&!state.remembered&&!state.lavaCancelAmbiguous&&
+    lavaActiveCount()<=1&&!lavaRecoveryNeedsReview()&&Boolean(lavaInfo()?.subscription?.auto_renew);
+}
 async function cancelLavaRenewal(){
-  if(state.busy||state.preview||lavaCancelPromptOpen)return;
+  if(!canCancelLavaRenewal()||lavaCancelPromptOpen)return;
   lavaCancelPromptOpen=true;
   let confirmed=false;
   try{confirmed=await confirmLava(lavaText("cancelConfirm"))}
   finally{lavaCancelPromptOpen=false}
-  if(!confirmed)return;
+  if(!confirmed||!canCancelLavaRenewal())return;
   setBusy(true);
   try{
-    await api(API.lavaCancel,{});
-    toast(lavaText("cancelDone"));
+    const result=await api(API.lavaCancel,{});
+    if(result.status==="active"||Number(result.remaining_active_subscriptions)>0)state.lavaCancelAmbiguous=true;
+    else toast(lavaText("cancelDone"));
   }catch(error){
-    toast(lavaErrorText(error.code)||error.message||tr().error);
+    if(error.code==="multiple_active_subscriptions"||error.code==="checkout_needs_review")state.lavaCancelAmbiguous=true;
+    else toast(lavaErrorText(error.code)||error.message||tr().error);
   }finally{
     setBusy(false);
   }
-  loadOverview();
+  // A second recurring subscription may have activated during confirmation or
+  // provider cancellation. Never retry a cancel, or promise that renewal ended.
+  // Fetch the account's actual current state; until it arrives, cancel stays off.
+  if(state.lavaCancelAmbiguous)state.step=0;
+  await loadOverview();
 }
 function renderLava(text,screen){
   const info=lavaInfo();
   const sub=info?.subscription||null;
-  const manage=$("#lavaManage");
-  const showManage=Boolean(sub&&!state.lavaStatus&&state.step===0&&!state.pending&&!state.done&&!state.paymentDecision);
+  const manage=$("#lavaManage"), count=lavaActiveCount(), blocked=lavaManagementBlocked();
+  const showManage=blocked||Boolean(sub&&!state.lavaStatus&&state.step===0&&!state.pending&&!state.done&&!state.paymentDecision);
   manage.hidden=!showManage;
+  $("#lavaCancelBtn").hidden=!showManage||blocked||!sub?.auto_renew;
+  $("#lavaCancelBtn").disabled=!canCancelLavaRenewal();
+  $("#lavaManageSupportBtn").hidden=!blocked||!state.supportUrl;
+  $("#lavaManageRetryBtn").hidden=!blocked||!(lavaRecoveryNeedsReview()||(state.lavaCancelAmbiguous&&state.loadError));
+  $("#lavaManageRetryBtn").disabled=state.busy;
   if(showManage){
-    const date=lavaDate(sub.pro_until);
-    $("#lavaManageTitle").textContent=PWA_CHECKOUT_HOST?lavaText("paidTitle"):(sub.auto_renew?lavaText("activeTitle"):lavaText("plansTitle"));
-    $("#lavaManageText").textContent=(PWA_CHECKOUT_HOST?lavaText("paidText"):(sub.auto_renew?lavaText("activeText"):lavaText("cancelledText"))).replace("{date}",date);
-    $("#lavaCancelBtn").hidden=!sub.auto_renew;
-    $("#lavaCancelBtn").textContent=lavaText("cancelBtn");
+    if(blocked){
+      $("#lavaManageTitle").textContent=lavaText(count>1?"multipleTitle":"renewalUnknownTitle");
+      $("#lavaManageText").textContent=count>1?lavaText("multipleText").replace("{count}",count):lavaText("renewalUnknownText");
+      $("#lavaManageSupportBtn").textContent=text.supportButton;
+      $("#lavaManageRetryBtn").textContent=lavaText("retry");
+    }else{
+      const date=lavaDate(sub.pro_until);
+      $("#lavaManageTitle").textContent=PWA_CHECKOUT_HOST?lavaText("paidTitle"):(sub.auto_renew?lavaText("activeTitle"):lavaText("plansTitle"));
+      $("#lavaManageText").textContent=(PWA_CHECKOUT_HOST?lavaText("paidText"):(sub.auto_renew?lavaText("activeText"):lavaText("cancelledText"))).replace("{date}",date);
+      $("#lavaCancelBtn").textContent=lavaText("cancelBtn");
+    }
   }
   $("#lavaCardTitle").textContent=lavaText("cardQuestion");
   $("#lavaCardChoices").innerHTML=[["yes","cardYes"],["no","cardNo"]].map(([answer,label])=>
@@ -1885,11 +1919,15 @@ function rememberedOverview(){
   if(!(PWA_CHECKOUT_HOST||TG_CHECKOUT_EMBEDDED)||PARAMS.get("embedded")!=="1"||window.parent===window)return null;
   if(state.mode!=="subscription"||PARAMS.get("method")||state.campaignId||state.feedbackId||PARAMS.get("inline_manual")==="1"||PWA_RESUME_RECEIPT)return null;
   try{
-    const pro=window.parent.HSKPwaInlinePro,kept=pro&&typeof pro.prefetched==="function"?pro.prefetched(state.source):null;
+    const pro=window.parent.HSKPwaInlinePro;
+    if(state.source==="profile_subscription"&&typeof pro?.profilePreview==="function")return pro.profilePreview(window);
+    const kept=pro&&typeof pro.prefetched==="function"?pro.prefetched(state.source):null;
     return kept&&kept.data&&Number.isSafeInteger(Number(kept.owner))?kept:null;
   }catch(_){return null}
 }
+let overviewVisit=0;
 async function loadOverview(){
+  const visit=++overviewVisit;
   state.done=false;
   state.paymentDecision="";
   state.paymentStillPending=false;
@@ -1900,22 +1938,38 @@ async function loadOverview(){
     if(state.preview){
       applyOverview(mockOverview());
     }else{
-      const kept=state.overview?null:rememberedOverview();
-      if(kept)checkoutOwnerId().then(function(owner){
-        if(!state.overviewLoading||state.overview||owner!==Number(kept.owner))return;
-        state.remembered=true;
+      const preview=state.overview?null:rememberedOverview();
+      if(preview)Promise.all([preview,checkoutOwnerId()]).then(function([kept,owner]){
+        if(!kept||!kept.data||visit!==overviewVisit||!state.overviewLoading||state.overview||owner!==Number(kept.owner))return;
+        const before={...state}, region=state.region||savedRegion();
         applyOverview(kept.data);
+        if(state.source==="profile_subscription"){
+          // A partial or stale catalog is not a reason to uncover the frame on
+          // an empty country picker or on another country's speculative price.
+          const screen=currentScreen();
+          const prices=screen==="lavaPlans"?lavaPlans().map(p=>[p.amount,p.currency]):
+            screen==="plans"?availablePlans().map(p=>{const v=planPrice(p);return [v?.final,v?.currency]}):[];
+          if(state.pending||state.offerExpired||lavaInfo()?.subscription||lavaInfo()?.blocked_reason||
+             (region&&state.region!==region)||!prices.length||!prices.every(([a,c])=>c&&Number.isFinite(Number(a))&&Number(a)>0)){
+            Object.assign(state,before);return;
+          }
+        }
+        state.remembered=true;
         state.lang=normalizeLang(kept.data.language||state.lang);
         render();
         document.documentElement.classList.remove("hsk-checkout-pending");
       }).catch(function(){});
       const data=await api(API.overview,{...contextPayload(),supports_lava:true});
+      if(visit!==overviewVisit)return;
       state.remembered=false;
       applyOverview(data);
       state.lang=normalizeLang(data.language||state.lang);
       state.loadError=false;
+      state.lavaCancelAmbiguous=false;
+      if(lavaManagementBlocked())state.step=0;
     }
   }catch(error){
+    if(visit!==overviewVisit)return;
     if(!INIT_DATA&&!PWA_CHECKOUT_HOST){
       state.preview=true;
       applyOverview(mockOverview());
@@ -1926,6 +1980,7 @@ async function loadOverview(){
     }
     toast(state.preview?tr().preview:tr().loadError);
   }finally{
+    if(visit!==overviewVisit)return;
     state.overviewLoading=false;
     setBusy(false);
     render();
@@ -2021,9 +2076,10 @@ function render(){
   $("#status").textContent=statusText;
   $("#status").classList.toggle("show",Boolean(statusText));
   const items=flow();
+  const blockedManagement=lavaManagementBlocked();
   const screen=currentScreen();
-  const finalScreen=state.done||state.pending||Boolean(state.lavaStatus);
-  $$(".screen").forEach(node=>node.classList.toggle("active",node.dataset.screen===screen));
+  const finalScreen=blockedManagement||state.done||state.pending||Boolean(state.lavaStatus);
+  $$(".screen").forEach(node=>node.classList.toggle("active",!blockedManagement&&node.dataset.screen===screen));
   const stepItems=items.filter(item=>item!=="card"),stepOffset=items[0]==="card"?1:0;
   $("#steps").style.gridTemplateColumns=`repeat(${Math.max(1,stepItems.length)},1fr)`;
   $$("#steps i").forEach((node,index)=>{
@@ -2049,7 +2105,7 @@ function render(){
     :'<svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m14 6-6 6 6 6"/></svg>';
   $("#nextBtn").textContent=nextCtaText(text,screen);
   $("#backBtn").classList.toggle("hide",PWA_CHECKOUT_HOST||TG_CHECKOUT_EMBEDDED||state.step===0);
-  $("#nextBtn").disabled=lavaScreen(screen)?(state.busy||(screen==="lavaPlans"&&!lavaPlanInfo())||(!state.preview&&state.loadError)):state.busy||!hasCurrentPrice()||(!state.preview&&state.loadError)||(screen==="country"&&!state.region)||(screen==="pay"&&!state.preview&&!state.quote);
+  $("#nextBtn").disabled=blockedManagement|| (lavaScreen(screen)?(state.busy||(screen==="lavaPlans"&&!lavaPlanInfo())||(!state.preview&&state.loadError)):state.busy||!hasCurrentPrice()||(!state.preview&&state.loadError)||(screen==="country"&&!state.region)||(screen==="pay"&&!state.preview&&!state.quote));
 }
 function nextCtaText(text,screen){
   if(screen==="lavaPay"||(screen==="lavaPlans"&&savedLavaEmail()))return lavaText("payCta")||text.next;
@@ -2688,6 +2744,7 @@ function clearQuote(){
   state.detailHintOpen=false;
 }
 $("#nextBtn").addEventListener("click",()=>{
+  if(lavaManagementBlocked())return;
   const screen=currentScreen();
   if(screen==="lavaPlans"){
     if(!lavaPlanInfo())return;
@@ -2802,6 +2859,8 @@ $("#botReturnBtn").addEventListener("click",()=>{
 });
 $("#reviewSupportBtn").addEventListener("click",openSupportChat);
 $("#lavaCancelBtn").addEventListener("click",cancelLavaRenewal);
+$("#lavaManageSupportBtn").addEventListener("click",openSupportChat);
+$("#lavaManageRetryBtn").addEventListener("click",function(){if(!state.busy)loadOverview()});
 $("#lavaWaitSecondary").addEventListener("click",checkLavaStatus);
 $("#lavaWaitPrimary").addEventListener("click",()=>{
   if(state.lavaStatus==="paid"){returnToCourseFromCheckout();return}

@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, or_, and_
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models.ai_usage import AIUsageBudget
@@ -60,6 +60,7 @@ class ApplyOutcome:
     review_reason: str | None = None
     review_result: object = None  # PaymentReviewResult for post-commit effects
     kind: str | None = None
+    recovery_double_paid: bool = False
 
 
 @dataclass
@@ -204,6 +205,7 @@ async def apply_completed(session_factory, info: LavaInvoiceInfo) -> ApplyOutcom
                 granted_until = _utc(user.end_date)
                 now = _now()
                 row.status = "paid"
+                row.provider_failed_at = None
                 if row.source == "pwa" and row.kind != "renewal" and row.pwa_inline_attempt_id:
                     # Written in the same verified-grant transaction. No UI
                     # redirect, screenshot, or pending state can count as paid.
@@ -264,9 +266,28 @@ async def apply_completed(session_factory, info: LavaInvoiceInfo) -> ApplyOutcom
                         parent.review_reason = None
                 elif info.invoice_type == "SUBSCRIPTION_FIRST_INVOICE":
                     row.subscription_status = "active"
+                recovery_double_paid = False
+                if row.kind == "first":
+                    related = await session.scalar(select(LavaInvoice.id).where(
+                        LavaInvoice.user_id == owner_id,
+                        LavaInvoice.status.in_(GRANTED_STATUSES),
+                        or_(LavaInvoice.id == row.recovery_parent_id,
+                            LavaInvoice.recovery_parent_id == row.id,
+                            and_(LavaInvoice.android_reconcile_requested_at.is_not(None),
+                                 LavaInvoice.android_reconcile_requested_at == row.android_reconcile_requested_at)
+                            if row.android_reconcile_requested_at is not None else False),
+                        LavaInvoice.id != row.id,
+                    ).limit(1))
+                    recovery_double_paid = related is not None
+                    if recovery_double_paid and row.review_reason is None:
+                        # Do not cancel a real subscription or undo access.
+                        # Keep an explicit support-visible marker for duplicate
+                        # recurring contracts; preserve existing amount review.
+                        row.review_reason = "recovery_double_paid"
                 outcome = ApplyOutcome(
                     "applied", invoice_id=invoice_id, payment_id=payment.id, user_id=owner_id,
                     review_reason=row.review_reason, review_result=result, kind=kind,
+                    recovery_double_paid=recovery_double_paid,
                 )
         except PaymentReviewError as exc:
             logger.error("lava.top activation failed for invoice %s: %s", invoice_id, exc)
@@ -280,15 +301,32 @@ async def apply_completed(session_factory, info: LavaInvoiceInfo) -> ApplyOutcom
     return outcome
 
 
-async def mark_failed(session_factory, contract_id: str) -> int | None:
+async def mark_provider_completed(session_factory, contract_id: str) -> None:
+    """Persist paid evidence on known first invoice before grant validation."""
+    async with session_factory() as session, session.begin():
+        row = await _invoice_by_contract(session, contract_id)
+        if row is None or row.kind != "first":
+            return
+        row = await _lock_invoice(session, row.id)
+        if row.provider_completed_at is None:
+            row.provider_completed_at = _now()
+        row.provider_failed_at = None
+
+
+async def mark_failed(session_factory, contract_id: str, *, android_recovery: bool = False) -> int | None:
     async with session_factory() as session, session.begin():
         row = await _invoice_by_contract(session, contract_id)
         if row is None:
             return None
         row = await _lock_invoice(session, row.id)
-        if row.status == "created":
-            row.status = "failed"
-            row.last_checked_at = _now()
+        if row.status in APPLICABLE_STATUSES and row.provider_completed_at is None:
+            now = _now()
+            if row.status == "created" or (row.kind == "first" and (row.source == "android" or android_recovery)):
+                row.status = "failed"
+                row.last_checked_at = now
+            if row.kind == "first":
+                # Preserve actual review_reason and all admin reporting.
+                row.provider_failed_at = now
         return row.id
 
 
@@ -315,29 +353,112 @@ async def mark_subscription(session_factory, contract_id: str, *, status: str,
         return row, previous
 
 
-async def find_revocation_candidate(session, *, email: str | None, tier_id: str | None,
-                                    currency: str | None, amount: Decimal | None,
-                                    full_refund: bool) -> tuple[LavaInvoice | None, str | None]:
-    """Refund/chargeback payloads have no contract id: match only our own
-    invoice data (buyer email we stored, offer id, currency, amount)."""
-    email = normalize_email(email)
-    if email is None or currency is None or amount is None:
-        return None, "refund_unmatched"
-    query = select(LavaInvoice).where(
-        LavaInvoice.status == "paid", LavaInvoice.buyer_email == email,
-        LavaInvoice.currency == currency, LavaInvoice.user_id.is_not(None),
+def _revocation_recovery_member_clause():
+    """Scope ambiguity protection to actual recovery/observed first groups.
+
+    Renews inherit membership only through the stored, provider-verified
+    parent contract. No webhook caller can nominate a candidate by guess.
+    """
+    originals = select(LavaInvoice.recovery_parent_id).where(
+        LavaInvoice.recovery_parent_id.is_not(None)).correlate(None)
+    first_member = and_(
+        LavaInvoice.kind == "first",
+        or_(LavaInvoice.recovery_parent_id.is_not(None),
+            LavaInvoice.id.in_(originals),
+            LavaInvoice.android_reconcile_requested_at.is_not(None)),
+    )
+    parent_contracts = select(LavaInvoice.contract_id).where(first_member).correlate(None)
+    return or_(first_member, and_(LavaInvoice.kind == "renewal",
+                                  LavaInvoice.parent_contract_id.in_(parent_contracts)))
+
+
+async def _related_completed_ungranted_match(session, candidate: LavaInvoice, *,
+                                              email: str, tier_id: str | None) -> bool:
+    """A verified other charge in this exact recovery group needs review.
+
+    A completed-but-ungranted row has no trustworthy paid_amount/currency
+    receipt persisted by activation. Its expected catalog price is NOT proof
+    of the actual charge. If email and known selected tier cannot distinguish
+    the grouped charges, fail closed rather than revoking the granted one.
+    Never return the ungranted row as a revocation target.
+    """
+    first = candidate
+    if candidate.kind == "renewal" and candidate.parent_contract_id:
+        first = await _invoice_by_contract(session, candidate.parent_contract_id)
+    if first is None or first.kind != "first" or first.user_id != candidate.user_id:
+        return False
+    related = [LavaInvoice.recovery_parent_id == first.id]
+    if first.recovery_parent_id is not None:
+        related.append(LavaInvoice.id == first.recovery_parent_id)
+    if first.android_reconcile_requested_at is not None:
+        related.append(LavaInvoice.android_reconcile_requested_at == first.android_reconcile_requested_at)
+    if candidate.kind == "renewal" and (
+            first.recovery_parent_id is not None or first.android_reconcile_requested_at is not None
+            or await session.scalar(select(LavaInvoice.id).where(
+                LavaInvoice.user_id == candidate.user_id, LavaInvoice.recovery_parent_id == first.id).limit(1))):
+        # The renewal's own parent first charge is also a distinct charge
+        # when it never activated, but only in an actual recovery group.
+        related.append(LavaInvoice.id == first.id)
+    query = select(LavaInvoice.id).where(
+        LavaInvoice.user_id == candidate.user_id,
+        LavaInvoice.id != candidate.id,
+        LavaInvoice.kind == "first",
+        or_(*related),
+        LavaInvoice.status.in_(APPLICABLE_STATUSES),
+        LavaInvoice.provider_completed_at.is_not(None),
+        LavaInvoice.payment_id.is_(None),
+        LavaInvoice.buyer_email == email,
     )
     if tier_id:
         query = query.where(LavaInvoice.offer_id == tier_id.lower())
-    rows = list((await session.execute(query.order_by(LavaInvoice.paid_at.desc(), LavaInvoice.id.desc())
-                                       .limit(20))).scalars())
-    if full_refund:
-        rows = [row for row in rows if amounts_equal(row.paid_amount, amount)]
-    else:
-        rows = [row for row in rows if row.paid_amount is not None and amount <= row.paid_amount]
-    if not rows:
+    return bool(await session.scalar(query.limit(1)))
+
+
+async def find_revocation_candidate(session, *, email: str | None, tier_id: str | None,
+                                    currency: str | None, amount: Decimal | None,
+                                    full_refund: bool) -> tuple[LavaInvoice | None, str | None]:
+    """Refund/chargeback payloads have no trusted contract id.
+
+    Preserve the existing monetary matching and ordinary legacy behavior,
+    but never guess a contract among indistinguishable actual recovery
+    payments. Filter the amount in SQL before limiting; a relevant older
+    match beyond the previous 20-row window must still trigger review.
+    """
+    email = normalize_email(email)
+    from app.services.lava.terms import money
+    amount = money(amount)
+    if email is None or currency is None or amount is None:
         return None, "refund_unmatched"
-    return rows[0], None
+    query = select(LavaInvoice).where(
+        LavaInvoice.status.in_(GRANTED_STATUSES), LavaInvoice.buyer_email == email,
+        LavaInvoice.currency == currency, LavaInvoice.user_id.is_not(None),
+        LavaInvoice.paid_amount.is_not(None),
+    )
+    if tier_id:
+        query = query.where(LavaInvoice.offer_id == tier_id.lower())
+    if full_refund:
+        # paid_amount is stored at the same two-decimal precision as money().
+        # The historical amounts_equal tolerance is one cent inclusive.
+        query = query.where(LavaInvoice.paid_amount.between(
+            max(Decimal(0), amount-Decimal("0.01")), amount+Decimal("0.01")))
+    else:
+        query = query.where(LavaInvoice.paid_amount >= amount)
+    # Keep legacy automatic selection restricted to status=paid. A restored
+    # chargeback is nevertheless a granted monetary match for ambiguity
+    # detection; it must not make another related paid row appear unique.
+    candidate = (await session.execute(query.where(LavaInvoice.status == "paid")
+        .order_by(LavaInvoice.paid_at.desc(), LavaInvoice.id.desc()).limit(1))).scalar_one_or_none()
+    if candidate is None:
+        return None, "refund_unmatched"
+    matching_ids = list((await session.execute(query.with_only_columns(LavaInvoice.id).limit(2))).scalars())
+    if len(matching_ids) > 1:
+        related = await session.scalar(query.with_only_columns(LavaInvoice.id).where(
+            _revocation_recovery_member_clause()).limit(1))
+        if related is not None:
+            return None, "refund_ambiguous"
+    if await _related_completed_ungranted_match(session, candidate, email=email, tier_id=tier_id):
+        return None, "refund_ambiguous"
+    return candidate, None
 
 
 async def _expire_payment_budgets(session, payment_id: int) -> None:
@@ -349,7 +470,8 @@ async def _expire_payment_budgets(session, payment_id: int) -> None:
         await service.expire_budget(budget)
 
 
-async def revoke_invoice(session_factory, invoice_id: int, *, kind: str) -> RevokeOutcome:
+async def revoke_invoice(session_factory, invoice_id: int, *, kind: str,
+                         revocation_match: dict | None = None) -> RevokeOutcome:
     """Remove exactly the days one verified lava payment granted."""
     assert kind in {"refund", "chargeback"}
     async with session_factory() as session:
@@ -360,6 +482,14 @@ async def revoke_invoice(session_factory, invoice_id: int, *, kind: str) -> Revo
             return RevokeOutcome("needs_review", invoice_id=invoice_id, review_reason="refund_unmatched")
         async with session.begin():
             user = await UserRepository(session).get_by_user_id(owner_id, lock=True)
+            # A second related payment may have settled between the initial
+            # lookup and acquiring this canonical lock. All same-owner
+            # grants serialize here. Recheck the exact event predicate before
+            # removing any access, budget, or financial ledger entry.
+            if revocation_match is not None:
+                _, reason = await find_revocation_candidate(session, **revocation_match)
+                if reason == "refund_ambiguous":
+                    return RevokeOutcome("needs_review", review_reason=reason)
             row = await _lock_invoice(session, invoice_id)
             if row is None or row.status not in GRANTED_STATUSES or row.payment_id is None:
                 return RevokeOutcome("duplicate", invoice_id=invoice_id)

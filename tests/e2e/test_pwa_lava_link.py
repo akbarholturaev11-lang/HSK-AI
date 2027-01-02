@@ -9,6 +9,10 @@ from urllib.parse import urlsplit
 
 import pytest
 
+from tests.e2e.test_pwa_installed_trial import browser  # noqa: F401
+from tests.e2e.test_pwa_pro_sheet import ProPage
+from tests.e2e.test_miniapp_pro_checkout_layer import TelegramLayer, TELEGRAM_SDK
+
 playwright = pytest.importorskip("playwright.sync_api")
 STATIC = Path(__file__).resolve().parents[2] / "app/static"
 ORIGIN = "https://hsk-lava-link-qa.invalid"
@@ -284,3 +288,231 @@ def test_lava_cancellation_dialog_is_localized_keyboard_safe_and_single_flight(l
         context.close()
         browser.close()
 
+
+
+SUPPORT_URL = "https://t.me/hsk_support_qa"
+CATALOG_ROOT = STATIC.parents[1] / "localization/ui"
+
+
+def recurring_copy(language):
+    return json.loads((CATALOG_ROOT / language / "miniapp.json").read_text())["messages"]
+
+
+def active_overview(language, count, *, include_count=True):
+    """Owner-visible state after the provider activated both linked contracts."""
+    data = {"ok": True, "language": language, "mode": "subscription", "support_url": SUPPORT_URL,
+            "pending_payment": None, "offer": None, "discount": None, "access": {"is_paid": True},
+            "payment_details": "", "prices": {}, "lava": {
+                "mode": "lava_only", "email": "buyer@example.com", "plans": [],
+                "blocked_reason": "subscription_active",
+                "subscription": {"auto_renew": True, "status": "active", "pro_until": "2027-02-01T00:00:00+00:00"},
+            }}
+    if include_count:
+        data["lava"]["subscription"]["active_count"] = count
+    return data
+
+
+class RecurringPage:
+    def __init__(self, host, language):
+        self.host, self.language = host, language
+        self.count = 1
+        self.include_count = False  # ordinary legacy single contract: no new field
+        self.cancels, self.overviews, self.held, self.writes = [], [], [], []
+        self.race = False
+        self.race_remaining = 2
+        self.race_code = "multiple_active_subscriptions"
+        self.recovery_needs_review = False
+        self.hold_recheck = False
+        self.prefix = "/api/v3/pwa/subscription" if host == "pwa" else "/api/subscription-miniapp"
+        self.url = ORIGIN + ("/iphone-pwa/checkout" if host == "pwa" else "/subscription.html") + "?lang=" + language
+
+    def serve(self, route):
+        path = urlsplit(route.request.url).path
+        if path in ("/iphone-pwa/checkout", "/subscription.html"):
+            return route.fulfill(content_type="text/html", path=str(STATIC / "subscription.html"))
+        if path == "/assets/telegram-web-app.js":
+            return route.fulfill(content_type="application/javascript", body=TELEGRAM_SDK)
+        if path == "/api/v3/pwa-auth/session":
+            return route.fulfill(json={"ok": True, "csrf": "qa-csrf", "user_id": 1})
+        if path.startswith(self.prefix):
+            if self.host == "pwa":
+                assert route.request.headers["x-hsk-pwa-csrf"] == "qa-csrf"
+            else:
+                assert route.request.headers["x-telegram-init-data"] == "query_id=layer-parent"
+            if path.endswith("/overview"):
+                self.overviews.append(route.request.post_data_json)
+                if self.hold_recheck:
+                    self.held.append(route)
+                    return
+                data=active_overview(self.language,self.count,include_count=self.include_count)
+                if self.recovery_needs_review:
+                    data["lava"]["subscription"].update(recovery_needs_review=True,recovery_pending_count=1)
+                return route.fulfill(json=data)
+            if path.endswith("/lava/cancel"):
+                self.cancels.append(route.request.post_data_json)
+                if self.race:
+                    self.count, self.include_count = self.race_remaining, True
+                    self.recovery_needs_review = self.race_code == "checkout_needs_review"
+                    return route.fulfill(status=409, json={"ok": False, "error": self.race_code,
+                                                               "status": "active", "remaining_active_subscriptions": self.count})
+                return route.fulfill(json={"ok": True, "status": "cancelled"})
+            if path.endswith(("/lava/start", "/quote", "/submit")):
+                self.writes.append(path)
+            return route.fulfill(json={"ok": True})
+        if path.startswith("/api/"):
+            return route.fulfill(json={"ok": True})
+        file = STATIC / path.lstrip("/")
+        return route.fulfill(path=str(file), content_type=mimetypes.guess_type(file)[0] or "application/octet-stream") if file.is_file() else route.fulfill(status=404, body="")
+
+    def open(self, browser):
+        context = browser.new_context(viewport={"width": 390, "height": 844}, is_mobile=True, reduced_motion="reduce")
+        page = context.new_page()
+        page.set_default_timeout(12000)
+        page.add_init_script("window.open=function(url){window.__supportOpened=url;}")
+        page.route("**/*", self.serve)
+        page.goto(self.url, wait_until="networkidle")
+        page.locator("#lavaManage").wait_for(state="visible")
+        return page
+
+    def assert_support(self, page):
+        page.locator("#lavaManageSupportBtn").click()
+        if self.host == "pwa":
+            assert page.evaluate("window.__supportOpened") == SUPPORT_URL
+        else:
+            assert ["openTelegramLink", SUPPORT_URL] in page.evaluate("window.__tgCalls")
+
+
+@pytest.mark.parametrize("host", ["pwa", "telegram"])
+@pytest.mark.parametrize("language", ["uz", "ru", "tj"])
+def test_reopened_checkout_shows_both_recurring_subscriptions_and_support(browser, host, language):
+    fixture = RecurringPage(host, language)
+    page = fixture.open(browser)
+    assert page.locator("#lavaCancelBtn").is_visible()
+    # The other linked checkout succeeded while this view was closed. Reopen
+    # on the same account: only the newly verified count should be shown.
+    fixture.count, fixture.include_count = 2, True
+    page.reload(wait_until="networkidle")
+    copy = recurring_copy(language)
+    manage = page.locator("#lavaManage")
+    assert manage.locator("#lavaManageTitle").inner_text() == copy["ui.subscription.lava.multipleTitle"]
+    assert manage.locator("#lavaManageText").inner_text() == copy["ui.subscription.lava.multipleText"].replace("{count}", "2")
+    assert not page.locator("#lavaCancelBtn").is_visible()
+    assert not page.locator(".screen.active,#bottom:visible").count()
+    # Hidden management cannot still call cancel, even through an earlier handler.
+    page.evaluate("cancelLavaRenewal()")
+    fixture.assert_support(page)
+    assert fixture.cancels == [] and fixture.writes == []
+    assert len(fixture.overviews) == 2
+
+
+@pytest.mark.parametrize("host", ["pwa", "telegram"])
+@pytest.mark.parametrize("failed_recheck", [False, True])
+def test_cancel_race_refreshes_real_state_without_success_or_second_cancel(browser, host, failed_recheck):
+    fixture = RecurringPage(host, "ru")
+    page = fixture.open(browser)
+    fixture.race = True
+    fixture.hold_recheck = True
+    page.locator("#lavaCancelBtn").click()
+    if host == "pwa":
+        page.locator("#lavaCancelConfirmBtn").click()
+    page.wait_for_function("state.lavaCancelAmbiguous && state.overviewLoading")
+    assert not page.locator("#lavaCancelBtn").is_visible()
+    assert page.locator("#lavaManageTitle").inner_text() == recurring_copy("ru")["ui.subscription.lava.renewalUnknownTitle"]
+    assert recurring_copy("ru")["ui.subscription.lava.cancelDone"] not in page.locator("#toast").inner_text()
+    for _ in range(100):
+        if fixture.held:
+            break
+        page.wait_for_timeout(20)
+    assert len(fixture.held) == 1
+    fixture.hold_recheck = False
+    held = fixture.held.pop()
+    if failed_recheck:
+        held.fulfill(status=503, json={"ok": False})
+        page.locator("#lavaManageRetryBtn").wait_for(state="visible")
+        assert not page.locator("#lavaCancelBtn").is_visible()
+        page.locator("#lavaManageRetryBtn").click()
+    else:
+        held.fulfill(json=active_overview("ru", 2))
+    page.wait_for_function("!state.overviewLoading && lavaActiveCount()===2")
+    assert page.locator("#lavaManageTitle").inner_text() == recurring_copy("ru")["ui.subscription.lava.multipleTitle"]
+    assert not page.locator("#lavaCancelBtn").is_visible()
+    page.evaluate("cancelLavaRenewal()")
+    fixture.assert_support(page)
+    assert fixture.cancels == [{}] and fixture.writes == []
+    assert len(fixture.overviews) == (3 if failed_recheck else 2)
+
+
+@pytest.mark.parametrize("host", ["pwa", "telegram"])
+def test_cancel_race_partial_cancel_still_shows_verified_active_single_contract(browser, host):
+    fixture=RecurringPage(host,"ru")
+    page=fixture.open(browser)
+    fixture.race=True
+    fixture.race_remaining=1
+    page.locator("#lavaCancelBtn").click()
+    if host=="pwa":
+        page.locator("#lavaCancelConfirmBtn").click()
+    page.wait_for_function("!state.overviewLoading && lavaActiveCount()===1 && !state.lavaCancelAmbiguous")
+    assert page.locator("#lavaCancelBtn").is_visible()
+    assert recurring_copy("ru")["ui.subscription.lava.cancelDone"] not in page.locator("#toast").inner_text()
+    assert fixture.cancels==[{}] and len(fixture.overviews)==2 and fixture.writes==[]
+
+
+@pytest.mark.parametrize("host", ["pwa", "telegram"])
+def test_provider_completed_needs_review_race_keeps_cancel_locked_until_verified(browser, host):
+    fixture=RecurringPage(host,"ru")
+    page=fixture.open(browser)
+    fixture.race=True
+    fixture.race_code="checkout_needs_review"
+    fixture.race_remaining=1
+    page.locator("#lavaCancelBtn").click()
+    if host=="pwa":
+        page.locator("#lavaCancelConfirmBtn").click()
+    page.wait_for_function("!state.overviewLoading && lavaRecoveryNeedsReview()")
+    copy=recurring_copy("ru")
+    assert page.locator("#lavaManageTitle").inner_text()==copy["ui.subscription.lava.renewalUnknownTitle"]
+    assert copy["ui.subscription.lava.cancelDone"] not in page.locator("#toast").inner_text()
+    assert not page.locator("#lavaCancelBtn").is_visible()
+    page.evaluate("cancelLavaRenewal()")
+    fixture.assert_support(page)
+    # Server resolution is required before the sole active contract can be
+    # explicitly cancelled again. A refresh is read-only.
+    fixture.recovery_needs_review=False
+    page.locator("#lavaManageRetryBtn").click()
+    page.wait_for_function("!state.overviewLoading && !lavaRecoveryNeedsReview()")
+    assert page.locator("#lavaCancelBtn").is_visible()
+    assert fixture.cancels==[{}] and fixture.writes==[] and len(fixture.overviews)==3
+
+
+@pytest.mark.parametrize("host", ["pwa", "telegram"])
+@pytest.mark.parametrize("needs_review", [False, True])
+def test_inline_paid_status_reports_all_active_renewals_and_support(browser, host, needs_review):
+    language="ru"
+    data=active_overview(language, 1 if needs_review else 2)
+    if needs_review:
+        data["lava"]["subscription"].update(recovery_needs_review=True,recovery_pending_count=1)
+    if host == "pwa":
+        fixture=ProPage(language)
+        fixture.answer=data
+        page=fixture.open(browser)
+        page.evaluate("window.open=function(url){window.__supportOpened=url;}")
+    else:
+        fixture=TelegramLayer(language)
+        page=fixture.open(browser)
+        page.route("**/api/subscription-miniapp/overview",lambda route: route.fulfill(json=data))
+    page.evaluate("App.openPaywall('lockedLesson')")
+    root=page.locator("#hsk-inline-pro[data-screen=status]")
+    root.wait_for()
+    copy=recurring_copy(language)
+    title=copy["ui.subscription.lava.renewalUnknownTitle" if needs_review else "ui.subscription.lava.multipleTitle"]
+    summary=copy["ui.subscription.lava.renewalUnknownText" if needs_review else "ui.subscription.lava.multipleText"].replace("{count}","2")
+    assert root.locator(".hip-title").inner_text()==title
+    assert summary in root.inner_text()
+    assert not root.locator("button.hip-plan").count()
+    root.locator(".hip-actions .hip-primary").click()
+    support=page.locator("#hsk-inline-pro[data-screen=support]")
+    support.wait_for()
+    support.locator(".hip-actions .hip-primary").click()
+    if host=="pwa":
+        assert page.evaluate("window.__supportOpened")==SUPPORT_URL
+    else:
+        assert ["openTelegramLink",SUPPORT_URL] in page.evaluate("window.__tgCalls")

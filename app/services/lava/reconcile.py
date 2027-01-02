@@ -13,7 +13,7 @@ import os
 import uuid
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, case, or_, select
 
 from app.db.models.lava import LavaInvoice, LavaWebhookEvent
 from app.db.models.user import User
@@ -112,18 +112,51 @@ class LavaReconcileWorker:
 
     async def check_open_invoices(self) -> int:
         now = _now()
-        async with self.runtime.session_factory() as session:
-            rows = list((await session.execute(select(LavaInvoice.id, LavaInvoice.contract_id,
-                                                      LavaInvoice.created_at).where(
-                LavaInvoice.status.in_(("created", "failed")),
+        # Direct first-payment recovery preserves unresolved known contracts,
+        # including a cross-source original that has an explicit successor.
+        # This is an authenticated GET only; local reservation IDs are never
+        # provider-addressable. Provider-confirmed failure retains the old TTL.
+        from app.services.lava.checkout import android_recovery_reconcile_clause
+        keep_live = android_recovery_reconcile_clause()
+        requested_due = and_(
+            keep_live, LavaInvoice.android_reconcile_requested_at.is_not(None),
+            or_(LavaInvoice.last_checked_at.is_(None),
+                LavaInvoice.last_checked_at < LavaInvoice.android_reconcile_requested_at,
+                LavaInvoice.last_checked_at < now - timedelta(days=1)),
+        )
+        eligible = (
+            select(LavaInvoice.id, LavaInvoice.contract_id, LavaInvoice.created_at, keep_live.label("keep_live"))
+            .where(
+                or_(LavaInvoice.status.in_(("created", "failed")),
+                    and_(LavaInvoice.status == "expired", keep_live)),
                 LavaInvoice.kind.in_(("first", "renewal")),
                 ~LavaInvoice.contract_id.like(f"{LOCAL_CONTRACT_PREFIX}%"),
-                or_(LavaInvoice.last_checked_at.is_(None),
-                    LavaInvoice.last_checked_at < now - timedelta(minutes=4)),
-            ).order_by(LavaInvoice.created_at).limit(BATCH))).all())
+                or_(requested_due, LavaInvoice.last_checked_at.is_(None),
+                    and_(LavaInvoice.created_at >= now - OPEN_INVOICE_WINDOW,
+                         LavaInvoice.last_checked_at < now - timedelta(minutes=4)),
+                    and_(LavaInvoice.created_at < now - OPEN_INVOICE_WINDOW,
+                         or_(and_(keep_live, LavaInvoice.last_checked_at < now - timedelta(days=1)),
+                             and_(~keep_live, LavaInvoice.last_checked_at < now - timedelta(minutes=4))))),
+            )
+        )
+        async with self.runtime.session_factory() as session:
+            # Reserve a small slice for owner-requested old collisions so
+            # continuously arriving young invoices cannot starve them;
+            # young/general invoices keep the remaining capacity.
+            marked = list((await session.execute(eligible.where(requested_due)
+                .order_by(LavaInvoice.last_checked_at.asc().nulls_first(),
+                          LavaInvoice.android_reconcile_requested_at, LavaInvoice.id)
+                .limit(min(5, max(1, BATCH // 5))))).all())
+            marked_ids = [row.id for row in marked]
+            general = list((await session.execute(eligible.where(
+                    ~LavaInvoice.id.in_(marked_ids) if marked_ids else True)
+                .order_by(case((LavaInvoice.created_at >= now - OPEN_INVOICE_WINDOW, 0), else_=1),
+                          LavaInvoice.last_checked_at.asc().nulls_first(), LavaInvoice.created_at)
+                .limit(BATCH-len(marked)))).all())
+            rows = marked + general
         checked = 0
-        for invoice_id, contract_id, created_at in rows:
-            if now - _utc(created_at) > OPEN_INVOICE_WINDOW:
+        for invoice_id, contract_id, created_at, recovery in rows:
+            if not recovery and now - _utc(created_at) > OPEN_INVOICE_WINDOW:
                 async with self.runtime.session_factory() as session, session.begin():
                     row = await session.get(LavaInvoice, invoice_id, with_for_update=True)
                     if row is not None and row.status in {"created", "failed"}:
@@ -131,10 +164,15 @@ class LavaReconcileWorker:
                 continue
             async with self.runtime.session_factory() as session, session.begin():
                 row = await session.get(LavaInvoice, invoice_id, with_for_update=True)
-                if row is None or row.status not in {"created", "failed"}:
+                if row is None or row.status not in ({"created", "failed", "expired"} if recovery else {"created", "failed"}):
                     continue
+                if row.android_reconcile_requested_at is not None and row.last_checked_at is not None:
+                    requested_at, previous = _utc(row.android_reconcile_requested_at), _utc(row.last_checked_at)
+                    interval = timedelta(days=1) if now - _utc(row.created_at) > OPEN_INVOICE_WINDOW else timedelta(minutes=4)
+                    if previous >= requested_at and now - previous < interval:
+                        continue
                 row.last_checked_at = now
-            result, _, _ = await events.verify_and_apply(self.runtime, contract_id)
+            result, _, _ = await events.verify_and_apply(self.runtime, contract_id, android_recovery=bool(recovery))
             checked += 1
             if result == "applied":
                 logger.info("lava.top reconcile applied missed invoice %s", invoice_id)

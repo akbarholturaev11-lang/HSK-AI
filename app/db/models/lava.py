@@ -10,7 +10,7 @@ from datetime import datetime, timezone
 from decimal import Decimal
 from typing import Optional
 
-from sqlalchemy import CheckConstraint, DateTime, Index, Integer, Numeric, String, Text
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Index, Integer, Numeric, String, Text
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -62,6 +62,18 @@ class LavaInvoice(Base):
     pwa_inline_source: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     android_inline_attempt_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     android_inline_source: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    # Explicit Direct recovery consent links at most one successor to the
+    # authenticated user's original first checkout. Never a billing identity.
+    recovery_parent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("lava_invoices.id"), unique=True, nullable=True)
+    # Audit only: the exact local reservation failed before any invoice POST.
+    # It is not a live successor and therefore cannot hold the unique slot.
+    recovery_preflight_parent_id: Mapped[Optional[int]] = mapped_column(ForeignKey("lava_invoices.id"), nullable=True)
+    # Authenticated provider failure evidence, unlike local age-based TTL.
+    provider_failed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    provider_completed_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # An authenticated Direct overview requested reconciliation of an old
+    # unresolved ordinary legacy collision. Never a payment/consent fact.
+    android_reconcile_requested_at: Mapped[Optional[datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
     promo_code: Mapped[Optional[str]] = mapped_column(String(36), nullable=True)
     # Server-resolved in-app discount the promo code represents (first
     # contract only); copied to the Payment so referral/feedback/campaign
