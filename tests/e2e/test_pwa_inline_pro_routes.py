@@ -57,7 +57,7 @@ def _serve(route):
         route.fulfill(status=200, body=_markup(path), content_type="text/html; charset=utf-8")
         return
     if path == "/iphone-pwa/checkout":
-        route.fulfill(status=200, body="<html><body>Manual checkout</body></html>",
+        route.fulfill(status=200, body="<html><body>Manual checkout<script>parent.HSKPwaInlinePro.manualReady(window)</script></body></html>",
                       content_type="text/html; charset=utf-8")
         return
     if path == "/api/v3/pwa-auth/session":
@@ -216,6 +216,7 @@ def test_manual_flow_stays_in_same_pwa_modal():
 
 @pytest.mark.parametrize("selected_plan,region", [("1_month","tj"),("3_months","tj"),("1_month","cn")])
 def test_real_manual_checkout_fills_screen_with_stepwise_back_and_bottom_button(selected_plan,region):
+    held_overview=[]
     """Real subscription.html in the PWA iframe, injected like the auth route."""
     inject = "".join(
         '<script src="/course_v3_data/iphone-pwa-inline-pro-bridge.js?v=e2e"></script>'
@@ -236,6 +237,9 @@ def test_real_manual_checkout_fills_screen_with_stepwise_back_and_bottom_button(
             route.fulfill(status=200, json={"ok": True, "csrf": "testcsrf", "user_id": 1})
             return
         if path == "/api/v3/pwa/subscription/overview":
+            if not route.request.post_data_json.get("inline_preview") and not held_overview:
+                held_overview.append(route)
+                return
             overview=_regional_overview()
             overview["prices"].update({key:{"1_month":{"base_amount":66,"final_amount":66,"currency":"CNY"}}
                                        for key in ("alipay","wechat")})
@@ -274,7 +278,18 @@ def test_real_manual_checkout_fills_screen_with_stepwise_back_and_bottom_button(
             page.locator('#hsk-inline-pro .hip-plan[data-plan="3_months"]').click()
         page.locator('#hsk-inline-pro .hip-primary').click()
         frame_el = page.locator("#hsk-inline-pro iframe")
-        frame_el.wait_for()
+        frame_el.wait_for(state="attached")
+        for _ in range(100):
+            if held_overview: break
+            page.wait_for_timeout(20)
+        assert len(held_overview)==1
+        assert frame_el.is_hidden() and page.locator(".hip-manual-cover").is_visible()
+        final=_regional_overview()
+        final["prices"].update({k:{"1_month":{"base_amount":66,"final_amount":66,"currency":"CNY"}}
+                                for k in ("alipay","wechat")})
+        held_overview[0].fulfill(json=final)
+        frame_el.wait_for(state="visible")
+        assert page.locator(".hip-manual-cover").count()==0
         frame = page.frame_locator("#hsk-inline-pro iframe")
         frame.locator('[data-screen="method"].active').wait_for()
         assert not frame.locator('[data-screen="plans"]').is_visible()

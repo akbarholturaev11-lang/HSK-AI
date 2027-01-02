@@ -223,6 +223,46 @@ def test_buying_opens_the_existing_pro_window(course):
     assert host.discounts == [] and host.errors == []
 
 
+@pytest.mark.parametrize("width,lang",[(320,"uz"),(390,"ru"),(430,"tj")])
+def test_price_offer_first_frame_joins_pending_preview_and_never_paints_old_plans(course,width,lang):
+    host=course(offered("price"),lang,width)
+    page=host.page
+    page.set_viewport_size({"width":width,"height":568 if width==320 else 844})
+    pending=[]
+    page.route(re.compile(r".*/(?:subscription-miniapp|pwa/subscription)/overview$"),lambda r:pending.append(r))
+    sheet=host.tap()
+    for _ in range(100):
+        if pending: break
+        page.wait_for_timeout(20)
+    assert len(pending)==1 and pending[0].request.post_data_json["inline_preview"]
+    # Sample the actual click task before any network response or timer.
+    first=sheet.locator(".po-go").evaluate("""btn=>{const start=performance.now();btn.click();
+      const root=document.querySelector("#hsk-inline-pro"), css=getComputedStyle(root);
+      return {dark:root.classList.contains("hip-pricing"),opaque:css.opacity,
+        loading:root.dataset.screen,covered:!document.querySelector("#hsk-pro-offer"),
+        images:root.querySelector(".hip-panda").getBoundingClientRect().width,
+        payDisabled:root.querySelector(".hip-primary").disabled,ms:performance.now()-start}}""")
+    assert first["dark"] and first["opaque"]=="1" and first["loading"]=="loading"
+    assert first["covered"] and first["images"]==0 and first["payDisabled"]
+    root=page.locator("#hsk-inline-pro")
+    page.wait_for_timeout(300)
+    assert len(pending)==1, "the tap must join the verified same-source preview"
+    assert root.locator("button.hip-plan").count()==0
+    from tests.e2e.test_pwa_pro_sheet import overview
+    pending[0].fulfill(json=overview())
+    real=root.locator("button.hip-plan")
+    real.first.wait_for()
+    assert real.first.get_attribute("data-plan")=="12_months"
+    assert root.locator('[data-plan="1_month"]').get_attribute("aria-pressed")=="true"
+    assert len(pending)==1 and not root.locator(".hip-primary").is_disabled()
+    assert root.locator(".hip-actions > .hip-region + .hip-primary").count()==1
+    assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
+    assert root.locator(".hip-actions").bounding_box()["y"]>=0
+    assert host.discounts==[] and host.errors==[]
+    print(f"{host.name} {width}: click-to-shell {first['ms']:.1f}ms; overview=1")
+    shot(host,f"limit-prices-{lang}-{width}")
+
+
 def test_the_practice_card_opens_practice(course):
     host = course(offered("trial"))
     host.tap().locator(".po-practice").click()

@@ -1923,6 +1923,11 @@ async function loadOverview(){
     setBusy(false);
     render();
     document.documentElement.classList.remove("hsk-checkout-pending");
+    // The inline manual frame is covered until the canonical page has painted
+    // the verified method (or its own error), never the default plans markup.
+    if(PARAMS.get("inline_manual")==="1"&&window.parent!==window){
+      try{window.parent.HSKPwaInlinePro?.manualReady?.(window)}catch(_){}
+    }
     resumeRejectedReceipt();
   }
 }

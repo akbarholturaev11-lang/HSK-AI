@@ -281,3 +281,41 @@ def test_course_prefetches_only_at_a_preview_lesson_start_on_profile_and_before_
     # the server sent an offer, its small sheet comes first (pro-conversion-journey).
     assert 'var source=ctx==="pronLimit"?"v3_pronunciation_limit":"v3_locked_lesson";' in source
     assert 'if(ctx!=="pronLimit"&&window.HskProOffer&&HskProOffer.open(ctx)||openLimitPro(source))return;' in source
+
+
+def test_pending_preview_does_not_cross_owner_or_source(browser):
+    fixture=ProPage("ru")
+    page=fixture.open(browser)
+    fixture.hold=True
+    assert page.evaluate("HSKPwaInlinePro.prefetch({source:'v3_locked_lesson'})")
+    page.wait_for_timeout(100)
+    assert len(fixture.held)==1
+    page.evaluate("HSKPwaInlinePro.open({source:'v3_story_limit',fromOffer:true})")
+    page.wait_for_timeout(100)
+    assert len(fixture.held)==2, "sources use distinct overview reads"
+    fixture.release(overview("666.00"))
+    assert page.locator("#hsk-inline-pro button.hip-plan").count()==0
+    page.evaluate("window.PWA_COURSE_USER_ID=912")
+    fixture.release()
+    page.wait_for_function("document.querySelector('#hsk-inline-pro').hidden")
+    assert page.evaluate("HSKPwaInlinePro.prefetched('v3_locked_lesson')")==None
+
+
+def test_pending_preview_times_out_with_local_retry(browser):
+    fixture=ProPage("ru")
+    page=fixture.open(browser)
+    fixture.hold=True
+    page.clock.install()
+    page.evaluate("HSKPwaInlinePro.prefetch({source:'v3_locked_lesson'})")
+    page.wait_for_timeout(100)
+    page.evaluate("HSKPwaInlinePro.open({source:'v3_locked_lesson',fromOffer:true})")
+    page.wait_for_timeout(100)
+    assert len(fixture.held)==1
+    page.clock.fast_forward(10001)
+    root=page.locator("#hsk-inline-pro")
+    root.get_by_role("button",name="Повторить",exact=True).wait_for()
+    assert not root.locator("button.hip-plan").count()
+    fixture.hold=False
+    root.get_by_role("button",name="Повторить",exact=True).click()
+    root.locator("button.hip-plan").first.wait_for()
+    assert len(fixture.payloads)==2
