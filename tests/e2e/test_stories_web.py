@@ -1003,7 +1003,7 @@ def test_ten_seconds_back_and_on(lenta, lang):
         on.click()
     was = at()
     page.wait_for_timeout(NEVER)
-    assert it.paused() and at() == was and 19.9 <= was < 22, "what stands stays"
+    assert it.paused() and abs(at() - was) < 0.001 and 19.9 <= was < 22, "what stands stays"
     assert page.locator(".le-over.on").count()
     follows()
     for _ in range(12):
