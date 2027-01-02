@@ -180,12 +180,13 @@ class PublishedTests(unittest.TestCase):
         # Even the canary must not expose retired credits; progress IDs 1..19 remain unchanged.
         self.assertEqual([part.n for part in series.parts], list(range(1, 20)))
 
-    def test_the_three_clips_of_the_owner_are_whole_and_separate(self):
+    def test_the_four_clips_of_the_owner_are_whole_and_separate(self):
         """2027-01-02: «each whole, one clip, not cut into parts». The seconds are those of the clips the owner gave."""
         for name, level, seconds, first, last in (
                 ("mama-zuofan", "2", 85.775, "今天妈妈给你们做饭吃。", "那就都吃完，一点都不许剩！"),
                 ("zuoye-mei-xiewan", "2", 125.594, "我作业没写完。", "那你先松开我的手啊！"),
-                ("chidao-yi-miao", "3", 127.034, "送我上学吧！", "老师，下次早点起床。")):
+                ("chidao-yi-miao", "3", 127.034, "送我上学吧！", "老师，下次早点起床。"),
+                ("yao-chidao-le", "2", 78.694, "要迟到了！", "还是这个管用。")):
             series = content.load(content.ROOT / f"{name}.json")
             self.assertEqual((series.levels, len(series.parts), len(series.shown)), ([f"hsk{level}", f"nhsk{level}"], 1, 1))
             part = series.parts[0]
