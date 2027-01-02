@@ -804,9 +804,13 @@ class AndroidLavaCheckoutTests(unittest.IsolatedAsyncioTestCase):
         claim=(await self.post("exit-offer",{"action":"claim"})).json()
         self.assertTrue(claim["accepted"])
         body={"origin":"course_limit","mode":"subscription"}
-        first=(await self.post("overview",body)).json()["provider_entry_id"]
+        initial=(await self.post("overview",body)).json()
+        self.assertIs(initial["supports_provider_entry_refresh"],True)
+        first=initial["provider_entry_id"]
         self.assertIsInstance(first,int)
-        second=(await self.post("overview",{**body,"provider_entry_id":first})).json()["provider_entry_id"]
+        refreshed=(await self.post("overview",{**body,"provider_entry_id":first})).json()
+        self.assertIs(refreshed["supports_provider_entry_refresh"],True)
+        second=refreshed["provider_entry_id"]
         self.assertEqual(first,second)
         async with self.sessions() as db:
             self.assertEqual(1,await db.scalar(select(func.count(SubscriptionEntryEvent.id))))
@@ -884,3 +888,226 @@ class AndroidLavaCheckoutTests(unittest.IsolatedAsyncioTestCase):
                                           headers={"X-Telegram-Init-Data":"signed"})
         self.assertEqual((409,"checkout_needs_review"),(result.status_code,result.json()["error"]))
         self.assertEqual(1,sum(method=="DELETE" for method,_ in self.fake.calls))
+
+    async def _legacy_expired_owner_pair(self, user_id=1):
+        from datetime import datetime,timedelta,timezone
+        from app.services.lava.checkout import LavaCheckoutService
+        service=LavaCheckoutService(self.runtime)
+        rows=[]
+        for source in ("miniapp","pwa"):
+            rows.append(await service.start(self.sessions,user_id=user_id,plan_type="1_month",
+                          email="legacy@example.com",source=source,language="uz"))
+        async with self.sessions() as db:
+            for value in rows:
+                invoice=await db.get(LavaInvoice,value["checkout_id"])
+                invoice.created_at=datetime.now(timezone.utc)-timedelta(days=4)
+                invoice.status="expired"
+                invoice.last_checked_at=datetime.now(timezone.utc)-timedelta(minutes=5)
+            await db.commit()
+        return rows
+
+    async def test_legacy_multi_pending_marks_only_authenticated_owner_then_one_allowed_successor(self):
+        from app.services.lava.reconcile import LavaReconcileWorker
+        first,second=await self._legacy_expired_owner_pair()
+        other=await self._legacy_expired_owner_pair(2)
+        worker=LavaReconcileWorker(self.runtime)
+        self.assertEqual(0,await worker.check_open_invoices())  # old unmarked legacy baseline
+        self.fake.calls.clear()
+        block=(await self.post("overview")).json()["lava"]
+        self.assertEqual(("legacy_payments_under_review",2,False),
+                         (block["blocked_reason"],block["legacy_pending_count"],block["recovery_allowed"]))
+        self.assertFalse(any(path.startswith("/api/v2/invoices/") for _,path in self.fake.calls))
+        async with self.sessions() as db:
+            ours=[await db.get(LavaInvoice,v["checkout_id"]) for v in (first,second)]
+            stamps=[v.android_reconcile_requested_at for v in ours]
+            self.assertIsNotNone(stamps[0]);self.assertEqual(stamps[0],stamps[1])
+            for value in other:
+                self.assertIsNone((await db.get(LavaInvoice,value["checkout_id"])).android_reconcile_requested_at)
+        await self.post("overview")
+        async with self.sessions() as db:
+            self.assertEqual(stamps,[(await db.get(LavaInvoice,v["checkout_id"])).android_reconcile_requested_at for v in (first,second)])
+        body={"plan_type":"12_months","email":"a@b.co","recovery_checkout_id":second["checkout_id"],"confirm_new_payment":True}
+        self.assertEqual(409,(await self.post("start",body)).status_code)
+        self.assertEqual(409,(await self._legacy_start_for_other_source()).status_code)
+        self.assertEqual(4,len(self.fake.invoices))
+        c1=first["payment_url"].rsplit("/",1)[1];c2=second["payment_url"].rsplit("/",1)[1]
+        self.fake.invoices[c1]["status"]="FAILED";self.fake.invoices[c2]["status"]="IN_PROGRESS"
+        async with self.sessions() as db:
+            for value in (first,second):
+                (await db.get(LavaInvoice,value["checkout_id"])).last_checked_at=None
+            await db.commit()
+        self.assertEqual(2,await worker.check_open_invoices())
+        block=(await self.post("overview")).json()["lava"]
+        self.assertEqual((1,True,second["checkout_id"]),(block["legacy_pending_count"],block["recovery_allowed"],block["pending_checkout_id"]))
+        self.assertEqual("pending",(await self.post("status",{"checkout_id":second["checkout_id"]})).json()["status"])
+        self.assertEqual(409,(await self._legacy_start_for_other_source()).status_code)
+        created=await self.post("start",body)
+        self.assertEqual(200,created.status_code,created.text)
+        self.assertEqual(409,(await self.post("start",body)).status_code)
+        self.assertEqual(5,len(self.fake.invoices))
+        async with self.sessions() as db:
+            failed=await db.get(LavaInvoice,first["checkout_id"])
+            self.assertEqual("failed",failed.status);self.assertIsNotNone(failed.provider_failed_at)
+            for value in other:
+                self.assertIsNone((await db.get(LavaInvoice,value["checkout_id"])).android_reconcile_requested_at)
+
+    async def test_marked_legacy_404_stays_pending_both_verified_failed_reopen_normal(self):
+        from datetime import datetime,timedelta,timezone
+        from app.services.lava.reconcile import LavaReconcileWorker
+        rows=await self._legacy_expired_owner_pair()
+        contracts=[v["payment_url"].rsplit("/",1)[1] for v in rows]
+        await self.post("overview")
+        missing=self.fake.invoices.pop(contracts[0])
+        self.fake.invoices[contracts[1]]["status"]="IN_PROGRESS"
+        worker=LavaReconcileWorker(self.runtime)
+        self.assertEqual(2,await worker.check_open_invoices())
+        self.assertEqual(0,await worker.check_open_invoices())  # day cadence, not each tick
+        block=(await self.post("overview")).json()["lava"]
+        self.assertEqual((2,"legacy_payments_under_review"),(block["legacy_pending_count"],block["blocked_reason"]))
+        self.fake.invoices[contracts[0]]=missing
+        for contract in contracts:self.fake.invoices[contract]["status"]="FAILED"
+        async with self.sessions() as db:
+            for value in rows:
+                (await db.get(LavaInvoice,value["checkout_id"])).last_checked_at=datetime.now(timezone.utc)-timedelta(days=2)
+            await db.commit()
+        self.assertEqual(2,await worker.check_open_invoices())
+        block=(await self.post("overview")).json()["lava"]
+        self.assertNotIn("legacy_pending_count",block)
+        self.assertFalse(block["recovery_allowed"])
+        self.assertIsNone(block["pending_checkout_id"])
+        self.assertEqual(200,(await self.post("start",{"plan_type":"1_month","email":"a@b.co"})).status_code)
+        self.assertEqual(3,len(self.fake.invoices))
+
+    async def test_marked_legacy_late_paid_both_preserve_real_access_and_support(self):
+        from app.services.lava.reconcile import LavaReconcileWorker
+        from app.services.lava import events
+        rows=await self._legacy_expired_owner_pair()
+        contracts=[v["payment_url"].rsplit("/",1)[1] for v in rows]
+        await self.post("overview")
+        self.fake.complete(contracts[0])
+        await events.verify_and_apply(self.runtime,contracts[0],android_recovery=True)
+        block=(await self.post("overview")).json()["lava"]
+        self.assertTrue(block["subscription"]["has_paid_access"])
+        self.assertEqual((1,1),(block["subscription"]["active_count"],block["subscription"]["recovery_pending_count"]))
+        self.assertFalse(block["recovery_allowed"])
+        self.fake.complete(contracts[1])
+        await LavaReconcileWorker(self.runtime).check_open_invoices()
+        await self._assert_shared_web_subscription(2,0)
+        self.assertEqual(409,(await self.post("cancel")).status_code)
+        self.assertEqual(2,len(self.fake.invoices))
+        async with self.sessions() as db:
+            invoices=list((await db.execute(select(LavaInvoice))).scalars())
+            self.assertTrue(all(v.payment_id is not None for v in invoices))
+            self.assertEqual(1,sum(v.review_reason=="recovery_double_paid" for v in invoices))
+
+    async def test_requested_legacy_old_reserved_slice_and_fresh_worker_fairness(self):
+        from app.services.lava.checkout import LavaCheckoutService
+        from app.services.lava.reconcile import LavaReconcileWorker
+        rows=await self._legacy_expired_owner_pair()
+        fresh=await LavaCheckoutService(self.runtime).start(self.sessions,user_id=2,plan_type="1_month",
+                  email="fresh@example.com",source="android",language="uz")
+        await self.post("overview")
+        self.fake.calls.clear()
+        with patch("app.services.lava.reconcile.BATCH",2):
+            worker=LavaReconcileWorker(self.runtime)
+            self.assertEqual(2,await worker.check_open_invoices())
+            paths=[path.rsplit("/",1)[1] for method,path in self.fake.calls if path.startswith("/api/v2/invoices/")]
+            self.assertIn(fresh["payment_url"].rsplit("/",1)[1],paths)
+            self.assertEqual(1,len(set(paths)&{v["payment_url"].rsplit("/",1)[1] for v in rows}))
+            self.fake.calls.clear()
+            self.assertEqual(1,await worker.check_open_invoices())
+            self.assertEqual(1,len([path for _,path in self.fake.calls if path.startswith("/api/v2/invoices/")]))
+
+    async def test_legacy_request_preprobe_avoids_owner_write_lock_on_ordinary_and_repeat(self):
+        from app.repositories.user_repo import UserRepository
+        from app.services.lava.checkout import request_legacy_android_reconciliation
+        actual=UserRepository.get_by_user_id
+        locks=[]
+        async def record_lock(repo,user_id,*,lock=False):
+            if lock:locks.append(user_id)
+            return await actual(repo,user_id,lock=lock)
+        with patch.object(UserRepository,"get_by_user_id",new=record_lock):
+            await request_legacy_android_reconciliation(self.sessions,1)
+            self.assertEqual([],locks)
+            rows=await self._legacy_expired_owner_pair()
+            locks.clear()  # actual legacy starts lock their owner
+            await request_legacy_android_reconciliation(self.sessions,1)
+            self.assertEqual([1],locks)
+            await request_legacy_android_reconciliation(self.sessions,1)
+            self.assertEqual([1],locks)
+
+    async def test_marked_legacy_web_status_uses_authenticated_recovery_truth(self):
+        rows=await self._legacy_expired_owner_pair()
+        await self.post("overview")
+        checkout=rows[0]["checkout_id"]
+        response=await self.client.post("/api/subscription-miniapp/lava/status",json={"checkout_id":checkout},
+            headers={"X-Telegram-Init-Data":"signed"})
+        self.assertEqual("pending",response.json()["status"],response.text)
+        from app.services.pwa_auth_service import PwaAuthService
+        async with self.sessions() as db: actor=await db.get(User,1)
+        with patch.object(PwaAuthService,"mutation_actor",new=AsyncMock(return_value=(actor,None))):
+            response=await self.client.post("/api/v3/pwa/subscription/lava/status",json={"checkout_id":checkout},
+                headers={"Origin":"https://hsk.example"})
+        self.assertEqual("pending",response.json()["status"],response.text)
+
+    async def test_mixed_historical_direct_web_collision_marks_both_and_preserves_late_access(self):
+        from datetime import datetime,timedelta,timezone
+        from app.services.lava.checkout import LavaCheckoutService
+        from app.services.lava.reconcile import LavaReconcileWorker
+        from app.services.lava import events
+        service=LavaCheckoutService(self.runtime)
+        # Before this PR, a Direct pending contract followed by ordinary
+        # web could coexist (either legacy surface). Reproduce as known IDs.
+        pairs={}
+        for owner,web in ((1,"pwa"),(2,"miniapp")):
+            first=await service.start(self.sessions,user_id=owner,plan_type="1_month",email="native@example.com",
+                                      source="android",language="uz")
+            second=await service.start(self.sessions,user_id=owner,plan_type="1_month",email="legacy@example.com",
+                                       source=web,language="uz")
+            pairs[owner]=(first,second)
+        async with self.sessions() as db:
+            for values in pairs.values():
+                for value in values:
+                    row=await db.get(LavaInvoice,value["checkout_id"])
+                    row.created_at=datetime.now(timezone.utc)-timedelta(days=4)
+                    row.status="expired"
+            await db.commit()
+        block=(await self.post("overview")).json()["lava"]
+        self.assertEqual(("legacy_payments_under_review",2,False),
+                         (block["blocked_reason"],block["legacy_pending_count"],block["recovery_allowed"]))
+        async with self.sessions() as db:
+            rows=[await db.get(LavaInvoice,v["checkout_id"]) for v in pairs[1]]
+            self.assertIsNotNone(rows[0].android_reconcile_requested_at)
+            self.assertEqual(rows[0].android_reconcile_requested_at,rows[1].android_reconcile_requested_at)
+            self.assertTrue(all(v.android_reconcile_requested_at is None for v in
+                [await db.get(LavaInvoice,value["checkout_id"]) for value in pairs[2]]))
+        self.actor=2
+        block=(await self.post("overview")).json()["lava"]
+        self.assertEqual(2,block["legacy_pending_count"])
+        self.actor=1
+        first,second=pairs[1]
+        contracts=[v["payment_url"].rsplit("/",1)[1] for v in (first,second)]
+        self.fake.complete(contracts[0])
+        await LavaReconcileWorker(self.runtime).check_open_invoices()
+        block=(await self.post("overview")).json()["lava"]
+        self.assertTrue(block["subscription"]["has_paid_access"])
+        self.assertEqual((1,1),(block["subscription"]["active_count"],block["subscription"]["recovery_pending_count"]))
+        self.fake.complete(contracts[1])
+        await events.verify_and_apply(self.runtime,contracts[1],android_recovery=True)
+        await self._assert_shared_web_subscription(2,0)
+        self.assertEqual(409,(await self.post("cancel")).status_code)
+        async with self.sessions() as db:
+            rows=[await db.get(LavaInvoice,v["checkout_id"]) for v in (first,second)]
+            self.assertEqual(1,sum(v.review_reason=="recovery_double_paid" for v in rows))
+            self.assertTrue(all(v.payment_id is not None for v in rows))
+
+    async def test_pure_direct_ordinary_multiple_does_not_enroll_legacy_marker(self):
+        from app.services.lava.checkout import request_legacy_android_reconciliation
+        rows=await self._legacy_expired_owner_pair()
+        async with self.sessions() as db:
+            for value in rows:(await db.get(LavaInvoice,value["checkout_id"])).source="android"
+            await db.commit()
+        await request_legacy_android_reconciliation(self.sessions,1)
+        async with self.sessions() as db:
+            self.assertTrue(all(v.android_reconcile_requested_at is None for v in
+                [await db.get(LavaInvoice,value["checkout_id"]) for value in rows]))

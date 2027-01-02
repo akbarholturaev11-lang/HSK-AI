@@ -21,18 +21,20 @@ def upgrade():
         table.add_column(sa.Column("recovery_preflight_parent_id", sa.Integer(), nullable=True))
         table.add_column(sa.Column("provider_failed_at", sa.DateTime(timezone=True), nullable=True))
         table.add_column(sa.Column("provider_completed_at", sa.DateTime(timezone=True), nullable=True))
+        table.add_column(sa.Column("android_reconcile_requested_at", sa.DateTime(timezone=True), nullable=True))
         table.create_foreign_key("fk_lava_invoices_recovery_parent_id_lava_invoices", "lava_invoices", ["recovery_parent_id"], ["id"])
         table.create_unique_constraint("uq_lava_invoices_recovery_parent_id", ["recovery_parent_id"])
         table.create_foreign_key("fk_lava_invoices_recovery_preflight_parent_id_lava_invoices", "lava_invoices", ["recovery_preflight_parent_id"], ["id"])
 
 def downgrade():
-    if op.get_bind().execute(sa.text("SELECT 1 FROM lava_invoices WHERE recovery_parent_id IS NOT NULL OR recovery_preflight_parent_id IS NOT NULL OR provider_failed_at IS NOT NULL OR provider_completed_at IS NOT NULL LIMIT 1")).first():
+    if op.get_bind().execute(sa.text("SELECT 1 FROM lava_invoices WHERE recovery_parent_id IS NOT NULL OR recovery_preflight_parent_id IS NOT NULL OR provider_failed_at IS NOT NULL OR provider_completed_at IS NOT NULL OR android_reconcile_requested_at IS NOT NULL LIMIT 1")).first():
         raise RuntimeError("Refusing to discard Direct recovery consent and provider terminal evidence")
     with op.batch_alter_table("lava_invoices") as table:
         table.drop_constraint("uq_lava_invoices_recovery_parent_id", type_="unique")
         table.drop_constraint("fk_lava_invoices_recovery_parent_id_lava_invoices", type_="foreignkey")
         table.drop_constraint("fk_lava_invoices_recovery_preflight_parent_id_lava_invoices", type_="foreignkey")
         table.drop_column("recovery_preflight_parent_id")
+        table.drop_column("android_reconcile_requested_at")
         table.drop_column("provider_completed_at")
         table.drop_column("provider_failed_at")
         table.drop_column("recovery_parent_id")

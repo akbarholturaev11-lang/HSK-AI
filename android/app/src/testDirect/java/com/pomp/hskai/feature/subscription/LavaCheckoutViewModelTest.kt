@@ -5,7 +5,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.test.*
+import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.ResponseBody.Companion.toResponseBody
+import kotlinx.serialization.json.Json
 import org.junit.*
 import org.junit.Assert.*
 import retrofit2.Response
@@ -27,6 +29,7 @@ class LavaCheckoutViewModelTest {
         var overviewReads = 0
         val overviewContexts = mutableListOf<LavaContext>()
         var overviewFailure = false
+        var refreshRefusal: Pair<Int, String>? = null
         var lastStart: LavaStart? = null
         var checks = 0
         var claims = 0
@@ -35,6 +38,9 @@ class LavaCheckoutViewModelTest {
         override suspend fun providerOverview(auth: String, body: LavaContext): Response<LavaOverview> {
             overviewReads++
             overviewContexts += body
+            if (body.provider_entry_id != null) refreshRefusal?.let { (status, payload) ->
+                return Response.error(status, payload.toResponseBody("application/json".toMediaType()))
+            }
             return if (overviewFailure) Response.error(503, "{}".toResponseBody()) else Response.success(overview)
         }
         override suspend fun start(auth: String, body: LavaStart): Response<LavaReply> { starts++; lastStart = body; return startReply.await() }
@@ -219,6 +225,13 @@ class LavaCheckoutViewModelTest {
         assertEquals(42, vm.state.value.providerEntryId)
         assertEquals(2, fake.overviewReads)
         assertEquals(listOf(null, null), fake.overviewContexts.map { it.provider_entry_id })
+        vm.load(); runCurrent()
+        // Legacy server issued an entry for manual fallback, not for overview POST reuse.
+        assertNull(fake.overviewContexts.last().provider_entry_id)
+        assertEquals(42, vm.state.value.providerEntryId)
+        fake.overview = fake.overview.copy(supports_provider_entry_refresh = true)
+        vm.load(); runCurrent()
+        assertNull(fake.overviewContexts.last().provider_entry_id)
         vm.load(); runCurrent()
         assertEquals(42, fake.overviewContexts.last().provider_entry_id)
         val fresh = fake.model(); runCurrent()
@@ -673,7 +686,7 @@ class LavaCheckoutViewModelTest {
 
     @Test fun automaticOverviewReloadReusesAcknowledgedEntryButModeChangeAndFreshOwnerDoNot() = runTest(dispatcher) {
         val fake = Fake()
-        fake.overview = fake.overview.copy(provider_entry_id = 42)
+        fake.overview = fake.overview.copy(provider_entry_id = 42, supports_provider_entry_refresh = true)
         val vm = fake.model(); runCurrent()
         vm.load(); runCurrent()
         assertEquals(listOf(null, 42), fake.overviewContexts.map { it.provider_entry_id })
@@ -723,6 +736,76 @@ class LavaCheckoutViewModelTest {
         vm.cancelRenewal(); vm.requestNewPayment(); vm.start(); runCurrent()
         assertEquals(0, fake.cancels)
         assertEquals(0, fake.starts)
+    }
+
+    @Test fun absentCapabilityDecodesFalseAndLegacyOverviewOmitsEntryKeyOnWire() {
+        val json = Json { ignoreUnknownKeys = true; explicitNulls = false }
+        val old = json.decodeFromString(LavaOverview.serializer(),
+            """{"ok":true,"provider_entry_id":42,"pro_analytics_version":1}""")
+        assertEquals(42, old.provider_entry_id)
+        assertFalse(old.supports_provider_entry_refresh)
+        val actualNew = json.decodeFromString(LavaOverview.serializer(),
+            """{"ok":true,"provider_entry_id":42,"supports_provider_entry_refresh":true}""")
+        assertTrue(actualNew.supports_provider_entry_refresh)
+        val request = json.encodeToString(LavaContext.serializer(), LavaContext("subscription", "course_limit"))
+        assertFalse(request.contains("provider_entry_id"))
+        assertTrue(json.encodeToString(LavaContext.serializer(), LavaContext("subscription", "course_limit", 42))
+            .contains("provider_entry_id"))
+    }
+
+    @Test fun rolledBackServerRefusalRetriesOneLegacyOverviewThenRemainsDowngraded() = runTest(dispatcher) {
+        val fake = Fake()
+        fake.overview = fake.overview.copy(provider_entry_id = 42, supports_provider_entry_refresh = true)
+        val vm = fake.model(); runCurrent()
+        fake.overview = fake.overview.copy(provider_entry_id = 43, supports_provider_entry_refresh = false)
+        fake.refreshRefusal = 422 to """{"ok":false,"error":"invalid_request"}"""
+        vm.load(); runCurrent()
+        assertEquals(listOf(null, 42, null), fake.overviewContexts.map { it.provider_entry_id })
+        assertEquals(43, vm.state.value.providerEntryId) // still valid for the existing manual handoff
+        assertFalse(vm.state.value.error)
+        vm.load(); runCurrent()
+        assertEquals(listOf(null, 42, null, null), fake.overviewContexts.map { it.provider_entry_id })
+        assertEquals(0, fake.starts)
+        assertEquals(0, fake.cancels)
+    }
+
+    @Test fun rollbackFailureStillDowngradesAndNeverLoopsOnTheRejectedInput() = runTest(dispatcher) {
+        val fake = Fake()
+        fake.overview = fake.overview.copy(provider_entry_id = 42, supports_provider_entry_refresh = true)
+        val vm = fake.model(); runCurrent()
+        fake.refreshRefusal = 422 to """{"ok":false,"error":"invalid_request"}"""
+        fake.overviewFailure = true
+        vm.load(); runCurrent()
+        assertEquals(listOf(null, 42, null), fake.overviewContexts.map { it.provider_entry_id })
+        assertTrue(vm.state.value.error)
+        fake.overviewFailure = false
+        fake.overview = fake.overview.copy(provider_entry_id = 43, supports_provider_entry_refresh = false)
+        vm.load(); runCurrent()
+        assertEquals(listOf(null, 42, null, null), fake.overviewContexts.map { it.provider_entry_id })
+        assertEquals(43, vm.state.value.providerEntryId)
+    }
+
+    @Test fun acceptedRefreshAndOtherRefusalsNeverTriggerLegacyRetry() = runTest(dispatcher) {
+        for (refusal in listOf(
+            400 to """{"ok":false,"error":"invalid_request"}""",
+            422 to """{"ok":false,"error":"plan_unavailable"}""",
+            422 to """{"ok":true,"error":"invalid_request"}""",
+            422 to """{"ok":false,"error":"invalid_request","unexpected":1}""",
+            503 to """{"ok":false,"error":"invalid_request"}""")) {
+            val fake = Fake()
+            fake.overview = fake.overview.copy(provider_entry_id = 42, supports_provider_entry_refresh = true)
+            val vm = fake.model(); runCurrent()
+            fake.refreshRefusal = refusal
+            vm.load(); runCurrent()
+            assertEquals(listOf(null, 42), fake.overviewContexts.map { it.provider_entry_id })
+            assertTrue(vm.state.value.error)
+        }
+        val accepted = Fake()
+        accepted.overview = accepted.overview.copy(provider_entry_id = 42, supports_provider_entry_refresh = true)
+        val vm = accepted.model(); runCurrent()
+        vm.load(); runCurrent()
+        assertEquals(listOf(null, 42), accepted.overviewContexts.map { it.provider_entry_id })
+        assertFalse(vm.state.value.error)
     }
 
 }

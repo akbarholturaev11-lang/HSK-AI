@@ -9,6 +9,9 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.JsonPrimitive
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.Headers
@@ -36,7 +39,9 @@ data class LavaBlock(val mode: String = "manual_only", val plans: List<LavaPlan>
     val plans_by_currency: Map<String, List<LavaPlan>> = emptyMap(), val recovery_allowed: Boolean = false)
 @Serializable
 data class LavaOverview(val ok: Boolean = false, val lava: LavaBlock? = null, val provider_entry_id: Int? = null,
-    val pro_analytics_version: Int = 0, val recovery_allowed: Boolean = false)
+    val pro_analytics_version: Int = 0, val recovery_allowed: Boolean = false,
+    // Older servers also return provider_entry_id for manual handoff but reject it as overview input.
+    val supports_provider_entry_refresh: Boolean = false)
 @Serializable
 data class LavaReply(val ok: Boolean = false, val checkout_id: Int = 0, val payment_url: String? = null,
     val status: String = "", val pro_until: String? = null, val error: String? = null, val recovery_allowed: Boolean = false)
@@ -70,6 +75,7 @@ class LavaCheckoutRepository(private val api: AndroidLavaApi,
     private val sessionExpired: suspend (Long) -> Unit = {},
 ) {
     private var openingGeneration: Long? = null
+    private var providerEntryRefreshSupported = false
 
     private suspend fun <T : Any> call(block: suspend (String) -> Response<T>): ApiResult<T> {
         val proof = sessionProof
@@ -114,8 +120,46 @@ class LavaCheckoutRepository(private val api: AndroidLavaApi,
     suspend fun canLaunchForOpeningSession(): Boolean =
         if (sessionProof == null) true else openingGeneration?.let { sessionCurrent(it) } == true
 
-    suspend fun providerOverview(mode: String, providerEntryId: Int? = null) =
-        call { api.providerOverview(it, LavaContext(mode, origin, providerEntryId?.takeIf { value -> value > 0 })) }
+    /**
+     * Only an acknowledged capability permits the quiet-refresh input. On a server
+     * rollback, the older strict parser rejects the extra key before recording any
+     * entry. Retry that precise refusal once without the key, never an ambiguous
+     * transport or accepted response, and keep the mount downgraded until advertised again.
+     */
+    suspend fun providerOverview(mode: String, providerEntryId: Int? = null): ApiResult<LavaOverview> {
+        val entry = providerEntryId?.takeIf { providerEntryRefreshSupported && it > 0 }
+        val result = call { bearer ->
+            val response = api.providerOverview(bearer, LavaContext(mode, origin, entry))
+            if (entry != null && isLegacyOverviewRefusal(response)) {
+                providerEntryRefreshSupported = false
+                currentCoroutineContext().ensureActive()
+                if (canLaunchForOpeningSession()) {
+                    response.errorBody()?.close()
+                    api.providerOverview(bearer, LavaContext(mode, origin))
+                } else response
+            } else response
+        }
+        if (result is ApiResult.Success && result.value.ok)
+            providerEntryRefreshSupported = result.value.supports_provider_entry_refresh
+        else if (result is ApiResult.Failure && result.error is ApiError.SessionExpired)
+            providerEntryRefreshSupported = false
+        return result
+    }
+
+    private fun isLegacyOverviewRefusal(response: Response<LavaOverview>): Boolean {
+        if (response.code() != 422) return false
+        val body = response.errorBody() ?: return false
+        val length = body.contentLength()
+        if (length !in 1L..1024L || body.contentType()?.subtype != "json") return false
+        // Peek a small bounded envelope: nonmatching failures remain untouched for
+        // the normal shared API error parser, and no raw payload is logged.
+        return runCatching {
+            val json = Json.parseToJsonElement(body.source().peek().readUtf8(length)) as? JsonObject
+            json != null && json.keys == setOf("ok", "error") &&
+                json["ok"] == JsonPrimitive(false) && json["error"] == JsonPrimitive("invalid_request")
+        }.getOrDefault(false)
+    }
+
     suspend fun start(plan: String, email: String, mode: String, language: String, currency: String? = null,
         telemetry: ProCheckoutTelemetry? = null, recoveryCheckoutId: Int? = null) =
         call { bearer ->

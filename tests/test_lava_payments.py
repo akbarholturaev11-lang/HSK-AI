@@ -576,5 +576,230 @@ class LavaPaymentTests(unittest.IsolatedAsyncioTestCase):
         self.assertTrue(started["payment_url"].startswith("https://pay.lava.top/"))
 
 
+    async def _recovery_paid_pair(self, *, successor_first=False, marked=False, second_plan="1_month"):
+        first=await self._start(source="miniapp")
+        if marked:
+            second=await self._start(source="pwa",plan=second_plan)
+            from app.services.lava.checkout import request_legacy_android_reconciliation
+            await request_legacy_android_reconciliation(self.sessions,1)
+        else:
+            async with self.sessions() as db:
+                (await db.get(LavaInvoice,first["checkout_id"])).created_at=datetime.now(timezone.utc)-timedelta(seconds=130)
+                await db.commit()
+            second=await self.checkout.start(self.sessions,user_id=1,plan_type=second_plan,email="buyer@example.com",
+                source="android",language="uz",recovery_checkout_id=first["checkout_id"],confirm_new_payment=True)
+        contracts=[await self._contract(v["checkout_id"]) for v in (first,second)]
+        order=contracts[::-1] if successor_first else contracts
+        for contract in order:
+            self.fake.complete(contract)
+            await self._ingest(payment_webhook("payment.success",contract,amount=self.fake.invoices[contract]["amount"]))
+        return first,second,contracts
+
+    async def _revocation_snapshot(self):
+        from app.db.models.ai_usage import AIUsageBudget
+        from app.db.models.partner import PartnerCredit
+        async with self.sessions() as db:
+            user=await db.get(User,1)
+            payments=list((await db.execute(select(Payment).where(Payment.user_id==1).order_by(Payment.id))).scalars())
+            invoices=list((await db.execute(select(LavaInvoice).where(LavaInvoice.user_id==1).order_by(LavaInvoice.id))).scalars())
+            budgets=list((await db.execute(select(AIUsageBudget).where(AIUsageBudget.payment_id.in_([p.id for p in payments])))).scalars())
+            portfolio=list((await db.execute(select(PortfolioTransaction.id).where(PortfolioTransaction.payment_id.in_([p.id for p in payments])))).scalars())
+            partner=list((await db.execute(select(PartnerCredit.id).where(PartnerCredit.payment_id.in_([p.id for p in payments])))).scalars())
+            return (user.status,user.end_date,[(p.id,p.payment_status) for p in payments],
+                [(v.id,v.status,v.payment_id,v.revoked_at) for v in invoices],
+                sorted((b.id,b.status) for b in budgets),sorted(portfolio),sorted(partner),
+                list(self.runtime.notifier.notices))
+
+    async def _assert_ambiguous_no_financial_effect(self, raw):
+        before=await self._revocation_snapshot()
+        status,body=await self._ingest(raw)
+        self.assertEqual((200,"needs_review"),(status,body["result"]))
+        self.assertEqual(before,await self._revocation_snapshot())
+        duplicate=await self._ingest(raw)
+        self.assertEqual("duplicate",duplicate[1]["result"])
+        self.assertEqual(before,await self._revocation_snapshot())
+        async with self.sessions() as db:
+            review=(await db.execute(select(LavaWebhookEvent).where(
+                LavaWebhookEvent.error_code=="refund_ambiguous"))).scalar_one()
+            self.assertEqual("needs_review",review.result)
+            self.assertIsNone(review.invoice_id)
+
+    async def test_recovery_equal_paid_refund_ambiguous_original_first(self):
+        await self._recovery_paid_pair()
+        await self._assert_ambiguous_no_financial_effect(refund_webhook())
+
+    async def test_recovery_equal_paid_chargeback_ambiguous_successor_first(self):
+        await self._recovery_paid_pair(successor_first=True)
+        await self._assert_ambiguous_no_financial_effect(refund_webhook(event_type="chargeback.initiated"))
+
+    async def test_observed_legacy_equal_paid_refund_ambiguous(self):
+        await self._recovery_paid_pair(marked=True,successor_first=True)
+        await self._assert_ambiguous_no_financial_effect(refund_webhook())
+
+    async def test_recovery_renewal_parent_membership_and_monetary_filter_before_limit(self):
+        from decimal import Decimal
+        from uuid import uuid4
+        _,_,contracts=await self._recovery_paid_pair(second_plan="3_months")
+        # Matching renewals inherit actual provider-verified first parent
+        # membership; neither first amount matches the refund amount below.
+        for contract in contracts:
+            renewal=self.fake.add_renewal(contract)
+            self.fake.complete(renewal,amount="15.00")
+            await self._ingest(payment_webhook("subscription.recurring.payment.success",renewal,
+                parent=contract,amount="15.00"))
+        async with self.sessions() as db:
+            # More than the historical 20-row cap, all newer but amount
+            # different: they must not hide the two actual monetary matches.
+            db.add_all([LavaInvoice(contract_id=str(uuid4()),kind="first",source="pwa",user_id=2,
+                buyer_email="buyer@example.com",offer_id=OFFER_ID,currency="USD",status="paid",
+                paid_amount=Decimal("99.00"),paid_at=datetime.now(timezone.utc)+timedelta(seconds=n))
+                for n in range(25)])
+            await db.commit()
+        await self._assert_ambiguous_no_financial_effect(refund_webhook(amount="15.00"))
+
+    async def test_recovery_disambiguated_single_amount_refund_preserved(self):
+        first,second,_=await self._recovery_paid_pair(second_plan="3_months")
+        status,body=await self._ingest(refund_webhook(amount="10.00"))
+        self.assertEqual((200,"applied"),(status,body["result"]))
+        async with self.sessions() as db:
+            self.assertEqual("refunded",(await db.get(LavaInvoice,first["checkout_id"])).status)
+            self.assertEqual("paid",(await db.get(LavaInvoice,second["checkout_id"])).status)
+
+    async def test_ambiguous_old_recovery_match_not_hidden_by_two_newer_ordinary_matches(self):
+        await self._recovery_paid_pair()
+        for _ in range(2):
+            # Reserve two ordinary contracts before either grants.
+            if _==0: ordinary=[await self._start(user_id=2,source="pwa"),await self._start(user_id=2,source="miniapp")]
+            contract=await self._contract(ordinary[_]["checkout_id"])
+            self.fake.complete(contract)
+            await self._ingest(payment_webhook("payment.success",contract))
+        await self._assert_ambiguous_no_financial_effect(refund_webhook())
+
+    async def test_recovery_late_second_grant_between_lookup_and_revocation_rechecked(self):
+        first=await self._start(source="miniapp")
+        async with self.sessions() as db:
+            (await db.get(LavaInvoice,first["checkout_id"])).created_at=datetime.now(timezone.utc)-timedelta(seconds=130)
+            await db.commit()
+        second=await self.checkout.start(self.sessions,user_id=1,plan_type="1_month",email="buyer@example.com",
+            source="android",language="uz",recovery_checkout_id=first["checkout_id"],confirm_new_payment=True)
+        first_contract=await self._contract(first["checkout_id"])
+        second_contract=await self._contract(second["checkout_id"])
+        self.fake.complete(first_contract)
+        await self._ingest(payment_webhook("payment.success",first_contract))
+        actual=ledger.revoke_invoice
+        async def settle_then_revoke(*args,**kwargs):
+            self.fake.complete(second_contract)
+            await events.verify_and_apply(self.runtime,second_contract)
+            return await actual(*args,**kwargs)
+        with patch.object(ledger,"revoke_invoice",new=settle_then_revoke):
+            status,body=await self._ingest(refund_webhook())
+        self.assertEqual((200,"needs_review"),(status,body["result"]))
+        async with self.sessions() as db:
+            self.assertEqual(["paid","paid"],[(await db.get(LavaInvoice,v["checkout_id"])).status for v in (first,second)])
+            review=(await db.execute(select(LavaWebhookEvent).where(
+                LavaWebhookEvent.error_code=="refund_ambiguous"))).scalar_one()
+            self.assertIsNone(review.invoice_id)
+        self.assertEqual(["approved","approved"],[p.payment_status for p in await self._payments()])
+
+
+    async def test_untrusted_wrapped_refund_contract_guess_cannot_select_recovery_payment(self):
+        import json
+        _,_,contracts=await self._recovery_paid_pair()
+        raw=json.loads(refund_webhook())
+        # Wrapped refund/chargeback contract has no documented exact invoice
+        # discriminator. A guessed extra field never bypasses review.
+        raw["data"]["contract_id"]=contracts[0]
+        raw["data"]["contractId"]=contracts[0]
+        await self._assert_ambiguous_no_financial_effect(json.dumps(raw).encode())
+
+
+    async def test_recovery_restored_chargeback_remains_monetary_ambiguity_evidence(self):
+        first,_,_=await self._recovery_paid_pair()
+        async with self.sessions() as db:
+            # chargeback_won is a granted payment restored by the existing
+            # owner-confirmed path; it is evidence, not a new refund target.
+            (await db.get(LavaInvoice,first["checkout_id"])).status="chargeback_won"
+            await db.commit()
+        await self._assert_ambiguous_no_financial_effect(refund_webhook())
+
+
+    async def _one_granted_one_ungranted_explicit(self, *, other_email="buyer@example.com", complete=True):
+        first=await self._start(source="miniapp")
+        async with self.sessions() as db:
+            (await db.get(LavaInvoice,first["checkout_id"])).created_at=datetime.now(timezone.utc)-timedelta(seconds=130)
+            await db.commit()
+        second=await self.checkout.start(self.sessions,user_id=1,plan_type="1_month",email=other_email,
+            source="android",language="uz",recovery_checkout_id=first["checkout_id"],confirm_new_payment=True)
+        first_contract=await self._contract(first["checkout_id"])
+        second_contract=await self._contract(second["checkout_id"])
+        self.fake.complete(first_contract)
+        await events.verify_and_apply(self.runtime,first_contract)
+        if complete:
+            # Known provider COMPLETED; local currency discrepancy prevents
+            # creating Payment. Expected catalog currency/amount are not
+            # proof of what was actually charged.
+            self.fake.complete(second_contract,currency="RUB")
+            await events.verify_and_apply(self.runtime,second_contract)
+            async with self.sessions() as db:
+                row=await db.get(LavaInvoice,second["checkout_id"])
+                self.assertIsNotNone(row.provider_completed_at)
+                self.assertIsNone(row.payment_id)
+        return first,second
+
+    async def test_completed_ungranted_related_charge_holds_sole_granted_refund(self):
+        await self._one_granted_one_ungranted_explicit()
+        await self._assert_ambiguous_no_financial_effect(refund_webhook())
+
+    async def test_completed_ungranted_related_charge_holds_sole_granted_chargeback(self):
+        await self._one_granted_one_ungranted_explicit()
+        await self._assert_ambiguous_no_financial_effect(refund_webhook(event_type="chargeback.initiated"))
+
+    async def test_unknown_unpaid_related_charge_does_not_block_single_granted_refund(self):
+        first,second=await self._one_granted_one_ungranted_explicit(complete=False)
+        status,body=await self._ingest(refund_webhook())
+        self.assertEqual((200,"applied"),(status,body["result"]))
+        async with self.sessions() as db:
+            self.assertEqual("refunded",(await db.get(LavaInvoice,first["checkout_id"])).status)
+            self.assertIsNone((await db.get(LavaInvoice,second["checkout_id"])).provider_completed_at)
+
+    async def test_completed_ungranted_different_email_disambiguates_granted_sibling(self):
+        first,_=await self._one_granted_one_ungranted_explicit(other_email="different@example.com")
+        status,body=await self._ingest(refund_webhook())
+        self.assertEqual((200,"applied"),(status,body["result"]))
+        async with self.sessions() as db:
+            self.assertEqual("refunded",(await db.get(LavaInvoice,first["checkout_id"])).status)
+
+    async def test_unrelated_other_owner_completed_ungranted_does_not_block_single_granted_refund(self):
+        first,contract=await self._paid_first()
+        second=await self._start(user_id=2)
+        other_contract=await self._contract(second["checkout_id"])
+        self.fake.complete(other_contract,currency="RUB")
+        await events.verify_and_apply(self.runtime,other_contract)
+        status,body=await self._ingest(refund_webhook())
+        self.assertEqual((200,"applied"),(status,body["result"]))
+        async with self.sessions() as db:
+            self.assertEqual("refunded",(await db.get(LavaInvoice,first)).status)
+            other=await db.get(LavaInvoice,second["checkout_id"])
+            self.assertIsNotNone(other.provider_completed_at)
+            self.assertIsNone(other.payment_id)
+
+
+    async def test_granted_renewal_with_its_own_recovery_parent_completed_ungranted_holds(self):
+        first=await self._start(source="miniapp")
+        async with self.sessions() as db:
+            (await db.get(LavaInvoice,first["checkout_id"])).created_at=datetime.now(timezone.utc)-timedelta(seconds=130)
+            await db.commit()
+        await self.checkout.start(self.sessions,user_id=1,plan_type="1_month",email="buyer@example.com",
+            source="android",language="uz",recovery_checkout_id=first["checkout_id"],confirm_new_payment=True)
+        parent=await self._contract(first["checkout_id"])
+        self.fake.complete(parent,currency="RUB")
+        await events.verify_and_apply(self.runtime,parent)
+        renewal=self.fake.add_renewal(parent)
+        self.fake.complete(renewal,currency="USD")
+        await events.verify_and_apply(self.runtime,renewal,expected_parent=parent,renewal=True)
+        self.assertEqual(["approved"],[p.payment_status for p in await self._payments()])
+        await self._assert_ambiguous_no_financial_effect(refund_webhook())
+
+
 if __name__ == "__main__":
     unittest.main()

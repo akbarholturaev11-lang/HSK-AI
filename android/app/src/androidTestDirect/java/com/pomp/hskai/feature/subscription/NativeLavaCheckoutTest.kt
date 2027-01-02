@@ -38,13 +38,16 @@ class NativeLavaCheckoutTest {
         var offer = ExitReply(ok = true)
         @Volatile var starts = 0
         @Volatile var cancels = 0
+        @Volatile var overviews = 0
         var afterCancel: LavaOverview? = null
         var afterFailure: LavaOverview? = null
         var afterPaid: LavaOverview? = null
-        override suspend fun providerOverview(auth: String, body: LavaContext) =
-            (afterCancel?.takeIf { cancels > 0 } ?: afterFailure?.takeIf { statusValue == "failed" }
+        override suspend fun providerOverview(auth: String, body: LavaContext): Response<LavaOverview> {
+            overviews++
+            return (afterCancel?.takeIf { cancels > 0 } ?: afterFailure?.takeIf { statusValue == "failed" }
                 ?: afterPaid?.takeIf { statusValue == "paid" })
                 ?.let { Response.success(it) } ?: reply.await()
+        }
         override suspend fun start(auth: String, body: LavaStart): Response<LavaReply> { starts++; return Response.success(startReply) }
         override suspend fun status(auth: String, body: LavaId): Response<LavaReply> {
             checks++
@@ -91,6 +94,38 @@ class NativeLavaCheckoutTest {
         requireNotNull(InstrumentationRegistry.getInstrumentation().uiAutomation.takeScreenshot()).let { bitmap ->
             File(context.getExternalFilesDir(null), "$name.png").outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
         }
+    }
+
+    @Test fun multipleLegacyPaymentsAllowVerifiedBrowseCheckBackAndSupportButNeverNewInvoice() {
+        val api=Fake()
+        var closed=false
+        show(api,limit=true,onClose={closed=true})
+        // Historical multi-legacy state may still carry a latest pending ID.
+        // It is NOT a safe singular invoice to resume or use for recovery.
+        api.reply.complete(Response.success(LavaOverview(true, LavaBlock(mode="both", plans=plans,
+            email="learner@example.com", pending_checkout_id=77,
+            blocked_reason="legacy_payments_under_review", recovery_allowed=false))))
+        compose.waitUntil(5_000) { compose.onAllNodesWithTag("legacy-payment-review").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithTag("legacy-payment-review").assertExists()
+        compose.onNodeWithTag("legacy-review-support").assertHasClickAction()
+        compose.onNodeWithTag("checkout-support").assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_resume_payment)).assertDoesNotExist()
+        compose.onNodeWithText(context.getString(R.string.lava_pay)).assertDoesNotExist()
+        compose.onNodeWithTag("provider-email").assertDoesNotExist()
+        compose.onNodeWithTag("legacy-other-plans").performClick()
+        compose.onNodeWithText("27.00 USD").assertExists()
+        compose.onNodeWithText(context.getString(R.string.lava_new_payment)).assertDoesNotExist()
+        compose.onNodeWithContentDescription(context.getString(R.string.action_back)).performClick()
+        compose.onNodeWithTag("legacy-other-plans").assertExists()
+        compose.onNodeWithText(context.getString(R.string.lava_check)).performClick()
+        compose.waitUntil(5_000) { api.overviews>=2 }
+        compose.waitForIdle()
+        assertEquals(0,api.starts)
+        assertEquals(0,api.cancels)
+        assertEquals(0,api.checks) // refresh the canonical overview, not the arbitrary latest ID
+        compose.onNodeWithText(context.getString(R.string.sub_return_app)).performClick()
+        compose.waitUntil(5_000) { closed }
     }
 
     @Test fun providerUsesTheSharedCenteredHeaderAndEmailIsASingleBackStep() {

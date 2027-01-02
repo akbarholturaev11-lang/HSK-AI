@@ -24,7 +24,8 @@ from app.repositories.user_repo import UserRepository
 from app.services import pro_offer
 from app.services.lava import events
 from app.services.lava.checkout import (LavaCheckoutError, LavaCheckoutService,
-                                        android_unresolved_first, android_recovery_allowed)
+                                        android_unresolved_first, android_recovery_allowed,
+                                        request_legacy_android_reconciliation, legacy_android_pending_count)
 from app.services.lava.terms import LAVA_PLAN_TYPES
 from app.services.telegram_webapp_auth import extract_verified_webapp_user_id
 
@@ -378,6 +379,9 @@ def create_lava_router(*, runtime_getter, session_factory, settings_obj) -> APIR
             from app.api.android_features import ANDROID_CHECKOUT_ORIGIN_SOURCES
             if data.origin and (data.origin not in ANDROID_CHECKOUT_ORIGIN_SOURCES or data.origin.startswith("hsk30")):
                 raise LavaCheckoutError("invalid_request", 422)
+            # Only authenticated Direct account opening requests this
+            # narrow historical collision reconciliation; no provider IO.
+            await request_legacy_android_reconciliation(session_factory, user.id)
             service = LavaCheckoutService(runtime_getter())
             block = await service.overview_block(
                 session_factory, user, supports_lava=True, context_mode=data.mode, source="android")
@@ -390,6 +394,9 @@ def create_lava_router(*, runtime_getter, session_factory, settings_obj) -> APIR
                 provider_entry_id = None
                 if block is not None:
                     block["pending_checkout_id"] = pending.id if pending else None
+                    legacy_pending = await legacy_android_pending_count(db, user.id)
+                    if legacy_pending:
+                        block["legacy_pending_count"] = legacy_pending
                     block["recovery_allowed"] = await android_recovery_allowed(db, pending)
                     if pending:
                         from app.services.lava.terms import LOCAL_CONTRACT_PREFIX
@@ -397,6 +404,9 @@ def create_lava_router(*, runtime_getter, session_factory, settings_obj) -> APIR
                                                    or pending.contract_id.startswith(LOCAL_CONTRACT_PREFIX)
                                                    or pending.provider_completed_at is not None
                                                    else "checkout_in_progress")
+                    if legacy_pending >= 2:
+                        block["blocked_reason"] = "legacy_payments_under_review"
+                        block["recovery_allowed"] = False
                     from app.services.subscription_entry_analytics_service import SubscriptionEntryAnalyticsService
                     analytics = SubscriptionEntryAnalyticsService(db)
                     entry_source = ANDROID_CHECKOUT_ORIGIN_SOURCES.get(data.origin, "android_subscription")
@@ -411,7 +421,7 @@ def create_lava_router(*, runtime_getter, session_factory, settings_obj) -> APIR
                         if type(entry) is int and entry > 0:
                             provider_entry_id = entry
             return JSONResponse({"ok": True, "lava": block, "provider_entry_id": provider_entry_id,
-                                 "pro_analytics_version": 1}, headers=_NO_STORE)
+                                 "pro_analytics_version": 1, "supports_provider_entry_refresh": True}, headers=_NO_STORE)
         except LavaCheckoutError as exc:
             return _checkout_error(exc)
 

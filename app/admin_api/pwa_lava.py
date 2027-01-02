@@ -24,7 +24,7 @@ from uuid import uuid4
 from fastapi import APIRouter, Request
 from fastapi.responses import JSONResponse
 from pydantic import Field, ValidationError
-from sqlalchemy import func, or_, select, text
+from sqlalchemy import and_, func, or_, select, text
 
 from app.admin_api.pwa_access_grants import CommandError, StepId
 from app.admin_api.pwa_approval import _utc
@@ -42,7 +42,7 @@ from app.db.models.lava import LavaInvoice, LavaWebhookEvent
 from app.db.models.user import User
 from app.repositories.bot_setting_repo import BotSettingRepository
 from app.services.lava import events, ledger
-from app.services.lava.checkout import LavaCheckoutError, LavaCheckoutService
+from app.services.lava.checkout import ANDROID_TERMINAL_REASONS, LavaCheckoutError, LavaCheckoutService
 from app.services.lava.client import LavaError
 from app.services.lava.config import (
     LAVA_CONFIG_KEY, LavaConfig, LavaConfigError, LavaTermConfig, config_from_dict, effective_mode,
@@ -53,7 +53,7 @@ from app.services.lava.events import (
 )
 from app.services.lava.preflight import check_config_against_catalog, offer_catalog, run_preflight
 from app.services.lava.reconcile import LAST_RUN_KEY
-from app.services.lava.terms import CHECKOUT_MODES, LAVA_CURRENCIES, LAVA_PLAN_TYPES
+from app.services.lava.terms import CHECKOUT_MODES, LAVA_CURRENCIES, LAVA_PLAN_TYPES, is_uuid
 
 logger = logging.getLogger(__name__)
 
@@ -157,8 +157,8 @@ def _iso(value) -> str | None:
     return _utc(value).isoformat() if value is not None else None
 
 
-def _invoice_row(row: LavaInvoice) -> dict:
-    return {
+def _invoice_row(row: LavaInvoice, *, reconciling: bool = False, recurring_review: bool = False) -> dict:
+    result = {
         "id": row.id, "contract": row.contract_id[:8], "kind": row.kind, "user_id": row.user_id,
         "plan_type": row.plan_type, "status": row.status, "subscription_status": row.subscription_status,
         "review_reason": row.review_reason,
@@ -169,6 +169,47 @@ def _invoice_row(row: LavaInvoice) -> dict:
         "currency": row.currency,
         "email": _mask(row.buyer_email), "created_at": _iso(row.created_at), "paid_at": _iso(row.paid_at),
     }
+    if reconciling:
+        # Local TTL/failed status is not authenticated provider failure proof.
+        # This distinct label is read-only, not a change to the financial ledger.
+        result.update(
+            reconciliation_state=("provider_completed" if row.provider_completed_at is not None
+                                  else "local_expiry" if row.status == "expired" else "unconfirmed"),
+            reconcile_requested_at=_iso(row.android_reconcile_requested_at),
+            last_checked_at=_iso(row.last_checked_at),
+            can_recheck=is_uuid(row.contract_id),
+        )
+    if recurring_review:
+        result["recurring_review"] = True
+    return result
+
+
+def _reconciliation_read_clauses():
+    """Only the Direct/explicit-linked/authenticated-marked scope differs from old reporting.
+
+    Like the reconcile worker's unresolved first-invoice predicate, but this
+    read surface also shows an unknown local reservation as unconfirmed with
+    no provider recheck button. It must not try to query a local placeholder.
+    """
+    invoice = LavaInvoice
+    parents = select(invoice.recovery_parent_id).where(invoice.recovery_parent_id.is_not(None)).correlate(None)
+    scope = or_(invoice.source == "android", invoice.recovery_parent_id.is_not(None),
+                invoice.id.in_(parents), invoice.android_reconcile_requested_at.is_not(None))
+    unresolved = and_(scope, invoice.kind == "first", invoice.status.in_(ledger.APPLICABLE_STATUSES),
+                      invoice.provider_failed_at.is_(None), or_(invoice.review_reason.is_(None),
+                          ~invoice.review_reason.in_(ANDROID_TERMINAL_REASONS)))
+    # Existing generic renewal cancellation names only a user, never a contract.
+    # Keep each affected active invoice individually visible, even when old,
+    # and don't offer that ambiguous action from the read view.
+    active = and_(invoice.kind.in_(("first", "external")), invoice.status.in_(ledger.GRANTED_STATUSES),
+                  invoice.user_id.is_not(None),
+                  or_(invoice.subscription_status.is_(None), invoice.subscription_status == "active"))
+    scoped_users = select(invoice.user_id).where(scope, invoice.user_id.is_not(None)).correlate(None)
+    pending_users = select(invoice.user_id).where(unresolved, invoice.user_id.is_not(None)).correlate(None)
+    multiple_users = select(invoice.user_id).where(active, invoice.user_id.in_(scoped_users)).group_by(
+        invoice.user_id).having(func.count(invoice.id) > 1).correlate(None)
+    recurring_review = and_(active, or_(invoice.user_id.in_(pending_users), invoice.user_id.in_(multiple_users)))
+    return unresolved, recurring_review
 
 
 async def _setting(db, key):
@@ -182,6 +223,7 @@ async def read_lava(db, *, session_cookie, settings_obj):
         await _actor(db, session_cookie, settings_obj)
         digest, config = await _config_hash(db)
         now = datetime.now(timezone.utc)
+        reconciliation, recurring_review = _reconciliation_read_clauses()
         counts = {
             "active_subscriptions": await db.scalar(select(func.count(LavaInvoice.id)).where(
                 LavaInvoice.kind.in_(("first", "external")), LavaInvoice.status == "paid",
@@ -194,26 +236,32 @@ async def read_lava(db, *, session_cookie, settings_obj):
                 LavaWebhookEvent.result == "needs_review")),
             # Ordinary buyer journeys are *not* incident counts.
             "awaiting_payment": await db.scalar(select(func.count(LavaInvoice.id)).where(
-                LavaInvoice.status == "created",
+                LavaInvoice.status == "created", ~reconciliation,
                 LavaInvoice.review_reason.is_(None),
                 ~LavaInvoice.contract_id.like("local-%"))),
             "unsuccessful_payments": await db.scalar(select(func.count(LavaInvoice.id)).where(
-                LavaInvoice.status.in_(("failed", "expired")), LavaInvoice.review_reason.is_(None))),
+                LavaInvoice.status.in_(("failed", "expired")), LavaInvoice.review_reason.is_(None), ~reconciliation)),
+            "reconciliation_pending": await db.scalar(select(func.count(LavaInvoice.id)).where(reconciliation)),
+            "recurring_review": await db.scalar(select(func.count(LavaInvoice.id)).where(recurring_review)),
         }
-        attention = (await db.execute(select(LavaInvoice).where(or_(
+        attention = (await db.execute(select(LavaInvoice).where(~reconciliation, ~recurring_review, or_(
             LavaInvoice.status.in_(("unmatched", "chargeback_open")),
             LavaInvoice.review_reason.is_not(None) & (LavaInvoice.review_reason != "reserving"),
         )).order_by(LavaInvoice.id.desc()).limit(_LIST_LIMIT))).scalars().all()
         recent = (await db.execute(select(LavaInvoice).where(
-            LavaInvoice.status.in_(("paid", "refunded", "chargeback_won", "chargeback_lost")),
+            LavaInvoice.status.in_(("paid", "refunded", "chargeback_won", "chargeback_lost")), ~recurring_review,
         ).order_by(LavaInvoice.id.desc()).limit(_LIST_LIMIT))).scalars().all()
         awaiting = (await db.execute(select(LavaInvoice).where(
-            LavaInvoice.status == "created", LavaInvoice.review_reason.is_(None),
+            LavaInvoice.status == "created", LavaInvoice.review_reason.is_(None), ~reconciliation,
             ~LavaInvoice.contract_id.like("local-%"),
         ).order_by(LavaInvoice.id.desc()).limit(_LIST_LIMIT))).scalars().all()
         unsuccessful = (await db.execute(select(LavaInvoice).where(
-            LavaInvoice.status.in_(("failed", "expired")), LavaInvoice.review_reason.is_(None),
+            LavaInvoice.status.in_(("failed", "expired")), LavaInvoice.review_reason.is_(None), ~reconciliation,
         ).order_by(LavaInvoice.id.desc()).limit(_LIST_LIMIT))).scalars().all()
+        reconciling = (await db.execute(select(LavaInvoice).where(reconciliation)
+            .order_by(LavaInvoice.id.desc()).limit(_LIST_LIMIT))).scalars().all()
+        recurring = (await db.execute(select(LavaInvoice).where(recurring_review)
+            .order_by(LavaInvoice.user_id, LavaInvoice.id.desc()).limit(_LIST_LIMIT))).scalars().all()
         reviews = (await db.execute(select(LavaWebhookEvent).where(
             LavaWebhookEvent.result == "needs_review").order_by(LavaWebhookEvent.id.desc())
             .limit(_LIST_LIMIT))).scalars().all()
@@ -233,6 +281,8 @@ async def read_lava(db, *, session_cookie, settings_obj):
         "attention": [_invoice_row(row) for row in attention],
         "awaiting": [_invoice_row(row) for row in awaiting],
         "unsuccessful": [_invoice_row(row) for row in unsuccessful],
+        "reconciliation": [_invoice_row(row, reconciling=True) for row in reconciling],
+        "recurring_review": [_invoice_row(row, recurring_review=True) for row in recurring],
         "recent": [_invoice_row(row) for row in recent],
         "events": [{"id": event.id, "type": event.event_type, "error": event.error_code,
                     "amount": None if event.amount is None else str(event.amount), "currency": event.currency,
@@ -429,6 +479,7 @@ async def execute_lava_action(db, *, session_cookie, request, settings_obj, runt
         raise CommandError("lava_not_configured", 409)
     contract_id = None
     row = None
+    recovery_recheck = False
     async with db.begin():
         step, session, actor = await _proof_boundary(db, session_cookie=session_cookie, request=request,
                                                      settings_obj=settings_obj, operation=operation)
@@ -449,6 +500,11 @@ async def execute_lava_action(db, *, session_cookie, request, settings_obj, runt
         # persist a link/audit that would authorize post-commit provider work
         # until both owner and receipt are rechecked after waiting.
         await _recheck_actor(db, step, session, actor, settings_obj)
+        if row is not None and command.kind == "recheck" and row.android_reconcile_requested_at is not None:
+            # Existing exact-invoice owner Passkey proof covers this GET.
+            # Use the same authoritative recovery semantics as the worker.
+            recovery_recheck = True
+            row.last_checked_at = datetime.now(timezone.utc)
         if row is not None and command.kind == "link":
             row.user_id, row.plan_type, row.status = command.user_id, command.plan_type, "created"
             row.review_reason = None
@@ -460,7 +516,7 @@ async def execute_lava_action(db, *, session_cookie, request, settings_obj, runt
     # commits; an uncertain provider answer is reported, never retried here.
     result: dict = {"command_id": audit_id, "kind": command.kind}
     if command.kind in {"recheck", "link"}:
-        outcome, _, error = await events.verify_and_apply(runtime, contract_id)
+        outcome, _, error = await events.verify_and_apply(runtime, contract_id, android_recovery=recovery_recheck)
         result.update(outcome=outcome, error=error)
     elif command.kind == "chargeback":
         closed = await ledger.close_chargeback(runtime.session_factory, command.invoice_id,

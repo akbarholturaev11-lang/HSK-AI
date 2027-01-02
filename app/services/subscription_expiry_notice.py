@@ -9,7 +9,7 @@ import hashlib
 import logging
 from datetime import datetime, timedelta, timezone
 
-from sqlalchemy import or_, select
+from sqlalchemy import and_, or_, select
 
 from app.bot.generated.bot_i18n import bot_message
 from app.db.models.bot_feedback import BotFeedback
@@ -18,6 +18,7 @@ from app.db.models.payment import Payment
 from app.services.account_identity import owner_clause
 from app.services.bot_feedback_service import FEEDBACK_REWARD_DURATION
 from app.services.entitlements.state import EntitlementState, resolve_state
+from app.services.lava.checkout import android_unresolved_first_clause, explicit_recovery_member_clause
 from app.services.lava.ledger import GRANTED_STATUSES
 from app.services.subscription_service import SUBSCRIPTION_PLAN_DURATIONS
 from app.services.user_access_state_service import UserAccessStateService
@@ -82,6 +83,13 @@ async def _resolve_expiry_notice(session, user, *, now=None):
             unresolved = await session.scalar(select(LavaInvoice.id).where(
                 LavaInvoice.user_id == user.id,
                 or_(
+                    # Do not nudge a learner to buy again while Direct or an
+                    # explicitly followed cross-source invoice can still settle.
+                    # Untouched legacy accounts retain their existing notice policy.
+                    and_(android_unresolved_first_clause(user.id), or_(
+                        LavaInvoice.source == "android",
+                        LavaInvoice.android_reconcile_requested_at.is_not(None),
+                        explicit_recovery_member_clause(user.id))),
                     LavaInvoice.status == "chargeback_open",
                     LavaInvoice.review_reason == "create_uncertain",
                     (LavaInvoice.status == "created") & (LavaInvoice.created_at > now - timedelta(hours=24)),

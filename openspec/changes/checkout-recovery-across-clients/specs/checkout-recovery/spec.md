@@ -36,3 +36,14 @@ The Android checkout SHALL let an owner leave an inconclusive wait after 120 sec
 #### Scenario: An automatic status refresh follows a real opening
 - **WHEN** the current Android checkout refreshes its overview without a new user entry
 - **THEN** reuse only a recent acknowledged entry for the same account, source, mode, provider and client; a genuinely new opening receives a distinct entry.
+
+#### Scenario: Restoring an account with multiple historical pending attempts
+- **WHEN** Direct identifies two or more unresolved first-payment attempts from earlier clients for the signed-in account
+- **THEN** leave plans, Back and support available; follow only that account’s identified contracts with paced provider reads, without creating a third payment. Age, a missing invoice or an unavailable provider is not evidence of terminal failure. Once only one eligible attempt remains, the existing warned recovery rules apply. Any subsequently verified paid attempt still grants exactly once.
+#### Scenario: Quiet refresh on a mixed-version deployment
+- **WHEN** Direct refreshes against a server that has not explicitly advertised support for the opening ID in an overview request, or the service has been rolled back since an earlier request
+- **THEN** support the previous request shape without issuing or cancelling a payment; preserve the separate meaningful checkout opening, and never mislabel an unconfirmed contract as failed.
+
+#### Scenario: A refund or chargeback cannot identify which real payment it references
+- **WHEN** an authenticated provider event lacks a unique contract reference and its monetary details match two or more indistinguishable payments including a recovery-related contract or one of its renewals
+- **THEN** retain the event for owner review as ambiguous, with no guessed invoice, payment reversal, change to access, budget, or partner commission. Retrying that event does not revoke either contract; an unambiguous eligible existing match retains its existing treatment.

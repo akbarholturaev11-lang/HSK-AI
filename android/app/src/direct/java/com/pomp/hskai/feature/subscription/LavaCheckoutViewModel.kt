@@ -105,7 +105,11 @@ class LavaCheckoutViewModel(
             val result = repository.providerOverview(mode, priorEntry)
             overviewInFlight = false
             if (result is ApiResult.Success && current == generation && result.value.ok) {
-                result.value.provider_entry_id?.takeIf { it > 0 }?.let { providerEntries[mode] = it }
+                if (result.value.supports_provider_entry_refresh) {
+                    val acknowledged = result.value.provider_entry_id?.takeIf { it > 0 }
+                    if (acknowledged != null) providerEntries[mode] = acknowledged
+                    else providerEntries.remove(mode)
+                } else providerEntries.clear()
             } else if (result is ApiResult.Failure && result.error is ApiError.SessionExpired) providerEntries.clear()
             when (result) {
                 is ApiResult.Success -> if (current == generation) _state.update { old ->

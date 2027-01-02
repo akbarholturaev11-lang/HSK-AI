@@ -346,7 +346,7 @@ async def after_apply(runtime: LavaRuntime, outcome: ledger.ApplyOutcome) -> str
             await notifier.admin_alert("amount_mismatch", invoice_id=outcome.invoice_id)
         if outcome.recovery_double_paid:
             await notifier.admin_alert("needs_review", invoice_id=outcome.invoice_id,
-                                       detail="Both explicitly related first payments completed; review recurring subscriptions")
+                                       detail="Multiple related first payments completed; review recurring subscriptions")
         return "applied"
     if outcome.outcome == "duplicate":
         return "duplicate"
@@ -452,17 +452,17 @@ async def _process_revocation(runtime: LavaRuntime, parsed: ParsedEvent) -> tupl
     if is_refund and parsed.refund_type != "full":
         await notifier.admin_alert("refund_review", detail="partial refund")
         return "needs_review", None, "refund_partial"
+    revocation_match = dict(email=parsed.email, tier_id=parsed.tier_id, currency=parsed.currency,
+                            amount=parsed.amount, full_refund=is_refund)
     async with runtime.session_factory() as session:
-        candidate, reason = await ledger.find_revocation_candidate(
-            session, email=parsed.email, tier_id=parsed.tier_id, currency=parsed.currency,
-            amount=parsed.amount, full_refund=is_refund,
-        )
+        candidate, reason = await ledger.find_revocation_candidate(session, **revocation_match)
         candidate_id = candidate.id if candidate is not None else None
     if candidate_id is None:
         await notifier.admin_alert("refund_review", detail=parsed.event_type)
         return "needs_review", None, reason
     outcome = await ledger.revoke_invoice(runtime.session_factory, candidate_id,
-                                          kind="refund" if is_refund else "chargeback")
+                                          kind="refund" if is_refund else "chargeback",
+                                          revocation_match=revocation_match)
     if outcome.outcome == "revoked":
         await notifier.user_notice(outcome.user, "refund_revoked" if is_refund else "chargeback_revoked",
                                    end_date=outcome.new_end_date)
@@ -473,5 +473,5 @@ async def _process_revocation(runtime: LavaRuntime, parsed: ParsedEvent) -> tupl
         return "applied", candidate_id, None
     if outcome.outcome == "duplicate":
         return "duplicate", candidate_id, None
-    await notifier.admin_alert("refund_review", invoice_id=candidate_id, detail=outcome.review_reason)
-    return "needs_review", candidate_id, outcome.review_reason
+    await notifier.admin_alert("refund_review", invoice_id=outcome.invoice_id, detail=outcome.review_reason)
+    return "needs_review", outcome.invoice_id, outcome.review_reason

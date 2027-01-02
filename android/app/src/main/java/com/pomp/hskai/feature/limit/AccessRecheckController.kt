@@ -12,7 +12,9 @@ internal data class AccessRecheckState(
     val running: Boolean = false,
     val completed: Boolean = false,
     val error: ApiError? = null,
-)
+) {
+    fun foundNoAccess(accessActive: Boolean): Boolean = completed && !running && error == null && !accessActive
+}
 
 /** One active recheck per account. Completion denotes server reads, not a Compose frame. */
 internal class AccessRecheckController {

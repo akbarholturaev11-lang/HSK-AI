@@ -28,6 +28,15 @@ class AccessRecheckControllerTest {
         assertNull(controller.state.value.error)
     }
 
+    @Test fun onlyVerifiedInactiveAccessReportsNoSubscription() {
+        assertFalse(AccessRecheckState().foundNoAccess(false))
+        assertFalse(AccessRecheckState(running = true).foundNoAccess(false))
+        assertFalse(AccessRecheckState(completed = true, error = ApiError.Unknown).foundNoAccess(false))
+        val success = AccessRecheckState(completed = true)
+        assertFalse(success.foundNoAccess(true)) // active paid/trial, even under another quota
+        assertTrue(success.foundNoAccess(false))
+    }
+
     @Test fun failedCheckIsNotReportedAsNoChangeAndOldSessionIsCanceled() = runTest {
         val controller = AccessRecheckController()
         controller.start(this) { ApiError.Unknown }; runCurrent()

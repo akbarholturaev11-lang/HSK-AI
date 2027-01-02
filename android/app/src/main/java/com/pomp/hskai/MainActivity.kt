@@ -978,7 +978,7 @@ private fun AppRoot(
                 isRefreshing = courseState.isLoading || courseState.isRefreshing || profileState.isLoading ||
                     profileState.trialLoading || websiteOpening || recheckState.running,
                 recheckError = recheckState.error,
-                recheckFoundNothing = recheckState.completed && recheckState.error == null,
+                recheckFoundNothing = recheckState.foundNoAccess(accessActive),
                 onRefreshAccess = {
                     accessRecheck.start(scope) {
                         val proof = when (val session = authRepository.authenticatedSession()) {

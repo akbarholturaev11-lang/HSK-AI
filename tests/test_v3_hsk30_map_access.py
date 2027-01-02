@@ -155,6 +155,54 @@ class Hsk30MapAccessTests(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(answer.json()["training"], {"stories": 0, "recognition": 0, "pronunciation": 0, "mistakes": 0})
             self.assertNotIn("training", (await self.client.get("/api/v3/map", headers=headers)).json())
 
+    async def test_expiry_banner_uses_provider_truth_for_direct_and_tracked_legacy_only(self):
+        from uuid import uuid4
+        from app.db.models.lava import LavaInvoice
+        from app.services.subscription_expiry_notice import subscription_expiry_notice
+
+        now = datetime.now(timezone.utc)
+        async with self.sessions() as db:
+            user = await db.get(User, 1)
+            user.pro_trial_started_at = now - timedelta(days=9)
+            user.pro_trial_ends_at = now - timedelta(days=2)
+            old = now - timedelta(days=4)
+            original = LavaInvoice(contract_id=str(uuid4()), kind="first", status="expired",
+                                   source="miniapp", user_id=1, currency="USD", created_at=old)
+            db.add(original)
+            await db.flush()
+
+            async def notice():
+                await db.flush()
+                return await subscription_expiry_notice(db, user, now=now)
+
+            original_token = await notice()
+            self.assertIsNotNone(original_token)  # unchanged old, untracked account
+            original.source = "android"
+            self.assertIsNone(await notice())    # local expiry is not provider truth
+            original.provider_failed_at = now
+            self.assertEqual(original_token, await notice())
+
+            original.source = "miniapp"
+            original.provider_failed_at = None
+            original.android_reconcile_requested_at = now
+            self.assertIsNone(await notice())
+            original.provider_completed_at = now   # paid and waiting for activation
+            self.assertIsNone(await notice())
+            original.provider_completed_at = None
+            original.android_reconcile_requested_at = None
+
+            successor = LavaInvoice(contract_id=str(uuid4()), kind="first", status="expired",
+                                    source="android", user_id=1, currency="USD", created_at=old,
+                                    recovery_parent_id=original.id, provider_failed_at=now)
+            db.add(successor)
+            self.assertIsNone(await notice())  # unresolved *original* still counts
+            original.provider_failed_at = now
+            self.assertEqual(original_token, await notice())
+            # Someone else's unresolved invoice must not hide this account's banner.
+            db.add(LavaInvoice(contract_id=str(uuid4()), kind="first", status="expired",
+                               source="android", user_id=2, currency="USD", created_at=old))
+            self.assertEqual(original_token, await notice())
+
     async def test_expired_trial_on_locked_hsk30_map_keeps_content_denied_and_returns_notice(self):
         async with self.sessions() as session:
             user = await session.get(User, 1)

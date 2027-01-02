@@ -108,9 +108,96 @@ def explicit_recovery_member_clause(user_id: int):
                 or_(LavaInvoice.recovery_parent_id.is_not(None), LavaInvoice.id.in_(parents)))
 
 
+def recovery_related_member_clause(user_id: int):
+    """Explicit recovery pair or a legacy collision requested by its owner."""
+    return and_(LavaInvoice.user_id == user_id,
+                or_(explicit_recovery_member_clause(user_id),
+                    LavaInvoice.android_reconcile_requested_at.is_not(None)))
+
+
+def legacy_android_collision_clause(user_id: int, *, marked: bool = True):
+    return and_(
+        android_unresolved_first_clause(user_id),
+        # Include the known ordinary Direct sibling of a legacy web
+        # collision; the request guard below still requires a real web row.
+        LavaInvoice.source.in_(("pwa", "miniapp", "android")),
+        ~explicit_recovery_member_clause(user_id),
+        LavaInvoice.android_reconcile_requested_at.is_not(None) if marked else True,
+        ~LavaInvoice.contract_id.like(f"{LOCAL_CONTRACT_PREFIX}%"),
+    )
+
+
+def android_recovery_reconcile_clause():
+    """Only known first contracts kept live by an explicit Direct path.
+
+    No account-wide/historical legacy sweep; unmarked ordinary legacy rows
+    retain their previous worker and admin behavior.
+    """
+    originals = select(LavaInvoice.recovery_parent_id).where(
+        LavaInvoice.recovery_parent_id.is_not(None)).correlate(None)
+    return and_(
+        LavaInvoice.kind == "first",
+        LavaInvoice.status.in_(ledger.APPLICABLE_STATUSES),
+        LavaInvoice.provider_failed_at.is_(None),
+        ~LavaInvoice.contract_id.like(f"{LOCAL_CONTRACT_PREFIX}%"),
+        or_(LavaInvoice.source == "android", LavaInvoice.id.in_(originals),
+            LavaInvoice.recovery_parent_id.is_not(None),
+            LavaInvoice.android_reconcile_requested_at.is_not(None)),
+        or_(LavaInvoice.review_reason.is_(None),
+            ~LavaInvoice.review_reason.in_(ANDROID_TERMINAL_REASONS)),
+    )
+
+
+async def request_legacy_android_reconciliation(session_factory, user_id: int) -> None:
+    # Ordinary/repeated views need no write lock. Probe the indexed account
+    # for at least one unmarked candidate and two possible known contracts;
+    # this is only a hint, never the authorization or final eligibility test.
+    candidate = legacy_android_collision_clause(user_id, marked=False)
+    async with session_factory() as session:
+        legacy = await session.scalar(select(LavaInvoice.id).where(
+            candidate, LavaInvoice.source.in_(("pwa", "miniapp")),
+            func.length(LavaInvoice.contract_id) == 36).limit(1))
+        if legacy is None:
+            # Pure Direct already has the bounded reconciliation worker.
+            # Do not enroll those unrelated histories into legacy groups.
+            return
+        unmarked = await session.scalar(select(LavaInvoice.id).where(
+            candidate, LavaInvoice.android_reconcile_requested_at.is_(None),
+            func.length(LavaInvoice.contract_id) == 36).limit(1))
+        if unmarked is None:
+            return
+        candidates = list((await session.execute(select(LavaInvoice.id).where(
+            candidate, func.length(LavaInvoice.contract_id) == 36).limit(2))).scalars())
+        if len(candidates) < 2:
+            return
+    # Use the same canonical user lock as checkout reservation/paid grant.
+    # Stamp only verified account ownership and known provider IDs; no IO
+    # or provider financial operation runs in this transaction.
+    async with session_factory() as session, session.begin():
+        user = await UserRepository(session).get_by_user_id(user_id, lock=True)
+        if user is None or user.status == "blocked":
+            return
+        rows = list((await session.execute(select(LavaInvoice).where(
+            legacy_android_collision_clause(user_id, marked=False),
+            func.length(LavaInvoice.contract_id) == 36
+        ).order_by(LavaInvoice.id).with_for_update())).scalars())
+        known = [row for row in rows if is_uuid(row.contract_id)]
+        if len(known) < 2 or not any(row.source in {"pwa", "miniapp"} for row in known):
+            return
+        requested_at = _now()
+        for row in known:
+            if row.android_reconcile_requested_at is None:
+                row.android_reconcile_requested_at = requested_at
+
+
+async def legacy_android_pending_count(session, user_id: int) -> int:
+    return int(await session.scalar(select(func.count(LavaInvoice.id)).where(
+        legacy_android_collision_clause(user_id))) or 0)
+
+
 async def linked_provider_completed_pending(session, user_id: int) -> bool:
     return bool(await session.scalar(select(LavaInvoice.id).where(
-        explicit_recovery_member_clause(user_id), android_unresolved_first_clause(user_id),
+        recovery_related_member_clause(user_id), android_unresolved_first_clause(user_id),
         LavaInvoice.provider_completed_at.is_not(None)).limit(1)))
 
 
@@ -166,7 +253,7 @@ class LavaCheckoutService:
     async def _subscription(self, session, user, *, android: bool = False) -> dict | None:
         active_count = 0
         recovery_member = await session.scalar(select(LavaInvoice.id).where(
-            explicit_recovery_member_clause(user.id),
+            recovery_related_member_clause(user.id),
             LavaInvoice.status.in_(ledger.GRANTED_STATUSES)).limit(1))
         if android or recovery_member:
             active_count = await session.scalar(select(func.count(LavaInvoice.id)).where(
@@ -198,7 +285,7 @@ class LavaCheckoutService:
             result["has_paid_access"] = UserAccessStateService.is_paid(user, now=_now())
             pending_count, charged_ungranted = (await session.execute(select(
                 func.count(LavaInvoice.id), func.count(LavaInvoice.provider_completed_at)).where(
-                    explicit_recovery_member_clause(user.id), android_unresolved_first_clause(user.id)))).one()
+                    recovery_related_member_clause(user.id), android_unresolved_first_clause(user.id)))).one()
             result["recovery_pending_count"] = pending_count
             result["recovery_needs_review"] = bool(charged_ungranted)
         return result
@@ -337,7 +424,7 @@ class LavaCheckoutService:
             # Show the same reason in fresh web overviews, without altering
             # normal one-payment behavior or hiding paid subscription state.
             if await session.scalar(select(LavaInvoice.id).where(
-                    explicit_recovery_member_clause(user.id),
+                    recovery_related_member_clause(user.id),
                     android_unresolved_first_clause(user.id)).limit(1)):
                 blocked_reason = "checkout_in_progress"
         email = await self._buyer_email(session, user.id) if plans and not blocked_reason else None
@@ -442,7 +529,7 @@ class LavaCheckoutService:
                     raise LavaCheckoutError(reason)
                 recovery_parent = None
                 if source != "android" and await session.scalar(select(LavaInvoice.id).where(
-                        android_unresolved_first_clause(user.id), explicit_recovery_member_clause(user.id)).limit(1)):
+                        android_unresolved_first_clause(user.id), recovery_related_member_clause(user.id)).limit(1)):
                     # Only a live explicit Android recovery pair changes
                     # legacy entry behavior; normal unrelated starts untouched.
                     raise LavaCheckoutError("checkout_in_progress")
@@ -661,7 +748,7 @@ class LavaCheckoutService:
             linked = row.kind == "first" and (row.recovery_parent_id is not None or bool(await session.scalar(
                 select(LavaInvoice.id).where(LavaInvoice.user_id == user_id,
                     LavaInvoice.recovery_parent_id == row.id).limit(1))))
-            recovery_aware = android_recovery or linked
+            recovery_aware = android_recovery or linked or row.android_reconcile_requested_at is not None
             unresolved = recovery_aware and row.kind == "first" and status in ledger.APPLICABLE_STATUSES and (
                 row.review_reason not in ANDROID_TERMINAL_REASONS and row.provider_failed_at is None)
         recheck = (
@@ -700,7 +787,7 @@ class LavaCheckoutService:
             # Recovery can create two recurring subscriptions. Without a
             # contract-specific choice, do not cancel an arbitrary one.
             linked_active = await session.scalar(select(LavaInvoice.id).where(
-                explicit_recovery_member_clause(user_id), _active_subscription_clause(user_id)).limit(1))
+                recovery_related_member_clause(user_id), _active_subscription_clause(user_id)).limit(1))
             if linked_active and await session.scalar(select(func.count(LavaInvoice.id)).where(
                     _active_subscription_clause(user_id))) > 1:
                 raise LavaCheckoutError("multiple_active_subscriptions")
@@ -732,7 +819,7 @@ class LavaCheckoutService:
             user = await UserRepository(session).get_by_user_id(user_id)
             result = {"ok": True, "status": "cancelled", "pro_until": _iso(getattr(user, "end_date", None))}
             linked = await session.scalar(select(LavaInvoice.id).where(
-                explicit_recovery_member_clause(user_id), _active_subscription_clause(user_id)).limit(1))
+                recovery_related_member_clause(user_id), _active_subscription_clause(user_id)).limit(1))
             completed_pending = await linked_provider_completed_pending(session, user_id)
             if android or linked or completed_pending:
                 remaining = await session.scalar(select(func.count(LavaInvoice.id)).where(

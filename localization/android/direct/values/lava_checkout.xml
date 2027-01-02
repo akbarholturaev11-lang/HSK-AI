@@ -32,4 +32,5 @@
     <string name="lava_multiple_active">%1$d ta alohida obuna faol. Ular alohida avtomatik uzayishi mumkin. Har birini boshqarish yoki bekor qilish uchun yordam xizmatiga murojaat qiling.</string>
     <string name="lava_linked_payment_pending">Pro imkoniyatlaringiz saqlangan. Yana bir to‘lov hali tasdiqlanmagan va keyinroq alohida obunaga aylanishi mumkin. Holatini tekshiring yoki yordam xizmatiga murojaat qiling.</string>
     <string name="lava_linked_payment_review">Pro imkoniyatlaringiz saqlangan. Yana bir to‘lov qo‘shimcha tekshiruvdan o‘tishi kerak. Yangi to‘lov qilmang, yordam xizmatiga murojaat qiling.</string>
+    <string name="lava_legacy_payments_under_review">Avvalgi bir nechta to‘lovning holati hali tasdiqlanmagan. Ular keyinroq alohida obunalarga aylanishi mumkin. Tariflarni ko‘rishingiz mumkin, lekin yangi to‘lov qilmang. Holatni tekshiring yoki yordam xizmatiga murojaat qiling.</string>
 </resources>
