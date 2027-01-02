@@ -229,6 +229,13 @@ def test_price_offer_first_frame_joins_pending_preview_and_never_paints_old_plan
     page=host.page
     page.set_viewport_size({"width":width,"height":568 if width==320 else 844})
     pending=[]
+    opens=[]
+    def record(route):
+        payload=route.request.post_data_json
+        if route.request.url.endswith("/inline-opened") or payload.get("event")=="pwa_pro_opened":
+            opens.append(payload)
+        route.fulfill(json={"ok":True})
+    page.route(re.compile(r".*/(?:inline-opened|inline-event)$"),record)
     page.route(re.compile(r".*/(?:subscription-miniapp|pwa/subscription)/overview$"),lambda r:pending.append(r))
     sheet=host.tap()
     for _ in range(100):
@@ -249,12 +256,24 @@ def test_price_offer_first_frame_joins_pending_preview_and_never_paints_old_plan
     assert len(pending)==1, "the tap must join the verified same-source preview"
     assert root.locator("button.hip-plan").count()==0
     from tests.e2e.test_pwa_pro_sheet import overview
-    pending[0].fulfill(json=overview())
+    data=overview()
+    data["prices"]={"visa":{t:{"currency":"TJS","base_amount":p,"final_amount":p}
+                             for t,p in [("10_days",19),("1_month",49),("3_months",99)]}}
+    pending[0].fulfill(json=data)
     real=root.locator("button.hip-plan")
     real.first.wait_for()
     assert real.first.get_attribute("data-plan")=="12_months"
     assert root.locator('[data-plan="1_month"]').get_attribute("aria-pressed")=="true"
+    assert len(opens)==1 and opens[0]["source"]=="v3_locked_lesson" and opens[0]["attempt_id"]
     assert len(pending)==1 and not root.locator(".hip-primary").is_disabled()
+    region=root.locator(".hip-region")
+    region.select_option("tj")
+    assert real.first.get_attribute("data-plan")=="3_months"
+    real.first.click()
+    assert root.locator('[data-plan="3_months"]').get_attribute("aria-pressed")=="true"
+    assert "99.00 TJS" in real.first.inner_text()
+    region.select_option("other")
+    assert real.first.get_attribute("data-plan")=="12_months" and len(pending)==1
     assert root.locator(".hip-actions > .hip-region + .hip-primary").count()==1
     assert page.evaluate("document.documentElement.scrollWidth<=innerWidth")
     assert root.locator(".hip-actions").bounding_box()["y"]>=0

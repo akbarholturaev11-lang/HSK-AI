@@ -283,22 +283,29 @@ def test_course_prefetches_only_at_a_preview_lesson_start_on_profile_and_before_
     assert 'if(ctx!=="pronLimit"&&window.HskProOffer&&HskProOffer.open(ctx)||openLimitPro(source))return;' in source
 
 
+def wait_for_reads(page,fixture,count):
+    for _ in range(250):
+        if len(fixture.held)>=count:return
+        page.wait_for_timeout(20)
+    raise AssertionError(f"waiting for {count} requests: {fixture.payloads}")
+
+
 def test_pending_preview_does_not_cross_owner_or_source(browser):
     fixture=ProPage("ru")
     page=fixture.open(browser)
     fixture.hold=True
     assert page.evaluate("HSKPwaInlinePro.prefetch({source:'v3_locked_lesson'})")
-    page.wait_for_timeout(100)
+    wait_for_reads(page,fixture,1)
     assert len(fixture.held)==1
     page.evaluate("HSKPwaInlinePro.open({source:'v3_story_limit',fromOffer:true})")
-    page.wait_for_timeout(100)
+    wait_for_reads(page,fixture,2)
     assert len(fixture.held)==2, "sources use distinct overview reads"
     fixture.release(overview("666.00"))
     assert page.locator("#hsk-inline-pro button.hip-plan").count()==0
     page.evaluate("window.PWA_COURSE_USER_ID=912")
     fixture.release()
     page.wait_for_function("document.querySelector('#hsk-inline-pro').hidden")
-    assert page.evaluate("HSKPwaInlinePro.prefetched('v3_locked_lesson')")==None
+    assert page.evaluate("HSKPwaInlinePro.prefetched('v3_locked_lesson')") is None
 
 
 def test_pending_preview_times_out_with_local_retry(browser):
@@ -309,7 +316,7 @@ def test_pending_preview_times_out_with_local_retry(browser):
     page.evaluate("HSKPwaInlinePro.prefetch({source:'v3_locked_lesson'})")
     page.wait_for_timeout(100)
     page.evaluate("HSKPwaInlinePro.open({source:'v3_locked_lesson',fromOffer:true})")
-    page.wait_for_timeout(100)
+    wait_for_reads(page,fixture,1)
     assert len(fixture.held)==1
     page.clock.fast_forward(10001)
     root=page.locator("#hsk-inline-pro")
