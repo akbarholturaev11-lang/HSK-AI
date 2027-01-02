@@ -250,7 +250,9 @@ class Lenta(Course):
         return self.page
 
     def playing(self):
-        self.page.wait_for_function("() => { const v = document.querySelector('.le video'); return v && !v.paused && v.readyState > 2 }")
+        """The part goes, and the page has heard of it: on a busy machine the event comes later than the state."""
+        self.page.wait_for_function("""() => { const v = document.querySelector('.le video');
+            return v && !v.paused && v.readyState > 2 && !document.querySelector('.le').classList.contains('le-paused') }""")
 
     def paused(self):
         return self.page.evaluate("document.querySelector('.le video').paused")
@@ -556,10 +558,11 @@ def test_the_limit_window_is_ready_before_the_video_ends(lenta, offer):
     it.silent = True
     window = "#hsk-pro-offer" if offer else "#hsk-inline-pro:not([hidden]) button.hip-plan"  # with its prices
     assert it.prices == ([] if (offer or {}).get("offer") == "trial" else ["v3_story_limit"])
-    waited = page.evaluate("""async window => { const from = performance.now(); document.querySelector('.le-go').click();
-        while (!document.querySelector(window)) { if (performance.now() - from > 3000) return null; await new Promise(requestAnimationFrame) }
-        return performance.now() - from }""", window)
-    assert waited is not None and waited < 100, waited
+    # In frames, not in milliseconds: it opens inside the tap itself, and how long that takes is up to the machine (a busy one: 120-150 ms).
+    frames, took = page.evaluate("""async window => { const from = performance.now(); let frames = 0; document.querySelector('.le-go').click();
+        while (!document.querySelector(window) && frames < 200) { await new Promise(requestAnimationFrame); frames += 1 }
+        return [frames, performance.now() - from] }""", window)
+    assert frames <= 2, (frames, took)
     assert page.locator(".le-end .le-spin").count() == 0
     page.wait_for_timeout(NEVER)
     it.shot(f"ready-{(offer or {}).get('offer')}")
