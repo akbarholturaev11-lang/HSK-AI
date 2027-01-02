@@ -50,7 +50,7 @@ While a part plays, the client SHALL show the line in hanzi with pinyin and a tr
 
 ### Requirement: The picture stays clean and the way out is always there
 
-The series screen SHALL cover the tab bar and SHALL NOT put text over the picture. A tap on the picture SHALL show Back, stop and settings, and they SHALL leave on their own while the part plays. Back and a sideways swipe SHALL both return to the screen the learner came from. Only Back and the settings SHALL have a card behind their signs. The settings SHALL show the current part, and the other parts only after their dots are touched.
+The series screen SHALL cover the tab bar and SHALL NOT put text over the picture. A tap on the picture SHALL show Back, settings, stop and, on both sides of stop, ten seconds back and ten seconds on; they SHALL leave on their own while the part plays, and SHALL stay while the learner goes on skipping. Every sign SHALL have at least 48 pixels for a finger, also where it is drawn smaller. Back and a sideways swipe SHALL both return to the screen the learner came from. Only Back and the settings SHALL have a card behind their signs. The settings SHALL show the current part, and the other parts only after their dots are touched.
 
 #### Scenario: Leaving a part
 
@@ -66,9 +66,23 @@ The settings SHALL offer the speeds 0.5×, 0.75× and 1×, keep the choice on th
 - **WHEN** the learner chooses 0.5×
 - **THEN** the picture, the speech and the marked word go at half the speed in the same voice, in this part and in the next ones
 
+### Requirement: Ten seconds back and on
+
+The signs beside stop SHALL move the part by ten seconds, back and on, on every client the same. What plays SHALL go on playing and what stands SHALL stay. The marked line and the bar SHALL follow at once. Back SHALL stop at the beginning of the part, and on SHALL stop at its last moment, so the end of a part is always played. At the end, and under a message about trouble or the limit, they SHALL NOT be shown.
+
+#### Scenario: A line that was not understood
+
+- **WHEN** the learner touches «ten seconds back» twice while the part plays
+- **THEN** it goes on from twenty seconds earlier, the line of that second is marked, and the signs are still there for the next touch
+
+#### Scenario: The end is near
+
+- **WHEN** the part stands five seconds before its end and the learner touches «ten seconds on»
+- **THEN** it stands at its last moment, and the question comes only after the learner plays it
+
 ### Requirement: The sign on the picture says what it does
 
-The sign in the middle SHALL be stop while the part plays, play while it stands, and «once more» when it has ended. «Once more» SHALL play the part from its beginning. No text SHALL be added to the sign.
+The sign in the middle SHALL be stop while the part plays, play while it stands, and «once more» when it has ended. «Once more» SHALL play the part from its beginning. No text SHALL be added to this sign; the two beside it carry only the number 10.
 
 #### Scenario: The part has ended
 

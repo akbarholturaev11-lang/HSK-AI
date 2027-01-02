@@ -939,6 +939,7 @@
     <string name="hsk_course_stories_explain" formatted="false">Ieroglifni tushuntir</string>
     <string name="hsk_course_stories_failed" formatted="false">Lenta ochilmadi</string>
     <string name="hsk_course_stories_finished" formatted="false">Serial tugadi</string>
+    <string name="hsk_course_stories_forward" formatted="false">10 soniya oldinga</string>
     <string name="hsk_course_stories_full" formatted="false">Saqlangan so\'zlar juda ko\'p. Avval keraksizini oling.</string>
     <string name="hsk_course_stories_gloss" formatted="false">So\'z ma\'nosi</string>
     <string name="hsk_course_stories_known" formatted="false">tanish so\'z</string>
@@ -954,6 +955,7 @@
     <string name="hsk_course_stories_play" formatted="false">Ijro yoki pauza</string>
     <string name="hsk_course_stories_remember" formatted="false">Eslab qolishga yordam ber</string>
     <string name="hsk_course_stories_removed" formatted="false">Lug\'atdan olindi</string>
+    <string name="hsk_course_stories_rewind" formatted="false">10 soniya orqaga</string>
     <string name="hsk_course_stories_save" formatted="false">Lug\'atga saqlash</string>
     <string name="hsk_course_stories_save_failed" formatted="false">So\'z saqlanmadi. Yana bosing.</string>
     <string name="hsk_course_stories_saved" formatted="false">Lug\'atga saqlandi</string>

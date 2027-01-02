@@ -951,6 +951,72 @@ def test_the_gear_opens_three_speeds_in_one_row_on_the_smallest_phone(lenta, lan
     it.shot(f"speeds-{lang}")
 
 
+@pytest.mark.parametrize("lang", ["uz", "ru", "tj"])
+def test_ten_seconds_back_and_on(lenta, lang):
+    """The owner, 2027-01-02: signs beside the stop, as on YouTube, and all the signs a little smaller."""
+    it = lenta(lang=lang, width=320)
+    page = it.enter()
+    it.playing()
+    back, on, stop = page.locator(".le-skip").first, page.locator(".le-fwd"), page.locator(".le-pp")
+
+    def at():
+        return page.evaluate("document.querySelector('.le video').currentTime")
+
+    def follows():
+        """The line that is said at this second is the lit one, and the bar stands there too."""
+        second, lit, bar = page.evaluate("""() => { const v = document.querySelector('.le video');
+            return [v.currentTime, Number(document.querySelector('.le-ln.on').dataset.line), parseFloat(document.querySelector('.le-bar i').style.width)] }""")
+        part = it.part(FIRE, 1)[1]
+        assert lit == max([n for n, line in enumerate(part.lines) if second >= line.at - 0.1], default=0)
+        assert abs(bar - second / part.seconds * 100) < 1
+
+    it.to(12)
+    it.buttons()
+    assert [one.get_attribute("aria-label") for one in (back, on)] == [text(lang, "stories.rewind"), text(lang, "stories.forward")]
+    boxes = [page.locator(one).first.bounding_box() for one in (".le-skip", ".le-pp", ".le-fwd", ".le-back", ".le-gear")]
+    assert min(min(box["width"], box["height"]) for box in boxes) >= 48, "a finger's place, also where the sign is smaller"
+    assert boxes[0]["x"] >= 0 and boxes[0]["x"] + boxes[0]["width"] <= boxes[1]["x"] and boxes[1]["x"] + boxes[1]["width"] <= boxes[2]["x"]
+    assert boxes[2]["x"] + boxes[2]["width"] <= 320 and boxes[3]["y"] + boxes[3]["height"] <= boxes[0]["y"]
+    it.shot(f"ten-seconds-{lang}")
+    on.click()
+    assert 21.9 <= at() < 23 and not it.paused()
+    follows()
+    page.wait_for_timeout(600)
+    assert page.locator(".le-over.on").count(), "the signs stay under the finger"
+    it.playing()
+    was = at()
+    back.click()
+    back.click()
+    assert was - 20.1 <= at() < was - 18.5
+    follows()
+    for _ in range(3):
+        back.click()
+    assert at() < 1 and not it.paused(), "not before the beginning"
+    it.playing()
+    stop.click()
+    assert it.paused()
+    for _ in range(2):
+        on.click()
+    was = at()
+    page.wait_for_timeout(NEVER)
+    assert it.paused() and at() == was and 19.9 <= was < 22, "what stands stays"
+    assert page.locator(".le-over.on").count()
+    follows()
+    for _ in range(12):
+        on.click()
+    page.wait_for_timeout(NEVER)
+    last_second = it.part(FIRE, 1)[1].seconds
+    assert it.paused() and last_second - 1 < at() < last_second and page.locator(".le-end").is_hidden(), "the end comes only when it plays"
+    follows()
+    stop.click()
+    page.locator(".le-end .le-opts").wait_for()
+    assert not page.locator(".le-skip:visible").count(), "beside «once more» and the question there is nothing to skip"
+    stop.click()
+    it.playing()
+    it.buttons()
+    assert page.locator(".le-skip:visible").count() == 2
+
+
 def test_a_single_clip_and_a_wide_one(lenta):
     it = lenta(parts=[(MOON, 1)], stories=1, height=404)
     page = it.enter()
@@ -1436,7 +1502,8 @@ def test_a_keyboard_and_a_screen_reader(lenta):
     assert page.locator("#s-stories h1").inner_text() == text("uz", "nav.stories")
     names = page.locator(".le-over button").evaluate_all("all => all.map(one => one.getAttribute('aria-label'))")
     assert names == [json.loads((quests.STATIC.parents[1] / "localization/ui/uz/common.json").read_text(encoding="utf-8"))
-                     ["messages"]["action.back"], text("uz", "voicePage.settings"), text("uz", "stories.play")]
+                     ["messages"]["action.back"], text("uz", "voicePage.settings"), text("uz", "stories.rewind"), text("uz", "stories.play"),
+                     text("uz", "stories.forward")]
     assert page.locator(".le-ln[aria-current=true]").count() == 1
     word = page.locator(".le-ln.on [data-word]").first
     word.focus()

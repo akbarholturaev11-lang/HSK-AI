@@ -1,10 +1,9 @@
-/* Lenta: a serial cartoon with its text, for the Telegram Mini App and the learner PWA.
+/* Lenta: serial cartoons with their text, for the Telegram Mini App and the learner PWA.
  *
- * course-v3.html loads it only on the first visit of the tab, and only when the
- * course map says there is a series. The server decides what is open today and
- * what an answer changes; this file plays one part, explains its words from data
- * that came with it, says at once whether an answer is right and sends it behind.
- * The look is the approved mock in docs/learning-retention/story-series/prototype.
+ * course-v3.html loads it on the first visit of the tab, when the course map has a
+ * series. The server decides what is open and what an answer changes; this file plays
+ * a part, explains its words from data that came with it and says at once what is right.
+ * The approved mock: docs/learning-retention/story-series/prototype.
  */
 (function (root) {
   "use strict";
@@ -78,7 +77,7 @@
     var plain = { pinyin: 1, gloss: 1, tr: 1, slow: 0, light: 0, host: "" };
     try { return Object.assign(plain, JSON.parse(root.localStorage.getItem(KEEP) || "{}")); } catch (e) { return plain; }
   }
-  function speed() { return [1, 0.75, 0.5][look.slow] || 1; } // slower speech (the owner, 2027-01-02)
+  function speed() { return [1, 0.75, 0.5][look.slow] || 1; }
   function keep() { try { root.localStorage.setItem(KEEP, JSON.stringify(look)); } catch (e) {} }
   function id() {
     if (root.crypto && root.crypto.randomUUID) return root.crypto.randomUUID();
@@ -125,7 +124,9 @@
     box.innerHTML = '<div class="le" lang="' + (root.LANG === "tj" ? "tg" : root.LANG) + '"><h1 class="le-name">' + esc(say("nav.stories")) + '</h1><div class="le-main">'
       + '<div class="le-pic"><video playsinline webkit-playsinline preload="auto" tabindex="-1"></video><i class="le-spin" aria-hidden="true"></i>'
       + '<div class="le-over">' + button("le-back", "back", common("action.back")) + '<button type="button" class="le-gear" aria-label="' + esc(say("voicePage.settings")) + '"><i class="ti ti-settings" aria-hidden="true"></i></button>'
-      + '<button type="button" class="le-pp" aria-label="' + esc(say("stories.play")) + '"><span class="le-a">' + svg("play") + '</span><span class="le-b">' + svg("stop") + '</span><span class="le-c">' + svg("replay") + "</span></button></div>"
+      + button("le-skip", "replay", say("stories.rewind"))
+      + '<button type="button" class="le-pp" aria-label="' + esc(say("stories.play")) + '"><span class="le-a">' + svg("play") + '</span><span class="le-b">' + svg("stop") + '</span><span class="le-c">' + svg("replay") + "</span></button>"
+      + button("le-skip le-fwd", "replay", say("stories.forward")) + "</div>"
       + '<div class="le-bar" aria-hidden="true"><i></i></div><div class="le-last"></div></div>'
       + '<div class="le-low">' + HILLS + '<div class="le-text"></div><div class="le-end" role="group" tabindex="-1" hidden></div></div>'
       + ask_bar() + '</div><div class="le-come" aria-hidden="true" inert hidden></div>'
@@ -546,7 +547,7 @@
     if (el.video.paused) return; // told after the stop
     patient();
     el.le.classList.remove("le-paused");
-    over(false);
+    if (!overTimer) over(false);
     root.cancelAnimationFrame(frame);
     loop();
   }
@@ -687,10 +688,17 @@
   function scroll_to(n) {
     el.text.scrollTo({ top: Math.max(0, el.text.children[n].offsetTop - 10), behavior: calm() || el.video.paused ? "auto" : "smooth" });
   }
-  function seek(n) {
+  function seek(n) { jump_to(cur.layer.lines[n].at + 0.02); }
+  function jump_to(second) {
     touchedAt = 0;
-    jump(cur.layer.lines[n].at + 0.02);
+    jump(second);
     follow(cur.at);
+  }
+  function skip(by) { // what plays goes on, what stands stays
+    var going = !el.video.paused;
+    jump_to(Math.max(0, Math.min((el.video.currentTime || cur.at) + by, cur.layer.seconds - 0.6)));
+    if (going) play();
+    over(true);
   }
 
   /* ---------- the end of a part, the limit and trouble: over the text ---------- */
@@ -933,6 +941,7 @@
   /* ---------- the buttons over the picture ---------- */
   function over(shown) {
     clearTimeout(overTimer);
+    overTimer = 0;
     el.over.classList.toggle("on", shown);
     if (shown && !el.video.paused) overTimer = setTimeout(function () { over(false); }, 2400);
   }
@@ -1194,6 +1203,8 @@
     video.addEventListener("ended", function () { if (cur) over_end(); });
     video.addEventListener("error", function () { if (cur && video.getAttribute("src")) broken(); });
     q(".le-pp").onclick = function () { if (video.paused) play(); else { quiet(); over(true); } };
+    q(".le-skip").onclick = function () { skip(-10); };
+    q(".le-fwd").onclick = function () { skip(10); };
     q(".le-back").onclick = function () { root.NavBack.goBack(); };
     q(".le-gear").onclick = settings;
     q(".le-ask button").onclick = function () { if (cur) ask_line(); };

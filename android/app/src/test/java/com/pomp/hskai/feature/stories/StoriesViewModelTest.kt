@@ -224,6 +224,42 @@ class StoriesViewModelTest {
         model.leave()
     }
 
+    /** The owner, 2027-01-02: signs beside the stop, as on YouTube. */
+    @Test
+    fun `ten seconds back and on`() = runTest(dispatcher) {
+        val model = entered()
+        filmAt(1.5f)
+        model.skip(10)
+        assertEquals(11.5f, player.at, 0.001f)
+        assertEquals(11.5f, model.at.value, 0.001f)
+        assertTrue(player.playing && model.state.value.line > 0)
+        player.listener.onStanding()
+        player.listener.onRolling()
+        assertTrue("the signs stay under the finger", model.state.value.buttons)
+        advanceTimeBy(2_500)
+        runCurrent()
+        assertFalse("and leave on their own", model.state.value.buttons)
+        repeat(3) { model.skip(-10) }
+        assertEquals("not before the beginning", 0f, player.at, 0.001f)
+        assertEquals(0, model.state.value.line)
+        model.playOrStop()
+        repeat(2) { model.skip(10) }
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertFalse("what stands stays", player.playing)
+        assertTrue(model.state.value.buttons)
+        assertEquals(20f, player.at, 0.001f)
+        repeat(4) { model.skip(10) }
+        assertEquals("the end comes only when it plays", 29.4f, player.at, 0.001f)
+        assertFalse(model.state.value.ended)
+        model.playOrStop()
+        ended(model)
+        model.skip(-10)
+        assertTrue("beside «once more» there is nothing to skip", model.state.value.ended)
+        assertEquals(29.9f, player.at, 0.001f)
+        model.leave()
+    }
+
     @Test
     fun `the text follows the film`() = runTest(dispatcher) {
         val model = entered()

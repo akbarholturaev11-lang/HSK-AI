@@ -182,6 +182,9 @@ interface StoriesActions {
     fun touchPicture()
     fun playOrStop()
 
+    /** Back or on by so many seconds: what plays goes on, what stands stays. */
+    fun skip(seconds: Int)
+
     /** A tap on a line, beside its words. */
     fun playFrom(line: Int)
 

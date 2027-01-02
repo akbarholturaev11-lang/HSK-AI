@@ -939,6 +939,7 @@
     <string name="hsk_course_stories_explain" formatted="false">Иероглифро шарҳ деҳ</string>
     <string name="hsk_course_stories_failed" formatted="false">Лента кушода нашуд</string>
     <string name="hsk_course_stories_finished" formatted="false">Сериал тамом шуд</string>
+    <string name="hsk_course_stories_forward" formatted="false">10 сония ба пеш</string>
     <string name="hsk_course_stories_full" formatted="false">Калимаҳои нигоҳдошта хеле зиёданд. Аввал нолозимашро гиред.</string>
     <string name="hsk_course_stories_gloss" formatted="false">Маънои калимаҳо</string>
     <string name="hsk_course_stories_known" formatted="false">калимаи шинос</string>
@@ -954,6 +955,7 @@
     <string name="hsk_course_stories_play" formatted="false">Пахш ё таваққуф</string>
     <string name="hsk_course_stories_remember" formatted="false">Барои дар ёд доштан ёрӣ деҳ</string>
     <string name="hsk_course_stories_removed" formatted="false">Аз луғат гирифта шуд</string>
+    <string name="hsk_course_stories_rewind" formatted="false">10 сония ба қафо</string>
     <string name="hsk_course_stories_save" formatted="false">Дар луғат нигоҳ доштан</string>
     <string name="hsk_course_stories_save_failed" formatted="false">Калима нигоҳ дошта нашуд. Боз пахш кунед.</string>
     <string name="hsk_course_stories_saved" formatted="false">Дар луғат нигоҳ дошта шуд</string>

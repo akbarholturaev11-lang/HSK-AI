@@ -121,6 +121,27 @@ class StoriesScreenTest {
         assertEquals(listOf("openWord:想,0", "askLine", "openSettings", "playOrStop"), asked)
     }
 
+    /** The owner, 2027-01-02: back and on beside the stop, and all the signs a little smaller. */
+    @Test fun tenSecondsBackAndOnStandBesideTheStopOnASmallPhone() {
+        state = state.copy(rolling = false, buttons = true)
+        show(modifier = Modifier.size(320.dp, 568.dp))
+        val names = listOf(R.string.hsk_course_stories_rewind, R.string.hsk_course_stories_play, R.string.hsk_course_stories_forward).map(::text)
+        val signs = names.map { compose.onNodeWithContentDescription(it).assertIsDisplayed() }
+        val places = signs.map { it.getUnclippedBoundsInRoot() }
+        assertEquals("one row", 1, places.map { it.top }.toSet().size)
+        assertTrue(places[0].left >= 0.dp && places[0].right <= places[1].left && places[1].right <= places[2].left && places[2].right <= 320.dp)
+        assertTrue("a finger's place", places.all { it.right - it.left >= 48.dp && it.bottom - it.top >= 48.dp })
+        val back = compose.onNodeWithContentDescription(text(R.string.hsk_common_action_back)).getUnclippedBoundsInRoot()
+        assertTrue("Back keeps its place for a finger", back.right - back.left >= 48.dp && back.bottom <= places[0].top)
+        signs[0].performClick()
+        signs[2].performClick()
+        assertEquals(listOf("skip:-10", "skip:10"), asked)
+        state = state.copy(ended = true)
+        compose.onNodeWithTag("stories-rewind").assertDoesNotExist()
+        compose.onNodeWithTag("stories-forward").assertDoesNotExist()
+        compose.onNodeWithTag("stories-play").assertIsDisplayed()
+    }
+
     @Test fun atTheEndTheSignOffersThePartOnceMore() {
         show()
         compose.onNodeWithTag("stories-play").assertContentDescriptionEquals(text(R.string.hsk_course_stories_play))

@@ -1434,6 +1434,8 @@
     "stories.none": "Birinchi serial tayyorlanmoqda",
     "stories.ask": "AI'dan so'rang…",
     "stories.play": "Ijro yoki pauza",
+    "stories.rewind": "10 soniya orqaga",
+    "stories.forward": "10 soniya oldinga",
     "stories.which": "Bu so'z nimani bildiradi?",
     "stories.next": "Davomini ko'rish",
     "stories.other": "Boshqa video",
