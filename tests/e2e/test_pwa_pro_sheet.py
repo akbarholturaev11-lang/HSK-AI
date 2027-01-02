@@ -302,10 +302,13 @@ def test_pending_preview_does_not_cross_owner_or_source(browser):
     assert len(fixture.held)==2, "sources use distinct overview reads"
     fixture.release(overview("666.00"))
     assert page.locator("#hsk-inline-pro button.hip-plan").count()==0
-    page.evaluate("window.PWA_COURSE_USER_ID=912")
+    # Inspect the cache in the same task as the owner change. The course's
+    # independent identity fence may navigate to sign-in immediately afterwards.
+    assert page.evaluate("""() => { window.PWA_COURSE_USER_ID=912;
+        return HSKPwaInlinePro.prefetched('v3_locked_lesson'); }""") is None
     fixture.release()
-    page.wait_for_function("document.querySelector('#hsk-inline-pro').hidden")
-    assert page.evaluate("HSKPwaInlinePro.prefetched('v3_locked_lesson')") is None
+    page.locator("#hsk-inline-pro").wait_for(state="hidden")
+    assert page.locator("#hsk-inline-pro button.hip-plan:visible").count()==0
 
 
 def test_pending_preview_times_out_with_local_retry(browser):
