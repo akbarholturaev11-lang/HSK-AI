@@ -76,7 +76,7 @@ class PartTests(unittest.TestCase):
         self.part.lines[3].ask = []
         self.refused("line 4: 0 ready questions")
         self.part.lines = self.part.lines[:1]
-        self.refused("lines: 1, a part has 2-40")
+        self.refused("lines: 1, a part has 2-80")
 
     def test_new_word_share_is_reported_without_rejecting_the_original_film(self):
         with patch.object(content, "is_new", return_value=True):
@@ -90,10 +90,18 @@ class PartTests(unittest.TestCase):
         self.assertEqual(content.credit(self.series), "Blender Foundation · CC BY 3.0")
 
     def test_the_length_and_the_shape_of_the_video(self):
-        for seconds, height, said in ((8.0, 608, "video: 8.0 seconds"), (120.0, 608, "video: 120.0 seconds"),
+        for seconds, height, said in ((8.0, 608, "video: 8.0 seconds"), (181.0, 608, "video: 181.0 seconds"),
                                       (31.0, 1280, "video: 1280 high"), (31.0, 405, "video: 405 high")):
             self.part.seconds, self.part.height = seconds, height
             self.refused(said)
+
+    def test_a_clip_that_is_whole_by_itself_may_be_longer_than_a_part_of_a_film(self):
+        """The owner, 2027-01-02: each of three clips stays whole. A film is still divided."""
+        self.part.seconds = 127.0
+        self.part.lines = [line.model_copy(update={"at": n * 2.0, "to": n * 2.0 + 1}) for n, line in enumerate((self.part.lines * 9)[:60])]
+        self.assertEqual(content.problems(self.series, self.part), [])
+        self.series.parts.append(self.part.model_copy(update={"n": 2}))
+        self.refused("lines: 60, a part has 2-40", "video: 127.0 seconds, a part has 10-100")
 
     def test_only_the_last_part_may_end_without_a_question(self):
         self.part.end = content.Text()
@@ -171,6 +179,21 @@ class PublishedTests(unittest.TestCase):
         self.assertFalse(any("Titrdagi" in line.tr.uz for p in series.shown for line in p.lines))
         # Even the canary must not expose retired credits; progress IDs 1..19 remain unchanged.
         self.assertEqual([part.n for part in series.parts], list(range(1, 20)))
+
+    def test_the_three_clips_of_the_owner_are_whole_and_separate(self):
+        """2027-01-02: «each whole, one clip, not cut into parts». The seconds are those of the clips the owner gave."""
+        for name, level, seconds, first, last in (
+                ("mama-zuofan", "2", 85.775, "今天妈妈给你们做饭吃。", "那就都吃完，一点都不许剩！"),
+                ("zuoye-mei-xiewan", "2", 125.594, "我作业没写完。", "那你先松开我的手啊！"),
+                ("chidao-yi-miao", "3", 127.034, "送我上学吧！", "老师，下次早点起床。")):
+            series = content.load(content.ROOT / f"{name}.json")
+            self.assertEqual((series.levels, len(series.parts), len(series.shown)), ([f"hsk{level}", f"nhsk{level}"], 1, 1))
+            part = series.parts[0]
+            self.assertAlmostEqual(part.seconds, seconds, delta=0.1)
+            self.assertEqual((part.lines[0].zh, part.lines[-1].zh), (first, last))
+            self.assertEqual(part.height, 544, "the whole 952x718 source frame is kept")
+            self.assertEqual(len({part.video, part.light, part.flow, part.flow_light, part.poster}), 5)
+            self.assertEqual(content.problems(series, part), [])
 
     def test_no_learner_opens_an_empty_lenta(self):
         """Lenta is open to everybody: every level of both courses has a series, its own or of the level beside it."""

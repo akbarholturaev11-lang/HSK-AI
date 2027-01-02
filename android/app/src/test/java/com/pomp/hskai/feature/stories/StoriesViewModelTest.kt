@@ -31,6 +31,7 @@ import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
+import kotlinx.serialization.json.Json
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -220,6 +221,42 @@ class StoriesViewModelTest {
         model.next()
         runCurrent()
         assertFalse("the next part begins", model.state.value.ended)
+        model.leave()
+    }
+
+    /** The owner, 2027-01-02: signs beside the stop, as on YouTube. */
+    @Test
+    fun `ten seconds back and on`() = runTest(dispatcher) {
+        val model = entered()
+        filmAt(1.5f)
+        model.skip(10)
+        assertEquals(11.5f, player.at, 0.001f)
+        assertEquals(11.5f, model.at.value, 0.001f)
+        assertTrue(player.playing && model.state.value.line > 0)
+        player.listener.onStanding()
+        player.listener.onRolling()
+        assertTrue("the signs stay under the finger", model.state.value.buttons)
+        advanceTimeBy(2_500)
+        runCurrent()
+        assertFalse("and leave on their own", model.state.value.buttons)
+        repeat(3) { model.skip(-10) }
+        assertEquals("not before the beginning", 0f, player.at, 0.001f)
+        assertEquals(0, model.state.value.line)
+        model.playOrStop()
+        repeat(2) { model.skip(10) }
+        advanceTimeBy(5_000)
+        runCurrent()
+        assertFalse("what stands stays", player.playing)
+        assertTrue(model.state.value.buttons)
+        assertEquals(20f, player.at, 0.001f)
+        repeat(4) { model.skip(10) }
+        assertEquals("the end comes only when it plays", 29.4f, player.at, 0.001f)
+        assertFalse(model.state.value.ended)
+        model.playOrStop()
+        ended(model)
+        model.skip(-10)
+        assertTrue("beside «once more» there is nothing to skip", model.state.value.ended)
+        assertEquals(29.9f, player.at, 0.001f)
         model.leave()
     }
 
@@ -577,11 +614,26 @@ class StoriesViewModelTest {
         model.other(1)
         runCurrent()
         assertEquals("b", model.state.value.part?.series)
-        model.changeLook { it.copy(slow = true) }
+        model.changeLook { it.at(0.75f) }
         assertEquals(0.75f, player.speed)
         runCurrent()
         assertTrue(look.slow)
+        model.changeLook { it.at(0.5f) }
+        assertEquals("one step slower (the owner, 2027-01-02)", 0.5f, player.speed)
+        runCurrent()
+        assertEquals(listOf(false, true), listOf(look.slow, look.slowest))
+        model.other(1)
+        runCurrent()
+        assertEquals("the next film goes on with it", 0.5f, player.speed)
+        model.changeLook { it.at(1f) }
+        assertEquals(1f, player.speed)
         model.leave()
+    }
+
+    @Test
+    fun `the speed a phone kept before the slower step stays the same`() {
+        assertEquals(listOf(0.75f, 1f, 0.5f), listOf("""{"slow":true}""", """{"slow":false}""", """{"slowest":true}""")
+            .map { Json.decodeFromString<StoryLook>(it).speed })
     }
 
     /** A server that knows which parts of its films are watched. */

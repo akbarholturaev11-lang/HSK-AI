@@ -72,7 +72,8 @@ meet are in `app/services/story_content.py`; the reasons are in `openspec/change
    `api.cloudflare.com`; without it ask with `request_credential`, never for a key in the chat.
 7. `show my-series all` opens the parts. Run `tests/test_story_content.py`, commit, release.
 
-A short clip is one part: `cut` and `draft` instead of `split` and `make`, then the same way from step 4.
+A clip that is a whole story by itself is one part and is never divided or joined with another (the owner, 2027-01-02): up to 180 seconds
+and 80 lines. `cut my-clip 1 clip.mp4 --from 0 --to <its end> --whole` and `draft` instead of `split` and `make`, then the same way from step 4.
 
 **Owner direction, 2026-12-27.** Preserve the complete story, exclude post-story closing credits. The agent prepares learning materials and
 uploads it. Do not impose editorial filtering, sanitise its language or shorten it on the agent's initiative.

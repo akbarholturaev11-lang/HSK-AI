@@ -343,7 +343,7 @@ class StoriesViewModel(
         part.ended = false
         moving = false
         _state.update { it.copy(picture = false) }
-        player.speed(if (_state.value.look.slow) SLOW_SPEED else 1f)
+        player.speed(_state.value.look.speed)
         player.open(url, part.at)
         follow(part.at)
         loaded()
@@ -572,7 +572,8 @@ class StoriesViewModel(
         waiting?.cancel()
         moving = true
         _state.update { it.copy(rolling = true, slow = false) }
-        buttons(false)
+        // After a jump the film starts again: the signs stay under a finger that goes on skipping.
+        if (hiding?.isActive != true) buttons(false)
         ticking?.cancel()
         ticking = scope.launch {
             while (true) {
@@ -617,8 +618,12 @@ class StoriesViewModel(
     }
 
     private fun seek(line: Int) {
+        seek((cur?.part?.lines?.getOrNull(line) ?: return).at + 0.02f)
+    }
+
+    private fun seek(at: Float) {
         val part = cur ?: return
-        part.at = (part.part.lines.getOrNull(line) ?: return).at + 0.02f
+        part.at = at
         part.ended = false
         player?.seek(part.at)
         follow(part.at)
@@ -791,6 +796,13 @@ class StoriesViewModel(
         }
     }
 
+    override fun skip(seconds: Int) {
+        val part = cur ?: return
+        if (part.url == null || part.ended || _state.value.panel != null) return
+        seek((part.at + seconds).coerceIn(0f, (part.part.seconds - LAST_MOMENT).coerceAtLeast(0f)))
+        buttons(true)
+    }
+
     // ---------- sheets ----------
 
     private fun lay(sheet: StorySheet) {
@@ -875,7 +887,7 @@ class StoriesViewModel(
 
     override fun changeLook(change: (StoryLook) -> StoryLook) {
         look(change)
-        player?.speed(if (_state.value.look.slow) SLOW_SPEED else 1f)
+        player?.speed(_state.value.look.speed)
     }
 
     private fun look(change: (StoryLook) -> StoryLook) {
@@ -1017,12 +1029,14 @@ class StoriesViewModel(
 
         /** Bytes a millisecond at which the full copies come back. */
         const val FAST = 150L
-        const val SLOW_SPEED = 0.75f
         const val TICK_MILLIS = 100L
         const val SLOW_MILLIS = 500L
         const val STANDS_MILLIS = 2_500L
         const val NO_DATA_MILLIS = 10_000L
         const val BUTTONS_MILLIS = 2_400L
+
+        /** A jump on ends here, so the end of a part is always played. */
+        const val LAST_MOMENT = 0.6f
         const val RIGHT_MILLIS = 800L
         const val RESEND_MILLIS = 8_000L
         const val RESENDS = 40

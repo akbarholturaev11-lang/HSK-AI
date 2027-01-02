@@ -422,8 +422,9 @@ private fun SettingsSheet(state: StoriesUiState, scale: StoryScale, actions: Sto
         LookSwitch(R.string.hsk_course_stories_gloss, look.gloss, scale) { on -> actions.changeLook { it.copy(gloss = on) } }
         LookSwitch(R.string.hsk_course_stories_translation, look.translation, scale) { on -> actions.changeLook { it.copy(translation = on) } }
         SettingRow(stringResource(R.string.hsk_course_stories_speed), scale) {
-            Pick("0.75×", look.slow) { actions.changeLook { it.copy(slow = true) } }
-            Pick("1×", !look.slow) { actions.changeLook { it.copy(slow = false) } }
+            listOf("0.5×" to 0.5f, "0.75×" to 0.75f, "1×" to 1f).forEach { (name, speed) ->
+                Pick(name, look.speed == speed) { actions.changeLook { it.at(speed) } }
+            }
         }
         // The parts stay behind their dots until they are asked for: a long series would fill the sheet.
         val now = state.part?.part ?: card.next ?: card.parts.firstOrNull()

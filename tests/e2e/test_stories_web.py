@@ -250,7 +250,9 @@ class Lenta(Course):
         return self.page
 
     def playing(self):
-        self.page.wait_for_function("() => { const v = document.querySelector('.le video'); return v && !v.paused && v.readyState > 2 }")
+        """The part goes, and the page has heard of it: on a busy machine the event comes later than the state."""
+        self.page.wait_for_function("""() => { const v = document.querySelector('.le video');
+            return v && !v.paused && v.readyState > 2 && !document.querySelector('.le').classList.contains('le-paused') }""")
 
     def paused(self):
         return self.page.evaluate("document.querySelector('.le video').paused")
@@ -488,6 +490,7 @@ def test_the_day_is_spent(lenta):
     assert page.locator(".le-end p").inner_text() == text("uz", "stories.tomorrow")
     assert page.locator(".le-end button").count() == 1
     assert f"/{FIRE}/2.webp" in page.evaluate("getComputedStyle(document.querySelector('.le-pic')).backgroundImage"), "an iPhone has no other picture"
+    assert not page.locator(".le-skip:visible").count(), "nothing plays here, so there is nothing to skip"
     it.shot("limit")
     # The same page does not ask again; the next part that is asked for does.
     page.evaluate("App.show('course')")
@@ -555,10 +558,11 @@ def test_the_limit_window_is_ready_before_the_video_ends(lenta, offer):
     it.silent = True
     window = "#hsk-pro-offer" if offer else "#hsk-inline-pro:not([hidden]) button.hip-plan"  # with its prices
     assert it.prices == ([] if (offer or {}).get("offer") == "trial" else ["v3_story_limit"])
-    waited = page.evaluate("""async window => { const from = performance.now(); document.querySelector('.le-go').click();
-        while (!document.querySelector(window)) { if (performance.now() - from > 3000) return null; await new Promise(requestAnimationFrame) }
-        return performance.now() - from }""", window)
-    assert waited is not None and waited < 100, waited
+    # In frames, not in milliseconds: it opens inside the tap itself, and how long that takes is up to the machine (a busy one: 120-150 ms).
+    frames, took = page.evaluate("""async window => { const from = performance.now(); let frames = 0; document.querySelector('.le-go').click();
+        while (!document.querySelector(window) && frames < 200) { await new Promise(requestAnimationFrame); frames += 1 }
+        return [frames, performance.now() - from] }""", window)
+    assert frames <= 2, (frames, took)
     assert page.locator(".le-end .le-spin").count() == 0
     page.wait_for_timeout(NEVER)
     it.shot(f"ready-{(offer or {}).get('offer')}")
@@ -890,7 +894,7 @@ def test_the_settings_stay_on_the_device(lenta):
     page = it.enter()
     it.playing()
     it.buttons()
-    page.locator(".le-dots").click()
+    page.locator(".le-gear").click()
     sheet = page.locator(".le-set")
     assert sheet.locator("h2").inner_text() == DEMO.title.uz
     assert sheet.locator(".le-credit").inner_text() == text("uz", "stories.source").replace("{name}", "HSK AI · own drawing")
@@ -907,17 +911,114 @@ def test_the_settings_stay_on_the_device(lenta):
     it.shot("settings")
     for name in ("pinyin", "gloss", "tr"):
         sheet.locator(f"[data-look={name}]").click()
-    sheet.locator("[data-slow='1']").click()
+    rate = lambda: page.evaluate("document.querySelector('.le video').playbackRate")
+    for slow, speed in (("1", 0.75), ("2", 0.5)):
+        sheet.locator(f"[data-slow='{slow}']").click()
+        assert rate() == speed
+        assert sheet.locator("[data-slow][aria-pressed=true]").all_inner_texts() == [f"{speed}×"]
     assert not page.locator(".le-w small:visible, .le-w em:visible, .le-t:visible").count()
-    assert page.evaluate("document.querySelector('.le video').playbackRate") == 0.75
     parts.nth(0).click()
     it.playing()
     assert page.evaluate("document.querySelector('.le video').src").endswith(f"/{FIRE}/1.mp4")
-    assert page.evaluate("document.querySelector('.le video').playbackRate") == 0.75
+    assert rate() == 0.5
     page.reload()
     page.wait_for_function("() => typeof MAP !== 'undefined' && MAP && MAP.units")
     it.enter()
-    assert not page.locator(".le-w small:visible").count()
+    assert not page.locator(".le-w small:visible").count() and rate() == 0.5
+
+
+@pytest.mark.parametrize("lang", ["uz", "ru", "tj"])
+def test_the_gear_opens_three_speeds_in_one_row_on_the_smallest_phone(lenta, lang):
+    """The owner, 2027-01-02: one more, slower step, and the app's settings sign in place of the three dots."""
+    it = lenta(lang=lang, width=320)
+    page = it.page
+    page.evaluate("""localStorage.setItem('hsk_v3_lenta', '{"pinyin":1,"gloss":1,"tr":1,"slow":1}')""")  # kept before the new step
+    page.reload()
+    page.wait_for_function("() => typeof MAP !== 'undefined' && MAP && MAP.units")
+    it.enter()
+    it.playing()
+    it.buttons()
+    gear = page.locator(".le-gear")
+    assert gear.get_attribute("aria-label") == text(lang, "voicePage.settings")
+    drawn = page.evaluate("""async () => { await document.fonts.ready; const of = one => getComputedStyle(one, ':before').content;
+        const own = document.querySelector('.le-gear i'), known = document.body.appendChild(document.createElement('i'));
+        known.className = 'ti ti-settings'; const same = of(own) === of(known); known.remove(); return [same, own.offsetWidth >= 20] }""")
+    assert drawn == [True, True]
+    gear.click()
+    picks = page.locator(".le-set [data-slow]")
+    assert picks.all_inner_texts() == ["0.5×", "0.75×", "1×"]
+    assert [one.get_attribute("aria-pressed") for one in picks.all()] == ["false", "true", "false"]
+    page.wait_for_timeout(300)
+    boxes = [one.bounding_box() for one in picks.all()]
+    assert len({round(box["y"]) for box in boxes}) == 1 and min(box["width"] for box in boxes) >= 44
+    assert boxes[-1]["x"] + boxes[-1]["width"] <= 320
+    it.shot(f"speeds-{lang}")
+
+
+@pytest.mark.parametrize("lang", ["uz", "ru", "tj"])
+def test_ten_seconds_back_and_on(lenta, lang):
+    """The owner, 2027-01-02: signs beside the stop, as on YouTube, and all the signs a little smaller."""
+    it = lenta(lang=lang, width=320)
+    page = it.enter()
+    it.playing()
+    back, on, stop = page.locator(".le-skip").first, page.locator(".le-fwd"), page.locator(".le-pp")
+
+    def at():
+        return page.evaluate("document.querySelector('.le video').currentTime")
+
+    def follows():
+        """The line that is said at this second is the lit one, and the bar stands there too."""
+        second, lit, bar = page.evaluate("""() => { const v = document.querySelector('.le video');
+            return [v.currentTime, Number(document.querySelector('.le-ln.on').dataset.line), parseFloat(document.querySelector('.le-bar i').style.width)] }""")
+        part = it.part(FIRE, 1)[1]
+        assert lit == max([n for n, line in enumerate(part.lines) if second >= line.at - 0.1], default=0)
+        assert abs(bar - second / part.seconds * 100) < 1
+
+    it.to(12)
+    it.buttons()
+    assert [one.get_attribute("aria-label") for one in (back, on)] == [text(lang, "stories.rewind"), text(lang, "stories.forward")]
+    boxes = [page.locator(one).first.bounding_box() for one in (".le-skip", ".le-pp", ".le-fwd", ".le-back", ".le-gear")]
+    assert min(min(box["width"], box["height"]) for box in boxes) >= 48, "a finger's place, also where the sign is smaller"
+    assert boxes[0]["x"] >= 0 and boxes[0]["x"] + boxes[0]["width"] <= boxes[1]["x"] and boxes[1]["x"] + boxes[1]["width"] <= boxes[2]["x"]
+    assert boxes[2]["x"] + boxes[2]["width"] <= 320 and boxes[3]["y"] + boxes[3]["height"] <= boxes[0]["y"]
+    it.shot(f"ten-seconds-{lang}")
+    on.click()
+    assert 21.9 <= at() < 23 and not it.paused()
+    follows()
+    page.wait_for_timeout(600)
+    assert page.locator(".le-over.on").count(), "the signs stay under the finger"
+    it.playing()
+    was = at()
+    back.click()
+    back.click()
+    assert was - 20.1 <= at() < was - 18.5
+    follows()
+    for _ in range(3):
+        back.click()
+    assert at() < 1 and not it.paused(), "not before the beginning"
+    it.playing()
+    stop.click()
+    assert it.paused()
+    for _ in range(2):
+        on.click()
+    was = at()
+    page.wait_for_timeout(NEVER)
+    assert it.paused() and abs(at() - was) < 0.001 and 19.9 <= was < 22, "what stands stays"
+    assert page.locator(".le-over.on").count()
+    follows()
+    for _ in range(12):
+        on.click()
+    page.wait_for_timeout(NEVER)
+    last_second = it.part(FIRE, 1)[1].seconds
+    assert it.paused() and last_second - 1 < at() < last_second and page.locator(".le-end").is_hidden(), "the end comes only when it plays"
+    follows()
+    stop.click()
+    page.locator(".le-end .le-opts").wait_for()
+    assert not page.locator(".le-skip:visible").count(), "beside «once more» and the question there is nothing to skip"
+    stop.click()
+    it.playing()
+    it.buttons()
+    assert page.locator(".le-skip:visible").count() == 2
 
 
 def test_a_single_clip_and_a_wide_one(lenta):
@@ -1053,7 +1154,7 @@ def test_the_next_part_is_whole_on_the_device_before_it_is_opened(lenta):
     it.movie = True
     # Its copy goes away with it: back in the first part the host is asked, and nothing is kept twice.
     it.buttons()
-    page.locator(".le-dots").click()
+    page.locator(".le-gear").click()
     page.locator(".le-more").click()
     page.locator(".le-parts [data-part='1']").click()
     it.playing()
@@ -1151,7 +1252,8 @@ def test_what_is_asked_for_ahead_does_not_change_the_count(lenta):
     assert it.commands.count("feed") == 2 and page.locator(".le-end p").inner_text() == text("uz", "stories.left").replace("{n}", "1")
 
 
-def test_a_far_line_is_reached_through_the_file(lenta):
+@pytest.mark.parametrize("way", ("line", "signs"))
+def test_a_far_line_is_reached_through_the_file(lenta, way):
     it = pieces(lenta)
     page = it.enter()
     it.playing()
@@ -1161,7 +1263,12 @@ def test_a_far_line_is_reached_through_the_file(lenta):
     page.wait_for_timeout(100)
     assert page.evaluate("document.querySelector('.le video').buffered.end(0)") < 25
     it.movie = True
-    page.locator(".le-ln").last.locator(".le-t").click()
+    if way == "line":
+        page.locator(".le-ln").last.locator(".le-t").click()
+    else:
+        it.buttons()
+        for _ in range(5):
+            page.locator(".le-fwd").click()
     it.playing()
     # The file, not the pieces. On a slow machine the player has waited by now, and then it goes on with the light copy.
     assert src(it) in (f"{MEDIA}/{FIRE}/1.mp4", f"{MEDIA}/{FIRE}/1-light.mp4")
@@ -1276,7 +1383,7 @@ def test_the_owners_own_film_names_nobody(lenta):
     page = it.enter()
     it.playing()
     it.buttons()
-    page.locator(".le-dots").click()
+    page.locator(".le-gear").click()
     assert page.locator(".le-credit").inner_text() == ""
 
 
@@ -1363,7 +1470,7 @@ def test_every_size_of_a_phone(lenta, width, theme):
     fits(it, width)
     page.evaluate("NavBack.goBack()")
     it.buttons()
-    page.locator(".le-dots").click()
+    page.locator(".le-gear").click()
     page.wait_for_timeout(300)
     fits(it, width)
     it.shot(f"size-{width}-{theme}-settings")
@@ -1405,7 +1512,8 @@ def test_a_keyboard_and_a_screen_reader(lenta):
     assert page.locator("#s-stories h1").inner_text() == text("uz", "nav.stories")
     names = page.locator(".le-over button").evaluate_all("all => all.map(one => one.getAttribute('aria-label'))")
     assert names == [json.loads((quests.STATIC.parents[1] / "localization/ui/uz/common.json").read_text(encoding="utf-8"))
-                     ["messages"]["action.back"], text("uz", "voicePage.settings"), text("uz", "stories.play")]
+                     ["messages"]["action.back"], text("uz", "voicePage.settings"), text("uz", "stories.rewind"), text("uz", "stories.play"),
+                     text("uz", "stories.forward")]
     assert page.locator(".le-ln[aria-current=true]").count() == 1
     word = page.locator(".le-ln.on [data-word]").first
     word.focus()
@@ -1472,12 +1580,12 @@ def test_what_needs_no_loading_is_there_at_once(lenta):
     page = it.page
     page.locator(".le-bone").first.wait_for()
     assert page.locator(".le-text .le-bone").count() == 3 and page.locator(".le-pic > .le-spin").is_hidden()
-    for one in (".le-back", ".le-dots", ".le-ask button"):
+    for one in (".le-back", ".le-gear", ".le-ask button"):
         assert page.locator(one).is_visible(), one
     ask, whole = page.locator(".le-ask").bounding_box(), page.locator(".le").bounding_box()
     assert abs(ask["y"] + ask["height"] - whole["height"]) < 1, "nothing of another colour below"
     page.locator(".le-ask button").click()
-    page.locator(".le-dots").click()
+    page.locator(".le-gear").click()
     assert page.locator(".le-sheet.on").count() == 0
     it.shot("bones")
 

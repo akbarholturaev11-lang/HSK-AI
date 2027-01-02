@@ -62,7 +62,10 @@ async def stories_metrics(db, *, since, now, platform=None):
                                    following.part == 2, following.started_at <= now))
         .where(Row.part == 1, *period).group_by(Row.series)
         .order_by(func.count().desc(), Row.series))).all()
-    started, finished, continued = (sum(row[index] for row in first) for index in (1, 2, 3))
+    started, finished = (sum(row[index] for row in first) for index in (1, 2))
+    # A clip that is whole by itself has no second part, so nobody could go on: it is left out of that share.
+    whole = {one.id for one in story_content.published() if len(one.shown) == 1}
+    followed, continued = (sum(row[index] for row in first if row[0] not in whole) for index in (2, 3))
 
     # The learner's first day in Lenta and the next day with a new part.
     # A calendar day is over in every time zone after two.
@@ -107,12 +110,12 @@ async def stories_metrics(db, *, since, now, platform=None):
         **everybody,
         'feedback': {'learners': sum(row[2] for row in said), 'liked': answers_of(0), 'disliked': answers_of(1)},
         'first_part': {'started': started, 'finished': finished, 'percent': ratio(finished, started),
-                       'continued': continued, 'continue_percent': ratio(continued, finished)},
+                       'continued': continued, 'continue_percent': ratio(continued, followed)},
         'next_day': {'eligible': eligible, 'returned': returned, 'percent': ratio(returned, eligible)},
         'window': {'seen': seen, 'opened': tried, 'percent': ratio(tried, seen)},
         'by_platform': [{'key': key, **clients[key]} for key in PLATFORMS if key in clients],
         'by_series': [{'title': titles.get(series, series), 'started': begun,
-                       'finish_percent': ratio(ended, begun), 'continue_percent': ratio(onward, ended)}
+                       'finish_percent': ratio(ended, begun), 'continue_percent': None if series in whole else ratio(onward, ended)}
                       for series, begun, ended, onward in first[:SERIES_LIMIT]],
     }
 

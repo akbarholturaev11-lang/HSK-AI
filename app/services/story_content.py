@@ -28,6 +28,7 @@ PARTS = 60
 SECONDS = (10, 100)  # usually 60-90 (the owner, 2026-12-27)
 WIDTH, HEIGHTS = 720, (404, 608)  # from 16:9 to almost square, so the text always has its half of a phone
 LINES = range(2, 41)
+WHOLE_SECONDS, WHOLE_LINES = 180, 80  # the most of a clip that is a whole story by itself and is not divided (the owner, 2027-01-02)
 READY_QUESTIONS = range(1, 4)
 CHECK_WORDS = range(3, 6)
 OPTIONS = 3
@@ -164,6 +165,11 @@ def new_share(part: Part, level: str) -> float:
     return sum(any(is_new(one, level) for one in rows(part, word)) for word in part.words) / max(1, len(part.words))
 
 
+def most(series: Series) -> tuple[int, int]:
+    """How many seconds and lines a part may have. A clip of one part is its whole story, so it may be longer."""
+    return (WHOLE_SECONDS, WHOLE_LINES) if len(series.parts) == 1 else (SECONDS[1], LINES.stop - 1)
+
+
 def problems(series: Series, part: Part) -> list[str]:
     """Why this part may not be published; each reason names its place."""
     found: list[str] = []
@@ -175,8 +181,9 @@ def problems(series: Series, part: Part) -> list[str]:
     translated("title", series.title)
     if set(series.levels) - set(LEVELS) or len({level.startswith("n") for level in series.levels}) < len(series.levels):
         return [*found, f"levels: {series.levels} is not one level of a course, or the same level of both"]
-    if len(part.lines) not in LINES:
-        found.append(f"lines: {len(part.lines)}, a part has {LINES.start}-{LINES.stop - 1}")
+    seconds, lines = most(series)
+    if not LINES.start <= len(part.lines) <= lines:
+        found.append(f"lines: {len(part.lines)}, a part has {LINES.start}-{lines}")
 
     before, used = 0.0, {}
     for number, line in enumerate(part.lines, 1):
@@ -224,8 +231,8 @@ def problems(series: Series, part: Part) -> list[str]:
             found.append(f"check: two answers are the same in {lang}")
     if part.n != series.parts[-1].n:
         translated("end", part.end)
-    if part.seconds and not SECONDS[0] <= part.seconds <= SECONDS[1]:
-        found.append(f"video: {part.seconds} seconds, a part has {SECONDS[0]}-{SECONDS[1]}")
+    if part.seconds and not SECONDS[0] <= part.seconds <= seconds:
+        found.append(f"video: {part.seconds} seconds, a part has {SECONDS[0]}-{seconds}")
     if part.height not in range(HEIGHTS[0], HEIGHTS[1] + 1, 2):
         found.append(f"video: {part.height} high, needs an even {HEIGHTS[0]}-{HEIGHTS[1]}")
     for name in (part.video, part.light, part.flow, part.flow_light, part.poster):

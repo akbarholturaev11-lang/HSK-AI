@@ -188,12 +188,17 @@ def cut(raw: Path, video: Path, poster: Path, start: float, end: float, *, crop=
     # Cut the filtered output, not the input packet stream. The latter can abort FFmpeg 7 at source EOF
     # when audio and picture end on different packet boundaries (ffmpeg_filter.c best_input assertion).
     # loudnorm of FFmpeg 6 waits for ever at the end of the source, so silence follows it and is cut off again.
-    _run("ffmpeg", "-v", "error", "-y", "-ss", str(start), "-i", str(raw),
-         "-filter_complex", f"[0:v:0]{look},fps={FPS},setsar=1,format=yuv420p[v];"
-         "[0:a:0]apad=pad_dur=5,loudnorm=I=-17:TP=-1.5:LRA=11,aresample=44100[a]",
-         "-map", "[v]", "-map", "[a]", "-map_metadata", "-1", "-t", str(round(end - start, 3)),
-         "-c:v", "libx264", "-preset", "slow", "-profile:v", "main", "-crf", "26", "-maxrate", "620k", "-bufsize", "1240k",
-         "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(video))
+    def encode(rate: str, buffer: str) -> None:
+        _run("ffmpeg", "-v", "error", "-y", "-ss", str(start), "-i", str(raw),
+             "-filter_complex", f"[0:v:0]{look},fps={FPS},setsar=1,format=yuv420p[v];"
+             "[0:a:0]apad=pad_dur=5,loudnorm=I=-17:TP=-1.5:LRA=11,aresample=44100[a]",
+             "-map", "[v]", "-map", "[a]", "-map_metadata", "-1", "-t", str(round(end - start, 3)),
+             "-c:v", "libx264", "-preset", "slow", "-profile:v", "main", "-crf", "26", "-maxrate", rate, "-bufsize", buffer,
+             "-g", str(FPS * 2), "-c:a", "aac", "-b:a", "128k", "-movflags", "+faststart", str(video))
+    encode("620k", "1240k")
+    if video.stat().st_size > MAX_BYTES_A_SECOND * _facts(video)[2]:
+        # A lively cartoon keeps the rate at its top from beginning to end, and the file comes out a little over.
+        encode("590k", "1180k")
     still = poster.with_suffix(".png")
     _run("ffmpeg", "-v", "error", "-y", "-ss", str((end - start) / 3 if poster_at is None else poster_at), "-i", str(video),
          "-frames:v", "1", str(still))

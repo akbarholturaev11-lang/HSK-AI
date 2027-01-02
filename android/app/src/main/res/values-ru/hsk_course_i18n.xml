@@ -939,6 +939,7 @@
     <string name="hsk_course_stories_explain" formatted="false">Объясни иероглиф</string>
     <string name="hsk_course_stories_failed" formatted="false">Лента не открылась</string>
     <string name="hsk_course_stories_finished" formatted="false">Сериал закончился</string>
+    <string name="hsk_course_stories_forward" formatted="false">На 10 секунд вперёд</string>
     <string name="hsk_course_stories_full" formatted="false">Сохранено слишком много слов. Сначала уберите ненужные.</string>
     <string name="hsk_course_stories_gloss" formatted="false">Значение слов</string>
     <string name="hsk_course_stories_known" formatted="false">знакомое слово</string>
@@ -954,6 +955,7 @@
     <string name="hsk_course_stories_play" formatted="false">Пуск или пауза</string>
     <string name="hsk_course_stories_remember" formatted="false">Помоги запомнить</string>
     <string name="hsk_course_stories_removed" formatted="false">Убрано из словаря</string>
+    <string name="hsk_course_stories_rewind" formatted="false">На 10 секунд назад</string>
     <string name="hsk_course_stories_save" formatted="false">Сохранить в словарь</string>
     <string name="hsk_course_stories_save_failed" formatted="false">Слово не сохранено. Нажмите ещё раз.</string>
     <string name="hsk_course_stories_saved" formatted="false">Сохранено в словарь</string>

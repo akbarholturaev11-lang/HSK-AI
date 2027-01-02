@@ -31,6 +31,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.defaultMinSize
@@ -56,10 +57,12 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ArrowBackIosNew
 import androidx.compose.material.icons.filled.AutoAwesome
-import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Forward10
 import androidx.compose.material.icons.filled.Pause
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Replay
+import androidx.compose.material.icons.filled.Replay10
+import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -358,23 +361,25 @@ private fun StoryPicture(
                 ),
             ) {
                 OverButton(Icons.Filled.ArrowBackIosNew, stringResource(R.string.hsk_common_action_back),
-                    Modifier.align(Alignment.TopStart).padding(start = 12.dp, top = top + 12.dp), onBack)
-                if (!state.none) OverButton(Icons.Filled.MoreVert, stringResource(R.string.hsk_course_voice_page_settings),
-                    Modifier.align(Alignment.TopEnd).padding(end = 12.dp, top = top + 12.dp), actions::openSettings)
-                if (!state.loading && !state.slow && state.part?.video != null) Box(
-                    // No card behind it: a soft shadow keeps it seen on a bright film.
-                    Modifier.align(Alignment.Center).padding(top = top).size(88.dp)
-                        .background(Brush.radialGradient(0f to Color(0x80000000), 0.45f to Color(0x4D000000), 1f to Color.Transparent))
-                        .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = actions::playOrStop)
-                        .semantics { contentDescription = play }.testTag("stories-play"),
-                    contentAlignment = Alignment.Center,
+                    Modifier.align(Alignment.TopStart).padding(start = 8.dp, top = top + 8.dp), onBack)
+                if (!state.none) OverButton(Icons.Filled.Settings, stringResource(R.string.hsk_course_voice_page_settings),
+                    Modifier.align(Alignment.TopEnd).padding(end = 8.dp, top = top + 8.dp), actions::openSettings)
+                if (!state.loading && state.part?.video != null) Row(
+                    Modifier.align(Alignment.Center).padding(top = top),
+                    horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    val sign = when {
-                        state.rolling -> Icons.Filled.Pause
-                        state.ended -> Icons.Filled.Replay
-                        else -> Icons.Filled.PlayArrow
-                    }
-                    Icon(sign, null, tint = Color.White, modifier = Modifier.size(56.dp))
+                    val skips = !state.ended && state.panel == null
+                    if (skips) FilmSign(Icons.Filled.Replay10, stringResource(R.string.hsk_course_stories_rewind), 36.dp, "stories-rewind") { actions.skip(-10) }
+                    if (state.slow) Spacer(Modifier.size(64.dp))
+                    else FilmSign(
+                        when {
+                            state.rolling -> Icons.Filled.Pause
+                            state.ended -> Icons.Filled.Replay
+                            else -> Icons.Filled.PlayArrow
+                        },
+                        play, 46.dp, "stories-play", actions::playOrStop,
+                    )
+                    if (skips) FilmSign(Icons.Filled.Forward10, stringResource(R.string.hsk_course_stories_forward), 36.dp, "stories-forward") { actions.skip(10) }
                 }
             }
         }
@@ -383,14 +388,26 @@ private fun StoryPicture(
     }
 }
 
-/** Back and the three dots: the only signs of Lenta with a card behind them (the owner, 2026-12-26). */
+/** In the middle of the film. No card behind it: a soft shadow keeps it seen on a bright film. */
+@Composable
+private fun FilmSign(icon: ImageVector, label: String, size: Dp, tag: String, onClick: () -> Unit) {
+    Box(
+        Modifier.size(64.dp)
+            .background(Brush.radialGradient(0f to Color(0x80000000), 0.45f to Color(0x4D000000), 1f to Color.Transparent))
+            .clickable(remember { MutableInteractionSource() }, indication = null, role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }.testTag(tag),
+        contentAlignment = Alignment.Center,
+    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(size)) }
+}
+
+/** Back and the settings: the only signs of Lenta with a card behind them (the owner, 2026-12-26). A finger has more place than the card. */
 @Composable
 private fun OverButton(icon: ImageVector, label: String, modifier: Modifier, onClick: () -> Unit) {
     Box(
-        modifier.size(48.dp).clip(CircleShape).background(Color(0xB81B0F0C)).clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
+        modifier.size(48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }.padding(4.dp).background(Color(0xB81B0F0C), CircleShape),
         contentAlignment = Alignment.Center,
-    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(24.dp)) }
+    ) { Icon(icon, null, tint = Color.White, modifier = Modifier.size(20.dp)) }
 }
 
 /** What has been watched, over what is already on the phone. */

@@ -1434,6 +1434,8 @@
     "stories.none": "Готовим первый сериал",
     "stories.ask": "Спросите AI…",
     "stories.play": "Пуск или пауза",
+    "stories.rewind": "На 10 секунд назад",
+    "stories.forward": "На 10 секунд вперёд",
     "stories.which": "Что значит это слово?",
     "stories.next": "Смотреть дальше",
     "stories.other": "Другое видео",

@@ -50,16 +50,39 @@ While a part plays, the client SHALL show the line in hanzi with pinyin and a tr
 
 ### Requirement: The picture stays clean and the way out is always there
 
-The series screen SHALL cover the tab bar and SHALL NOT put text over the picture. A tap on the picture SHALL show Back, stop and settings, and they SHALL leave on their own while the part plays. Back and a sideways swipe SHALL both return to the screen the learner came from. Only Back and the settings SHALL have a card behind their signs. The settings SHALL show the current part, and the other parts only after their dots are touched.
+The series screen SHALL cover the tab bar and SHALL NOT put text over the picture. A tap on the picture SHALL show Back, settings, stop and, on both sides of stop, ten seconds back and ten seconds on; they SHALL leave on their own while the part plays, and SHALL stay while the learner goes on skipping. Every sign SHALL have at least 48 pixels for a finger, also where it is drawn smaller. Back and a sideways swipe SHALL both return to the screen the learner came from. Only Back and the settings SHALL have a card behind their signs. The settings SHALL show the current part, and the other parts only after their dots are touched.
 
 #### Scenario: Leaving a part
 
 - **WHEN** the learner swipes sideways over the text or the picture
 - **THEN** the part stops, its place is kept, and the previous screen with its tab bar is shown
 
+### Requirement: Speech can be made slower in two steps
+
+The settings SHALL offer the speeds 0.5×, 0.75× and 1×, keep the choice on the device and use it for every next part. A choice kept before the slower step SHALL stay what it was. The settings SHALL open with the settings sign of the app, on every client in the same place.
+
+#### Scenario: A learner who does not keep up
+
+- **WHEN** the learner chooses 0.5×
+- **THEN** the picture, the speech and the marked word go at half the speed in the same voice, in this part and in the next ones
+
+### Requirement: Ten seconds back and on
+
+The signs beside stop SHALL move the part by ten seconds, back and on, on every client the same. What plays SHALL go on playing and what stands SHALL stay. The marked line and the bar SHALL follow at once. Back SHALL stop at the beginning of the part, and on SHALL stop at its last moment, so the end of a part is always played. At the end, and under a message about trouble or the limit, they SHALL NOT be shown.
+
+#### Scenario: A line that was not understood
+
+- **WHEN** the learner touches «ten seconds back» twice while the part plays
+- **THEN** it goes on from twenty seconds earlier, the line of that second is marked, and the signs are still there for the next touch
+
+#### Scenario: The end is near
+
+- **WHEN** the part stands five seconds before its end and the learner touches «ten seconds on»
+- **THEN** it stands at its last moment, and the question comes only after the learner plays it
+
 ### Requirement: The sign on the picture says what it does
 
-The sign in the middle SHALL be stop while the part plays, play while it stands, and «once more» when it has ended. «Once more» SHALL play the part from its beginning. No text SHALL be added to the sign.
+The sign in the middle SHALL be stop while the part plays, play while it stands, and «once more» when it has ended. «Once more» SHALL play the part from its beginning. No text SHALL be added to this sign; the two beside it carry only the number 10.
 
 #### Scenario: The part has ended
 
@@ -256,12 +279,17 @@ Publishing SHALL refuse a part without all three translations, without its light
 
 ### Requirement: A part is long enough for a scene
 
-A part cut from a film SHALL take about one to one and a half minutes and SHALL end between two lines. The last part of a film MAY take up to 100 seconds, so that no crumb is left behind it. When a published series gets longer parts, it SHALL come out under a new id with every line, translation and frame of the old one, and the old parts SHALL leave the feed while their records stay.
+A part cut from a film SHALL take about one to one and a half minutes and SHALL end between two lines. The last part of a film MAY take up to 100 seconds, so that no crumb is left behind it. A clip that is a whole story by itself SHALL stay one part of a series of its own, up to 180 seconds and 80 lines. When a published series gets longer parts, it SHALL come out under a new id with every line, translation and frame of the old one, and the old parts SHALL leave the feed while their records stay.
 
 #### Scenario: A film of eleven and a half minutes
 
 - **WHEN** the tool divides a film of 692 seconds
 - **THEN** it makes nine parts, none of them shorter than a minute
+
+#### Scenario: Three clips of two minutes
+
+- **WHEN** the owner gives three clips and asks for each of them whole
+- **THEN** each comes out as its own series of one part, from its first second to its last, and none of them is divided or joined
 
 #### Scenario: A series gets longer parts
 
