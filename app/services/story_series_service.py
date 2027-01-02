@@ -77,11 +77,16 @@ class _History:
     def of(self, series: Series) -> dict[int, StoryPartProgress]:
         return self.rows.get(series.id, {})
 
+    def older(self, series: Series, part: int) -> StoryPartProgress | None:
+        """The last record of an older edition of the film, under another name, when the scenes of this part were watched in it."""
+        found = {one: share for one, share in story_content.editions(series.id).get(part, {}).items() if one in self.finished}
+        if not found or sum(found.values()) < story_content.SAME_SCENES:
+            return None
+        return max((self.rows[name][number] for name, number in found), key=lambda row: _moment(row.finished_at))
+
     def done(self, series: Series) -> list[int]:
-        """The parts watched to their end, also in an older edition of the film under another name."""
-        older = story_content.editions(series.id)
-        return [part.n for part in series.shown if (series.id, part.n) in self.finished or sum(
-            share for one, share in older.get(part.n, {}).items() if one in self.finished) >= story_content.SAME_SCENES]
+        """The parts watched to their end, in this edition or an older one."""
+        return [part.n for part in series.shown if (series.id, part.n) in self.finished or self.older(series, part.n)]
 
     def next(self, series: Series) -> int | None:
         done = self.done(series)
@@ -197,7 +202,7 @@ class StorySeriesService:
 
         layers = []
         if order:
-            first, started = order[0], mine.of(order[0])
+            first, started = order[0], {*mine.of(order[0]), *mine.done(order[0])}
             start = part or mine.next(first) or first.shown[0].n
             for one in [one for one in first.shown if one.n >= start][:SHOWN_PARTS]:
                 allowed = one.n in started or left is None or left > 0
@@ -272,18 +277,25 @@ class StorySeriesService:
 
     async def start(self, user, *, series: str, part: int, language: str | None = None,
                     channel: str | None = None) -> dict:
-        """Opens a part. A new one is counted by the day's limit; a started one is free for good."""
+        """Opens a part. A new one is counted by the day's limit; a started one is free for good, and so is one that was
+        watched in an older edition: it takes over the days of that record."""
         self._require_open(user)
         item, piece = self._find(series, part)
         lang = _language(user, language)
         await self._lock(user)
         row, left, last = await self._row(user, item, piece), None, {}
+        mine = await self._history(user) if row is None else None
+        if mine and (older := mine.older(item, piece.n)):
+            row = StoryPartProgress(
+                user_id=user.id, series=item.id, part=piece.n, platform=older.platform, day=older.day,
+                started_at=older.started_at, finished_at=older.finished_at, check_word=await self._check_word(user, piece))
+            self.session.add(row)
+            (await self._view(user, item, piece)).share = 100
+            await self.session.flush()
         if row is None:
-            before = [one for one in item.shown if one.n < piece.n]
-            if before:
-                previous = await self._row(user, item, before[-1])
-                if (previous is None or previous.finished_at is None) and before[-1].n not in (await self._history(user)).done(item):
-                    raise StoryError("story_part_order")
+            before = [one.n for one in item.shown if one.n < piece.n]
+            if before and before[-1] not in mine.done(item):
+                raise StoryError("story_part_order")
             limit = await self._limit(user, channel, lang, start=True)
             if not limit["allowed"]:
                 return await self._spent(user, channel, limit)

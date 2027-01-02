@@ -357,6 +357,17 @@ class StoryRules:
             feed = await self.call(ALI, "feed")
             self.assertEqual((feed["series"][0]["series"], feed["series"][0]["done"], feed["parts"][0]["part"]), ("film", [1, 2], 3))
             self.assertTrue((await self.call(ALI, "start", series="film", part=3))["ok"], "the parts before it are known")
+            # Watching again is free, also when this edition has no record yet and the day's parts are spent.
+            for part in (1, 2):
+                await self.call(ALI, "start", series="new", part=part)
+                await self.call(ALI, "finish", series="new", part=part)
+            again = await self.call(ALI, "feed", series="film", part=1)
+            self.assertEqual((again["limit"]["remaining"], [part["video"] is None for part in again["parts"]]), (0, [False, False]))
+            self.assertEqual((await self.call(ALI, "start", series="film", part=1))["remaining"], None)
+            self.assertTrue((await self.call(ALI, "finish", series="film", part=1, answer=0))["ok"])
+            async with self.sessions() as db:
+                row = await db.get(StoryPartProgress, (ALI, "film", 1))
+                self.assertEqual((row.day, row.correct is None, (await db.get(StoryPartView, (ALI, "film", 1))).share), (date(2026, 12, 26), False, 100))
 
     # ------------------------------------------------------------ what people stay with
 

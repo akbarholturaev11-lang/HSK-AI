@@ -110,7 +110,7 @@ The owner asked for four things: the next video by itself after the last questio
 | Started (five seconds) and swiped away | Left: never again by itself. «Go on watching» on the page without new videos still brings it |
 | Lenta was closed in the middle | First at the next opening, once, from the same second. Closed again within five seconds, it is left |
 | On the screen for less than five seconds | After everything not shown yet; swiped away on a second visit, it is left. Ten minutes are one visit |
-| 80 % of its lines are in old parts that were watched | Watched: the scenes are found by their lines, because the editions are cut in different places |
+| 80 % of its lines are in old parts that were watched | Watched: the scenes are found by their lines, because the editions are cut in different places. Watching it again is free, as with any watched part |
 | An app that does not tell how a part was left | Started and not finished is left |
 
 **What people stay with** (`story_interest.py`) is the share of a video that was played, 100 % at its end. One learner is one voice for a series, the average of the parts they met; the accounts that check Lenta have none. Few voices prove little, so five average ones are always added to the real ones, and a series is judged only from five real voices on. 60 % and more is good, under 40 % boring: the lines of section 7. The share before this change is known only as finished or not; an unfinished part of an app that does not tell its seconds counts as nothing, for every series alike.
