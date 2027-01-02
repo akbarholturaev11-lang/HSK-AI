@@ -34,7 +34,7 @@ position:relative;width:var(--w);height:var(--h);margin:0 auto;overflow:hidden;b
 .le-over .le-pp,.le-over .le-skip{width:64px;height:64px;left:50%;top:50%;margin:-32px;background:radial-gradient(#0008,#0000004d 45%,transparent 70%)}.le-pp svg{width:42px}
 .le-over .le-skip{margin-left:-112px}.le-over .le-fwd{margin-left:48px}.le-skip svg{width:36px}.le-fwd svg{transform:scaleX(-1)}.le-skip:after{content:"10";position:absolute;font-size:10px;font-weight:800}
 .le-pp span{display:none}.le-pp .le-a{margin-left:3px}.le-paused:not(.le-done) .le-pp .le-a,.le-done .le-pp .le-c,.le:not(.le-paused) .le-pp .le-b{display:block}
-.le-loading .le-pp,.le-slow .le-pp,.le-shut .le-pp,.le-loading .le-skip,.le-ended .le-skip{visibility:hidden}
+.le-loading .le-pp,.le-slow .le-pp,.le-shut .le-pp,.le-loading .le-skip,.le-shut .le-skip,.le-ended .le-skip{visibility:hidden}
 /* nothing new is left: the place of the video says so, with its buttons under it */
 .le-none .le-over{opacity:1;pointer-events:auto}.le-none .le-pp,.le-none .le-skip,.le-none .le-gear,.le-none .le-bar{visibility:hidden}.le-none .le-ask{display:none}
 .le-no{position:absolute;inset:calc(62px + var(--safe-t)) 20px 12px;z-index:1;display:flex;flex-direction:column;justify-content:center;gap:calc(var(--k)*11);text-align:center;outline:0;cursor:default}

@@ -488,6 +488,7 @@ def test_the_day_is_spent(lenta):
     assert page.locator(".le-end p").inner_text() == text("uz", "stories.tomorrow")
     assert page.locator(".le-end button").count() == 1
     assert f"/{FIRE}/2.webp" in page.evaluate("getComputedStyle(document.querySelector('.le-pic')).backgroundImage"), "an iPhone has no other picture"
+    assert not page.locator(".le-skip:visible").count(), "nothing plays here, so there is nothing to skip"
     it.shot("limit")
     # The same page does not ask again; the next part that is asked for does.
     page.evaluate("App.show('course')")
@@ -1248,7 +1249,8 @@ def test_what_is_asked_for_ahead_does_not_change_the_count(lenta):
     assert it.commands.count("feed") == 2 and page.locator(".le-end p").inner_text() == text("uz", "stories.left").replace("{n}", "1")
 
 
-def test_a_far_line_is_reached_through_the_file(lenta):
+@pytest.mark.parametrize("way", ("line", "signs"))
+def test_a_far_line_is_reached_through_the_file(lenta, way):
     it = pieces(lenta)
     page = it.enter()
     it.playing()
@@ -1258,7 +1260,12 @@ def test_a_far_line_is_reached_through_the_file(lenta):
     page.wait_for_timeout(100)
     assert page.evaluate("document.querySelector('.le video').buffered.end(0)") < 25
     it.movie = True
-    page.locator(".le-ln").last.locator(".le-t").click()
+    if way == "line":
+        page.locator(".le-ln").last.locator(".le-t").click()
+    else:
+        it.buttons()
+        for _ in range(5):
+            page.locator(".le-fwd").click()
     it.playing()
     # The file, not the pieces. On a slow machine the player has waited by now, and then it goes on with the light copy.
     assert src(it) in (f"{MEDIA}/{FIRE}/1.mp4", f"{MEDIA}/{FIRE}/1-light.mp4")
