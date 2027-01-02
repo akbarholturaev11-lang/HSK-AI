@@ -344,6 +344,9 @@ async def after_apply(runtime: LavaRuntime, outcome: ledger.ApplyOutcome) -> str
                 logger.exception("lava.top post-approval effects failed")
         if outcome.review_reason == "amount_mismatch":
             await notifier.admin_alert("amount_mismatch", invoice_id=outcome.invoice_id)
+        if outcome.recovery_double_paid:
+            await notifier.admin_alert("needs_review", invoice_id=outcome.invoice_id,
+                                       detail="Both explicitly related first payments completed; review recurring subscriptions")
         return "applied"
     if outcome.outcome == "duplicate":
         return "duplicate"
@@ -360,7 +363,8 @@ async def after_apply(runtime: LavaRuntime, outcome: ledger.ApplyOutcome) -> str
 
 async def verify_and_apply(runtime: LavaRuntime, contract_id: str, *,
                            expected_parent: str | None = None,
-                           renewal: bool = False) -> tuple[str, int | None, str | None]:
+                           renewal: bool = False,
+                           android_recovery: bool = False) -> tuple[str, int | None, str | None]:
     """Verify one contract with the lava API and apply it. Returns
     (event result, invoice id, error code). Provider trouble → retry."""
     try:
@@ -369,17 +373,23 @@ async def verify_and_apply(runtime: LavaRuntime, contract_id: str, *,
         return "needs_review", None, "invoice_not_found"
     except LavaError as exc:
         return "retry", None, exc.code
+    if info.contract_id != contract_id.lower():
+        return "needs_review", None, "invoice_mismatch"
     if info.status == "FAILED":
         # A provider-confirmed unsuccessful customer payment is a normal
         # checkout outcome, not a technical failure requiring admin review.
         # Provider did not supply a trusted bank-decline reason.
-        invoice_id = await ledger.mark_failed(runtime.session_factory, contract_id)
+        invoice_id = await ledger.mark_failed(runtime.session_factory, contract_id, android_recovery=android_recovery)
         return "ignored", invoice_id, "provider_failed"
     if not info.completed:
         return "retry", None, "not_completed"
     if renewal and (info.invoice_type != "SUBSCRIPTION_RENEWAL"
                     or (expected_parent and info.parent_contract_id != expected_parent)):
         return "needs_review", None, "renewal_mismatch"
+    # A provider-confirmed charge and a successful local grant are not
+    # the same. Preserve evidence if local validation/activation fails.
+    if not renewal:
+        await ledger.mark_provider_completed(runtime.session_factory, contract_id)
     outcome = await ledger.apply_completed(runtime.session_factory, info)
     result = await after_apply(runtime, outcome)
     return result, outcome.invoice_id, outcome.review_reason

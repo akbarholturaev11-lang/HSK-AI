@@ -16,7 +16,7 @@ from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 from decimal import ROUND_HALF_UP, Decimal
 
-from sqlalchemy import delete, select
+from sqlalchemy import delete, select, or_
 from sqlalchemy.exc import IntegrityError
 
 from app.db.models.ai_usage import AIUsageBudget
@@ -60,6 +60,7 @@ class ApplyOutcome:
     review_reason: str | None = None
     review_result: object = None  # PaymentReviewResult for post-commit effects
     kind: str | None = None
+    recovery_double_paid: bool = False
 
 
 @dataclass
@@ -204,6 +205,7 @@ async def apply_completed(session_factory, info: LavaInvoiceInfo) -> ApplyOutcom
                 granted_until = _utc(user.end_date)
                 now = _now()
                 row.status = "paid"
+                row.provider_failed_at = None
                 if row.source == "pwa" and row.kind != "renewal" and row.pwa_inline_attempt_id:
                     # Written in the same verified-grant transaction. No UI
                     # redirect, screenshot, or pending state can count as paid.
@@ -264,9 +266,25 @@ async def apply_completed(session_factory, info: LavaInvoiceInfo) -> ApplyOutcom
                         parent.review_reason = None
                 elif info.invoice_type == "SUBSCRIPTION_FIRST_INVOICE":
                     row.subscription_status = "active"
+                recovery_double_paid = False
+                if row.kind == "first":
+                    related = await session.scalar(select(LavaInvoice.id).where(
+                        LavaInvoice.user_id == owner_id,
+                        LavaInvoice.status.in_(GRANTED_STATUSES),
+                        or_(LavaInvoice.id == row.recovery_parent_id,
+                            LavaInvoice.recovery_parent_id == row.id),
+                        LavaInvoice.id != row.id,
+                    ).limit(1))
+                    recovery_double_paid = related is not None
+                    if recovery_double_paid and row.review_reason is None:
+                        # Do not cancel a real subscription or undo access.
+                        # Keep an explicit support-visible marker for duplicate
+                        # recurring contracts; preserve existing amount review.
+                        row.review_reason = "recovery_double_paid"
                 outcome = ApplyOutcome(
                     "applied", invoice_id=invoice_id, payment_id=payment.id, user_id=owner_id,
                     review_reason=row.review_reason, review_result=result, kind=kind,
+                    recovery_double_paid=recovery_double_paid,
                 )
         except PaymentReviewError as exc:
             logger.error("lava.top activation failed for invoice %s: %s", invoice_id, exc)
@@ -280,15 +298,32 @@ async def apply_completed(session_factory, info: LavaInvoiceInfo) -> ApplyOutcom
     return outcome
 
 
-async def mark_failed(session_factory, contract_id: str) -> int | None:
+async def mark_provider_completed(session_factory, contract_id: str) -> None:
+    """Persist paid evidence on known first invoice before grant validation."""
+    async with session_factory() as session, session.begin():
+        row = await _invoice_by_contract(session, contract_id)
+        if row is None or row.kind != "first":
+            return
+        row = await _lock_invoice(session, row.id)
+        if row.provider_completed_at is None:
+            row.provider_completed_at = _now()
+        row.provider_failed_at = None
+
+
+async def mark_failed(session_factory, contract_id: str, *, android_recovery: bool = False) -> int | None:
     async with session_factory() as session, session.begin():
         row = await _invoice_by_contract(session, contract_id)
         if row is None:
             return None
         row = await _lock_invoice(session, row.id)
-        if row.status == "created":
-            row.status = "failed"
-            row.last_checked_at = _now()
+        if row.status in APPLICABLE_STATUSES and row.provider_completed_at is None:
+            now = _now()
+            if row.status == "created" or (row.kind == "first" and (row.source == "android" or android_recovery)):
+                row.status = "failed"
+                row.last_checked_at = now
+            if row.kind == "first":
+                # Preserve actual review_reason and all admin reporting.
+                row.provider_failed_at = now
         return row.id
 
 

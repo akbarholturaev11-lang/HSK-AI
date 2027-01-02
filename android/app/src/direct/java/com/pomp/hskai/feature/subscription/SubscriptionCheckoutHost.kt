@@ -204,6 +204,7 @@ internal fun DirectSubscriptionCheckoutHost(
         !modelState.submitted && modelState.region != selectedRegion
     val regionPending = regionOutdated && selectedRegion in modelState.overview?.let(::regionalManualRegions).orEmpty()
     val state = when {
+        !manualLoaded -> modelState.copy(loading = true)
         regionPending -> modelState.copy(loading = true)
         // An unavailable manual region must show its existing unavailable-price
         // state, rather than a permanent skeleton or a different country's price.

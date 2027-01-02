@@ -271,8 +271,8 @@ def test_course_prefetches_only_at_a_preview_lesson_start_on_profile_and_before_
     # NXT-019 8.3: on both web hosts (PWA: the server-injected sheet; Telegram loads it first)
     # (tests/e2e/test_miniapp_pro_checkout_layer.py).
     assert ('if(checkoutOwner()&&MAP&&MAP.user&&["FREE","EXPIRED","TRIAL_ACTIVE","TEMP_ACCESS"].indexOf(MAP.user.state)>=0)'
-            'setTimeout(function(){if(SCREEN!=="profile")return;CHECKOUT_LAYER_HOST.sheet().then(function(pro){'
-            'if(SCREEN==="profile"&&pro&&pro.prefetch)pro.prefetch({source:"profile_subscription",maxAge:120000})})'
+            'setTimeout(function(){if(SCREEN!=="profile"||PWA_CHECKOUT_FRAME)return;CHECKOUT_LAYER_HOST.sheet().then(function(pro){'
+            'if(SCREEN==="profile"&&!PWA_CHECKOUT_FRAME&&pro&&pro.prefetch)pro.prefetch({source:"profile_subscription",maxAge:120000})})'
             '.catch(function(){})},800);') in source
     # The half opens the sheet with the same source.
     assert 'App.exitFlow();App.openPaywall("lockedLesson")' in source
@@ -280,7 +280,7 @@ def test_course_prefetches_only_at_a_preview_lesson_start_on_profile_and_before_
     # sheet with the same source on both hosts (no longer the PWA bridge). When
     # the server sent an offer, its small sheet comes first (pro-conversion-journey).
     assert 'var source=ctx==="pronLimit"?"v3_pronunciation_limit":"v3_locked_lesson";' in source
-    assert 'if(ctx!=="pronLimit"&&window.HskProOffer&&HskProOffer.open(ctx)||openLimitPro(source))return;' in source
+    assert 'if(ctx!=="pronLimit"&&proOfferOpen(ctx,function(){openLimitPro(source)})||openLimitPro(source))return;' in source
 
 
 def wait_for_reads(page,fixture,count):

@@ -46,7 +46,7 @@ class NativeLavaCheckoutTest {
         override suspend fun start(auth: String, body: LavaStart): Response<LavaReply> { starts++; return Response.success(startReply) }
         override suspend fun status(auth: String, body: LavaId): Response<LavaReply> {
             checks++
-            return deferredStatus?.await() ?: Response.success(LavaReply(ok = true, status = statusValue))
+            return deferredStatus?.await() ?: Response.success(LavaReply(ok = true, checkout_id = body.checkout_id, status = statusValue))
         }
         override suspend fun cancel(auth: String, body: Map<String, String>): Response<LavaReply> { cancels++; return deferredCancel?.await() ?: Response.success(LavaReply(ok = true)) }
         override suspend fun exitOffer(auth: String, body: ExitAction) = Response.success(offer)
@@ -291,7 +291,7 @@ class NativeLavaCheckoutTest {
         compose.onNodeWithText(context.getString(R.string.sub_return_app)).assertIsDisplayed()
     }
 
-    @Test fun unpaidBrowserReturnLeavesCheckoutWithoutStartingAnotherInvoice() {
+    @Test fun unpaidBrowserReturnKeepsPendingStatusWithoutStartingAnotherInvoice() {
         val lifecycle = object : LifecycleOwner {
             val registry = LifecycleRegistry(this)
             override val lifecycle: Lifecycle get() = registry
@@ -310,8 +310,11 @@ class NativeLavaCheckoutTest {
         compose.runOnUiThread { lifecycle.registry.currentState = Lifecycle.State.CREATED }
         val before = api.checks
         compose.runOnUiThread { lifecycle.registry.currentState = Lifecycle.State.RESUMED }
-        compose.waitUntil(5_000) { closes == 1 }
-        assertTrue(api.checks > before)
+        compose.waitUntil(5_000) { api.checks > before }
+        assertEquals(0, closes)
+        compose.onNodeWithText(context.getString(R.string.checkout_pending_title)).assertIsDisplayed()
+        compose.onNodeWithText(context.getString(R.string.sub_return_app)).performClick()
+        assertEquals(1, closes)
         assertEquals(1, api.starts)
         compose.onNodeWithText(context.getString(R.string.checkout_paid_title)).assertDoesNotExist()
     }
@@ -327,7 +330,7 @@ class NativeLavaCheckoutTest {
         compose.onNodeWithTag("checkout-navigation").performClick()
         assertEquals(1, closes)
         assertEquals(0, api.starts)
-        api.deferredStatus!!.complete(Response.success(LavaReply(ok = true, status = "pending")))
+        api.deferredStatus!!.complete(Response.success(LavaReply(ok = true, checkout_id = 7, status = "pending")))
     }
 
     @Test fun pendingInvoiceBackLeavesInOneStepAfterTheEmailForm() {

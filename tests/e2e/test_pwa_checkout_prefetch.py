@@ -120,3 +120,106 @@ def test_without_kept_prices_the_cover_waits_for_the_checkout_answer(browser):
     fixture.release(page=page)
     wait_revealed(page)
     page.wait_for_function(PAY_ON)
+
+
+def wait_overviews(page,fixture,count):
+    for _ in range(200):
+        if len(fixture.held)>=count:return
+        page.wait_for_timeout(20)
+    raise AssertionError(f"expected {count} reads; got {fixture.payloads}")
+
+
+def test_pending_profile_prices_show_without_enabling_pay_or_losing_current_country(browser):
+    fixture=profile_fixture("ru")
+    page=fixture.open(browser)
+    fixture.hold=True
+    # Profile's overview includes the whole server regional table. The matching
+    # child applies the verified owner's current choice rather than a preview's default.
+    page.evaluate("owner=>localStorage.setItem('hsk_sub_region_v1:pwa:'+owner,'other')",fixture.owner_id)
+    open_profile(page)
+    wait_quiet(page,fixture)
+    open_checkout(page,"ru")
+    wait_overviews(page,fixture,2)
+    fixture.release(page=page)
+    wait_revealed(page)
+    child=page.locator(FRAME).element_handle().content_frame()
+    assert child.evaluate("state.region")=="other"
+    assert page.evaluate(PLANS)==3 and page.evaluate(PAY_ON) is False
+    fresh=plans_overview("ru",1)
+    fixture.release(fresh,page=page)
+    page.wait_for_function(PAY_ON)
+    assert page.evaluate(PLANS)==1
+    assert len(quiet(fixture))==1 and len(checkout_requests(fixture))==1
+
+
+def test_profile_preview_from_another_account_is_never_displayed(browser):
+    fixture=profile_fixture("ru")
+    page=fixture.open(browser)
+    fixture.hold=True
+    open_profile(page)
+    wait_quiet(page,fixture)
+    fixture.child_owner=fixture.owner_id+1
+    open_checkout(page,"ru")
+    wait_overviews(page,fixture,2)
+    fixture.release(page=page)
+    page.wait_for_timeout(150)
+    assert page.locator(COVER).is_visible() and not page.evaluate(PLANS)
+    fixture.release(plans_overview("ru",1),page=page)
+    wait_revealed(page)
+    page.wait_for_function(PAY_ON)
+    assert page.evaluate(PLANS)==1
+
+
+def test_quick_profile_tap_does_not_launch_an_unneeded_preview_behind_checkout(browser):
+    fixture=profile_fixture("ru")
+    page=fixture.open(browser)
+    fixture.hold=True
+    # Same event task; the scheduled background timer has not fired yet.
+    page.evaluate("""()=>{App.show('profile');App.openPwaCheckout(new URLSearchParams(
+      {source:'profile_subscription',lang:'ru',mode:'subscription'}))}""")
+    wait_overviews(page,fixture,1)
+    page.wait_for_timeout(1000)
+    assert len(checkout_requests(fixture))==1 and quiet(fixture)==[]
+    fixture.release(page=page)
+    page.wait_for_function(PAY_ON)
+
+
+def test_late_quiet_result_cannot_replace_the_current_real_price(browser):
+    fixture=profile_fixture("ru")
+    page=fixture.open(browser)
+    fixture.hold=True
+    open_profile(page)
+    wait_quiet(page,fixture)
+    open_checkout(page,"ru")
+    wait_overviews(page,fixture,2)
+    real=fixture.held.pop(1)
+    real.fulfill(json=plans_overview("ru",1))
+    wait_revealed(page)
+    page.wait_for_function(PAY_ON)
+    assert page.evaluate(PLANS)==1
+    fixture.release(plans_overview("ru",3),page=page)
+    page.wait_for_timeout(150)
+    assert page.evaluate(PLANS)==1 and page.evaluate(PAY_ON) is True
+
+
+@pytest.mark.parametrize("empty_region", [False, True], ids=["empty-prices","preferred-region-unavailable"])
+def test_incomplete_profile_preview_keeps_cover_until_real_regional_prices(browser,empty_region):
+    fixture=profile_fixture("ru")
+    page=fixture.open(browser)
+    fixture.hold=True
+    page.evaluate("owner=>localStorage.setItem('hsk_sub_region_v1:pwa:'+owner,'other')",fixture.owner_id)
+    open_profile(page);wait_quiet(page,fixture)
+    open_checkout(page,"ru");wait_overviews(page,fixture,2)
+    partial=plans_overview("ru",1)
+    if empty_region:
+        partial["lava"]={"mode":"manual_only","plans":[]}
+        partial["card_prices"]={}
+    else:
+        partial.update(prices={},card_prices={},lava={"mode":"manual_only","plans":[]})
+    fixture.release(partial,page=page)
+    page.wait_for_timeout(180)
+    assert page.locator(COVER).is_visible() and not page.evaluate(PLANS)
+    fixture.release(plans_overview("ru",2),page=page)
+    wait_revealed(page);page.wait_for_function(PAY_ON)
+    assert page.locator(FRAME).element_handle().content_frame().evaluate("state.region")=="other"
+    assert page.evaluate(PLANS)==2

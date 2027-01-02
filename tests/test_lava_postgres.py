@@ -152,6 +152,64 @@ class LavaPostgresConcurrencyTests(unittest.IsolatedAsyncioTestCase):
         await first.alert_overdue_renewals()
         self.assertEqual(await first.drain_events(), 0)
 
+    async def test_concurrent_explicit_successor_only_one_provider_create(self):
+        from datetime import datetime
+        from app.services.lava.checkout import LavaCheckoutError
+        checkout = LavaCheckoutService(self.runtime)
+        args = dict(user_id=1,plan_type="1_month",email="native@example.com",source="android",language="uz")
+        first = await checkout.start(self.sessions, **args)
+        async with self.sessions() as db:
+            (await db.get(LavaInvoice, first["checkout_id"])).created_at = datetime.now(timezone.utc)-timedelta(seconds=130)
+            await db.commit()
+        results = await asyncio.gather(*[checkout.start(self.sessions, **args,
+            recovery_checkout_id=first["checkout_id"], confirm_new_payment=True) for _ in range(3)],
+            return_exceptions=True)
+        self.assertEqual(1, sum(isinstance(r,dict) for r in results), results)
+        self.assertTrue(all(isinstance(r,dict) or isinstance(r,LavaCheckoutError) for r in results), results)
+        self.assertEqual(2,len(self.fake.invoices))
+        async with self.sessions() as db:
+            self.assertEqual(1,await db.scalar(select(func.count(LavaInvoice.id)).where(
+                LavaInvoice.recovery_parent_id == first["checkout_id"])))
+        for contract in self.fake.invoices:
+            self.fake.complete(contract)
+        results = await asyncio.gather(*[events.verify_and_apply(self.runtime, c) for c in self.fake.invoices for _ in range(2)])
+        self.assertEqual(2, sum(result[0] == "applied" for result in results), results)
+        self.assertEqual(2, sum(result[0] == "duplicate" for result in results), results)
+        self.assertEqual(2, (await self._counts())[0])
+        async with self.sessions() as db:
+            invoices = list((await db.execute(select(LavaInvoice).order_by(LavaInvoice.granted_from))).scalars())
+            self.assertEqual(2, len(invoices))
+            self.assertEqual([30, 30], [row.granted_days for row in invoices])
+            self.assertEqual(timedelta(days=60), invoices[-1].granted_until - invoices[0].granted_from)
+            self.assertEqual(invoices[0].granted_until, invoices[1].granted_from)
+            self.assertEqual(["active", "active"], [row.subscription_status for row in invoices])
+            self.assertEqual(1, sum(row.review_reason == "recovery_double_paid" for row in invoices))
+            newest_contract = invoices[-1].contract_id
+            user = await db.get(User, 1)
+            self.assertEqual(user.end_date, invoices[-1].granted_until)
+            self.assertEqual(2, (await checkout._subscription(db, user, android=True))["active_count"])
+            self.assertTrue((await checkout._subscription(db, user))["auto_renew"])
+        self.assertEqual(1, sum(code == "needs_review" for code, _ in self.runtime.notifier.alerts))
+        # All routes refuse ambiguous cancellation without a provider DELETE.
+        for android in (False, True):
+            with self.assertRaises(LavaCheckoutError) as blocked:
+                await checkout.cancel(self.sessions, user_id=1, android=android)
+            self.assertEqual("multiple_active_subscriptions", blocked.exception.code)
+        self.assertFalse(any(method == "DELETE" for method, _ in self.fake.calls))
+        # Simulate a provider-side contract-specific cancellation; the newer
+        # paid row is now cancelled, but the older subscription is still active.
+        self.fake.subscriptions[newest_contract] = {"renewals": [], "status": "CANCELLED"}
+        await LavaReconcileWorker(self.runtime, instance_id="pg-recovery").check_subscriptions()
+        async with self.sessions() as db:
+            user = await db.get(User, 1)
+            android = await checkout._subscription(db, user, android=True)
+            legacy = await checkout._subscription(db, user)
+            self.assertEqual(1, android["active_count"])
+            self.assertTrue(android["auto_renew"] and legacy["auto_renew"])
+            self.assertEqual("active", android["status"])
+            self.assertEqual("active", legacy["status"])
+            self.assertEqual(invoices[-1].granted_until, user.end_date)
+
 
 if __name__ == "__main__":
     unittest.main()

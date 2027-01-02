@@ -535,6 +535,25 @@ def test_the_offer_at_the_limit_speaks_of_parts(lenta, lang):
     assert it.trials == ["story_part"] and it.commands[-1] == "feed"
 
 
+def test_cold_story_limit_does_not_replace_trial_with_plans(lenta):
+    it = lenta(left=0, offer=OFFER)
+    held = []
+    it.page.route("**/hsk-pro-offer.js*", lambda route: held.append(route))
+    page = it.enter()
+    loading = page.locator("#sheet.on #pro-offer-loading")
+    loading.get_by_role("status").wait_for()
+    assert loading.get_by_role("heading").inner_text() == text("uz", "stories.limit")
+    assert not page.locator("#hsk-inline-pro:visible,#paywall.on,#hsk-pro-offer").count()
+    page.wait_for_timeout(150)
+    assert len(held) == 1
+    held.pop().fulfill(path=str(quests.STATIC / "course_v3_data/hsk-pro-offer.js"),
+                       content_type="text/javascript")
+    sheet = page.locator("#hsk-pro-offer .po-sheet")
+    sheet.wait_for()
+    assert text("uz", "proOffer.start").lower() == sheet.locator(".po-go").inner_text().lower()
+    assert it.trials == [] and it.prices == []
+
+
 @pytest.mark.parametrize("offer", [None, OFFER, {**OFFER, "offer": "price"}])
 def test_the_limit_window_is_ready_before_the_video_ends(lenta, offer):
     it = lenta(left=1, offer=offer)

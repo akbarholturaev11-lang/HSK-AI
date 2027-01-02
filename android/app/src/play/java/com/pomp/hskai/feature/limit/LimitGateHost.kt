@@ -5,11 +5,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.ViewModelStoreOwner
 import com.pomp.hskai.data.repository.FeatureRepository
@@ -47,25 +42,17 @@ fun rememberLimitGate(
     accessUntil: String? = null,
     proInBrowser: Boolean = false,
     onOpenProInBrowser: () -> Unit = {},
+    recheckError: com.pomp.hskai.core.network.ApiError? = null,
+    recheckFoundNothing: Boolean = false,
 ): LimitGate {
     val context = LocalContext.current
     // A re-check that changed nothing has to say so: a subscription that
     // arrived closes this block, so a block still standing after the read is
     // the answer — and silence reads as a dead button.
-    var recheckAsked by remember { mutableStateOf(false) }
-    var recheckFoundNothing by remember { mutableStateOf(false) }
-    LaunchedEffect(isRefreshing) {
-        if (isRefreshing) {
-            if (recheckAsked) recheckFoundNothing = false
-        } else if (recheckAsked) {
-            recheckAsked = false
-            recheckFoundNothing = true
-        }
-    }
-
     return LimitGate(
         state = LimitGateState(
             isBusy = isRefreshing,
+            error = recheckError,
             supportUrl = supportUrl,
             recheckFoundNothing = recheckFoundNothing,
             trialEligible = trialEligible,
@@ -81,12 +68,7 @@ fun rememberLimitGate(
         actions = LimitGateActions(
             onPresented = onLimitPresented,
             onDismissed = onLimitDismissed,
-            onRecheck = {
-                recheckAsked = true
-                recheckFoundNothing = false
-                onRefreshAccess()
-            },
-            onUnlock = { onOpenProInBrowser() },
+            onRecheck = onRefreshAccess,
             onSupport = { openExternal(context, supportUrl) },
             onStartTrial = onStartTrial,
         ),

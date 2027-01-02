@@ -22,4 +22,12 @@
     <string name="lava_uncertain">To‘lov so‘rovi javobsiz qoldi. Yangi so‘rov yuborishdan oldin server holatini tekshiring.</string>
     <string name="lava_other_plans">Boshqa tariflar</string>
     <string name="lava_reference_price">Taqqoslash uchun taxminiy narx, oldingi narx emas</string>
+    <string name="lava_not_confirmed">To‘lov hali tasdiqlanmadi</string>
+    <string name="lava_wait_timeout">Hozircha javob yo‘q. Boshqa tariflarni ko‘rishingiz, to‘lovni tekshirishingiz yoki ilovaga qaytishingiz mumkin.</string>
+    <string name="lava_previous_pending">Avvalgi to‘lov hali tekshirilmoqda. Yangi to‘lov hozircha mavjud emas. Avvalgisiga qayting, holatini tekshiring yoki yordamga murojaat qiling.</string>
+    <string name="lava_new_payment">Yangi to‘lov</string>
+    <string name="lava_resume_payment">Avvalgi to‘lovga qaytish</string>
+    <string name="lava_recovery_warning">Avvalgi to‘lov hali tasdiqlanmagan. Yangi to‘lov boshlasangiz, ikkala summa ham yechilishi va ikkita alohida, avtomatik uzayadigan obuna faollashishi mumkin. Avvalgi to‘lov bekor qilinmaydi. Obunalarni boshqarish yoki har birini bekor qilish uchun yordam xizmatiga murojaat qiling.</string>
+    <string name="lava_confirm_new_payment">Xavfni tushundim, yangi to‘lovni boshlash</string>
+    <string name="lava_multiple_active">Ikkita alohida obuna faol. Ular alohida avtomatik uzayishi mumkin. Har birini boshqarish yoki bekor qilish uchun yordam xizmatiga murojaat qiling.</string>
 </resources>

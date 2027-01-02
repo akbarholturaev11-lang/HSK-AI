@@ -739,6 +739,20 @@
     if (!row||Date.now()-row.at>=PREFETCH_FRESH_MS) return null;
     try { return {owner:keptOwner,data:JSON.parse(JSON.stringify(row.data))}; } catch (_) { return null; }
   }
+  // A verified display-only hint for the current Profile child. Never starts a
+  // request: its own non-preview overview still records the entry and decides pay.
+  function profilePreview(child) {
+    var source="profile_subscription", owner=verifiedOwner();
+    function matches() {
+      try{return owner!==null&&verifiedOwner()===owner&&keptOwner===owner&&window.PWA_CHECKOUT_FRAME?.contentWindow===child;}
+      catch(_){return false;}
+    }
+    if(!matches())return null;
+    var fresh=prefetched(source);
+    if(fresh)return Promise.resolve(fresh);
+    var read=previews.get(previewKey(owner,source,"1_month"));
+    return read?read.then(function(){return matches()?prefetched(source):null;},function(){return null;}):null;
+  }
   var RESUME_KEY="hsk_pwa_pro_checkout_v1";
   function rememberCheckout() {
     if (!state||!state.checkoutId||!state.ownerId) return;
@@ -1001,7 +1015,7 @@
     if(document.visibilityState==="visible")recheckOwner(true);
   });
   window.addEventListener("pageshow",function(e){if(e.persisted)recheckOwner(true);});
-  window.HSKPwaInlinePro={open:open,close:close,discount:discount,prefetch:prefetch,prefetched:prefetched,closeEmbeddedCheckout:closeEmbeddedCheckout,manualAttempt:function(child){
+  window.HSKPwaInlinePro={open:open,close:close,discount:discount,prefetch:prefetch,prefetched:prefetched,profilePreview:profilePreview,closeEmbeddedCheckout:closeEmbeddedCheckout,manualAttempt:function(child){
     var frame=state&&state.screen==="manual"&&body.querySelector(".hip-checkout");
     return frame&&frame.contentWindow===child?state.attempt:null;
   },manualReady:function(child){

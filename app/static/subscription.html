@@ -1885,11 +1885,15 @@ function rememberedOverview(){
   if(!(PWA_CHECKOUT_HOST||TG_CHECKOUT_EMBEDDED)||PARAMS.get("embedded")!=="1"||window.parent===window)return null;
   if(state.mode!=="subscription"||PARAMS.get("method")||state.campaignId||state.feedbackId||PARAMS.get("inline_manual")==="1"||PWA_RESUME_RECEIPT)return null;
   try{
-    const pro=window.parent.HSKPwaInlinePro,kept=pro&&typeof pro.prefetched==="function"?pro.prefetched(state.source):null;
+    const pro=window.parent.HSKPwaInlinePro;
+    if(state.source==="profile_subscription"&&typeof pro?.profilePreview==="function")return pro.profilePreview(window);
+    const kept=pro&&typeof pro.prefetched==="function"?pro.prefetched(state.source):null;
     return kept&&kept.data&&Number.isSafeInteger(Number(kept.owner))?kept:null;
   }catch(_){return null}
 }
+let overviewVisit=0;
 async function loadOverview(){
+  const visit=++overviewVisit;
   state.done=false;
   state.paymentDecision="";
   state.paymentStillPending=false;
@@ -1900,22 +1904,36 @@ async function loadOverview(){
     if(state.preview){
       applyOverview(mockOverview());
     }else{
-      const kept=state.overview?null:rememberedOverview();
-      if(kept)checkoutOwnerId().then(function(owner){
-        if(!state.overviewLoading||state.overview||owner!==Number(kept.owner))return;
-        state.remembered=true;
+      const preview=state.overview?null:rememberedOverview();
+      if(preview)Promise.all([preview,checkoutOwnerId()]).then(function([kept,owner]){
+        if(!kept||!kept.data||visit!==overviewVisit||!state.overviewLoading||state.overview||owner!==Number(kept.owner))return;
+        const before={...state}, region=state.region||savedRegion();
         applyOverview(kept.data);
+        if(state.source==="profile_subscription"){
+          // A partial or stale catalog is not a reason to uncover the frame on
+          // an empty country picker or on another country's speculative price.
+          const screen=currentScreen();
+          const prices=screen==="lavaPlans"?lavaPlans().map(p=>[p.amount,p.currency]):
+            screen==="plans"?availablePlans().map(p=>{const v=planPrice(p);return [v?.final,v?.currency]}):[];
+          if(state.pending||state.offerExpired||lavaInfo()?.subscription||lavaInfo()?.blocked_reason||
+             (region&&state.region!==region)||!prices.length||!prices.every(([a,c])=>c&&Number.isFinite(Number(a))&&Number(a)>0)){
+            Object.assign(state,before);return;
+          }
+        }
+        state.remembered=true;
         state.lang=normalizeLang(kept.data.language||state.lang);
         render();
         document.documentElement.classList.remove("hsk-checkout-pending");
       }).catch(function(){});
       const data=await api(API.overview,{...contextPayload(),supports_lava:true});
+      if(visit!==overviewVisit)return;
       state.remembered=false;
       applyOverview(data);
       state.lang=normalizeLang(data.language||state.lang);
       state.loadError=false;
     }
   }catch(error){
+    if(visit!==overviewVisit)return;
     if(!INIT_DATA&&!PWA_CHECKOUT_HOST){
       state.preview=true;
       applyOverview(mockOverview());
@@ -1926,6 +1944,7 @@ async function loadOverview(){
     }
     toast(state.preview?tr().preview:tr().loadError);
   }finally{
+    if(visit!==overviewVisit)return;
     state.overviewLoading=false;
     setBusy(false);
     render();

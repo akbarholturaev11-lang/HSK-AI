@@ -4,7 +4,6 @@ import android.content.ActivityNotFoundException
 import android.content.Intent
 import android.net.Uri
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -33,21 +32,14 @@ fun rememberLimitGate(
     // Google Play only; this build has its own checkout.
     proInBrowser: Boolean = false,
     onOpenProInBrowser: () -> Unit = {},
+    recheckError: com.pomp.hskai.core.network.ApiError? = null,
+    recheckFoundNothing: Boolean = false,
 ): LimitGate {
     val context = LocalContext.current
-    var recheckAsked by remember { mutableStateOf(false) }
-    var recheckFoundNothing by remember { mutableStateOf(false) }
-    LaunchedEffect(isRefreshing) {
-        if (isRefreshing) {
-            if (recheckAsked) recheckFoundNothing = false
-        } else if (recheckAsked) {
-            recheckAsked = false
-            recheckFoundNothing = true
-        }
-    }
     return LimitGate(
         state = LimitGateState(
             isBusy = isRefreshing,
+            error = recheckError,
             supportUrl = supportUrl,
             recheckFoundNothing = recheckFoundNothing,
             trialEligible = trialEligible,
@@ -61,11 +53,7 @@ fun rememberLimitGate(
             onPresented = onLimitPresented,
             onDismissed = onLimitDismissed,
             onUnlock = onOpenSubscription,
-            onRecheck = {
-                recheckAsked = true
-                recheckFoundNothing = false
-                onRefreshAccess()
-            },
+            onRecheck = onRefreshAccess,
             onSupport = {
                 if (supportUrl.isNotBlank()) {
                     try {

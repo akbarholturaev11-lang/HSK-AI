@@ -20,6 +20,7 @@ from tests.e2e.test_miniapp_smoke import (
 from tests.e2e.test_limit_and_release_regressions import _checkpoint_map, _promo_status
 from tests.e2e.test_pwa_installed_trial import browser  # noqa: F401  (fixture)
 from tests.e2e.test_pwa_screen_alignment import ScreenPage
+from tests.e2e.test_pwa_learning_parity import ORIGIN
 
 ROOT = Path(__file__).resolve().parents[2]
 SHEET = "#hsk-pro-offer .po-sheet"
@@ -88,7 +89,8 @@ class PwaCourse(ScreenPage):
 
 @pytest.fixture(params=["telegram", "pwa"])
 def course(request, browser):  # noqa: F811
-    def build(data, lang="uz", width=390, **options):
+    def build(data, lang="uz", width=390, hold_offer=None, **options):
+        held = []
         data["user"]["language"] = lang
         if request.param == "telegram":
             page = browser.new_context(viewport={"width": width, "height": 844}, is_mobile=True,
@@ -104,12 +106,32 @@ def course(request, browser):  # noqa: F811
             page.add_init_script("localStorage.setItem('hsk_v3_onb','1');")
             page.route(re.compile(r".*/api/v3/map(\?.*)?$"), lambda r: json_response(r, data))
             host = Host(page, "/api/v3/", data, **options)
-            page.goto(app_url(f"/course-v3.html?lang={lang}&level=hsk1&onboarded=1"), wait_until="networkidle")
+            if hold_offer:
+                page.route(f"**/hsk-pro-offer.{hold_offer}*", lambda route: held.append(route))
+            page.goto(app_url(f"/course-v3.html?lang={lang}&level=hsk1&onboarded=1"),
+                      wait_until="domcontentloaded" if hold_offer else "networkidle")
         else:
             fixture = PwaCourse(lang, eligible=True)
             fixture.data = data
-            opened = fixture.open(browser, width)
-            host = Host(opened, "/api/v3/pwa/", data, **options)
+            if hold_offer:
+                # Same owned API and real document as LearningPage.open, but
+                # the intentionally held request rules out waiting for networkidle.
+                opened = browser.new_context(viewport={"width": width, "height": 844},
+                                             is_mobile=True, reduced_motion="reduce").new_page()
+                opened.set_default_timeout(15000)
+                opened.route("**/*", fixture.serve)
+                opened.route(f"**/hsk-pro-offer.{hold_offer}*", lambda route: held.append(route))
+                host = Host(opened, "/api/v3/pwa/", data, **options)
+                opened.goto(ORIGIN + "/iphone-pwa/course?lang=" + lang + "&onboarded=1",
+                            wait_until="domcontentloaded")
+                opened.wait_for_function("window.MAP && MAP.authenticated && window.PWA_COURSE_USER_ID")
+                opened.locator("#hsk-launch-splash:not(.is-done)").wait_for(state="hidden")
+                opened.evaluate("Foundation.stopAudio(); Foundation.scheduleAudio=function(){};"
+                                "narrate=function(){}; foundationSpeak=function(){}")
+            else:
+                opened = fixture.open(browser, width)
+                host = Host(opened, "/api/v3/pwa/", data, **options)
+        host.held_offer = held
         host.name = request.param
         return host
     return build
@@ -298,6 +320,103 @@ def test_a_refused_trial_turns_into_the_price(course):
     assert host.starts == [] and host.errors == []
 
 
+def cold_offer(host):
+    """The actual script or stylesheet was held before the initial navigation."""
+    node = host.page.locator('.node[data-lesson-order="3"]')
+    node.wait_for()
+    return host.page, node, host.held_offer
+
+
+def release_offer_asset(route, suffix):
+    route.fulfill(path=str(ROOT / f"app/static/course_v3_data/hsk-pro-offer.{suffix}"),
+                  content_type="text/javascript" if suffix == "js" else "text/css")
+
+
+@pytest.mark.parametrize("offer", ["trial", "price"])
+@pytest.mark.parametrize("suffix", ["js", "css"])
+def test_cold_first_tap_waits_for_both_offer_assets(course, offer, suffix):
+    host = course(offered(offer), hold_offer=suffix)
+    page, node, held = cold_offer(host)
+    node.click()
+    loading = page.locator("#sheet.on #pro-offer-loading")
+    loading.get_by_role("status").wait_for()
+    assert loading.get_by_role("status").inner_text() == words("uz")["resourceFrame.loading"]
+    assert not page.locator("#hsk-inline-pro:visible,#paywall.on,#hsk-pro-offer").count()
+    assert host.reports == [] and host.trials == []
+    page.wait_for_timeout(200)  # warm + foreground must join the same request
+    assert len(held) == 1
+    release_offer_asset(held.pop(), suffix)
+    page.locator(SHEET).wait_for()
+    assert not loading.count()
+    assert page.locator("#hsk-pro-offer").get_attribute("data-offer") == offer
+    assert host.reports == [(offer, "shown")] and host.errors == []
+
+
+@pytest.mark.parametrize("suffix", ["js", "css"])
+def test_cold_offer_asset_failure_has_retry_not_generic_prices(course, suffix):
+    host = course(offered("trial"), lang="ru", hold_offer=suffix)
+    page, node, held = cold_offer(host)
+    node.click()
+    loading = page.locator("#sheet.on #pro-offer-loading")
+    loading.get_by_role("status").wait_for()
+    page.wait_for_timeout(150)
+    assert len(held) == 1
+    held.pop().abort()
+    loading.get_by_role("alert").wait_for()
+    assert loading.get_by_role("alert").inner_text() == words("ru")["subscriptionPage.error"]
+    assert not page.locator("#hsk-inline-pro:visible,#paywall.on").count()
+    loading.get_by_role("button", name=words("ru")["subscriptionPage.retryPrices"]).click()
+    loading.get_by_role("status").wait_for()
+    page.wait_for_timeout(150)
+    assert len(held) == 1
+    release_offer_asset(held.pop(), suffix)
+    page.locator(SHEET).wait_for()
+    assert host.reports == [("trial", "shown")] and host.trials == [] and host.errors == []
+
+
+def test_cold_offer_silent_asset_is_bounded_and_can_retry(course):
+    host = course(offered("trial"), hold_offer="js")
+    page, node, held = cold_offer(host)
+    node.click()
+    loading = page.locator("#sheet.on #pro-offer-loading")
+    loading.get_by_role("status").wait_for()
+    loading.get_by_role("alert").wait_for(timeout=12000)
+    assert len(held) == 1
+    assert not page.locator("#hsk-inline-pro:visible,#paywall.on,#hsk-pro-offer").count()
+    # The old resource can arrive after the timeout but cannot open the offer.
+    release_offer_asset(held.pop(), "js")
+    page.wait_for_timeout(200)
+    assert loading.get_by_role("alert").is_visible() and host.reports == []
+    loading.get_by_role("button", name=words("uz")["subscriptionPage.retryPrices"]).click()
+    page.wait_for_timeout(150)
+    if held:
+        release_offer_asset(held.pop(), "js")
+    page.locator(SHEET).wait_for()
+    assert host.reports == [("trial", "shown")] and host.errors == []
+
+
+@pytest.mark.parametrize("leave", ["back", "navigation", "owner"])
+def test_cold_offer_never_opens_after_intent_is_cancelled(course, leave):
+    host = course(offered("trial"), hold_offer="js")
+    page, node, held = cold_offer(host)
+    node.click()
+    loading = page.locator("#sheet.on #pro-offer-loading")
+    loading.get_by_role("status").wait_for()
+    page.wait_for_timeout(150)
+    assert len(held) == 1
+    if leave == "back":
+        page.evaluate("NavBack.goBack()")
+    elif leave == "navigation":
+        page.evaluate("App.show('profile');App.show('course')")
+    else:
+        page.evaluate("CHECKOUT_LAYER_HOST.owner=function(){return 1000000}")
+    release_offer_asset(held.pop(), "js")
+    loading.wait_for(state="detached")
+    page.wait_for_timeout(300)
+    assert not page.locator("#hsk-inline-pro:visible,#paywall.on,#hsk-pro-offer").count()
+    assert host.reports == [] and host.trials == [] and host.errors == []
+
+
 @pytest.mark.parametrize("offer", [None, "none", "expired"])
 def test_without_an_offer_the_old_window_opens(course, offer):
     past = datetime.now(timezone.utc) - timedelta(minutes=5)
@@ -364,6 +483,21 @@ def test_the_crown_opens_the_limit_while_lessons_are_left(course, lang, width):
     assert host.trials == ["lesson_icon"] and host.starts == []
     assert host.page.evaluate("SCREEN") == "course"
     assert host.errors == []
+
+
+def test_cold_crown_uses_same_loading_then_offer(course):
+    host = course(crowned("trial"), lang="tj", hold_offer="css")
+    page, _, held = cold_offer(host)
+    page.locator("#limicon").click()
+    loading = page.locator("#sheet.on #pro-offer-loading")
+    loading.get_by_role("status").wait_for()
+    assert loading.get_by_role("heading").inner_text() == words("tj")["proOffer.left"].replace("{count}", "2")
+    assert not page.locator("#hsk-inline-pro:visible,#paywall.on,#hsk-pro-offer").count()
+    page.wait_for_timeout(150)
+    assert len(held) == 1
+    release_offer_asset(held.pop(), "css")
+    page.locator(SHEET).wait_for()
+    assert host.reports == [("trial", "shown")] and host.errors == []
 
 
 def test_leaving_a_lesson_reads_the_lessons_left_again(course):

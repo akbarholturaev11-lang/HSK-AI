@@ -738,8 +738,8 @@ class CourseV3StaticMapTests(unittest.TestCase):
         # The free Pro at a limit is the server's decision (pro_offer.py): its
         # sheet opens only with an `offer`, otherwise this Pro sheet as before.
         self.assertNotIn("CourseAds.showLimitPromo(", html)
-        self.assertIn("function openLimitPro(source,onLeave,onPaid){", html)
-        self.assertIn('if(ctx!=="pronLimit"&&window.HskProOffer&&HskProOffer.open(ctx)||openLimitPro(source))return;', html)
+        self.assertIn("function openLimitPro(source,onLeave,onPaid,fromOffer){", html)
+        self.assertIn('if(ctx!=="pronLimit"&&proOfferOpen(ctx,function(){openLimitPro(source)})||openLimitPro(source))return;', html)
         self.assertIn("var cb=opts.onSubscribe||CFG.onSubscribe", limit_body)
         self.assertNotIn("trialStart(", limit_body)
         self.assertNotIn("opts.onTrial", limit_body)

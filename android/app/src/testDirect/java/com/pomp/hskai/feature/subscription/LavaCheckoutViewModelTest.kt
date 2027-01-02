@@ -20,6 +20,7 @@ class LavaCheckoutViewModelTest {
         var overview = LavaOverview(true, LavaBlock(mode = "both", plans = plans))
         var startReply = CompletableDeferred<Response<LavaReply>>()
         var statusReply = LavaReply(ok = true, checkout_id = 7, status = "pending")
+        val perInvoiceStatus = mutableMapOf<Int, LavaReply>()
         var deferredStatus: CompletableDeferred<Response<LavaReply>>? = null
         var offer = ExitReply(true, true, false, 20, "2026-11-12T00:00:00Z")
         var starts = 0
@@ -28,14 +29,17 @@ class LavaCheckoutViewModelTest {
         var lastStart: LavaStart? = null
         var checks = 0
         var claims = 0
+        var cancels = 0
         var lastExit: ExitAction? = null
         override suspend fun providerOverview(auth: String, body: LavaContext): Response<LavaOverview> {
             overviewReads++
             return if (overviewFailure) Response.error(503, "{}".toResponseBody()) else Response.success(overview)
         }
         override suspend fun start(auth: String, body: LavaStart): Response<LavaReply> { starts++; lastStart = body; return startReply.await() }
-        override suspend fun status(auth: String, body: LavaId): Response<LavaReply> { checks++; return deferredStatus?.await() ?: Response.success(statusReply) }
-        override suspend fun cancel(auth: String, body: Map<String, String>) = Response.success(LavaReply(ok = true))
+        override suspend fun status(auth: String, body: LavaId): Response<LavaReply> { checks++; return deferredStatus?.await() ?: Response.success(perInvoiceStatus[body.checkout_id] ?: statusReply) }
+        override suspend fun cancel(auth: String, body: Map<String, String>): Response<LavaReply> {
+            cancels++; return Response.success(LavaReply(ok = true))
+        }
         override suspend fun exitOffer(auth: String, body: ExitAction): Response<ExitReply> {
             lastExit = body
             if (body.action == "claim") claims++
@@ -104,7 +108,7 @@ class LavaCheckoutViewModelTest {
         assertEquals(9, vm.state.value.checkoutId)
         vm.start(); runCurrent(); assertEquals(1, fake.starts)
     }
-    @Test fun browserReturnChecksTheSameInvoiceAndLeavesForBothPaidAndUnpaidOutcomes() = runTest(dispatcher) {
+    @Test fun browserReturnChecksTheSameInvoiceAndPendingStaysVisible() = runTest(dispatcher) {
         for (status in listOf("pending", "paid", "cancelled", "failed", "expired")) {
             val fake = Fake()
             val events = mutableListOf<String>()
@@ -115,11 +119,11 @@ class LavaCheckoutViewModelTest {
             }
             fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(pending_checkout_id = 7))
             val vm = fake.model(telemetry); runCurrent()
+            fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(pending_checkout_id = null))
             fake.statusReply = LavaReply(ok = true, checkout_id = 7, status = status)
             vm.browserReturned(); runCurrent()
-            assertTrue(status, vm.state.value.closeRequested)
-            assertEquals(status, vm.state.value.status)
-            assertEquals(7, vm.state.value.checkoutId)
+            assertEquals(status, status == "paid", vm.state.value.closeRequested)
+            assertEquals(status, if (status == "pending" || status == "paid") 7 else 0, vm.state.value.checkoutId)
             assertEquals(1, fake.checks)
             assertEquals(0, fake.starts)
             assertEquals(if (status in setOf("failed", "cancelled", "expired")) listOf("checkout_failed") else emptyList<String>(), events)
@@ -141,7 +145,7 @@ class LavaCheckoutViewModelTest {
         assertTrue(vm.state.value.error)
         fake.deferredStatus = null
         vm.refresh(); runCurrent()
-        assertTrue(vm.state.value.closeRequested)
+        assertFalse(vm.state.value.closeRequested)
         assertEquals("pending", vm.state.value.status)
         assertEquals(0, fake.starts)
     }
@@ -369,6 +373,155 @@ class LavaCheckoutViewModelTest {
         }
         assertEquals(0, fake.starts)
         assertTrue(validCheckoutEmail(" learner@example.com "))
+    }
+
+    @Test fun pendingWaitEndsAt120SecondsWithoutCreatingOrFailingInvoice() = runTest(dispatcher) {
+        val fake = Fake()
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(pending_checkout_id = 7))
+        val vm = fake.model(); runCurrent()
+        advanceTimeBy(119_999); runCurrent()
+        assertFalse(vm.state.value.waitTimedOut)
+        advanceTimeBy(1); runCurrent()
+        assertTrue(vm.state.value.waitTimedOut)
+        assertEquals("pending", vm.state.value.status)
+        assertEquals(7, vm.state.value.checkoutId)
+        assertFalse(vm.state.value.paymentFailed)
+        vm.chooseOtherPlans()
+        vm.requestNewPayment(); vm.requestNewPayment(); runCurrent()
+        assertTrue(vm.state.value.choosingPlans)
+        assertTrue(vm.state.value.previousPaymentNotice)
+        assertEquals(1, fake.checks)
+        vm.confirmNewPayment(7); vm.start(); runCurrent()
+        assertEquals(0, fake.starts)
+        fake.statusReply = LavaReply(ok = true, checkout_id = 7, status = "paid")
+        vm.refresh(); runCurrent()
+        assertEquals("paid", vm.state.value.status)
+        assertEquals(0, fake.starts)
+    }
+
+    @Test fun explicitRecoveryConfirmationIsInvoiceBoundAndDoubleTapCreatesOnlyOneSuccessor() = runTest(dispatcher) {
+        val fake = Fake()
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            pending_checkout_id = 7, recovery_allowed = true, email = "learner@example.com"))
+        fake.statusReply = LavaReply(ok = true, checkout_id = 7, status = "pending", recovery_allowed = true)
+        fake.startReply.complete(Response.success(LavaReply(ok = true, checkout_id = 8, payment_url = "https://pay.lava.top/new")))
+        val vm = fake.model(); runCurrent()
+        assertTrue(vm.state.value.waitTimedOut)
+        vm.chooseOtherPlans()
+        vm.requestNewPayment(); runCurrent()
+        vm.dismissNewPayment()
+        vm.confirmNewPayment(7); runCurrent()
+        assertEquals(0, fake.starts)
+        vm.requestNewPayment(); runCurrent()
+        vm.chooseProviderPlan("12_months")
+        vm.confirmNewPayment(9); runCurrent()
+        assertEquals(0, fake.starts)
+        vm.confirmNewPayment(7); vm.confirmNewPayment(7); runCurrent()
+        assertEquals(1, fake.starts)
+        assertEquals("12_months", fake.lastStart?.plan_type)
+        assertEquals(7, fake.lastStart?.recovery_checkout_id)
+        assertEquals(true, fake.lastStart?.confirm_new_payment)
+        assertEquals(8, vm.state.value.checkoutId)
+        assertEquals(7, vm.state.value.previousCheckoutId)
+        assertFalse(vm.state.value.waitTimedOut)
+        fake.perInvoiceStatus[7] = LavaReply(ok = true, checkout_id = 7, status = "paid")
+        fake.perInvoiceStatus[8] = LavaReply(ok = true, checkout_id = 8, status = "pending")
+        vm.refresh(); runCurrent()
+        assertEquals(7, vm.state.value.checkoutId)
+        assertEquals("paid", vm.state.value.status)
+        assertEquals(1, fake.starts)
+    }
+
+    @Test fun recoveryAlreadyPaidAndUnknownResponseNeverCreatesAnotherPayment() = runTest(dispatcher) {
+        val fake = Fake()
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            pending_checkout_id = 7, recovery_allowed = true, email = "learner@example.com"))
+        val vm = fake.model(); runCurrent()
+        fake.statusReply = LavaReply(ok = true, checkout_id = 99, status = "paid", recovery_allowed = true)
+        vm.requestNewPayment(); runCurrent()
+        assertEquals("pending", vm.state.value.status)
+        assertFalse(vm.state.value.recoveryAllowed)
+        vm.confirmNewPayment(7); runCurrent()
+        assertEquals(0, fake.starts)
+        fake.statusReply = LavaReply(ok = true, checkout_id = 7, status = "paid")
+        vm.refresh(); runCurrent()
+        assertEquals("paid", vm.state.value.status)
+        assertEquals(0, fake.starts)
+    }
+
+    @Test fun accountChangedDuringStatusDiscardsLateReplyAndNeverStartsForNewAccount() = runTest(dispatcher) {
+        val fake = Fake()
+        var generation = 1L
+        val repo = LavaCheckoutRepository(fake, { ApiResult.Success("token") },
+            sessionProof = { ApiResult.Success("token-$generation" to generation) },
+            sessionCurrent = { it == generation })
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            pending_checkout_id = 7, recovery_allowed = true, email = "learner@example.com"))
+        val vm = LavaCheckoutViewModel(repo, "uz"); runCurrent()
+        fake.deferredStatus = CompletableDeferred()
+        vm.requestNewPayment(); runCurrent()
+        generation++
+        fake.deferredStatus!!.complete(Response.success(LavaReply(ok = true, checkout_id = 7, status = "paid", recovery_allowed = true)))
+        runCurrent()
+        assertEquals("pending", vm.state.value.status)
+        assertFalse(vm.state.value.recoveryAllowed)
+        vm.confirmNewPayment(7); runCurrent()
+        assertEquals(0, fake.starts)
+    }
+
+    @Test fun latePaidDuringRecoveryStartRefusalIsReconciledWithoutAnotherStart() = runTest(dispatcher) {
+        val fake = Fake()
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            pending_checkout_id = 7, recovery_allowed = true, email = "learner@example.com"))
+        fake.statusReply = LavaReply(ok = true, checkout_id = 7, status = "pending", recovery_allowed = true)
+        val vm = fake.model(); runCurrent()
+        vm.requestNewPayment(); runCurrent()
+        vm.confirmNewPayment(7); runCurrent()
+        assertEquals(1, fake.starts)
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            pending_checkout_id = null, recovery_allowed = false))
+        fake.statusReply = LavaReply(ok = true, checkout_id = 7, status = "paid")
+        fake.startReply.complete(Response.error(409, """{"error":"subscription_active"}""".toResponseBody()))
+        runCurrent()
+        assertEquals("paid", vm.state.value.status)
+        assertEquals(7, vm.state.value.checkoutId)
+        assertEquals(1, fake.starts)
+    }
+
+    @Test fun multipleActiveRecurringSubscriptionsNeverUseAmbiguousCancellation() = runTest(dispatcher) {
+        val fake = Fake()
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            subscription = LavaSubscription("active", true, active_count = 2)))
+        val vm = fake.model(); runCurrent()
+        vm.cancelRenewal(); runCurrent()
+        assertEquals(0, fake.cancels)
+        assertEquals(2, vm.state.value.block?.subscription?.active_count)
+        fake.overview = fake.overview.copy(lava = fake.overview.lava!!.copy(
+            subscription = LavaSubscription("active", true, active_count = 1)))
+        vm.load(); runCurrent()
+        vm.cancelRenewal(); runCurrent()
+        assertEquals(1, fake.cancels)
+    }
+
+    @Test fun resumeKnownUrlRequiresCurrentAccountAndPendingStatus() = runTest(dispatcher) {
+        val fake = Fake()
+        var generation = 1L
+        val repo = LavaCheckoutRepository(fake, { ApiResult.Success("token") },
+            sessionProof = { ApiResult.Success("token-$generation" to generation) },
+            sessionCurrent = { it == generation })
+        fake.startReply.complete(Response.success(LavaReply(ok = true, checkout_id = 7,
+            payment_url = "https://pay.lava.top/existing")))
+        val vm = LavaCheckoutViewModel(repo, "uz"); runCurrent()
+        vm.email("learner@example.com"); vm.start(); runCurrent()
+        vm.urlOpened(true)
+        vm.resumeExisting(); runCurrent()
+        assertEquals("https://pay.lava.top/existing", vm.state.value.launchUrl)
+        vm.urlOpened(true)
+        generation++
+        vm.resumeExisting(); runCurrent()
+        assertNull(vm.state.value.launchUrl)
+        assertFalse(repo.canLaunchForOpeningSession())
+        assertEquals(1, fake.starts)
     }
 
 }

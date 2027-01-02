@@ -139,8 +139,7 @@ internal fun proOfferDecided(
         OfferStep.PLANS -> return true
         OfferStep.LEAVING -> LaunchedEffect(Unit) {
             // The discount belongs to leaving a limit. Asked quietly, over the page the learner came back to.
-            val repository = LavaCheckoutRepository(app.nativeApi(AndroidLavaApi::class.java),
-                app.authRepository::accessToken, app.authRepository::invalidateSession, sourceKey)
+            val repository = LavaCheckoutRepository.forSession(app.nativeApi(AndroidLavaApi::class.java), app.authRepository, sourceKey)
             val reply = (repository.exitOffer("view") as? ApiResult.Success)?.value
             if (reply != null && reply.ok && reply.available && reply.percent == 20) {
                 onDiscount(reply)
