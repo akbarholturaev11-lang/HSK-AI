@@ -6217,11 +6217,11 @@
       },
       {
         "target": "app/static/course_v3_test.html",
-        "reason": "2026-12-28 (one-ad-order): only the version mark of the shared ads.js changed, because the ad window of the course page has a new look. This page shows no ad and uses the module's limit window, which is unchanged. Its monitoring stays as it was."
+        "reason": "2027-01-02 (Lenta, ten seconds back and on): only the version mark of the shared hsk-course-i18n.js changed, because Lenta has two new labels. This page shows neither of them; its texts, requests and failure paths are unchanged. Its monitoring stays as it was."
       },
       {
         "target": "app/static/course_v3_mistakes.html",
-        "reason": "2026-12-28 (one-ad-order): only the version mark of the shared ads.js changed, because the ad window of the course page has a new look. This page shows no ad and uses the module's limit window, which is unchanged. Its monitoring stays as it was."
+        "reason": "2027-01-02 (Lenta, ten seconds back and on): only the version mark of the shared hsk-course-i18n.js changed, because Lenta has two new labels. This page shows neither of them; its texts, requests and failure paths are unchanged. Its monitoring stays as it was."
       },
       {
         "target": "android/app/src/main/java/com/pomp/hskai/feature/assistant",
